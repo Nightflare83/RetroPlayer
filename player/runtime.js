@@ -1019,6 +1019,7 @@
     },
     dragMove(ev) {
       if (!drag.moved) return;
+      if (window.__nativeDrag) { window.__nativeDrag.start(); return; }     // in the Mac app the window follows the pointer natively
       this.want = this.target(ev);
       const w = doc.defaultView || window;
       if (!this.frame) this.frame = w.requestAnimationFrame(() => this.apply());
@@ -1031,6 +1032,7 @@
     },
     dragEnd(ev) {
       if (!drag.moved) return;
+      if (window.__nativeDrag) return;
       this.want = this.target(ev); this.apply();
       if (pip) S.pipPos = [pip.screenX, pip.screenY]; else if (host) S.inPos = [parseFloat(host.style.left) || 0, parseFloat(host.style.top) || 0];
       save();
@@ -1286,11 +1288,11 @@
   }
   function drawDiag() {
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '?';
-    stage.diagEl.textContent = `Retro Player ${VERSION}  ${pip ? 'floating' : 'inside'}  form ${S.form}  size ${scale()}  dpr ${stage.dpr}
+    stage.diagEl.textContent = `Retro Player ${VERSION}  ${window.__RP_APP ? 'app' : pip ? 'floating' : 'inside'}  form ${S.form}  size ${scale()}  dpr ${stage.dpr}
 frames/s ${rafOn ? fps : 0} (0 = resting)   heap ${mem}\nalso: lyrics ${caps.lyrics}  song facts ${caps.facts}  speakers ${caps.speakers}
 can: analysis ${caps.analysis}  playlists ${caps.playlists}  albums ${caps.albums}  liked ${caps.liked}  radio ${caps.radio}  smart shuffle ${caps.smart}
 track ${live.track.type || '-'}  locked ${live.locked.join(',') || '-'}  context ${live.ctx ? 'yes' : 'no'}
-errors: ${errors.slice(-4).join(' | ') || 'none'}`;
+errors: ${errors.slice(-4).join(' | ') || 'none'}${window.__frameStats ? window.__frameStats() : ''}`;
   }
 
   /* ------------------------------------------------------------------ the icon in Spotify's top bar */
