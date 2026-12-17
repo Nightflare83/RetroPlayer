@@ -1268,7 +1268,7 @@ function silver(o) {
   <rect x="18" y="31" width="${W - 36}" height=".7" fill="#000" opacity=".28"/><rect x="18" y="31.7" width="${W - 36}" height=".7" fill="#fff" opacity=".7"/>`;
   [[9, 9], [W - 9, 9], [9, H - 9], [W - 9, H - 9]].forEach(([x, y], i) => { s += screw(P, m, x, y, 2.6, [20, 65, 110, 35][i]); });
   s += txt(P, m, 22, 24, 'RETRO PLAYER', { size: 10, weight: 600, ls: 3.2 }) + txt(P, m, 156, 24, 'CASSETTE DECK  SD-78', { size: 7.6, weight: 600, ls: 1.4 });
-  s += buttonWells(P, m, [W - 13 - FB_W, 14]);
+  s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // the cassette well and its door, framed by a bright chamfer
   s += well(P, m, ...door, 5, '#0a0a0b') + chamfer(P, ...door, 5);
   const k = 1.9, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 2;
@@ -1337,7 +1337,7 @@ function silver(o) {
     add('key_' + n, 'part', x, keys[1] + 3, w, 28, key(P, m, L, w, 28, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
     x += w + 3;
   });
-  formButtons(add, P, m, L, [W - 13 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'silver' }));
+  formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'silver' }));
   addSeek(add, P, m, seek[0], seek[1], seek[2], st);
   return { form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
@@ -1367,7 +1367,7 @@ function black84(o) {
   s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
   s += txt(P, m, 20, 22, 'RETRO PLAYER', { size: 9.5, weight: 600, ls: 3 }) + txt(P, m, 146, 22, 'DX-84', { size: 9.5, weight: 400, ls: 1.4 });
   s += txt(P, m, 196, 22, 'LOGIC CONTROL', { size: 7.6, weight: 600, ls: 1.2, op: .85 });
-  s += buttonWells(P, m, [W - 13 - FB_W, 13]);
+  s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // a lit cassette compartment behind a smoked door with a thin silver trim
   s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
   const k = 1.84, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 1;
@@ -1428,7 +1428,7 @@ function black84(o) {
     add('fled' + i, 'part', x, fnY + 5.8, 7, 2.4, softLed(P, L, on));
     add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="7.6" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
   });
-  formButtons(add, P, m, L, [W - 13 - FB_W, 13], Object.assign({}, st, { form: 'M', model: 'black84' }));
+  formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'black84' }));
   return { form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
@@ -1510,7 +1510,7 @@ function glass(o) {
     add(n + 'Face', 'still', x - R, y - R, d, d, knobFace(P, m, R, L));
     add(n + 'Pointer', 'part', x - R, y - R, d, d, knobPointer(P, m, R), { origin: [R, R], rotate: ang, act: i ? 'knob:vol' : 'knob:mode' });
   });
-  formButtons(add, P, m, L, [W - E - 12 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'glass' }));
+  formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'glass' }));
   return { form: 'M', model: 'glass', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
@@ -1536,7 +1536,7 @@ function bauhaus(o) {
     for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="#3a3936"/>`; }
   }
   s += `<text x="24" y="30" font-family="${FONT}" font-size="11" font-weight="600" fill="#2e2e2d">retro player</text><text x="106" y="30" font-family="${FONT}" font-size="8.8" font-weight="400" fill="#615f5a">tc 1  cassette player</text>`;
-  s += buttonWells(P, m, [W - 14 - FB_W, 14]);
+  s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // the tape, seen through a window with a narrow grey frame
   s += `<rect x="${win[0] - 3}" y="${win[1] - 3}" width="${win[2] + 6}" height="${win[3] + 6}" rx="6" fill="#bdbbb5"/>` + well(P, m, ...win, 4, '#1e1e1f');
   const k = 1.72, cw = CAS.W * k, ch = CAS.H * k, cx = win[0] + (win[2] - cw) / 2, cy = win[1] + (win[3] - ch) / 2;
@@ -1576,7 +1576,7 @@ function bauhaus(o) {
     add('swName' + i, 'part', 420, y + 12, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="8.8" font-weight="600" text-anchor="end" fill="${v ? `rgb(${darken(GREEN, .45)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
     add('hitSw' + i, 'hit', 393, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [397, 50] });
   });
-  formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 14 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
+  formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
   return { form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
@@ -1753,7 +1753,7 @@ function pocketOf(md) {
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
     well.n = 0;
     const E = sk.caps ? sk.caps : 0, x0 = 14 + E, disp = [x0, 38, 236 - E, 54], kx = disp[0] + disp[2] + 12, ky = 49, KS = [['rew', 34], ['playpause', 44], ['ff', 34]];
-    const fb = [W - E - 14 - FB_W, 13];
+    const fb = [W - 32 - FB_W, 14];
     let s = skinBody(sk, P, W, H, px);
     s += skinBrand(sk, P, x0 + 2, 26, md === 'bauhaus' ? sk.name + '  pocket' : null);
     if (md !== 'glass') s += buttonWells(P, m, fb);
@@ -1803,7 +1803,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned) {
   }
   stations.forEach((name, i) => {
     const x = i * STATION, on = i === tuned, nm0 = name.length > 18 ? name.slice(0, 17) + '…' : name, nm = vfd ? nm0.toUpperCase() : lcd ? nm0.toLowerCase() : nm0;
-    const y = i % 2 ? 36 : 22, col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
+    const y = i % 2 ? 40 : 27, col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
     if (!vfd) s += `<line x1="${x}" y1="${y + 4}" x2="${x}" y2="${tickY - 2}" stroke="${rgba(glow, .3)}" stroke-width=".5"/>`;
     s += `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${vfd ? 10 : 10.5}" font-weight="${on ? 700 : 500}" letter-spacing="${vfd ? .6 : 0}" text-anchor="middle" fill="${col}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
     s += `<text data-scale="1" x="${x}" y="${numY}" font-family="${FONT}" font-size="7.6" font-weight="600" text-anchor="middle" fill="${rgba(glow, lcd ? .8 : .7)}">${i + 1}</text>`;
@@ -1821,7 +1821,7 @@ function tunerOf(md) {
     const dial = [X0, 42, X1 - X0, 80], met = [[X0, 134, 106, 56], [X0 + 116, 134, 106, 56]], kY = 206;
     const np = [X0 + 238, 134, 172, 56], seekA = [np[0], 210, np[2]];
     const srcX = np[0] + np[2] + 14, vol = [X1 - 96, 166, 40], fly = [X1 - 31, 164, 52];
-    const fb = [X1 - FB_W, 13], tb = [fb[0] - 156, 13];
+    const fb = [W - 32 - FB_W, 14], tb = [fb[0] - 156, 14];
     let s = skinBody(sk, P, W, H, px);
     s += skinBrand(sk, P, X0 + 2, 27, sk.tuner);
     if (md !== 'glass') s += buttonWells(P, m, fb) + well(P, m, tb[0] - 3, tb[1] - 2, 150, 18, 3, '#111');

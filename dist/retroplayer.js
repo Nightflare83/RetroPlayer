@@ -1270,7 +1270,7 @@ function silver(o) {
   <rect x="18" y="31" width="${W - 36}" height=".7" fill="#000" opacity=".28"/><rect x="18" y="31.7" width="${W - 36}" height=".7" fill="#fff" opacity=".7"/>`;
   [[9, 9], [W - 9, 9], [9, H - 9], [W - 9, H - 9]].forEach(([x, y], i) => { s += screw(P, m, x, y, 2.6, [20, 65, 110, 35][i]); });
   s += txt(P, m, 22, 24, 'RETRO PLAYER', { size: 10, weight: 600, ls: 3.2 }) + txt(P, m, 156, 24, 'CASSETTE DECK  SD-78', { size: 7.6, weight: 600, ls: 1.4 });
-  s += buttonWells(P, m, [W - 13 - FB_W, 14]);
+  s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // the cassette well and its door, framed by a bright chamfer
   s += well(P, m, ...door, 5, '#0a0a0b') + chamfer(P, ...door, 5);
   const k = 1.9, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 2;
@@ -1339,7 +1339,7 @@ function silver(o) {
     add('key_' + n, 'part', x, keys[1] + 3, w, 28, key(P, m, L, w, 28, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
     x += w + 3;
   });
-  formButtons(add, P, m, L, [W - 13 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'silver' }));
+  formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'silver' }));
   addSeek(add, P, m, seek[0], seek[1], seek[2], st);
   return { form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
@@ -1369,7 +1369,7 @@ function black84(o) {
   s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
   s += txt(P, m, 20, 22, 'RETRO PLAYER', { size: 9.5, weight: 600, ls: 3 }) + txt(P, m, 146, 22, 'DX-84', { size: 9.5, weight: 400, ls: 1.4 });
   s += txt(P, m, 196, 22, 'LOGIC CONTROL', { size: 7.6, weight: 600, ls: 1.2, op: .85 });
-  s += buttonWells(P, m, [W - 13 - FB_W, 13]);
+  s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // a lit cassette compartment behind a smoked door with a thin silver trim
   s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
   const k = 1.84, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 1;
@@ -1430,7 +1430,7 @@ function black84(o) {
     add('fled' + i, 'part', x, fnY + 5.8, 7, 2.4, softLed(P, L, on));
     add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="7.6" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
   });
-  formButtons(add, P, m, L, [W - 13 - FB_W, 13], Object.assign({}, st, { form: 'M', model: 'black84' }));
+  formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'black84' }));
   return { form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
@@ -1512,7 +1512,7 @@ function glass(o) {
     add(n + 'Face', 'still', x - R, y - R, d, d, knobFace(P, m, R, L));
     add(n + 'Pointer', 'part', x - R, y - R, d, d, knobPointer(P, m, R), { origin: [R, R], rotate: ang, act: i ? 'knob:vol' : 'knob:mode' });
   });
-  formButtons(add, P, m, L, [W - E - 12 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'glass' }));
+  formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'glass' }));
   return { form: 'M', model: 'glass', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
@@ -1538,7 +1538,7 @@ function bauhaus(o) {
     for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="#3a3936"/>`; }
   }
   s += `<text x="24" y="30" font-family="${FONT}" font-size="11" font-weight="600" fill="#2e2e2d">retro player</text><text x="106" y="30" font-family="${FONT}" font-size="8.8" font-weight="400" fill="#615f5a">tc 1  cassette player</text>`;
-  s += buttonWells(P, m, [W - 14 - FB_W, 14]);
+  s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // the tape, seen through a window with a narrow grey frame
   s += `<rect x="${win[0] - 3}" y="${win[1] - 3}" width="${win[2] + 6}" height="${win[3] + 6}" rx="6" fill="#bdbbb5"/>` + well(P, m, ...win, 4, '#1e1e1f');
   const k = 1.72, cw = CAS.W * k, ch = CAS.H * k, cx = win[0] + (win[2] - cw) / 2, cy = win[1] + (win[3] - ch) / 2;
@@ -1578,7 +1578,7 @@ function bauhaus(o) {
     add('swName' + i, 'part', 420, y + 12, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="8.8" font-weight="600" text-anchor="end" fill="${v ? `rgb(${darken(GREEN, .45)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
     add('hitSw' + i, 'hit', 393, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [397, 50] });
   });
-  formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 14 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
+  formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
   return { form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
@@ -1755,7 +1755,7 @@ function pocketOf(md) {
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
     well.n = 0;
     const E = sk.caps ? sk.caps : 0, x0 = 14 + E, disp = [x0, 38, 236 - E, 54], kx = disp[0] + disp[2] + 12, ky = 49, KS = [['rew', 34], ['playpause', 44], ['ff', 34]];
-    const fb = [W - E - 14 - FB_W, 13];
+    const fb = [W - 32 - FB_W, 14];
     let s = skinBody(sk, P, W, H, px);
     s += skinBrand(sk, P, x0 + 2, 26, md === 'bauhaus' ? sk.name + '  pocket' : null);
     if (md !== 'glass') s += buttonWells(P, m, fb);
@@ -1805,7 +1805,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned) {
   }
   stations.forEach((name, i) => {
     const x = i * STATION, on = i === tuned, nm0 = name.length > 18 ? name.slice(0, 17) + '…' : name, nm = vfd ? nm0.toUpperCase() : lcd ? nm0.toLowerCase() : nm0;
-    const y = i % 2 ? 36 : 22, col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
+    const y = i % 2 ? 40 : 27, col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
     if (!vfd) s += `<line x1="${x}" y1="${y + 4}" x2="${x}" y2="${tickY - 2}" stroke="${rgba(glow, .3)}" stroke-width=".5"/>`;
     s += `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${vfd ? 10 : 10.5}" font-weight="${on ? 700 : 500}" letter-spacing="${vfd ? .6 : 0}" text-anchor="middle" fill="${col}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
     s += `<text data-scale="1" x="${x}" y="${numY}" font-family="${FONT}" font-size="7.6" font-weight="600" text-anchor="middle" fill="${rgba(glow, lcd ? .8 : .7)}">${i + 1}</text>`;
@@ -1823,7 +1823,7 @@ function tunerOf(md) {
     const dial = [X0, 42, X1 - X0, 80], met = [[X0, 134, 106, 56], [X0 + 116, 134, 106, 56]], kY = 206;
     const np = [X0 + 238, 134, 172, 56], seekA = [np[0], 210, np[2]];
     const srcX = np[0] + np[2] + 14, vol = [X1 - 96, 166, 40], fly = [X1 - 31, 164, 52];
-    const fb = [X1 - FB_W, 13], tb = [fb[0] - 156, 13];
+    const fb = [W - 32 - FB_W, 14], tb = [fb[0] - 156, 14];
     let s = skinBody(sk, P, W, H, px);
     s += skinBrand(sk, P, X0 + 2, 27, sk.tuner);
     if (md !== 'glass') s += buttonWells(P, m, fb) + well(P, m, tb[0] - 3, tb[1] - 2, 150, 18, 3, '#111');
@@ -1951,7 +1951,7 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.2';
+  const VERSION = '3.3';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1968,16 +1968,20 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
   };
   const MODEL_ORDER = ['silver', 'black84', 'glass', 'bauhaus'];
   const TAPE_MM_S = 47.6;
+  const calm = () => RM || S.motion === 'calm';       // the player's own "calm motion" setting, or the system's
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, source: 0, drawer: false, lyrics: false, sound: true };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full' };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
   if (!MAT_ORDER.includes(S.mat)) S.mat = 'alu';
   if (!LIGHT_ORDER.includes(S.light)) S.light = 'amber';
   for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = DEF.size[f];
+  if (!Array.isArray(S.snap)) S.snap = [null, null];
+  if (!['off', 'slow', 'normal', 'fast'].includes(S.scroll)) S.scroll = 'normal';
+  if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
   if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'glass', enamel: 'bauhaus' }[S.mat] || 'silver';
   S.mat = MODELS[S.model].mat; S.light = MODELS[S.model].light;
@@ -2314,7 +2318,9 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
         const n = SND.ctx.createBuffer(1, SND.ctx.sampleRate * 0.08, SND.ctx.sampleRate), d = n.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         SND.noise = n;
+        SND.out = SND.ctx.createGain(); SND.out.connect(SND.ctx.destination);
       }
+      SND.out.gain.value = S.soundVol == null ? 1 : S.soundVol;
       const c = SND.ctx; if (c.state === 'suspended') c.resume().catch(() => {});
       cancel(SND.sleep); SND.sleep = later(() => { if (SND.ctx && SND.ctx.state === 'running') SND.ctx.suspend().catch(() => {}); }, 2500);
       const t0 = c.currentTime + 0.005;
@@ -2322,12 +2328,12 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
         const s = c.createBufferSource(); s.buffer = SND.noise;
         const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
         const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
-        s.connect(fl).connect(ga).connect(c.destination); s.start(at); s.stop(at + len + 0.02);
+        s.connect(fl).connect(ga).connect(SND.out); s.start(at); s.stop(at + len + 0.02);
       };
       const thump = (at, f, len, g) => {
         const o = c.createOscillator(); o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 0.6, at + len);
         const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
-        o.connect(ga).connect(c.destination); o.start(at); o.stop(at + len + 0.02);
+        o.connect(ga).connect(SND.out); o.start(at); o.stop(at + len + 0.02);
       };
       const md = S.form === 'M' ? MODELS[S.model] : MODELS.silver, gv = md.snd;
       if (kind === 'down' && md.soft) { burst(t0, 0.012, 'bandpass', 2800, 1.1, 0.06 * gv); thump(t0, 180, 0.02, 0.04 * gv); }
@@ -2445,20 +2451,27 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
   .rp-l>svg,.rp-l>canvas{position:absolute;left:0;top:0;overflow:visible;display:block}
   .rp-l[data-act],.rp-hit{pointer-events:auto}
   .rp-hit{position:absolute}
-  .rp-drawer{position:absolute;left:0;right:0;bottom:0;overflow:hidden;background-color:#1a1b1d;background-size:100% 100%,100% 100%,cover;box-shadow:inset 0 .7em .9em -.5em rgba(0,0,0,.95),inset 0 -.12em 0 rgba(255,255,255,.07)}
-  .rp-drawer::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.32em;background:linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.02) 30%,rgba(0,0,0,.55));pointer-events:none}
-  .rp-dr{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:space-between;row-gap:.7em;column-gap:1.4em;padding:0 1.6em;color:#b9b4aa;font-size:1em;transform:translateY(-100%);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
-  .rp-root.drawer-in .rp-dr{transform:none}
-  .rp-g{display:flex;align-items:center;gap:.45em}
-  .rp-g b{font-weight:600;font-size:.55em;letter-spacing:.18em;margin-right:.35em;color:#8e897f}
+  .rp-drawer{position:absolute;left:0;right:0;bottom:0;overflow:hidden;background:#060607}
+  .rp-drawer::before{content:'';position:absolute;left:0;right:0;top:0;height:1.2em;z-index:2;background:linear-gradient(rgba(0,0,0,.85),rgba(0,0,0,0));pointer-events:none}
+  .rp-tray{position:absolute;left:0;right:0;top:0;bottom:0;background-color:#1c1d20;background-size:100% 100%,100% 100%,cover;transform:translateY(-100%);transition:transform .24s cubic-bezier(.55,0,.8,.2);will-change:transform}
+  .rp-tray::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.4em;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.03) 30%,rgba(0,0,0,.6));pointer-events:none}
+  .rp-root.drawer-in .rp-tray{transform:none;transition:transform .42s cubic-bezier(.18,.9,.3,1.04)}
+  .rp-root.calm .rp-tray{transition:none!important}
+  .rp-dr{position:absolute;left:0;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));align-content:center;row-gap:.5em;column-gap:1.6em;padding:.5em 1.5em .7em;color:#c9c4ba}
+  .rp-g{display:flex;align-items:center;flex-wrap:wrap;gap:.3em;min-width:0}
+  .rp-g b{flex:0 0 9.4em;white-space:nowrap;font-weight:600;font-size:.7em;letter-spacing:.12em;color:#a29d93}
+  .rp-g.wide{grid-column:1/-1}
+  .rp-seg{display:flex;border-radius:.26em;box-shadow:0 0 0 .07em #08080a,0 .16em .26em rgba(0,0,0,.7);overflow:hidden}
+  .rp-seg .rp-btn{border-radius:0;box-shadow:inset 0 .09em 0 rgba(255,255,255,.22),inset -.07em 0 0 rgba(0,0,0,.6);letter-spacing:.06em}
+  .rp-seg .rp-btn.on{box-shadow:inset 0 .1em .22em rgba(0,0,0,.8)}
   .rp-chip{width:1.5em;height:1.5em;border-radius:.25em;background-size:cover;box-shadow:0 .1em .2em rgba(0,0,0,.8),inset 0 .06em 0 rgba(255,255,255,.35);pointer-events:auto;cursor:pointer}
   .rp-dot{width:1em;height:1em;border-radius:50%;pointer-events:auto;cursor:pointer;box-shadow:0 0 0 .18em #0b0b0c,0 .1em .2em rgba(0,0,0,.6)}
   .rp-chip.on,.rp-dot.on{outline:.12em solid var(--lit);outline-offset:.16em}
-  .rp-btn{pointer-events:auto;cursor:pointer;min-width:1.7em;height:1.5em;padding:0 .5em;border-radius:.22em;display:grid;place-items:center;font-size:.62em;font-weight:600;letter-spacing:.12em;color:#d9d5cc;background:linear-gradient(#55565b,#3a3b3f 45%,#2a2b2e 78%,#1c1d1f);box-shadow:inset 0 .09em 0 rgba(255,255,255,.28),inset 0 -.16em 0 rgba(0,0,0,.35),0 0 0 .07em #08080a,0 .16em .26em rgba(0,0,0,.75)}
+  .rp-btn{pointer-events:auto;cursor:pointer;min-width:1.9em;height:1.75em;padding:0 .6em;border-radius:.22em;display:grid;place-items:center;font-size:.74em;font-weight:600;letter-spacing:.08em;white-space:nowrap;color:#d9d5cc;background:linear-gradient(#55565b,#3a3b3f 45%,#2a2b2e 78%,#1c1d1f);box-shadow:inset 0 .09em 0 rgba(255,255,255,.28),inset 0 -.16em 0 rgba(0,0,0,.35),0 0 0 .07em #08080a,0 .16em .26em rgba(0,0,0,.75)}
   .rp-btn:active{transform:translateY(.1em);box-shadow:inset 0 .06em 0 rgba(255,255,255,.12),0 0 0 .07em #08080a,0 .05em .1em rgba(0,0,0,.7)}
   .rp-btn.on{color:var(--lit);text-shadow:0 0 .5em color-mix(in srgb,var(--lit) 60%,transparent);background:linear-gradient(#232427,#2c2d30);box-shadow:inset 0 .1em .22em rgba(0,0,0,.75),0 0 0 .07em #08080a,0 .04em 0 rgba(255,255,255,.08)}
   .rp-dev{max-width:9em;overflow:hidden;white-space:nowrap;letter-spacing:.04em}
-  .rp-val{font-size:.62em;min-width:3em;text-align:center;font-variant-numeric:tabular-nums;color:#e8e3d8}
+  .rp-val{font-size:.74em;min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums;color:#e8e3d8}
   .rp-diag{position:absolute;left:4px;top:4px;z-index:9;max-width:96%;padding:6px 8px;border-radius:4px;background:rgba(0,0,0,.82);color:#9fe6b0;font:10px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}
   `;
   function injectCSS(d) {
@@ -2467,7 +2480,7 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
     (d.head || d.documentElement).appendChild(s);
   }
   const scale = () => S.size[S.form];
-  const drawerH = () => (S.form === 'Z' ? 128 : S.form === 'S' ? 66 : DRAWER_H);
+  const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 190 : 136);
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
   const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
@@ -2498,7 +2511,7 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
     await ensureAssets();
     gen++;
     const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
-    const r = doc.createElement('div'); r.className = 'rp-root'; r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
+    const r = doc.createElement('div'); r.className = 'rp-root' + (calm() ? ' calm' : ''); r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px';
     r.style.background = S.form !== 'Z' ? MODELS[S.model].bg : FACE_BG[S.mat];
     // shared filters and patterns for the live vector parts
@@ -2534,14 +2547,15 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
     }
     // the drawer: material, light, size, close
     const dr = doc.createElement('div'); dr.className = 'rp-drawer';
-    dr.style.backgroundImage = `linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,0) 26%,rgba(0,0,0,0) 80%,rgba(0,0,0,.3)),linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,.03) 76%,rgba(255,255,255,0)),url(${A.tex.anod})`;
-    Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 11.5 * sc + 'px', display: S.drawer ? 'block' : 'none' });
-    dr.innerHTML = drawerHTML(); r.appendChild(dr);
+    Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 12 * sc + 'px', display: S.drawer ? 'block' : 'none' });
+    const tray = doc.createElement('div'); tray.className = 'rp-tray';
+    tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,.06),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,.35)),linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,.03) 76%,rgba(255,255,255,0)),url(${A.tex.anod})`;
+    tray.innerHTML = drawerHTML(); dr.appendChild(tray); r.appendChild(dr);
     r.style.setProperty('--lit', `rgb(${RPE.LIGHTS[S.light].c.join(',')})`);
     if (S.drawer) r.classList.add('drawer-in');
     const diag = doc.createElement('div'); diag.className = 'rp-diag'; diag.style.display = ui.diag ? 'block' : 'none'; r.appendChild(diag);
     await Promise.all(bakes);
-    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: dr, diagEl: diag, sig: '', drums: {}, anim: {} };
+    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, diagEl: diag, sig: '', drums: {}, anim: {} };
     if (ui.doorOpen) doorAnim(true, st0, true);
     return st0;
   }
@@ -2557,12 +2571,21 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
       glass: 'background:radial-gradient(circle at 50% 42%,#a8d4ff 0 16%,transparent 20%),linear-gradient(90deg,#c9cdd1 0 9%,#0c1830 9% 91%,#c9cdd1 91%)', bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
     const chips = MODEL_ORDER.map((k) => `<div class="rp-chip${S.model === k ? ' on' : ''}" data-act="model:${k}" title="${MODELS[k].name}" style="${SW[k]}"></div>`).join('');
     const lib = ui.library ? stations().slice(0, 8).map((st, i) => `<div class="rp-btn rp-dev" data-act="tape:${i}" title="Play ${esc(st.name)}">${esc(st.name.length > 16 ? st.name.slice(0, 15) + '…' : st.name)}</div>`).join('') || '<span class="rp-val" style="min-width:0">loading your playlists…</span>' : '';
-    if (ui.library) return `<div class="rp-dr"><div class="rp-g" style="flex-wrap:wrap;row-gap:.5em"><b>TAPES</b>${lib}</div></div>`;
+    if (ui.library) return `<div class="rp-dr"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
-    const tog = (act, on, label) => `<div class="rp-btn rp-tog${on ? ' on' : ''}" data-act="${act}" title="${label} on or off">${on ? 'ON' : 'OFF'}</div>`;
-    return `<div class="rp-dr"><div class="rp-g"><b>PLAYER</b>${chips}<span class="rp-val" style="min-width:0;text-align:left">${MODELS[S.model].name}</span></div>
+    const seg = (opts, cur, tip) => `<div class="rp-seg">${opts.map(([v, t, act]) => `<div class="rp-btn${v === cur ? ' on' : ''}" data-act="${act}" title="${esc(tip + ': ' + t)}">${esc(t)}</div>`).join('')}</div>`;
+    const narrow = S.form === 'S' || S.form === 'Z';
+    const players = narrow ? `${chips}<span class="rp-val" style="min-width:0;text-align:left">${MODELS[S.model].name}</span>`
+      : seg(MODEL_ORDER.map((k) => [k, MODELS[k].name, 'model:' + k]), S.model, 'Player');
+    return `<div class="rp-dr" style="--cols:${narrow ? 1 : 2}">
+      <div class="rp-g wide"><b>PLAYER</b>${players}</div>
+      <div class="rp-g"><b>SCROLL TITLE</b>${seg([['off', 'Off', 'opt:scroll:off'], ['slow', 'Slow', 'opt:scroll:slow'], ['normal', 'Normal', 'opt:scroll:normal'], ['fast', 'Fast', 'opt:scroll:fast']], S.scroll, 'Long titles scroll')}</div>
+      <div class="rp-g"><b>DISPLAY</b>${seg([[false, 'Song facts', 'opt:display:facts'], [true, 'Lyrics', 'opt:display:lyrics']], !!S.lyrics, 'Second line shows')}</div>
+      <div class="rp-g"><b>COUNTER</b>${seg([[false, 'Played', 'opt:counter:played'], [true, 'Left', 'opt:counter:left']], !!S.counterLeft, 'Time shown')}</div>
+      <div class="rp-g"><b>KEY SOUNDS</b>${seg([[0, 'Off', 'opt:sound:0'], [.45, 'Quiet', 'opt:sound:.45'], [1, 'Full', 'opt:sound:1']], S.soundVol, 'Key sounds')}</div>
+      <div class="rp-g"><b>MOTION</b>${seg([['full', 'Full', 'opt:motion:full'], ['calm', 'Calm', 'opt:motion:calm']], S.motion, 'Animations')}</div>
       <div class="rp-g"><b>SIZE</b><div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div></div>
-      <div class="rp-g"><b>SPEAKERS</b>${devs}</div><div class="rp-g"><b>LYRICS</b>${tog('lyrics', S.lyrics, 'Lyrics')}<b style="margin-left:.9em">SOUNDS</b>${tog('sound', S.sound, 'Key sounds')}</div>
+      <div class="rp-g wide"><b>SPEAKERS</b>${devs}</div>
 </div>`;
   }
 
@@ -2578,7 +2601,7 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
         else {
           p.el.innerHTML = l.svg; p.mq = null;
           // a lever or a lit key that changes position snaps there, the way metal does
-          if (!RM && /^(toggle\d|btnPlayer|fkey\d|swName\d)$/.test(l.name)) p.el.animate([{ transform: 'scale(1.07)', filter: 'brightness(1.25)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' });
+          if (!calm() && /^(toggle\d|btnPlayer|fkey\d|swName\d)$/.test(l.name)) p.el.animate([{ transform: 'scale(1.07)', filter: 'brightness(1.25)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' });
         }
       }
       p.l = l;
@@ -2657,9 +2680,9 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
     p.mq = key;
     if (p.anim) { p.anim.cancel(); p.anim = null; }
     const over = m.textW - m.viewW + 6;
-    if (over <= 0 || RM) return;
+    if (over <= 0 || RM || S.scroll === 'off') return;
     const sc = stage.sc, dist = over * sc * (m.rtl ? 1 : -1);
-    const scroll = over / 22, back = over / 90, hold = 2.2, hold2 = 1.4, T = hold + scroll + hold2 + back;
+    const scroll = over / ({ slow: 12, normal: 22, fast: 40 }[S.scroll] || 22), back = over / 90, hold = 2.2, hold2 = 1.4, T = hold + scroll + hold2 + back;
     p.anim = p.el.animate([
       { transform: 'translateX(0)', offset: 0 }, { transform: 'translateX(0)', offset: hold / T, easing: 'ease-in-out' },
       { transform: `translateX(${dist}px)`, offset: (hold + scroll) / T }, { transform: `translateX(${dist}px)`, offset: (hold + scroll + hold2) / T, easing: 'ease-in-out' },
@@ -2778,7 +2801,18 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
       case 'key': return keyAct(v);
       case 'form': return setLook({ form: v });
       case 'drawer': return toggleDrawer();
-      case 'counter': S.counterLeft = !S.counterLeft; save(); return refresh(true);
+      case 'counter': S.counterLeft = !S.counterLeft; save(); if (S.drawer && stage && !ui.library) stage.drawerEl.innerHTML = drawerHTML(); return refresh(true);
+      case 'opt': {
+        const [, what, val] = a.split(':');
+        if (what === 'scroll') { S.scroll = val; if (stage) for (const n of MARQUEES) { const q = stage.parts[n]; if (q) q.mq = null; } updateMarquee(); }
+        else if (what === 'display') { S.lyrics = val === 'lyrics'; if (S.lyrics) loadLyrics(live.track.uri); refresh(true); }
+        else if (what === 'counter') { S.counterLeft = val === 'left'; refresh(true); }
+        else if (what === 'sound') { S.soundVol = +val; S.sound = S.soundVol > 0; }
+        else if (what === 'motion') { S.motion = val; if (root) root.classList.toggle('calm', calm()); }
+        save(); sound('switch');
+        if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
+        return;
+      }
       case 'switch': return switchAct(v, ev);
       case 'mat': return setLook({ mat: v });
       case 'model': if (!MODELS[v] || v === S.model) return; return setLook({ model: v }, true);
@@ -2861,7 +2895,7 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
     ui.doorOpen = !!open;
     if (!st || st.look.form !== 'M') return;
     const p = st.parts, door = p.door; if (!door) return;
-    const fast = now || RM, cas = p.cassette, lift = open && cas ? -(cas.l.h * .3 * st.sc) : 0;
+    const fast = now || calm(), cas = p.cassette, lift = open && cas ? -(cas.l.h * .3 * st.sc) : 0;
     door.wrap.style.transformOrigin = '50% 100%';
     door.wrap.style.transition = fast ? 'none' : open ? 'scale .34s cubic-bezier(.25,1.3,.5,1), filter .34s' : 'scale .26s cubic-bezier(.5,0,.75,0), filter .26s';
     door.wrap.style.scale = open ? '1 .5' : '';
@@ -3091,6 +3125,7 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
       } else {
         const [w, h] = dims();
         x = snapAxis(x, w, 0, innerWidth);
+        x = clamp(x, GAP, innerWidth - GAP - w);      // inside Spotify, pushing past an edge leaves it against that edge
         if (Math.abs(y - TOP_BAR) <= SNAP) y = TOP_BAR; else if (Math.abs(innerHeight - GAP - (y + h)) <= SNAP) y = innerHeight - GAP - h;
         y = Math.max(TOP_BAR, y);
       }
@@ -3112,9 +3147,30 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
       if (!drag.moved) return;
       this.want = this.target(ev); this.apply();
       if (pip) S.pipPos = [pip.screenX, pip.screenY]; else if (host) S.inPos = [parseFloat(host.style.left) || 0, parseFloat(host.style.top) || 0];
-      save();
+      S.snap = snapNow(); save();
     },
   };
+  /* which screen edges the player sits against: [left|right|null, top|bottom|null] */
+  function snapNow() {
+    const near = (a, b) => Math.abs(a - b) <= 3;
+    if (pip) {
+      const [L, T, Wd, Hd] = scr(); if (!Wd || !Hd) return [null, null];
+      const x = pip.screenX, y = pip.screenY, w = pip.outerWidth, h = pip.outerHeight;
+      return [near(x, L + GAP) ? 'L' : near(x + w, L + Wd - GAP) ? 'R' : null, near(y, T + GAP) ? 'T' : near(y + h, T + Hd - GAP) ? 'B' : null];
+    }
+    if (host) {
+      const [w, h] = dims(), x = parseFloat(host.style.left) || 0, y = parseFloat(host.style.top) || 0;
+      return [near(x, GAP) ? 'L' : near(x + w, innerWidth - GAP) ? 'R' : null, near(y, TOP_BAR) ? 'T' : near(y + h, innerHeight - GAP) ? 'B' : null];
+    }
+    return [null, null];
+  }
+  /* inside Spotify: after a change of size, the corner it was snapped to stays put */
+  function anchorHost(w, h) {
+    if (!host) return;
+    const [sx, sy] = S.snap || [];
+    if (sx === 'R') host.style.left = Math.round(innerWidth - GAP - w) + 'px'; else if (sx === 'L') host.style.left = GAP + 'px';
+    if (sy === 'B') host.style.top = Math.round(innerHeight - GAP - h) + 'px'; else if (sy === 'T') host.style.top = TOP_BAR + 'px';
+  }
   /* the glass reflections drift a little as the player moves across the screen */
   function glassFollow(x) {
     if (RM || !stage) return;
@@ -3132,8 +3188,8 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
     const [cw, ch] = chrome();
     // a player snapped to the right or bottom edge stays snapped as it grows or shrinks
     const [L, T, Wd, Hd] = scr(), ox = pip.screenX, oy = pip.screenY, ow = pip.outerWidth, oh = pip.outerHeight;
-    const right = Wd && Math.abs(ox + ow - (L + Wd - GAP)) <= 2, bottom = Hd && Math.abs(oy + oh - (T + Hd - GAP)) <= 2;
-    let nx = right ? L + Wd - GAP - (w + cw) : ox, ny = bottom ? T + Hd - GAP - (h + ch) : oy;
+    const sn = S.snap || [], right = Wd && (sn[0] === 'R' || Math.abs(ox + ow - (L + Wd - GAP)) <= 2), bottom = Hd && (sn[1] === 'B' || Math.abs(oy + oh - (T + Hd - GAP)) <= 2);
+    let nx = right ? L + Wd - GAP - (w + cw) : sn[0] === 'L' ? L + GAP : ox, ny = bottom ? T + Hd - GAP - (h + ch) : sn[1] === 'T' ? T + GAP : oy;
     if (Wd && nx + w + cw > L + Wd) nx = Math.max(L, L + Wd - (w + cw));
     if (Hd && ny + h + ch > T + Hd) ny = Math.max(T, T + Hd - (h + ch));
     const growing = w + cw > ow || h + ch > oh;
@@ -3200,7 +3256,7 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
       const old = root, hadFocus = !!(old && old.contains(doc.activeElement));
       root = ns.root; stage = ns; attach(root);
       if (pip) paintBody();
-      const fade = !RM && old && old.parentNode && ui.fadeNext;
+      const fade = !calm() && old && old.parentNode && ui.fadeNext;
       ui.fadeNext = false;
       if (fade) {
         // the new look appears over the old one and the old one goes: no blank frame, no jump
@@ -3213,7 +3269,7 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
         if (old && old.parentNode) old.parentNode.replaceChild(root, old); else mount();
         if (prev) cleanup(prev);
       }
-      if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; keepInside(); }
+      if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; anchorHost(nw, nh); keepInside(); }
       if (hadFocus) try { root.focus({ preventScroll: true }); } catch (e) {}       // the keys keep working after a change of look
       startReels(); stage.drums = {}; refresh(true); updateMarquee(); updateDial(); safe('meters', () => frameMeters(performance.now(), 0)); kick(); prewarm();
     };
@@ -3257,14 +3313,15 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
     S.drawer = !S.drawer;
     if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('clunk'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)]; })();
-    const dr = stage.drawerEl;
+    const dr = stage.drawerBox;
     if (S.drawer) {
-      dr.innerHTML = drawerHTML(); dr.style.display = 'block';
+      stage.drawerEl.innerHTML = drawerHTML(); dr.style.display = 'block'; dr.style.height = drawerH() * stage.sc + 'px';
+      sound('switch');
       loadDevices(); cancel(DEV.timer); const tick = () => { if (!S.drawer || !visible) return; loadDevices(); DEV.timer = later(tick, 8000); }; DEV.timer = later(tick, 8000);
       ui.drawerFrom = pip ? [pip.screenX, pip.screenY] : null;
       dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
       resizeThen(w, h, () => {
-        root.style.height = h + 'px'; if (host) host.style.height = h + 'px';
+        root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
         if (pip && pip.innerHeight < h - 2) {       // the system wouldn't make the window taller: the drawer comes up over the keys
           const vis = pip.innerHeight; root.style.height = vis + 'px';
           dr.style.top = Math.max(0, vis - drawerH() * stage.sc) + 'px'; dr.style.boxShadow = '0 -6px 14px rgba(0,0,0,.6)';
@@ -3272,12 +3329,12 @@ G.RPE = { legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L
         (doc.defaultView || window).requestAnimationFrame(() => (doc.defaultView || window).requestAnimationFrame(() => root.classList.add('drawer-in')));
       });
     } else {
-      root.classList.remove('drawer-in');
+      root.classList.remove('drawer-in'); sound('tick');
       later(() => resizeThen(w, h, () => {
-        dr.style.display = 'none'; root.style.height = h + 'px'; if (host) host.style.height = h + 'px';
+        dr.style.display = 'none'; root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
         const f = ui.drawerFrom; ui.drawerFrom = null;      // go back to where it was before the drawer opened
         if (pip && f && (pip.screenY !== f[1] || pip.screenX !== f[0])) try { pip.moveTo(f[0], f[1]); keepOnScreen(); } catch (e) {}
-      }), 230);
+      }), calm() ? 0 : 250);
     }
     sync();
   }
