@@ -128,10 +128,10 @@ function well(p, m, x, y, w, h, r, floor = '#0c0c0d', inner = '') {
 
 function screw(p, m, x, y, rr = 3.1, ang = 30) {
   const c = { metal: ['#5d6166', '#c7cbcf'], black: ['#0e0e0f', '#45474b'], brass: ['#5c4316', '#d7b36a'], chrome: ['#3a3c40', '#eef0f2'] }[m.screw];
-  return `<circle cx="${x + .4}" cy="${y + .7}" r="${rr + .5}" fill="#000" opacity=".35" filter="url(#${p}b1)"/>
+  return `<g data-edge="1"><circle cx="${x + .4}" cy="${y + .7}" r="${rr + .5}" fill="#000" opacity=".35" filter="url(#${p}b1)"/>
   <circle cx="${x}" cy="${y}" r="${rr}" fill="${c[0]}"/><circle cx="${x - .4}" cy="${y - .5}" r="${rr - .5}" fill="${c[1]}" opacity=".9"/>
   <circle cx="${x}" cy="${y}" r="${rr}" fill="url(#${p}lightTL)" opacity=".7"/>
-  <g transform="rotate(${ang} ${x} ${y})"><rect x="${x - rr + .7}" y="${y - .45}" width="${2 * rr - 1.4}" height=".9" fill="#111" opacity=".85"/><rect x="${x - rr + .7}" y="${y + .45}" width="${2 * rr - 1.4}" height=".35" fill="#fff" opacity=".25"/></g>`;
+  <g transform="rotate(${ang} ${x} ${y})"><rect x="${x - rr + .7}" y="${y - .45}" width="${2 * rr - 1.4}" height=".9" fill="#111" opacity=".85"/><rect x="${x - rr + .7}" y="${y + .45}" width="${2 * rr - 1.4}" height=".35" fill="#fff" opacity=".25"/></g></g>`;
 }
 
 /* ------------------------------------------------------------------ face / case */
@@ -751,17 +751,30 @@ function smlBtn(p, m, L, f, on) {
 }
 
 
-/* S M L and the settings button, in one recess; shared by all three forms */
+/* S M L, the player button and the settings button, in one recess; then minimise and close. Shared by every form */
+const FB_W = 162;           // the whole row, both recesses
+const PLAYER_DOTS = [['silver', '#c9ced3'], ['black84', '#5eeed0'], ['glass', '#a8d4ff'], ['bauhaus', '#e8562a']];
+function playerBtn(p, m, cur) {
+  const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc');
+  let s = `<rect x="0" y="0" width="22" height="13" rx="2" fill="${fill}"/><rect x="0" y="0" width="22" height="13" rx="2" fill="url(#${p}lightTL)" opacity=".35"/><rect x="0" y="10.5" width="22" height="2.5" rx="1" fill="#000" opacity=".16"/>`;
+  PLAYER_DOTS.forEach(([id, c], i) => {
+    const x = 4.4 + i * 4.4, on = id === cur;
+    s += `<circle cx="${x}" cy="6" r="${on ? 1.9 : 1.45}" fill="${c}" stroke="#000" stroke-opacity=".45" stroke-width=".4"/>`;
+    if (on) s += `<circle cx="${x}" cy="6" r="2.9" fill="none" stroke="${k.icon || m.ink}" stroke-width=".55"/>`;
+  });
+  return s;
+}
 function formButtons(add, P, m, L, at, st) {
   ['S', 'M', 'L'].forEach((f, i) => {
     add('btn' + f, 'part', at[0] + i * 22, at[1], 20, 14, smlBtn(P, m, L, f, (st.form || 'M') === f), { act: 'form:' + f });
   });
-  add('btnSet', 'part', at[0] + 70, at[1], 18, 14, setBtn(P, m, !!st.drawer), { act: 'drawer' });
-  add('btnShade', 'part', at[0] + 98, at[1], 18, 14, winBtn(P, m, 'shade'), { act: 'shade' });
-  add('btnClose', 'part', at[0] + 118, at[1], 18, 14, winBtn(P, m, 'close'), { act: 'close' });
+  add('btnPlayer', 'part', at[0] + 68, at[1], 22, 14, playerBtn(P, m, st.model || 'silver'), { act: 'player:next' });
+  add('btnSet', 'part', at[0] + 93, at[1], 18, 14, setBtn(P, m, !!st.drawer), { act: 'drawer' });
+  add('btnShade', 'part', at[0] + 121, at[1], 18, 14, winBtn(P, m, 'shade'), { act: 'shade' });
+  add('btnClose', 'part', at[0] + 141, at[1], 18, 14, winBtn(P, m, 'close'), { act: 'close' });
 }
-/* the two recesses: S M L and settings, then minimise and close */
-const buttonWells = (P, m, at) => well(P, m, at[0] - 3, at[1] - 2, 94, 18, 3, '#111') + well(P, m, at[0] + 95, at[1] - 2, 44, 18, 3, '#111');
+/* the two recesses: S M L, player and settings, then minimise and close */
+const buttonWells = (P, m, at) => well(P, m, at[0] - 3, at[1] - 2, 117, 18, 3, '#111') + well(P, m, at[0] + 118, at[1] - 2, 44, 18, 3, '#111');
 const WIN_ICON = {
   shade: '<rect x="5" y="8.2" width="8" height="1.5" rx=".5"/>',
   restore: '<rect x="5.2" y="3" width="7.6" height="6" rx=".8" fill="none" stroke-width="1.3"/>',
@@ -1106,7 +1119,7 @@ function composeSVG(D) {
     if (l.scale) inner = `<g transform="translate(${l.origin[0]} ${l.origin[1]}) scale(${r2(l.scale * 1000) / 1000}) translate(${-l.origin[0]} ${-l.origin[1]})">${inner}</g>`;
     if (l.rotate) inner = `<g transform="rotate(${r2(l.rotate)} ${l.origin[0]} ${l.origin[1]})">${inner}</g>`;
     if (l.clip) { const id = `${D.prefix}c_${l.name}`; inner = `<clipPath id="${id}"><rect x="${l.clip[0]}" y="${l.clip[1]}" width="${l.clip[2]}" height="${l.clip[3]}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; }
-    body += `<g transform="${tf}">${inner}</g>`;
+    body += `<g data-layer="${l.name}" data-kind="${l.kind}" data-box="${r2(l.x)} ${r2(l.y)} ${r2(l.w)} ${r2(l.h)}" transform="${tf}">${inner}</g>`;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${D.w} ${D.h}" width="${D.w}" height="${D.h}"><style>${FONTCSS}</style>${defs(D.prefix, D.px)}${body}</svg>`;
 }
@@ -1247,7 +1260,7 @@ function silver(o) {
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const door = [20, 40, 222, 152], met = [[256, 42, 94, 58], [360, 42, 94, 58]], cnt = [474, 44], info = [256, 108, 198, 18];
-  const tg = [[270, 166], [356, 166]], knob = [503, 168, 64], keys = [20, 206], seek = [362, 218, 176];
+  const tg = [[270, 170], [356, 170]], knob = [500, 164, 62], keys = [20, 203], seek = [362, 215, 116];
   const SKEYS = [['eject', 34], ['rew', 42], ['stop', 42], ['play', 58], ['pause', 42], ['ff', 42], ['heart', 32]];
   let s = face(P, m, L, 0, 0, W, H, px);
   // the panel's own diamond-cut edge, and a hairline groove under the name
@@ -1255,7 +1268,7 @@ function silver(o) {
   <rect x="18" y="31" width="${W - 36}" height=".7" fill="#000" opacity=".28"/><rect x="18" y="31.7" width="${W - 36}" height=".7" fill="#fff" opacity=".7"/>`;
   [[9, 9], [W - 9, 9], [9, H - 9], [W - 9, H - 9]].forEach(([x, y], i) => { s += screw(P, m, x, y, 2.6, [20, 65, 110, 35][i]); });
   s += txt(P, m, 22, 24, 'RETRO PLAYER', { size: 10, weight: 600, ls: 3.2 }) + txt(P, m, 156, 24, 'CASSETTE DECK  SD-78', { size: 7.6, weight: 600, ls: 1.4 });
-  s += buttonWells(P, m, [414, 13]);
+  s += buttonWells(P, m, [W - 13 - FB_W, 14]);
   // the cassette well and its door, framed by a bright chamfer
   s += well(P, m, ...door, 5, '#0a0a0b') + chamfer(P, ...door, 5);
   const k = 1.9, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 2;
@@ -1270,7 +1283,7 @@ function silver(o) {
   // two bat-handle toggles in place of slide switches
   [['SHUFFLE', ['SMART', 'ON', 'OFF']], ['REPEAT', ['ONE', 'ALL', 'OFF']]].forEach(([name, pos], i) => {
     const [x, y] = tg[i];
-    s += txt(P, m, x - 8, y - 30, name, { size: 7.6, ls: 1.2 });
+    s += txt(P, m, x - 8, y - 32, name, { size: 7.6, ls: 1.2 });
     pos.forEach((t, j) => {
       const ty = y - 15 + j * 15;
       s += `<rect x="${x + 11}" y="${ty - .4}" width="5" height=".8" fill="${m.ink}" opacity=".8"/>`;
@@ -1324,7 +1337,7 @@ function silver(o) {
     add('key_' + n, 'part', x, keys[1] + 3, w, 28, key(P, m, L, w, 28, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
     x += w + 3;
   });
-  formButtons(add, P, m, L, [414, 13], Object.assign({}, st, { form: 'M' }));
+  formButtons(add, P, m, L, [W - 13 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'silver' }));
   addSeek(add, P, m, seek[0], seek[1], seek[2], st);
   return { form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
@@ -1354,7 +1367,7 @@ function black84(o) {
   s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
   s += txt(P, m, 20, 22, 'RETRO PLAYER', { size: 9.5, weight: 600, ls: 3 }) + txt(P, m, 146, 22, 'DX-84', { size: 9.5, weight: 400, ls: 1.4 });
   s += txt(P, m, 196, 22, 'LOGIC CONTROL', { size: 7.6, weight: 600, ls: 1.2, op: .85 });
-  s += buttonWells(P, m, [438, 12]);
+  s += buttonWells(P, m, [W - 13 - FB_W, 13]);
   // a lit cassette compartment behind a smoked door with a thin silver trim
   s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
   const k = 1.84, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 1;
@@ -1415,12 +1428,12 @@ function black84(o) {
     add('fled' + i, 'part', x, fnY + 5.8, 7, 2.4, softLed(P, L, on));
     add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="7.6" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
   });
-  formButtons(add, P, m, L, [438, 12], Object.assign({}, st, { form: 'M' }));
+  formButtons(add, P, m, L, [W - 13 - FB_W, 13], Object.assign({}, st, { form: 'M', model: 'black84' }));
   return { form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
 /* ================================================================== BLACK GLASS: symmetric, glass-fronted, aluminium ends */
-const GLASS = { w: 640, h: 236 };
+const GLASS = { w: 640, h: 252 };
 function glass(o) {
   UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const m = MATS.glass, L = [168, 212, 255], BLUE = [70, 150, 255], st = o.state, px = o.px || 2, P = o.prefix || 'gl', W = GLASS.w, H = GLASS.h, E = 20;
@@ -1459,9 +1472,9 @@ function glass(o) {
   addCassette.pending();
   // polished handles standing proud of the end caps
   [E / 2, W - E / 2].forEach((hx, i) => {
-    add('handle' + i, 'still', hx - 7, 14, 14, H - 28, `<rect x="2" y="2" width="12" height="${H - 28}" rx="5" fill="#000" opacity=".45" filter="url(#${P}b2)"/>
+    add('handle' + i, 'still', hx - 7, 14, 14, H - 28, `<g data-edge="1"><rect x="2" y="2" width="12" height="${H - 28}" rx="5" fill="#000" opacity=".45" filter="url(#${P}b2)"/>
     <linearGradient id="${P}hg${i}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4c5157"/><stop offset=".3" stop-color="#ffffff"/><stop offset=".55" stop-color="#9aa0a6"/><stop offset=".85" stop-color="#e3e6e9"/><stop offset="1" stop-color="#555a60"/></linearGradient>
-    <rect x="1" y="0" width="10" height="${H - 30}" rx="5" fill="url(#${P}hg${i})"/>${[6, H - 36].map((y) => `<rect x="1" y="${y - 2}" width="10" height="1" fill="#000" opacity=".25"/>`).join('')}`);
+    <rect x="1" y="0" width="10" height="${H - 30}" rx="5" fill="url(#${P}hg${i})"/>${[6, H - 36].map((y) => `<rect x="1" y="${y - 2}" width="10" height="1" fill="#000" opacity=".25"/>`).join('')}</g>`);
   });
   add('door', 'still', ...win, doorPanel(P, win[2], win[3], { frame: 5, r: 4, frameStops: '<stop offset="0" stop-color="#16243c"/><stop offset="1" stop-color="#08101e"/>', edgeHi: .22, tint: '#0a1424', tintOp: .28, pin: '#8d9298' }) + `<rect x="${win[2] * .3}" y=".6" width="${win[2] * .4}" height="2.4" rx="1.2" fill="#d6dadf"/><rect x="${win[2] * .3}" y=".6" width="${win[2] * .4}" height=".8" rx=".4" fill="#fff"/>`, { door: true });
   add('time', 'part', right[0], right[1], right[2], 40, segTime(P, L, 22, 8, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 24), { label: true });
@@ -1488,7 +1501,7 @@ function glass(o) {
   });
   // mode selector: a pointer on a black knob, its legends lit only at the chosen position
   let ml = '';
-  MODES.forEach((t, i) => { const a = (mAng(i) - 90) * Math.PI / 180, r = mode[2] / 2 + 9; ml += glowText(P, L, r2(mode[2] / 2 + 60 + r * Math.cos(a)), r2(mode[2] / 2 + 40 + r * Math.sin(a) + 2.7), t, 7.6, 700, i === mi ? 1 : .55, Math.cos(a) > .3 ? 'start' : Math.cos(a) < -.3 ? 'end' : 'middle', .4); });
+  MODES.forEach((t, i) => { const a = (mAng(i) - 90) * Math.PI / 180, r = mode[2] / 2 + 11.5; ml += glowText(P, L, r2(mode[2] / 2 + 60 + r * Math.cos(a)), r2(mode[2] / 2 + 40 + r * Math.sin(a) + 2.7), t, 7.6, 700, i === mi ? 1 : .55, Math.cos(a) > .3 ? 'start' : Math.cos(a) < -.3 ? 'end' : 'middle', .4); });
   add('modeLegends', 'part', mode[0] - mode[2] / 2 - 60, mode[1] - mode[2] / 2 - 40, mode[2] + 120, mode[2] + 60, ml, { label: true, act: 'knob:mode' });
   [[mode, mAng(mi)], [vol, -135 + 270 * (st.vol == null ? .6 : st.vol)]].forEach(([[x, y, d], ang], i) => {
     const R = d / 2;
@@ -1497,7 +1510,7 @@ function glass(o) {
     add(n + 'Face', 'still', x - R, y - R, d, d, knobFace(P, m, R, L));
     add(n + 'Pointer', 'part', x - R, y - R, d, d, knobPointer(P, m, R), { origin: [R, R], rotate: ang, act: i ? 'knob:vol' : 'knob:mode' });
   });
-  formButtons(add, P, m, L, [W - E - 152, 14], Object.assign({}, st, { form: 'M' }));
+  formButtons(add, P, m, L, [W - E - 12 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'glass' }));
   return { form: 'M', model: 'glass', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
@@ -1509,7 +1522,7 @@ function bauhaus(o) {
   const L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
-  const grille = [102, 142, 74], win = [196, 46, 180, 116], lvl = [196, 172, 112, 14], tm = [318, 170, 58, 18], keysY = 198, disc = [422, 92, 30];
+  const grille = [102, 142, 74], win = [196, 46, 180, 116], lvl = [196, 170, 112, 14], tm = [318, 168, 58, 18], keysY = 206, disc = [422, 92, 30];
   // body: white enamelled steel with softly radiused corners
   const bg = U(P);
   let s = `<rect x="0" y="0" width="${W}" height="${H}" rx="16" fill="#ecebe6"/>
@@ -1523,7 +1536,7 @@ function bauhaus(o) {
     for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="#3a3936"/>`; }
   }
   s += `<text x="24" y="30" font-family="${FONT}" font-size="11" font-weight="600" fill="#2e2e2d">retro player</text><text x="106" y="30" font-family="${FONT}" font-size="8.8" font-weight="400" fill="#615f5a">tc 1  cassette player</text>`;
-  s += buttonWells(P, m, [326, 14]);
+  s += buttonWells(P, m, [W - 14 - FB_W, 14]);
   // the tape, seen through a window with a narrow grey frame
   s += `<rect x="${win[0] - 3}" y="${win[1] - 3}" width="${win[2] + 6}" height="${win[3] + 6}" rx="6" fill="#bdbbb5"/>` + well(P, m, ...win, 4, '#1e1e1f');
   const k = 1.72, cw = CAS.W * k, ch = CAS.H * k, cx = win[0] + (win[2] - cw) / 2, cy = win[1] + (win[3] - ch) / 2;
@@ -1531,8 +1544,8 @@ function bauhaus(o) {
   // a small level scale with a moving pointer; elapsed time in a white window
   s += `<rect x="${lvl[0]}" y="${lvl[1]}" width="${lvl[2]}" height="${lvl[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/>`;
   for (let i = 0; i <= 12; i++) { const x = lvl[0] + 8 + i * (lvl[2] - 16) / 12; s += `<rect x="${r2(x - .3)}" y="${lvl[1] + 3}" width=".6" height="${i % 3 ? 3 : 5}" fill="${i >= 10 ? `rgb(${ORANGE})` : '#3b3b3a'}"/>`; }
-  s += `<text x="${lvl[0]}" y="${lvl[1] + 25}" font-family="${FONT}" font-size="8.8" font-weight="500" fill="#5f5d58">level</text>`;
-  s += `<rect x="${tm[0]}" y="${tm[1]}" width="${tm[2]}" height="${tm[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/><text x="${tm[0]}" y="${tm[1] + 27}" font-family="${FONT}" font-size="8.8" font-weight="500" fill="#5f5d58">time</text>`;
+  s += `<text x="${lvl[0]}" y="${lvl[1] + 26}" font-family="${FONT}" font-size="8.8" font-weight="500" fill="#5f5d58">level</text>`;
+  s += `<rect x="${tm[0]}" y="${tm[1]}" width="${tm[2]}" height="${tm[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/><text x="${tm[0]}" y="${tm[1] + 28}" font-family="${FONT}" font-size="8.8" font-weight="500" fill="#5f5d58">time</text>`;
   // volume: a flat ribbed disc set into the body
   const [dx, dy, dr] = disc;
   s += `<circle cx="${dx}" cy="${dy}" r="${dr + 3}" fill="#c9c7c1"/><circle cx="${dx}" cy="${dy + .8}" r="${dr + 1}" fill="#000" opacity=".25" filter="url(#${P}b1)"/>`;
@@ -1563,7 +1576,7 @@ function bauhaus(o) {
     add('swName' + i, 'part', 420, y + 12, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="8.8" font-weight="600" text-anchor="end" fill="${v ? `rgb(${darken(GREEN, .45)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
     add('hitSw' + i, 'hit', 393, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [397, 50] });
   });
-  formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [326, 14], Object.assign({}, st, { form: 'M' }));
+  formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 14 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
   return { form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
@@ -1730,7 +1743,7 @@ function skinKnob(sk, add, P, name, cx, cy, d, ang, act, ticks) {
 }
 
 /* ------------------------------------------------------------------ S: the pocket version */
-const PKT = { w: 452, h: 98 };
+const PKT = { w: 452, h: 106 };
 function pocketOf(md) {
   return function (o) {
     UID = 0;
@@ -1739,20 +1752,20 @@ function pocketOf(md) {
     // parts made while the body is still being drawn go on top of it
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
     well.n = 0;
-    const E = sk.caps ? sk.caps : 0, x0 = 14 + E, disp = [x0, 34, 236 - E, 54], kx = disp[0] + disp[2] + 12, ky = 44, KS = [['rew', 34], ['playpause', 44], ['ff', 34]];
-    const fb = [W - E - 150, 8];
+    const E = sk.caps ? sk.caps : 0, x0 = 14 + E, disp = [x0, 38, 236 - E, 54], kx = disp[0] + disp[2] + 12, ky = 49, KS = [['rew', 34], ['playpause', 44], ['ff', 34]];
+    const fb = [W - E - 14 - FB_W, 13];
     let s = skinBody(sk, P, W, H, px);
-    s += skinBrand(sk, P, x0 + 2, 23, md === 'bauhaus' ? sk.name + '  pocket' : null);
+    s += skinBrand(sk, P, x0 + 2, 26, md === 'bauhaus' ? sk.name + '  pocket' : null);
     if (md !== 'glass') s += buttonWells(P, m, fb);
     s += skinWindow(sk, P, ...disp);
     s += skinKeys(sk, add, P, kx, ky, KS, st, 32);
     const kw = KS.reduce((a, [, w]) => a + w, 0) + (sk.keys === 'piano' ? 3 : 5) * 2;
     // volume: a knob, two keys or a disc
-    const vx = kx + kw + (W - E - 14 - (kx + kw)) / 2, vy = 60;
+    const vx = kx + kw + (W - E - 14 - (kx + kw)) / 2, vy = 65;
     if (md === 'black84') {
-      s += well(P, m, vx - 14, 36, 28, 52, 3, '#0b0c0d');
-      add('vol1', 'part', vx - 11, 40, 22, 20, softKey(P, m, L, 22, 20, 'plus', 'up', false), { act: 'vol:+' });
-      add('vol0', 'part', vx - 11, 64, 22, 20, softKey(P, m, L, 22, 20, 'minus', 'up', false), { act: 'vol:-' });
+      s += well(P, m, vx - 14, 40, 28, 52, 3, '#0b0c0d');
+      add('vol1', 'part', vx - 11, 44, 22, 20, softKey(P, m, L, 22, 20, 'plus', 'up', false), { act: 'vol:+' });
+      add('vol0', 'part', vx - 11, 68, 22, 20, softKey(P, m, L, 22, 20, 'minus', 'up', false), { act: 'vol:-' });
     } else s += skinKnob(sk, add, P, 'knob', vx, vy, 32, -135 + 270 * (st.vol == null ? .6 : st.vol), 'knob:vol', false);
     add('base', 'still', 0, 0, W, H, s);
     // the display: title, artist, time, and a seek line
@@ -1770,7 +1783,7 @@ function pocketOf(md) {
     add('dispGlass', 'still', ...disp, skinWindowOver(sk, P, disp[2], disp[3]));
     add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 66, disp[3] - 10, '', { act: 'info' });
     if (md === 'black84' && st.playing) add('vfdPlay', 'part', disp[0] + disp[2] - 64, disp[1] + 33, 56, 10, `<text x="56" y="8" font-family="${FONT}" font-size="7.6" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${rgba(tintW(L, .15), 1)}">PLAY</text>`, { label: true });
-    formButtons(add, P, md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m, L, fb, Object.assign({}, st, { form: 'S' }));
+    formButtons(add, P, md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m, L, fb, Object.assign({}, st, { form: 'S', model: md }));
     return { form: 'S', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px };
   };
 }
@@ -1805,12 +1818,12 @@ function tunerOf(md) {
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
     well.n = 0;
     const E = sk.caps || 0, X0 = 16 + E, X1 = W - 16 - E;
-    const dial = [X0, 38, X1 - X0, 82], met = [[X0, 130, 106, 56], [X0 + 116, 130, 106, 56]], kY = 202;
-    const np = [X0 + 238, 130, 176, 56], seekA = [np[0], 206, np[2]];
-    const srcX = np[0] + np[2] + 16, vol = [X1 - 92, 162, 40], fly = [X1 - 28, 160, 54];
-    const fb = [X1 - 136, 9], tb = [fb[0] - 156, 9];
+    const dial = [X0, 42, X1 - X0, 80], met = [[X0, 134, 106, 56], [X0 + 116, 134, 106, 56]], kY = 206;
+    const np = [X0 + 238, 134, 172, 56], seekA = [np[0], 210, np[2]];
+    const srcX = np[0] + np[2] + 14, vol = [X1 - 96, 166, 40], fly = [X1 - 31, 164, 52];
+    const fb = [X1 - FB_W, 13], tb = [fb[0] - 156, 13];
     let s = skinBody(sk, P, W, H, px);
-    s += skinBrand(sk, P, X0 + 2, 24, sk.tuner);
+    s += skinBrand(sk, P, X0 + 2, 27, sk.tuner);
     if (md !== 'glass') s += buttonWells(P, m, fb) + well(P, m, tb[0] - 3, tb[1] - 2, 150, 18, 3, '#111');
     // the dial: lit glass; the scale slides behind a fixed pointer
     const dialFloor = md === 'bauhaus' ? '#f7f6f2' : md === 'black84' ? '#050908' : md === 'glass' ? '#06101c' : '#120f0b';
@@ -1823,7 +1836,7 @@ function tunerOf(md) {
     if (md === 'silver') s += chamfer(P, ...dial, 4, 1.6);
     // level meters
     if (sk.meters === 'vu') met.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, md === 'glass' ? [70, 150, 255] : L, x, y, w, h, i ? 'R' : 'L', sk.tint) + (md === 'silver' ? chamfer(P, x, y, w, h, 3, 1.6) : ''); });
-    const mb = [X0, 130, 222, 56];
+    const mb = [X0, 134, 222, 56];
     if (sk.meters === 'bars') {
       s += vfdWindow(P, m, ...mb);
       [0, 1].forEach((r) => {
@@ -1832,7 +1845,7 @@ function tunerOf(md) {
       });
       [['-30', 2], ['-20', 8], ['-10', 15], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text data-scale="1" x="${r2(mb[0] + 20 + i * B84SW - .65)}" y="${mb[1] + 47}" font-family="${FONT}" font-size="6.4" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? B84HOT2 : L, .62)}">${t}</text>`; });
     }
-    const lvl = [X0, 140, 222, 20];
+    const lvl = [X0, 144, 222, 20];
     if (sk.meters === 'pointer') {
       s += `<rect x="${lvl[0]}" y="${lvl[1]}" width="${lvl[2]}" height="${lvl[3]}" rx="3" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/>`;
       for (let i = 0; i <= 16; i++) { const x = lvl[0] + 10 + i * (lvl[2] - 20) / 16; s += `<rect x="${r2(x - .3)}" y="${lvl[1] + 4}" width=".6" height="${i % 4 ? 4 : 7}" fill="${i >= 13 ? `rgb(${ORANGE})` : '#3b3b3a'}"/>`; }
@@ -1843,11 +1856,11 @@ function tunerOf(md) {
     s += seekStatic(P, md === 'bauhaus' ? Object.assign({}, BAUM, { ink: '#5f5d58' }) : m, seekA[0], seekA[1], seekA[2], '');
     s += skinLabel(sk, P, seekA[0], seekA[1] + 20, sk.upper ? 'POSITION' : 'position');
     // the source selector: four lit names; click one to choose it
-    s += skinLabel(sk, P, srcX, 128, sk.upper ? 'SOURCE' : 'source', sk.upper ? {} : { weight: 600 });
+    s += skinLabel(sk, P, srcX, 142, sk.upper ? 'SOURCE' : 'source', sk.upper ? {} : { weight: 600 });
     s += skinKnob(sk, add, P, 'vol', vol[0], vol[1], vol[2], -135 + 270 * (st.vol == null ? .6 : st.vol), 'knob:vol', sk.knob !== 'disc')
-      + skinLabel(sk, P, vol[0], vol[1] + vol[2] / 2 + 21, sk.upper ? 'VOLUME' : 'volume', { anchor: 'middle' });
+      + skinLabel(sk, P, vol[0], vol[1] + vol[2] / 2 + 22, sk.upper ? 'VOLUME' : 'volume', { anchor: 'middle' });
     s += skinKnob(sk, add, P, 'fly', fly[0], fly[1], fly[2], st.flyAng || 20, 'knob:tune', false)
-      + skinLabel(sk, P, fly[0], fly[1] + fly[2] / 2 + 14, sk.upper ? 'TUNING' : 'tuning', { anchor: 'middle' });
+      + skinLabel(sk, P, fly[0], fly[1] + fly[2] / 2 + 20, sk.upper ? 'TUNING' : 'tuning', { anchor: 'middle' });
     s += skinKeys(sk, add, P, X0 + 3, kY + (sk.keys === 'soft' ? 4 : 0), [['rew', 32], ['stop', 32], ['play', 40], ['pause', 32], ['ff', 32], ['heart', 28]], st, sk.keys === 'flush' ? 28 : 26);
     add('base', 'still', 0, 0, W, H, s);
 
@@ -1891,13 +1904,13 @@ function tunerOf(md) {
     let leg = '';
     ['PLAYLISTS', 'ALBUMS', 'LIKED', 'RADIO'].forEach((t0, i) => {
       if (t0 === 'RADIO' && st.noRadio) return;
-      const on = (st.source || 0) === i, y = 13 + i * 15, t = sk.upper ? t0 : t0.toLowerCase();
+      const on = (st.source || 0) === i, y = 13 + i * 14, t = sk.upper ? t0 : t0.toLowerCase();
       if (md === 'bauhaus') leg += `<circle cx="4" cy="${y - 3}" r="2.8" fill="${on ? `rgb(${BGREEN})` : '#c4c2bc'}"/>` + skinLabel(sk, P, 13, y, t, { weight: on ? 700 : 500, fill: on ? '#2a2a29' : '#5f5d58' });
       else if (md === 'glass' || md === 'black84') leg += `<g${on ? '' : ' data-unlit="1"'}>` + glowText(P, L, 0, y, t, 7.6, 700, on ? 1 : .45, 'start', 1) + '</g>';
       else leg += `<g transform="translate(-5 ${y - 9.5})">${lamp(P, L, on)}</g>` + skinLabel(sk, P, 11, y, t, { weight: on ? 700 : 600, op: on ? 1 : .8 });
     });
-    add('srcLegend', 'part', srcX, 134, 74, 64, leg, { act: 'knob:source' });
-    add('lampPlay', 'part', srcX + (md === 'silver' ? -6 : 0), 206, 60, 14, md === 'silver' ? `<g transform="translate(0 0)">${lamp(P, L, !!st.playing)}</g>` + skinLabel(sk, P, 16, 9.5, 'PLAY') : md === 'bauhaus' ? `<circle cx="4" cy="6" r="2.8" fill="${st.playing ? `rgb(${BGREEN})` : '#c4c2bc'}"/>` + skinLabel(sk, P, 13, 9.5, 'playing', { fill: st.playing ? '#2a2a29' : '#5f5d58' })
+    add('srcLegend', 'part', srcX, 146, 74, 60, leg, { act: 'knob:source' });
+    add('lampPlay', 'part', srcX + (md === 'silver' ? -6 : 0), 212, 60, 14, md === 'silver' ? `<g transform="translate(0 0)">${lamp(P, L, !!st.playing)}</g>` + skinLabel(sk, P, 16, 9.5, 'PLAY') : md === 'bauhaus' ? `<circle cx="4" cy="6" r="2.8" fill="${st.playing ? `rgb(${BGREEN})` : '#c4c2bc'}"/>` + skinLabel(sk, P, 13, 9.5, 'playing', { fill: st.playing ? '#2a2a29' : '#5f5d58' })
       : `<g${st.playing ? '' : ' data-unlit="1"'}>` + glowText(P, L, 0, 9.5, 'PLAY', 7.6, 700, st.playing ? 1 : .3, 'start', 1) + '</g>', { label: true });
     // header buttons: previous and next station, NOW (the station you are hearing), RADIO
     const pb = md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m;
@@ -1906,7 +1919,7 @@ function tunerOf(md) {
     add('btnNow', 'part', tb[0] + 44, tb[1], 46, 14, pushBtn(P, pb, L, 'NOW', 46, st.nowLit), { act: 'now' });
     add('btnRadio', 'part', tb[0] + 94, tb[1], 50, 14, pushBtn(P, pb, L, 'RADIO', 50, st.radioLit), { act: 'radio' });
     addSeek(add, P, md === 'bauhaus' ? MATS.enamel : m, seekA[0], seekA[1], seekA[2], st);
-    formButtons(add, P, pb, L, fb, Object.assign({}, st, { form: 'L' }));
+    formButtons(add, P, pb, L, fb, Object.assign({}, st, { form: 'L', model: md }));
     add('hitDial', 'hit', ...dial, '', { act: 'dial' });
     return { form: 'L', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, dial: { x: dial[0], w: dial[2], step: STATION } };
   };
@@ -1919,9 +1932,10 @@ const LEGIB_MODELS = [['silver', 'alu', 'amber'], ['black84', 'anod', 'mint'], [
 function legibilityList() {
   const out = [];
   LEGIB_MODELS.forEach(([md, mat, light]) => {
-    out.push({ id: md + '-M', fn: md, form: 'M', scale: 1.2, opts: { mat, light } });
-    out.push({ id: md + '-S', fn: G.RPE[md + 'S'] ? md + 'S' : 'pocket', form: 'S', scale: 1.2, opts: { mat, light } });
-    out.push({ id: md + '-L', fn: G.RPE[md + 'L'] ? md + 'L' : 'tuner', form: 'L', scale: 1.2, opts: { mat, light } });
+    const cap = md === 'glass' ? [20, 0, 20, 0] : [0, 0, 0, 0], cap2 = md === 'glass' ? [16, 0, 16, 0] : [0, 0, 0, 0];
+    out.push({ id: md + '-M', fn: md, form: 'M', scale: 1.2, opts: { mat, light }, inset: cap });
+    out.push({ id: md + '-S', fn: G.RPE[md + 'S'] ? md + 'S' : 'pocket', form: 'S', scale: 1.2, opts: { mat, light }, inset: cap2 });
+    out.push({ id: md + '-L', fn: G.RPE[md + 'L'] ? md + 'L' : 'tuner', form: 'L', scale: 1.2, opts: { mat, light }, inset: cap2 });
     out.push({ id: md + '-Z', fn: 'shade', form: 'Z', scale: 1.2, opts: { mat, light } });
   });
   return out;

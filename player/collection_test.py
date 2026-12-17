@@ -86,6 +86,20 @@ async def main():
             await pg.wait_for_timeout(1200)
             log = await pg.evaluate("LOG.slice(-4)")
             check('choosing a tape plays it', any('playUri' in l for l in log), log[-2:])
+        # the player button steps through the four players; keys 1 to 4 pick one; the old look fades out and is gone
+        await model('silver')
+        seq = []
+        for i in range(4):
+            await click('player:next'); await pg.wait_for_timeout(700); seq.append(await pg.evaluate("__retro.settings.model"))
+        check('The player button steps through all four players', seq == ['black84', 'glass', 'bauhaus', 'silver'], seq)
+        check('...and the old look is removed after its fade', await pg.evaluate("document.querySelectorAll('.rp-root').length") == 1)
+        await pg.evaluate("document.querySelector('.rp-root').focus()")
+        await pg.keyboard.press('3'); await pg.wait_for_timeout(800)
+        check('Key 3 picks Black glass', await pg.evaluate("__retro.settings.model") == 'glass')
+        await pg.keyboard.press('t'); await pg.wait_for_timeout(800)
+        check('Key T moves to the next player', await pg.evaluate("__retro.settings.model") == 'bauhaus')
+        t2 = await pg.evaluate("(async()=>{const t0=performance.now(); await __retro.setLook({model:'glass'}); return performance.now()-t0})()")
+        check('A player seen before comes back at once', t2 < 40, f"{t2:.0f} ms")
         # Eject opens the cassette door: the door tilts on its hinge and the tape rises
         await model('silver')
         await click('key:eject'); await pg.wait_for_timeout(900)

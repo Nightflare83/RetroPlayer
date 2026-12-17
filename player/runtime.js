@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.1';
+  const VERSION = '3.2';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -162,8 +162,21 @@
     d = d.replace(/<pattern id="([^"]+)"[\s\S]*?<\/pattern>/g, (m, id) => (body.includes('#' + id + ')') ? m : ''));
     return d;
   }
+  const BAKED = new Map(); let bakedBytes = 0;
+  const hashStr = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length.toString(36); };
+  function bakedPut(key, bmp, bytes) {
+    BAKED.set(key, { bmp, bytes }); bakedBytes += bytes;
+    for (const [k, v] of BAKED) { if (bakedBytes < 48e6) break; if (k === key) continue; BAKED.delete(k); bakedBytes -= v.bytes; try { v.bmp.close && v.bmp.close(); } catch (e) {} }
+  }
   async function bakeInto(canvas, l, sc, dpr, P, px) {
     const W = Math.max(1, Math.round(l.w * sc * dpr)), H = Math.max(1, Math.round(l.h * sc * dpr));
+    const key = W + 'x' + H + ':' + hashStr(l.svg.split(P).join('§'));
+    const hit = BAKED.get(key);
+    if (hit) { BAKED.delete(key); BAKED.set(key, hit); canvas.width = W; canvas.height = H; canvas.getContext('2d').drawImage(hit.bmp, 0, 0); return; }
+    await bakeFresh(canvas, l, W, H, P, px);
+    try { const bmp = await createImageBitmap(canvas); bakedPut(key, bmp, W * H * 4); } catch (e) {}
+  }
+  async function bakeFresh(canvas, l, W, H, P, px) {
     const fonts = l.svg.includes('<text') ? `<style>${FONTCSS}</style>` : '';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${l.w} ${l.h}">${fonts}${defsFor(P, px, l.svg)}${l.svg}</svg>`;
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
@@ -517,6 +530,22 @@
     const st = viewState(); st.form = look.form;
     return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, state: st, px: look.sc * look.dpr, prefix: look.P });
   }
+  /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
+  let prewarmT = null;
+  function prewarm() {
+    cancel(prewarmT);
+    prewarmT = later(() => safe('prewarm', async () => {
+      if (!stage || !visible || S.drawer || drag.active) return;
+      const next = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length], md = MODELS[next];
+      const sc = scale(), dpr = dprOf(), P = 'rp' + ((gen + 1) % 2), look = { form: S.form, model: next, mat: md.mat, light: md.light, sc, dpr, P }, D = describe(look);
+      for (const l of D.layers) {
+        if (!(l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name))) continue;
+        const c = doc.createElement('canvas'); await bakeInto(c, l, sc, dpr, P, sc * dpr); c.width = c.height = 0;
+        await new Promise((r) => later(r, 30));       // a little at a time, never in the way of the music
+        if (!stage || S.model === next) return;
+      }
+    }), 10000);      // once things have settled; it is a one-time cost per look
+  }
   /* build a whole new stage off-screen, then swap it in at once */
   async function buildStage() {
     await ensureAssets();
@@ -572,6 +601,7 @@
   function tip(act) {
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
       'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Look and size', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
+      'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % 4]].name} (keys 1 to 4, or T)`,
       'knob:vol': 'Volume (drag or scroll)', 'knob:mode': 'Mode: normal, shuffle, smart shuffle, repeat, repeat one', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
   function drawerHTML() {
@@ -598,7 +628,11 @@
       if (l.svg !== p.svg) {
         p.svg = l.svg;
         if (p.el.tagName.toLowerCase() === 'canvas') bakeInto(p.el, l, stage.sc, stage.dpr, P, stage.sc * stage.dpr).catch((e) => errors.push('bake ' + l.name + ': ' + e.message));
-        else { p.el.innerHTML = l.svg; p.mq = null; }
+        else {
+          p.el.innerHTML = l.svg; p.mq = null;
+          // a lever or a lit key that changes position snaps there, the way metal does
+          if (!RM && /^(toggle\d|btnPlayer|fkey\d|swName\d)$/.test(l.name)) p.el.animate([{ transform: 'scale(1.07)', filter: 'brightness(1.25)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' });
+        }
       }
       p.l = l;
       if (!ANIMATED.test(l.name)) placePart(p, l);
@@ -801,6 +835,7 @@
       case 'switch': return switchAct(v, ev);
       case 'mat': return setLook({ mat: v });
       case 'model': if (!MODELS[v] || v === S.model) return; return setLook({ model: v }, true);
+      case 'player': { const n = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]; sound('tick'); return setLook({ model: n }, true); }
       case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
       case 'tape': { const st = stations()[+v]; if (!st) return; sound('clunk'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
       case 'light': return setLook({ light: v });
@@ -965,7 +1000,7 @@
       if (k === 'knob') { const p = stage.parts.flySkirt.l; drag.c = [p.x + p.w / 2, p.y + p.h / 2]; drag.a0 = Math.atan2(localY(ev) - drag.c[1], localX(ev) - drag.c[0]); drag.fly = true; }
       kick(); return;
     }
-    if (k === 'model' || k === 'tape') { drag.kind = 'button'; sound('tick'); return; }
+    if (k === 'model' || k === 'tape' || k === 'player') { drag.kind = 'button'; sound('tick'); return; }
     if (k === 'key' && (v === 'rew' || v === 'ff')) {
       if (live.locked.includes(v)) return;
       drag.kind = 'key'; ui.pressed = v; sync(); sound('down');
@@ -1069,6 +1104,8 @@
     if (e.key === 'D' && e.shiftKey) { ui.diag = !ui.diag; if (stage) stage.diagEl.style.display = ui.diag ? 'block' : 'none'; return; }
     if (e.key === 'Escape' && S.drawer) { toggleDrawer(); return; }
     if (e.key === ' ') { e.preventDefault(); keyAct('playpause'); }
+    else if (e.key === 't' || e.key === 'T') act('player:next');
+    else if (/^[1-4]$/.test(e.key) && !e.metaKey && !e.ctrlKey) act('model:' + MODEL_ORDER[+e.key - 1]);
     else if (e.key === 'ArrowRight') keyAct('ff');
     else if (e.key === 'ArrowLeft') keyAct('rew');
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const v = clamp(view('vol') + (e.key === 'ArrowUp' ? 0.05 : -0.05), 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; sp.setVolume(v); refresh(true); }
@@ -1213,13 +1250,25 @@
     if (!visible) return;
     const [nw, nh] = dims(ns);
     const doSwap = () => {
-      const old = root;
+      const old = root, hadFocus = !!(old && old.contains(doc.activeElement));
       root = ns.root; stage = ns; attach(root);
       if (pip) paintBody();
-      if (old && old.parentNode) old.parentNode.replaceChild(root, old); else mount();
+      const fade = !RM && old && old.parentNode && ui.fadeNext;
+      ui.fadeNext = false;
+      if (fade) {
+        // the new look appears over the old one and the old one goes: no blank frame, no jump
+        old.style.pointerEvents = 'none';
+        old.parentNode.insertBefore(root, old);
+        Object.assign(old.style, { position: 'absolute', left: '0', top: '0', zIndex: '2' });
+        const a = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)' });
+        a.onfinish = () => { if (prev) cleanup(prev); };
+      } else {
+        if (old && old.parentNode) old.parentNode.replaceChild(root, old); else mount();
+        if (prev) cleanup(prev);
+      }
       if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; keepInside(); }
-      if (prev) cleanup(prev);
-      startReels(); stage.drums = {}; refresh(true); updateMarquee(); updateDial(); safe('meters', () => frameMeters(performance.now(), 0)); kick();
+      if (hadFocus) try { root.focus({ preventScroll: true }); } catch (e) {}       // the keys keep working after a change of look
+      startReels(); stage.drums = {}; refresh(true); updateMarquee(); updateDial(); safe('meters', () => frameMeters(performance.now(), 0)); kick(); prewarm();
     };
     if (pip && resize !== false) { await new Promise((res) => resizeThen(nw, nh, () => { doSwap(); res(); })); later(keepOnScreen, 120); }
     else doSwap();
@@ -1244,7 +1293,8 @@
     looking = true;
     try {
       if (ch.form) { S.form = ch.form; }
-      if (ch.model) { S.model = ch.model; S.mat = MODELS[ch.model].mat; S.light = MODELS[ch.model].light; }
+      if (ch.model) { S.model = ch.model; S.mat = MODELS[ch.model].mat; S.light = MODELS[ch.model].light; ui.fadeNext = true; }
+      if (ch.form) ui.fadeNext = true;
       if (ch.mat) S.mat = ch.mat;
       if (ch.light) S.light = ch.light;
       if (ch.size) S.size[S.form] = ch.size;
