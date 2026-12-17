@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><script src="assets.js"></script><script src="engine_revamp.js"></script>
+<style>body{margin:0;background:#222}canvas{display:block}</style></head><body><script>
+RPE.setTextures(RP_TEX); RPE.setFontCSS(RP_FONTCSS);
+const Q = new URLSearchParams(location.search), mat = Q.get('mat') || 'alu', light = Q.get('light') || 'amber', form = Q.get('form') || 'deck', S = +(Q.get('s') || 2.4);
+(async () => {
+  await RPE.warmFonts();
+  const st = { title: 'Windowlicker', artist: 'Aphex Twin', durS: 367, posS: 103, prog: .28, dur: '6:07', playing: true, vol: .62, levels: [-3, -5], facts: '122 BPM · A minor', factsShort: '122 BPM Am', form: 'M', stations: ['Liked Songs','Discover Weekly','Warp Classics','Late Night Drive','Daily Mix 2'], tuned: 2, dialX: 236 };
+  const D = RPE[form]({ mat, light, state: st, px: S * 2, prefix: 'c' });
+  let svg = RPE.composeSVG(D); const W = Math.round(D.w * S * 2), H = Math.round(D.h * S * 2);
+  svg = svg.replace(/width="[\d.]+" height="[\d.]+">/, `width="${W}" height="${H}">`);
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); const img = new Image(); img.src = url; await img.decode();
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(img, 0, 0); document.body.append(c);
+  document.body.dataset.done = 1;
+})();
+</script></body></html>

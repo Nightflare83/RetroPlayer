@@ -1,0 +1,1320 @@
+/* Retro Player: the running player. Uses the drawing engine (RPE) for every pixel.
+   Still layers are baked into bitmaps once per look and size; moving parts are small
+   vector layers moved only by transforms; the reels and the scrolling title are run by
+   the browser's own animation engine, so they cost no script time per frame. */
+(function retroPlayer() {
+  'use strict';
+  const VERSION = '1.0';
+  const LSK = 'retroplayer';
+  const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
+  const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
+  const FORM_FN = { S: 'pocket', M: 'deck', L: 'tuner', Z: 'shade' };
+  const FACE_BG = { alu: '#c4c8cc', walnut: '#4a2e1b', plastic: '#323335', acrylic: '#151518', anod: '#3a3c40', enamel: '#e5ddc9' };
+  const MAT_ORDER = ['alu', 'walnut', 'plastic', 'acrylic', 'anod', 'enamel'];
+  const LIGHT_ORDER = ['amber', 'ice', 'mint', 'rose', 'ember', 'pearl'];
+  const TAPE_MM_S = 47.6;
+  const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
+
+  /* ------------------------------------------------------------------ settings */
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, source: 0, drawer: false, lyrics: false, sound: true };
+  let S = JSON.parse(JSON.stringify(DEF));
+  try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); } catch (e) {}
+  if (!FORM_FN[S.form]) S.form = 'M';
+  if (!MAT_ORDER.includes(S.mat)) S.mat = 'alu';
+  if (!LIGHT_ORDER.includes(S.light)) S.light = 'amber';
+  for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = DEF.size[f];
+  S.drawer = false;
+  const save = () => { try { localStorage.setItem(LSK, JSON.stringify(S)); } catch (e) {} };
+
+  /* ------------------------------------------------------------------ errors never stop the player */
+  const errors = [];
+  function safe(name, fn) {
+    try { return fn(); } catch (e) { errors.push(name + ': ' + (e && e.message ? e.message : e)); if (errors.length > 60) errors.shift(); console.error('[Retro Player]', name, e); }
+  }
+  const attempt = (...fns) => { for (const f of fns) { try { const r = f(); if (r !== undefined) return r; } catch (e) {} } };
+  const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  /* timers run on the window that shows the player: Spotify's own window is slowed right down when minimised */
+  const later = (fn, ms) => { const w = (typeof doc !== 'undefined' && doc && doc.defaultView) || window; return { w, id: w.setTimeout(fn, ms) }; };
+  const cancel = (t) => { if (t) try { t.w.clearTimeout(t.id); } catch (e) {} };
+
+  /* ------------------------------------------------------------------ Spotify, read defensively
+     (on Spotify 1.3.13 some Spicetify helpers throw, so the raw player state comes first) */
+  const SP = () => window.Spicetify;
+  const API = () => (SP() && SP().Platform) || {};
+  function rawState() {
+    const s = SP();
+    for (const c of [s && s.Player && s.Player.data, s && s.Platform && s.Platform.PlayerAPI && s.Platform.PlayerAPI._state])
+      if (c && typeof c === 'object' && ('isPaused' in c || 'item' in c)) return c;
+    return null;
+  }
+  const sp = {
+    playing() { const s = rawState(); if (s && typeof s.isPaused === 'boolean') return !s.isPaused && !!s.item; return !!attempt(() => SP().Player.isPlaying()); },
+    duration() {
+      const s = rawState(); const d = s && ((s.duration && s.duration.milliseconds) || (s.item && s.item.duration && s.item.duration.milliseconds));
+      if (d > 0) return d; const v = attempt(() => SP().Player.getDuration()); return v > 0 ? v : 0;
+    },
+    position() {
+      const s = rawState();
+      if (s && typeof s.positionAsOfTimestamp === 'number') {
+        let p = s.positionAsOfTimestamp;
+        if (!s.isPaused && typeof s.timestamp === 'number') p += Math.max(0, Date.now() - s.timestamp) * (s.speed || 1);
+        const d = sp.duration(); return d ? Math.min(p, d) : p;
+      }
+      const v = attempt(() => SP().Player.getProgress()); return v > 0 ? v : 0;
+    },
+    shuffleMode() {
+      const s = rawState(), o = (s && s.options) || {};
+      if (s && (s.smartShuffle || o.smart_shuffle || o.smartShuffle || s.shuffleMode === 2)) return 2;
+      if (s && typeof s.shuffle === 'boolean') return s.shuffle ? 1 : 0;
+      if (typeof o.shuffling_context === 'boolean') return o.shuffling_context ? 1 : 0;
+      return attempt(() => SP().Player.getShuffle()) ? 1 : 0;
+    },
+    repeat() { const s = rawState(); if (s && typeof s.repeat === 'number') return s.repeat; const o = (s && s.options) || {}; if (typeof o.repeating_context === 'boolean') return o.repeating_track ? 2 : o.repeating_context ? 1 : 0; const v = attempt(() => SP().Player.getRepeat()); return typeof v === 'number' ? v : 0; },
+    volume() {
+      const v = attempt(() => SP().Player.getVolume()); if (typeof v === 'number' && !isNaN(v)) return v;
+      const w = attempt(() => API().PlaybackAPI._volume); return typeof w === 'number' ? w : 0.5;
+    },
+    contextUri() { const s = rawState(); return (s && s.context && s.context.uri) || ''; },
+    track() {
+      const s = rawState(); const it = (s && s.item) || {}; const m = it.metadata || {};
+      const artist = (it.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') || m.artist_name || '';
+      let img = m.image_url || m.image_large_url || '';
+      if (!img && it.images && it.images.length) img = (it.images.find((i) => /standard|small/i.test(i.label || '')) || it.images[0]).url || '';
+      if (/^spotify:image:/.test(img)) img = 'https://i.scdn.co/image/' + img.split(':').pop();
+      const uri = it.uri || '';
+      const type = it.type || (uri.split(':')[1] || '');
+      return { title: it.name || m.title || '', artist, uri, img, type, album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
+    },
+    restrictions() {
+      const s = rawState(); const r = (s && s.restrictions) || {};
+      const no = (k, reasons) => r[k] === false || (Array.isArray(r[reasons]) && r[reasons].length > 0);
+      return { next: no('canSkipNext', 'disallowSkippingNextReasons'), prev: no('canSkipPrevious', 'disallowSkippingPrevReasons'), seek: no('canSeek', 'disallowSeekingReasons'),
+        shuffle: no('canToggleShuffle', 'disallowTogglingShuffleReasons'), repeat: no('canToggleRepeatContext', 'disallowTogglingRepeatContextReasons') };
+    },
+    play: () => attempt(() => (SP().Player.play(), 1), () => (API().PlayerAPI.resume(), 1)),
+    pause: () => attempt(() => (SP().Player.pause(), 1), () => (API().PlayerAPI.pause(), 1)),
+    next: () => attempt(() => (SP().Player.next(), 1), () => (API().PlayerAPI.skipToNext(), 1)),
+    back: () => attempt(() => (SP().Player.back(), 1), () => (API().PlayerAPI.skipToPrevious(), 1)),
+    seek: (ms) => { ms = Math.max(1, Math.round(ms)); attempt(() => (SP().Player.seek(ms), 1), () => (API().PlayerAPI.seekTo(ms), 1)); },
+    setVolume: (v) => attempt(() => (SP().Player.setVolume(v), 1), () => (API().PlaybackAPI.setVolume(v), 1)),
+    setShuffleMode(n) {
+      const P = API().PlayerAPI || {};
+      if (n === 2) return attempt(() => (P.setSmartShuffle(true), 1), () => (SP().Player.setSmartShuffle(true), 1));
+      if (sp.shuffleMode() === 2) attempt(() => (P.setSmartShuffle(false), 1));
+      return attempt(() => (SP().Player.setShuffle(n === 1), 1), () => (P.setShuffle(n === 1), 1));
+    },
+    setRepeat: (n) => attempt(() => (SP().Player.setRepeat(n), 1), () => (API().PlayerAPI.setRepeat(n), 1)),
+    async liked(uri) {
+      if (!uri) return false;
+      try { const r = await timeout(API().LibraryAPI.contains(uri), 3000); return Array.isArray(r) ? !!r[0] : !!r; } catch (e) {}
+      return !!attempt(() => SP().Player.getHeart());
+    },
+    async setLiked(uri, b) {
+      try { const L = API().LibraryAPI; await timeout(b ? L.add({ uris: [uri] }) : L.remove({ uris: [uri] }), 4000); return true; } catch (e) {}
+      return !!attempt(() => (SP().Player.toggleHeart(), 1));
+    },
+    async playUri(uri) {
+      try { await timeout(SP().Player.playUri(uri), 5000); return true; } catch (e) {}
+      try { await timeout(API().PlayerAPI.play({ uri }, {}, {}), 5000); return true; } catch (e) {}
+      return false;
+    },
+    notify: (t) => attempt(() => (SP().showNotification(t), 1)),
+  };
+
+  /* ------------------------------------------------------------------ what this Spotify can do (found out as we go) */
+  const caps = { lyrics: null, facts: null, speakers: null, floating: !!window.documentPictureInPicture, analysis: null, playlists: null, albums: null, liked: null, radio: null, smart: null };
+
+  /* ------------------------------------------------------------------ assets: textures and fonts */
+  const A = window.__RETRO_ASSETS || { tex: {}, fonts: {} };
+  let FONTCSS = '';
+  async function initAssets() {
+    RPE.setTextures(A.tex);
+    const faces = [['Jost', 400, A.fonts.jost400], ['Jost', 500, A.fonts.jost500], ['Jost', 600, A.fonts.jost600], ['Jost', 700, A.fonts.jost700], ['IBM Plex Sans Arabic', 500, A.fonts.ar500], ['IBM Plex Sans Arabic', 600, A.fonts.ar600]];
+    FONTCSS = faces.filter((f) => f[2]).map(([fam, w, d]) => `@font-face{font-family:'${fam}';font-weight:${w};src:url(${d}) format('woff2')}`).join('');
+    RPE.setFontCSS(FONTCSS);
+    for (const [fam, w, d] of faces) {
+      if (!d) continue;
+      try { const ff = new FontFace(fam, `url(${d})`, { weight: String(w) }); document.fonts.add(ff); await ff.load(); } catch (e) { errors.push('font ' + fam + ' ' + w); }
+    }
+    // exact text widths, so long titles scroll by exactly their length
+    const ctx = document.createElement('canvas').getContext('2d');
+    RPE.setTextW((t, size, weight = 500) => { ctx.font = `${weight} ${size * 10}px Jost, 'IBM Plex Sans Arabic', sans-serif`; return ctx.measureText(t).width / 10; });
+    await RPE.warmFonts();
+  }
+  let assetsReady = null;
+  const ensureAssets = () => assetsReady || (assetsReady = initAssets().catch((e) => errors.push('assets: ' + e.message)));
+
+  /* ------------------------------------------------------------------ baking: SVG -> bitmap at the exact pixel size */
+  function defsFor(P, px, body) {
+    let d = RPE.defs(P, px);
+    d = d.replace(/<pattern id="([^"]+)"[\s\S]*?<\/pattern>/g, (m, id) => (body.includes('#' + id + ')') ? m : ''));
+    return d;
+  }
+  async function bakeInto(canvas, l, sc, dpr, P, px) {
+    const W = Math.max(1, Math.round(l.w * sc * dpr)), H = Math.max(1, Math.round(l.h * sc * dpr));
+    const fonts = l.svg.includes('<text') ? `<style>${FONTCSS}</style>` : '';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${l.w} ${l.h}">${fonts}${defsFor(P, px, l.svg)}${l.svg}</svg>`;
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const off = document.createElement('canvas'); off.width = W; off.height = H;
+      off.getContext('2d').drawImage(img, 0, 0, W, H);
+      canvas.width = W; canvas.height = H;
+      canvas.getContext('2d').drawImage(off, 0, 0);      // swap in one step: no half-drawn frame
+      off.width = off.height = 0;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  /* ------------------------------------------------------------------ live state */
+  const live = { playing: false, posMs: 0, durMs: 0, shuffle: 0, repeat: 0, vol: 0.5, track: { title: '', artist: '', uri: '' }, liked: false, locked: [], ctx: '' };
+  const opt = {};               // optimistic values: shown until Spotify confirms or the time runs out
+  const setOpt = (k, v, ms = 1500) => { opt[k] = { v, until: performance.now() + ms }; };
+  const view = (k) => { const o = opt[k]; if (o && performance.now() < o.until) { if (o.v === live[k]) delete opt[k]; return o.v; } delete opt[k]; return live[k]; };
+  let likedUri = '', likedBusy = false;
+  function readLive() {
+    const t = sp.track();
+    live.track = t;
+    live.playing = sp.playing();
+    live.durMs = sp.duration();
+    live.posMs = sp.position();
+    live.shuffle = sp.shuffleMode();
+    live.repeat = sp.repeat();
+    if (!(ui.knob && ui.knob.active) && performance.now() > ui.volHoldUntil) live.vol = sp.volume();
+    live.ctx = sp.contextUri();
+    const r = sp.restrictions(), ad = t.type === 'ad' || /^spotify:ad/.test(t.uri);
+    const locked = [];
+    if (r.prev || ad) locked.push('rew');
+    if (r.next || ad) locked.push('ff');
+    if (!t.uri || ad || /^spotify:local/.test(t.uri)) locked.push('heart');
+    live.locked = locked; live.canSeek = !r.seek && !ad;
+    if (t.uri !== live.lastUri) { live.lastUri = t.uri; delete opt.liked; delete opt.posMs; if (t.uri !== likedUri) live.liked = false; }
+    if (t.uri !== likedUri && t.uri && !likedBusy) {
+      likedUri = t.uri; likedBusy = true; const u = t.uri;
+      sp.liked(u).then((b) => { if (live.track.uri === u) live.liked = b; caps.liked = true; }).catch(() => {}).finally(() => { likedBusy = false; refresh(); });
+    }
+    if (t.uri !== VIS.uri) loadAnalysis(t.uri);
+    if (t.uri && visible) { loadFacts(t.uri); if (S.lyrics) loadLyrics(t.uri); }
+  }
+
+  /* ------------------------------------------------------------------ meter data: Spotify's song analysis when it is offered */
+  const VIS = { uri: '', analysis: null, lv: [-20, -20], tg: [-20, -20], last: 0, powerOn: -1e9 };
+  const ANA = new Map();          // the last few songs' analysis, so going back costs nothing
+  async function loadAnalysis(uri) {
+    VIS.uri = uri; VIS.analysis = ANA.get(uri) || null;
+    if (VIS.analysis) return;
+    if (!uri || !/^spotify:track:/.test(uri) || caps.analysis === false && VIS.fails > 2) return;
+    try {
+      let d = null;
+      try { d = await timeout(SP().getAudioData(uri), 6000); } catch (e) {}
+      if (!(d && d.segments && d.segments.length)) d = await timeout(SP().CosmosAsync.get(`https://spclient.wg.spotify.com/audio-attributes/v1/audio-analysis/${uri.split(':').pop()}?format=json`), 6000);
+      if (!(d && d.segments && d.segments.length)) throw new Error('no analysis');
+      if (d && d.track && !FACTS.has(uri) && setFacts(uri, d.track)) caps.facts = true;
+      if (d && d.segments && d.segments.length) { ANA.set(uri, { segments: d.segments }); if (ANA.size > 4) ANA.delete(ANA.keys().next().value); caps.analysis = true; if (VIS.uri === uri) VIS.analysis = ANA.get(uri); }
+    } catch (e) { VIS.fails = (VIS.fails || 0) + 1; if (caps.analysis !== true) caps.analysis = false; }
+  }
+  function segAt(t) {
+    const g = VIS.analysis.segments; let lo = 0, hi = g.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (g[mid].start <= t) lo = mid; else hi = mid - 1; }
+    return g[lo];
+  }
+  function meterTargets(now) {
+    if (now - VIS.powerOn < 520) return [3, 3];        // switched on: the needles swing up once, then settle
+    if (!view('playing')) return [-21, -21];
+    const t = posNow() / 1000;
+    if (VIS.analysis) {
+      const s = segAt(t), att = clamp(1 - (t - s.start - (s.loudness_max_time || 0)) / Math.max(0.12, s.duration || 0.2), 0, 1);
+      const db = ((s.loudness_max == null ? -30 : s.loudness_max) + 4) * 0.9 - (1 - att) * 3;
+      const tb = (s.timbre && s.timbre[1]) || 0;
+      return [clamp(db + tb * 0.01, -20, 3), clamp(db - tb * 0.01 - 0.6, -20, 3)];
+    }
+    // no analysis: a believable programme level, pulsing near the song's beat
+    const bpm = 118, ph = (t * bpm / 60) % 1, beat = Math.exp(-ph * 6);
+    const base = -9 + 3 * Math.sin(now / 1900) + 2 * Math.sin(now / 670);
+    return [clamp(base + beat * 6 + Math.sin(now / 130) * 1.2, -20, 2.5), clamp(base - 0.8 + beat * 5.5 + Math.sin(now / 157) * 1.2, -20, 2.5)];
+  }
+
+  /* ------------------------------------------------------------------ lyrics (Spotify's own, timed line by line) */
+  const LYR = { cache: new Map(), loading: '' };
+  const lyrFor = (uri) => LYR.cache.get(uri);
+  async function loadLyrics(uri) {
+    const old = LYR.cache.get(uri); if (old && old.retryAt && old.retryAt < Date.now()) LYR.cache.delete(uri);
+    if (!uri || LYR.cache.has(uri) || LYR.loading === uri || !/^spotify:track:/.test(uri)) return;
+    LYR.loading = uri;
+    let entry = { lines: null, msg: 'No lyrics for this song' };
+    try {
+      const id = uri.split(':').pop();
+      const r = await timeout(SP().CosmosAsync.get(`https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`), 7000);
+      const ly = r && r.lyrics;
+      if (ly && ly.lines && ly.lines.length) {
+        const timed = ly.syncType === 'LINE_SYNCED';
+        let lines = ly.lines.map((l) => ({ t: +l.startTimeMs || 0, w: String(l.words || '').trim() })).filter((l) => l.w && l.w !== '♪');
+        if (!timed) { const d = live.durMs || 180000; lines = lines.map((l, i) => ({ t: (i / lines.length) * d * 0.95, w: l.w })); }
+        if (lines.length) entry = { lines, msg: '' };
+        caps.lyrics = true;
+      }
+    } catch (e) { if (caps.lyrics !== true) caps.lyrics = false; entry.retryAt = Date.now() + 2 * 60000; }
+    LYR.cache.set(uri, entry); if (LYR.cache.size > 6) LYR.cache.delete(LYR.cache.keys().next().value);
+    LYR.loading = ''; refresh(true);
+  }
+  function lyricAt(uri, ms) {
+    const e = lyrFor(uri); if (!e) return { now: '', next: '', msg: 'Loading lyrics…', i: -2 };
+    if (!e.lines) return { now: '', next: '', msg: e.msg, i: -3 };
+    const L = e.lines; let lo = 0, hi = L.length - 1, i = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (L[mid].t <= ms + 250) { i = mid; lo = mid + 1; } else hi = mid - 1; }
+    return { now: i >= 0 ? L[i].w : '♪', next: L[i + 1] ? L[i + 1].w : '', msg: '', i };
+  }
+
+  /* ------------------------------------------------------------------ song facts: tempo and key */
+  const KEYN = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const FACTS = new Map();
+  function setFacts(uri, f) {
+    if (!f || !(f.tempo > 0)) return false;
+    const k = f.key >= 0 && f.key < 12 ? KEYN[f.key] : '', minor = f.mode === 0;
+    FACTS.set(uri, { long: `${Math.round(f.tempo)} BPM${k ? ' · ' + k + (minor ? ' minor' : ' major') : ''}`, short: `${Math.round(f.tempo)} BPM${k ? ' ' + k + (minor ? 'm' : '') : ''}` });
+    if (FACTS.size > 8) FACTS.delete(FACTS.keys().next().value);
+    return true;
+  }
+  const factsBusy = new Set(), factsMiss = new Map();
+  async function loadFacts(uri) {
+    if (!uri || FACTS.has(uri) || factsBusy.has(uri) || !/^spotify:track:/.test(uri)) return;
+    if ((factsMiss.get(uri) || 0) > Date.now() || (factsMiss.get('*') || 0) > Date.now()) return;
+    factsBusy.add(uri);
+    let ok = false;
+    try {
+      const id = uri.split(':').pop();
+      const r = await timeout(SP().CosmosAsync.get(`https://spclient.wg.spotify.com/audio-attributes/v1/audio-features/${id}?format=json`), 6000);
+      ok = setFacts(uri, r); if (ok) { caps.facts = true; refresh(true); }
+    } catch (e) {}
+    if (!ok) {
+      factsMiss.set(uri, Date.now() + 10 * 60000); if (factsMiss.size > 50) factsMiss.delete(factsMiss.keys().next().value);
+      FACTS_FAILS = caps.facts === true ? 0 : FACTS_FAILS + 1;
+      if (FACTS_FAILS >= 3) { caps.facts = false; factsMiss.set('*', Date.now() + 30 * 60000); }   // this Spotify doesn't offer them: rest for half an hour
+    }
+    factsBusy.delete(uri);
+  }
+  let FACTS_FAILS = 0;
+
+  /* ------------------------------------------------------------------ radio: Spotify makes a mix from a song, playlist, album or artist */
+  async function startRadio(seed) {
+    if (!seed) return false;
+    try {
+      const r = await timeout(SP().CosmosAsync.get(`https://spclient.wg.spotify.com/inspiredby-mix/v2/seed_to_playlist/${seed}?response-format=json`), 7000);
+      const u = r && r.mediaItems && r.mediaItems[0] && r.mediaItems[0].uri;
+      if (u && await sp.playUri(u)) { caps.radio = true; return u; }
+    } catch (e) {}
+    const p = seed.split(':');
+    if (await sp.playUri(`spotify:station:${p[1]}:${p[2]}`)) { caps.radio = true; return 'station'; }
+    return false;
+  }
+
+  /* ------------------------------------------------------------------ speakers: Spotify Connect devices */
+  const DEV = { list: null, busy: false, timer: null };
+  async function loadDevices() {
+    if (DEV.busy) return; DEV.busy = true;
+    let list = null;
+    try {
+      const C = API().ConnectAPI; const st = (C && (C.state || (C.getState && await timeout(C.getState(), 4000)))) || null;
+      if (st && Array.isArray(st.devices)) list = st.devices.map((d) => ({ id: d.id, name: d.name, active: !!(d.isActive || d.is_active || (st.activeDevice && st.activeDevice.id === d.id)) }));
+    } catch (e) {}
+    if (!list) {
+      try { const r = await timeout(SP().CosmosAsync.get('https://api.spotify.com/v1/me/player/devices'), 5000); if (r && Array.isArray(r.devices)) list = r.devices.map((d) => ({ id: d.id, name: d.name, active: !!d.is_active })); } catch (e) {}
+    }
+    const changed = JSON.stringify(list || []) !== JSON.stringify(DEV.list);
+    caps.speakers = !!list; DEV.list = list || []; DEV.busy = false;
+    if (changed && stage && S.drawer && !drag.active) stage.drawerEl.innerHTML = drawerHTML();
+  }
+  async function transferTo(id) {
+    try { await timeout(API().ConnectAPI.transferPlayback(id, {}), 5000); return true; } catch (e) {}
+    try { await timeout(SP().CosmosAsync.put('https://api.spotify.com/v1/me/player', { device_ids: [id], play: !!view('playing') }), 5000); return true; } catch (e) {}
+    return false;
+  }
+
+  /* ------------------------------------------------------------------ key sounds: quiet mechanical clicks, made on the spot */
+  const SND = { ctx: null, win: null, noise: null };
+  function sound(kind) {
+    if (!S.sound) return;
+    try {
+      const w = (doc && doc.defaultView) || window;
+      if (!SND.ctx || SND.win !== w || SND.ctx.state === 'closed') {
+        const AC = w.AudioContext || w.webkitAudioContext; if (!AC) return;
+        if (SND.ctx && SND.ctx.state !== 'closed') SND.ctx.close().catch(() => {});
+        SND.ctx = new AC({ latencyHint: 'interactive' }); SND.win = w;
+        const n = SND.ctx.createBuffer(1, SND.ctx.sampleRate * 0.08, SND.ctx.sampleRate), d = n.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        SND.noise = n;
+      }
+      const c = SND.ctx; if (c.state === 'suspended') c.resume().catch(() => {});
+      cancel(SND.sleep); SND.sleep = later(() => { if (SND.ctx && SND.ctx.state === 'running') SND.ctx.suspend().catch(() => {}); }, 2500);
+      const t0 = c.currentTime + 0.005;
+      const burst = (at, len, type, f, q, g) => {
+        const s = c.createBufferSource(); s.buffer = SND.noise;
+        const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+        const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        s.connect(fl).connect(ga).connect(c.destination); s.start(at); s.stop(at + len + 0.02);
+      };
+      const thump = (at, f, len, g) => {
+        const o = c.createOscillator(); o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 0.6, at + len);
+        const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        o.connect(ga).connect(c.destination); o.start(at); o.stop(at + len + 0.02);
+      };
+      if (kind === 'down') { burst(t0, 0.03, 'bandpass', 1500, 0.9, 0.07); thump(t0, 110, 0.05, 0.09); }
+      else if (kind === 'up') burst(t0, 0.014, 'highpass', 2600, 0.7, 0.035);
+      else if (kind === 'switch') { burst(t0, 0.012, 'bandpass', 3200, 1.2, 0.06); burst(t0 + 0.02, 0.01, 'bandpass', 2400, 1.2, 0.035); }
+      else if (kind === 'tick') burst(t0, 0.005, 'highpass', 4200, 0.7, 0.022);
+      else if (kind === 'clunk') { burst(t0, 0.04, 'bandpass', 900, 0.8, 0.08); thump(t0, 75, 0.08, 0.12); }
+    } catch (e) {}
+  }
+
+  /* ------------------------------------------------------------------ the Tuner's stations */
+  const ST = { lists: {}, loading: {}, x: 0, v: 0, mode: 'rest', settleAt: 0, target: null, lastPlayed: '' };
+  const SOURCE_LOAD = [
+    async () => {   // playlists, folders flattened
+      const r = await timeout(API().RootlistAPI.getContents(), 6000);
+      const out = []; const walk = (items) => (items || []).forEach((i) => { if (i.type === 'playlist' && i.uri) out.push({ name: i.name || 'Playlist', uri: i.uri }); else if (i.items) walk(i.items); });
+      walk(r && (r.items || r.rows)); if (!out.length) throw new Error('none'); caps.playlists = true; return out;
+    },
+    async () => {   // albums in your library
+      let items = [];
+      try { const r = await timeout(API().LibraryAPI.getContents({ limit: 300, filters: ['0'] }), 6000); items = (r && r.items) || []; } catch (e) {}
+      if (!items.length) { const r = await timeout(API().LibraryAPI.getContents({ limit: 300 }), 6000); items = (r && r.items) || []; }
+      const out = items.filter((i) => i.type === 'album' && i.uri).map((i) => ({ name: i.name || 'Album', uri: i.uri }));
+      if (!out.length) throw new Error('none'); caps.albums = true; return out;
+    },
+    async () => {   // liked songs, newest first
+      let items = [];
+      try { const r = await timeout(API().LibraryAPI.getTracks({ limit: 60, offset: 0 }), 6000); items = (r && r.items) || []; } catch (e) {}
+      if (!items.length) {
+        const r = await timeout(SP().CosmosAsync.get('sp://core-collection/unstable/@/list/tracks/all?responseFormat=protobufJson'), 6000);
+        items = ((r && r.item) || []).slice(0, 60).map((x) => ({ uri: x.trackMetadata && x.trackMetadata.link, name: x.trackMetadata && x.trackMetadata.name }));
+      }
+      const out = items.filter((i) => i && i.uri).map((i) => ({ name: i.name || 'Song', uri: i.uri }));
+      if (!out.length) throw new Error('none'); return out;
+    },
+    async () => {   // radio from what is playing
+      const t = live.track; if (!t.uri || caps.radio === false) throw new Error('none');
+      const id = (u) => (u || '').split(':').pop();
+      const out = [{ name: 'Song radio', uri: t.uri, radio: true }];
+      if (t.artistUri) out.push({ name: 'Artist radio', uri: t.artistUri, radio: true });
+      if (t.album) out.push({ name: 'Album radio', uri: t.album, radio: true });
+      if (/^spotify:playlist:/.test(live.ctx)) out.push({ name: 'Playlist radio', uri: live.ctx, radio: true });
+      return out;
+    },
+  ];
+  const sourceOk = (i) => !(i === 1 && caps.albums === false) && !(i === 3 && caps.radio === false) && !(i === 0 && caps.playlists === false);
+  async function loadStations(i, force) {
+    if (ST.lists[i] && !force) return ST.lists[i];
+    if (ST.loading[i]) return ST.loading[i];
+    ST.loading[i] = SOURCE_LOAD[i]().then((l) => (ST.lists[i] = l)).catch(() => { if (i === 0) caps.playlists = false; if (i === 1) caps.albums = false; return (ST.lists[i] = []); }).finally(() => { ST.loading[i] = null; });
+    return ST.loading[i];
+  }
+  const stations = () => ST.lists[S.source] || [];
+  const tunedIndex = () => { const L = stations(); const c = live.ctx; if (S.source === 3) return ST.radioCtx && ST.radioCtx === c ? L.findIndex((s) => s.uri === ST.radioSeed) : -1; let i = L.findIndex((s) => s.uri === c); if (i < 0 && S.source === 2) i = L.findIndex((s) => s.uri === live.track.uri); return i; };
+  const nearest = () => clamp(Math.round(ST.x / RPE.STATION), 0, Math.max(0, stations().length - 1));
+
+  /* ------------------------------------------------------------------ UI state */
+  const ui = { nowLit: false, radioLit: false, pressed: null, knob: null, volHoldUntil: 0, wind: null, seek: null, diag: false, built: null, glassX: 0 };
+
+  function posNow() {
+    if (ui.wind) return ui.wind.pos;
+    if (ui.seek) return ui.seek.pos;
+    if (opt.posMs && performance.now() < opt.posMs.until) return opt.posMs.v + (view('playing') ? performance.now() - opt.posMs.t0 : 0);
+    return live.posMs;
+  }
+  function viewState() {
+    const t = live.track, dur = live.durMs / 1000, pos = posNow() / 1000;
+    const st = {
+      title: t.title, artist: t.artist, durS: dur, posS: pos, dur: dur ? RPE.fmtT(dur) : '', prog: dur ? clamp(pos / dur, 0, 1) : 0,
+      playing: view('playing'), shuffle: view('shuffle'), repeat: view('repeat'), vol: ui.knob ? ui.knob.v : view('vol'), liked: view('liked'),
+      locked: live.locked, pressed: ui.pressed, counterLeft: S.counterLeft, form: S.form, drawer: S.drawer, art: t.img,
+      source: S.source, noRadio: caps.radio === false, noSmart: caps.smart === false, lyrics: S.lyrics, nowLit: ui.nowLit, radioLit: ui.radioLit,
+    };
+    const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
+    if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
+    st.form = S.form;
+    if (S.form === 'L') { st.stations = stations().map((s) => s.name); st.tuned = ST.mode === 'rest' ? tunedIndex() : nearest(); if (st.tuned < 0) st.tuned = null; }
+    return st;
+  }
+
+  /* ------------------------------------------------------------------ the stage: all layers of one form, in one look, at one size */
+  let doc = document, root = null, stage = null, gen = 0;
+  const CSS = `
+  .rp-root{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;contain:layout paint style;font-family:Jost,'IBM Plex Sans Arabic',sans-serif;-webkit-font-smoothing:antialiased}
+  .rp-root *{box-sizing:border-box}
+  .rp-l{position:absolute;pointer-events:none}
+  .rp-l.clip{overflow:hidden}
+  .rp-l>svg,.rp-l>canvas{position:absolute;left:0;top:0;overflow:visible;display:block}
+  .rp-l[data-act],.rp-hit{pointer-events:auto}
+  .rp-hit{position:absolute}
+  .rp-drawer{position:absolute;left:0;right:0;bottom:0;overflow:hidden;background-color:#1a1b1d;background-size:100% 100%,100% 100%,cover;box-shadow:inset 0 .7em .9em -.5em rgba(0,0,0,.95),inset 0 -.12em 0 rgba(255,255,255,.07)}
+  .rp-drawer::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.32em;background:linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.02) 30%,rgba(0,0,0,.55));pointer-events:none}
+  .rp-dr{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:space-between;row-gap:.7em;column-gap:1.4em;padding:0 1.6em;color:#b9b4aa;font-size:1em;transform:translateY(-100%);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+  .rp-root.drawer-in .rp-dr{transform:none}
+  .rp-g{display:flex;align-items:center;gap:.45em}
+  .rp-g b{font-weight:600;font-size:.55em;letter-spacing:.18em;margin-right:.35em;color:#8e897f}
+  .rp-chip{width:1.5em;height:1.5em;border-radius:.25em;background-size:cover;box-shadow:0 .1em .2em rgba(0,0,0,.8),inset 0 .06em 0 rgba(255,255,255,.35);pointer-events:auto;cursor:pointer}
+  .rp-dot{width:1em;height:1em;border-radius:50%;pointer-events:auto;cursor:pointer;box-shadow:0 0 0 .18em #0b0b0c,0 .1em .2em rgba(0,0,0,.6)}
+  .rp-chip.on,.rp-dot.on{outline:.12em solid var(--lit);outline-offset:.16em}
+  .rp-btn{pointer-events:auto;cursor:pointer;min-width:1.7em;height:1.5em;padding:0 .5em;border-radius:.22em;display:grid;place-items:center;font-size:.62em;font-weight:600;letter-spacing:.12em;color:#d9d5cc;background:linear-gradient(#55565b,#3a3b3f 45%,#2a2b2e 78%,#1c1d1f);box-shadow:inset 0 .09em 0 rgba(255,255,255,.28),inset 0 -.16em 0 rgba(0,0,0,.35),0 0 0 .07em #08080a,0 .16em .26em rgba(0,0,0,.75)}
+  .rp-btn:active{transform:translateY(.1em);box-shadow:inset 0 .06em 0 rgba(255,255,255,.12),0 0 0 .07em #08080a,0 .05em .1em rgba(0,0,0,.7)}
+  .rp-btn.on{color:var(--lit);text-shadow:0 0 .5em color-mix(in srgb,var(--lit) 60%,transparent);background:linear-gradient(#232427,#2c2d30);box-shadow:inset 0 .1em .22em rgba(0,0,0,.75),0 0 0 .07em #08080a,0 .04em 0 rgba(255,255,255,.08)}
+  .rp-dev{max-width:9em;overflow:hidden;white-space:nowrap;letter-spacing:.04em}
+  .rp-val{font-size:.62em;min-width:3em;text-align:center;font-variant-numeric:tabular-nums;color:#e8e3d8}
+  .rp-diag{position:absolute;left:4px;top:4px;z-index:9;max-width:96%;padding:6px 8px;border-radius:4px;background:rgba(0,0,0,.82);color:#9fe6b0;font:10px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}
+  `;
+  function injectCSS(d) {
+    if (d.getElementById('rp-css')) return;
+    const s = d.createElement('style'); s.id = 'rp-css'; s.textContent = CSS + FONTCSS.replace(/@font-face\{font-family:'([^']+)'/g, "@font-face{font-family:'$1';font-display:block");
+    (d.head || d.documentElement).appendChild(s);
+  }
+  const scale = () => S.size[S.form];
+  const drawerH = () => (S.form === 'Z' ? 128 : S.form === 'S' ? 66 : DRAWER_H);
+  const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
+  const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
+  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|dialStrip|drum\d|fly(Skirt|Pointer))$/;
+
+  function describe(look) {
+    const st = viewState(); st.form = look.form;
+    return RPE[FORM_FN[look.form]]({ mat: look.mat, light: look.light, state: st, px: look.sc * look.dpr, prefix: look.P });
+  }
+  /* build a whole new stage off-screen, then swap it in at once */
+  async function buildStage() {
+    await ensureAssets();
+    gen++;
+    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
+    const r = doc.createElement('div'); r.className = 'rp-root'; r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
+    r.style.width = D.w * sc + 'px'; r.style.height = (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px';
+    r.style.background = FACE_BG[S.mat];
+    // shared filters and patterns for the live vector parts
+    const defsSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
+    defsSvg.innerHTML = defsFor(P, sc * dpr, D.layers.filter((l) => l.kind === 'part').map((l) => l.svg).join(''));
+    r.appendChild(defsSvg);
+    const parts = {}, bakes = [];
+    for (const l of D.layers) {
+      if (l.kind === 'hit') {
+        const h = doc.createElement('div'); h.className = 'rp-hit'; h.dataset.act = l.act;
+        Object.assign(h.style, { left: l.x * sc + 'px', top: l.y * sc + 'px', width: l.w * sc + 'px', height: l.h * sc + 'px' });
+        h.title = tip(l.act); r.appendChild(h); continue;
+      }
+      const box = l.clip ? { x: l.x + l.clip[0], y: l.y + l.clip[1], w: l.clip[2], h: l.clip[3] } : { x: l.x, y: l.y, w: l.w, h: l.h };
+      const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || GLASS.test(l.name) ? ' clip' : '');
+      Object.assign(wrap.style, { left: box.x * sc + 'px', top: box.y * sc + 'px', width: box.w * sc + 'px', height: box.h * sc + 'px' });
+      if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
+      let el;
+      if (l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name)) {
+        el = doc.createElement('canvas');
+        el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px';
+        bakes.push(bakeInto(el, l, sc, dpr, P, sc * dpr));
+      } else {
+        el = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        el.setAttribute('viewBox', `0 0 ${l.w} ${l.h}`);
+        el.setAttribute('width', l.w * sc); el.setAttribute('height', l.h * sc);
+        el.innerHTML = l.svg;
+        if (ANIMATED.test(l.name) || /Skirt|Pointer|sw\d|wheel|reel[LR]Pack/.test(l.name)) el.style.willChange = 'transform';
+      }
+      wrap.appendChild(el); r.appendChild(wrap);
+      parts[l.name] = { wrap, el, l, svg: l.svg };
+    }
+    // the drawer: material, light, size, close
+    const dr = doc.createElement('div'); dr.className = 'rp-drawer';
+    dr.style.backgroundImage = `linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,0) 26%,rgba(0,0,0,0) 80%,rgba(0,0,0,.3)),linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,.03) 76%,rgba(255,255,255,0)),url(${A.tex.anod})`;
+    Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 11.5 * sc + 'px', display: S.drawer ? 'block' : 'none' });
+    dr.innerHTML = drawerHTML(); r.appendChild(dr);
+    r.style.setProperty('--lit', `rgb(${RPE.LIGHTS[S.light].c.join(',')})`);
+    if (S.drawer) r.classList.add('drawer-in');
+    const diag = doc.createElement('div'); diag.className = 'rp-diag'; diag.style.display = ui.diag ? 'block' : 'none'; r.appendChild(diag);
+    await Promise.all(bakes);
+    return { root: r, parts, D, sc, dpr, gen, look, drawerEl: dr, diagEl: diag, sig: '', drums: {}, anim: {} };
+  }
+  function tip(act) {
+    return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
+      'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Look and size', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
+      'knob:vol': 'Volume (drag or scroll)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
+  }
+  function drawerHTML() {
+    const chips = MAT_ORDER.map((m) => {
+      const tex = { alu: 'alu', walnut: 'walnut', plastic: 'plastic_dark', acrylic: '', anod: 'anod', enamel: 'enamel' }[m];
+      const bg = tex ? `background-image:url(${A.tex[tex]})` : 'background:linear-gradient(160deg,#3a3a40,#121215 55%,#0b0b0d)';
+      return `<div class="rp-chip${S.mat === m ? ' on' : ''}" data-act="mat:${m}" title="${RPE.MATS[m].name}" style="${bg}"></div>`;
+    }).join('');
+    const dots = LIGHT_ORDER.map((k) => { const c = RPE.LIGHTS[k].c.join(','); return `<div class="rp-dot${S.light === k ? ' on' : ''}" data-act="light:${k}" title="${RPE.LIGHTS[k].name} light" style="background:radial-gradient(circle at 40% 35%,#fff,rgb(${c}) 45%,rgba(${c},.6));box-shadow:0 0 0 .18em #0b0b0c,0 0 .5em rgba(${c},.7)"></div>`; }).join('');
+    const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
+    const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
+    const tog = (act, on, label) => `<div class="rp-btn rp-tog${on ? ' on' : ''}" data-act="${act}" title="${label} on or off">${on ? 'ON' : 'OFF'}</div>`;
+    return `<div class="rp-dr"><div class="rp-g"><b>MATERIAL</b>${chips}</div><div class="rp-g"><b>LIGHT</b>${dots}</div>
+      <div class="rp-g"><b>SIZE</b><div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div></div>
+      <div class="rp-g"><b>SPEAKERS</b>${devs}</div><div class="rp-g"><b>LYRICS</b>${tog('lyrics', S.lyrics, 'Lyrics')}<b style="margin-left:.9em">SOUNDS</b>${tog('sound', S.sound, 'Key sounds')}</div>
+</div>`;
+  }
+
+  /* apply a fresh description to the live stage: only what changed is redrawn */
+  function sync() {
+    if (!stage) return;
+    const D = describe(stage.look), P = stage.look.P;
+    for (const l of D.layers) {
+      const p = stage.parts[l.name]; if (!p) continue;
+      if (l.svg !== p.svg) {
+        p.svg = l.svg;
+        if (p.el.tagName.toLowerCase() === 'canvas') bakeInto(p.el, l, stage.sc, stage.dpr, P, stage.sc * stage.dpr).catch((e) => errors.push('bake ' + l.name + ': ' + e.message));
+        else { p.el.innerHTML = l.svg; p.mq = null; }
+      }
+      p.l = l;
+      if (!ANIMATED.test(l.name)) placePart(p, l);
+    }
+    stage.D = D;
+  }
+  function placePart(p, l) {
+    const sc = stage.sc; let t = '';
+    if (l.shiftX) t += `translateX(${(l.shiftX * sc).toFixed(2)}px) `;
+    if (l.shiftY) t += `translateY(${(l.shiftY * sc).toFixed(2)}px) `;
+    if (l.rotate) t += `rotate(${l.rotate.toFixed(2)}deg) `;
+    if (l.scale) t += `scale(${l.scale.toFixed(4)}) `;
+    if (l.origin) p.el.style.transformOrigin = `${l.origin[0] * sc}px ${l.origin[1] * sc}px`;
+    if (/reel[LR]Pack/.test(l.name)) p.el.style.transition = 'transform 1.2s linear';
+    else if (/^sw\d$/.test(l.name)) p.el.style.transition = 'transform .14s cubic-bezier(.3,.7,.4,1)';
+    else if (/(vol|knob)(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = ui.knob ? 'none' : 'transform .12s ease-out';
+    else if (/^src(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .16s cubic-bezier(.3,1.4,.5,1)';
+    else if (l.name === 'seekCap') p.el.style.transition = 'none';
+    else if (GLASS.test(l.name)) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
+    p.el.style.transform = t.trim();
+  }
+
+  /* ------------------------------------------------------------------ animations */
+  function startReels() {
+    for (const n of ['reelLHub', 'reelRHub']) {
+      const p = stage.parts[n]; if (!p) continue;
+      p.el.style.transformOrigin = `${p.l.origin[0] * stage.sc}px ${p.l.origin[1] * stage.sc}px`;
+      p.anim = p.el.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-360deg)' }], { duration: 1000, iterations: Infinity });
+      p.anim.currentTime = Math.random() * 1000;
+      p.anim.pause(); p.rate = 1;
+    }
+  }
+  function updateReels() {
+    if (!stage || S.form !== 'M' || stage.D.form !== 'M') return;
+    const dur = live.durMs, prog = dur ? clamp(posNow() / dur, 0, 1) : 0;
+    const [rl, rr] = RPE.packRadii(prog);
+    const playing = view('playing') || !!ui.wind;
+    [['reelLHub', rl], ['reelRHub', rr]].forEach(([n, r]) => {
+      const p = stage.parts[n]; if (!p || !p.anim) return;
+      let rate = (TAPE_MM_S / r) / (2 * Math.PI);       // turns per second at constant tape speed
+      if (ui.wind) rate *= ui.wind.dir * 9;
+      if (Math.abs(rate - p.rate) / Math.max(0.01, Math.abs(p.rate)) > 0.03) { p.rate = rate; try { p.anim.updatePlaybackRate(rate); } catch (e) { p.anim.playbackRate = rate; } }
+      if (playing && p.anim.playState !== 'running') p.anim.play();
+      if (!playing && p.anim.playState === 'running') p.anim.pause();
+    });
+  }
+  /* the counter's drums roll forward, 9 rolls on to 0 */
+  function updateDrums() {
+    if (!stage || S.form !== 'M' || stage.D.form !== 'M') return;
+    const D = stage.D;
+    for (let i = 0; i < 4; i++) {
+      const p = stage.parts['drum' + i]; if (!p) continue;
+      const l = D.layers.find((x) => x.name === 'drum' + i);
+      const dh = l.h, d = Math.round(-l.shiftY / dh) - 1, prev = stage.drums[i];
+      if (prev === d) continue;
+      const sc = stage.sc;
+      const setY = (idx, tr) => { p.el.style.transition = tr ? 'transform .3s cubic-bezier(.35,.75,.35,1)' : 'none'; p.el.style.transform = `translateY(${(-idx * dh * sc).toFixed(2)}px)`; };
+      if (prev == null) setY(d + 1, false);
+      else if (d === 0 && prev === 9) { setY(11, true); later(() => { if (stage && stage.drums[i] === 0) setY(1, false); }, 340); }
+      else setY(d + 1, Math.abs(d - prev) === 1 || (d === 9 && prev === 0) ? true : false);
+      stage.drums[i] = d;
+    }
+  }
+  /* long titles scroll: pause, glide to the end, pause, glide back (the browser runs it) */
+  function updateMarquee() {
+    if (!stage) return;
+    for (const n of ['title', 'info']) marqueeOf(stage.parts[n]);
+  }
+  function marqueeOf(p) {
+    if (!p || !p.l.marquee) return;
+    const m = p.l.marquee, key = m.textW.toFixed(1) + '|' + m.viewW + '|' + stage.sc;
+    if (p.mq === key) return;
+    p.mq = key;
+    if (p.anim) { p.anim.cancel(); p.anim = null; }
+    const over = m.textW - m.viewW + 6;
+    if (over <= 0 || RM) return;
+    const sc = stage.sc, dist = over * sc * (m.rtl ? 1 : -1);
+    const scroll = over / 22, back = over / 90, hold = 2.2, hold2 = 1.4, T = hold + scroll + hold2 + back;
+    p.anim = p.el.animate([
+      { transform: 'translateX(0)', offset: 0 }, { transform: 'translateX(0)', offset: hold / T, easing: 'ease-in-out' },
+      { transform: `translateX(${dist}px)`, offset: (hold + scroll) / T }, { transform: `translateX(${dist}px)`, offset: (hold + scroll + hold2) / T, easing: 'ease-in-out' },
+      { transform: 'translateX(0)', offset: 1 }], { duration: T * 1000, iterations: Infinity });
+  }
+  function updateDial() {
+    if (!stage) return;
+    const p = stage.parts.dialStrip; if (!p) return;
+    p.el.style.transform = `translateX(${(-ST.x * stage.sc).toFixed(2)}px)`;
+    const fly = ['flySkirt', 'flyPointer'].map((n) => stage.parts[n]);
+    const ang = 20 + ST.x / RPE.STATION * 120;
+    fly.forEach((f) => { if (f) { f.el.style.transition = 'none'; f.el.style.transformOrigin = `${f.l.origin[0] * stage.sc}px ${f.l.origin[1] * stage.sc}px`; f.el.style.transform = `rotate(${ang.toFixed(2)}deg)`; } });
+  }
+
+  /* one frame loop, run only while something needs it */
+  let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
+  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5)) || ST.mode !== 'rest' || !!ui.wind); }
+  function kick() {
+    if (rafOn || !wantFrames()) return;
+    rafOn = true; const w = doc.defaultView || window;
+    const tick = (now) => {
+      if (!wantFrames()) { rafOn = false; return; }
+      if (now - lastFrame >= 31) {          // 30 frames a second is plenty for needles
+        const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now; frames++;
+        if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
+        safe('meters', () => frameMeters(now, dt));
+        safe('dial', () => frameDial(now, dt));
+        safe('wind', () => frameWind(now, dt));
+      }
+      w.requestAnimationFrame(tick);
+    };
+    w.requestAnimationFrame(tick);
+  }
+  function frameMeters(now, dt) {
+    if (!stage || S.form === 'S') return;
+    const tg = meterTargets(now);
+    for (let i = 0; i < 2; i++) {
+      const up = tg[i] > VIS.lv[i], tau = up ? 0.075 : 0.32;      // VU ballistics: quick up, slow fall
+      VIS.lv[i] += (tg[i] - VIS.lv[i]) * (1 - Math.exp(-dt / tau));
+      const p = stage.parts['needle' + i]; if (!p) continue;
+      const ang = 90 - 120 + 60 * Math.pow(clamp(VIS.lv[i] + 20, 0, 23.5) / 23, 1.55);
+      if (p.ang == null || Math.abs(p.ang - ang) > 0.15) {
+        p.ang = ang;
+        if (!p.orig) { p.el.style.transformOrigin = `${p.l.origin[0] * stage.sc}px ${p.l.origin[1] * stage.sc}px`; p.orig = 1; }
+        p.el.style.transform = `rotate(${ang.toFixed(2)}deg)`;
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ the Tuner: drag, fling, settle, play */
+  function frameDial(now, dt) {
+    if (S.form !== 'L' || ST.mode === 'rest') return;
+    const max = Math.max(0, (stations().length - 1) * RPE.STATION);
+    if (ST.mode === 'fling') {
+      ST.x += ST.v * dt; ST.v *= Math.exp(-dt * 5);
+      if (ST.x < 0 || ST.x > max) { ST.x = clamp(ST.x, 0, max); ST.v = 0; }
+      if (Math.abs(ST.v) < 60) { ST.mode = 'settle'; ST.target = nearest() * RPE.STATION; }
+    }
+    if (ST.mode === 'settle') {
+      const d = ST.target - ST.x; ST.x += d * (1 - Math.exp(-dt / 0.09));
+      if (Math.abs(d) < 0.3) { ST.x = ST.target; ST.mode = 'rest'; ST.settleAt = now; scheduleTune(); }
+    }
+    const n = nearest(); if (n !== ST.lastNearest) { ST.lastNearest = n; sync(); sound('tick'); }
+    updateDial();
+  }
+  let tuneTimer = null;
+  function scheduleTune() {
+    cancel(tuneTimer);
+    { const s0 = stations()[nearest()], lp = stage && stage.parts.lampTuned;
+      if (lp && s0 && s0.uri !== live.ctx && !RM) lp.el.animate([{ opacity: 1 }, { opacity: .25 }, { opacity: 1 }, { opacity: .25 }, { opacity: 1 }], { duration: 700 }); }
+    tuneTimer = later(() => safe('tune', () => {
+      const s = stations()[nearest()]; if (!s || ST.mode !== 'rest') return;
+      if (s.uri === live.ctx || (S.source === 2 && s.uri === live.track.uri)) return;
+      if (S.source === 3 && ST.radioSeed === s.uri && ST.radioCtx === live.ctx) return;
+      ST.lastPlayed = s.uri;
+      (s.radio ? startRadio(s.uri).then((u) => { if (u) { ST.radioSeed = s.uri; later(() => { ST.radioCtx = sp.contextUri(); refresh(true); }, 1200); } return !!u; }) : sp.playUri(s.uri)).then((ok) => {
+        if (!ok && S.source === 3) { caps.radio = false; S.source = 0; save(); sp.notify('Retro Player: this Spotify does not offer radio here, so the Radio position is taken off'); ST.mode = 'rest'; ensureStations().then(() => buildAndSwap(false)); return; }
+        if (!ok) sp.notify('Retro Player: Spotify did not start ' + s.name);
+      });
+    }), 700);
+  }
+  function glideTo(i) { ST.mode = 'settle'; ST.target = clamp(i, 0, Math.max(0, stations().length - 1)) * RPE.STATION; kick(); }
+  async function ensureStations(force) {
+    if (S.form !== 'L') return;
+    if (!sourceOk(S.source)) S.source = 0;
+    await loadStations(S.source, force);
+    if (ST.mode === 'rest') { const i = tunedIndex(); ST.x = (i >= 0 ? i : nearest()) * RPE.STATION; }
+    sync(); updateDial();
+  }
+
+  /* ------------------------------------------------------------------ holding rewind / fast-forward winds the tape */
+  function frameWind(now, dt) {
+    if (!ui.wind) return;
+    const w = ui.wind; w.pos = clamp(w.pos + w.dir * 12 * dt * 1000, 0, Math.max(0, live.durMs - 500));
+    if (now - (w.lastSync || 0) > 250) { w.lastSync = now; sync(); updateDrums(); updateReels(); }
+  }
+
+  /* ------------------------------------------------------------------ actions: the key moves at once, Spotify's answer wins */
+  function act(a, ev) {
+    const [k, v] = a.split(':');
+    switch (k) {
+      case 'key': return keyAct(v);
+      case 'form': return setLook({ form: v });
+      case 'drawer': return toggleDrawer();
+      case 'counter': S.counterLeft = !S.counterLeft; save(); return refresh(true);
+      case 'switch': return switchAct(v, ev);
+      case 'mat': return setLook({ mat: v });
+      case 'light': return setLook({ light: v });
+      case 'size': {
+        const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1), cap = (S.maxSize || {})[S.form];
+        if (v === '+' && cap && SIZES[j] > cap) { sp.notify('Retro Player: that is the largest size this screen allows'); return; }
+        if (j !== i) setLook({ size: SIZES[j] }); return;
+      }
+      case 'close': return hide();
+      case 'shade': if (S.form !== 'Z') { S.shadeFrom = S.form; } return setLook({ form: 'Z' });
+      case 'unshade': return setLook({ form: S.shadeFrom && S.shadeFrom !== 'Z' ? S.shadeFrom : 'M' });
+      case 'knob': if (v === 'source') return nextSource(); return;
+      case 'dial': return dialClick(ev);
+      case 'info': case 'lyrics': S.lyrics = !S.lyrics; save(); if (S.lyrics) loadLyrics(live.track.uri); if (S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); return refresh(true);
+      case 'sound': S.sound = !S.sound; save(); if (stage) stage.drawerEl.innerHTML = drawerHTML(); sound('switch'); return;
+      case 'now': return nowAct();
+      case 'tune': return glideTo(nearest() + (v === '+' ? 1 : -1));
+      case 'radio': return radioAct();
+      case 'dev': { const d = (DEV.list || []).find((x) => x.id === a.slice(4)); if (!d || d.active) return; transferTo(d.id).then((ok) => { if (!ok) sp.notify('Retro Player: Spotify did not switch to ' + d.name); later(loadDevices, 900); }); DEV.list.forEach((x) => (x.active = x.id === d.id)); if (stage) stage.drawerEl.innerHTML = drawerHTML(); return; }
+    }
+  }
+  function keyAct(n) {
+    const t0 = performance.now();
+    if (live.locked.includes(n)) return;
+    switch (n) {
+      case 'play': if (!view('playing')) { setOpt('playing', true); sp.play(); } break;
+      case 'pause': if (view('playing')) { setOpt('playing', false); sp.pause(); } else { setOpt('playing', true); sp.play(); } break;
+      case 'playpause': setOpt('playing', !view('playing')); view('playing') ? sp.play() : sp.pause(); break;
+      case 'stop': setOpt('playing', false); sp.pause(); sp.seek(1); opt.posMs = { v: 0, t0, until: t0 + 1500 }; break;
+      case 'rew': sp.back(); break;
+      case 'ff': sp.next(); break;
+      case 'heart': {
+        const uri = live.track.uri; if (!uri || live.locked.includes('heart')) return;
+        const b = !view('liked'); setOpt('liked', b, 4000);
+        sp.setLiked(uri, b).then((ok) => { if (ok) { live.liked = b; caps.liked = true; } else { delete opt.liked; } refresh(true); });
+        break;
+      }
+    }
+    refresh(true);
+    later(() => refresh(true), 160);
+  }
+  function switchPos(which, ev) {
+    const hit = stage.D.layers.find((l) => l.act === 'switch:' + which);
+    if (!ev || !hit || !hit.sw) return null;
+    return clamp(Math.floor(((localX(ev) - hit.sw[0]) / hit.sw[1]) * 3), 0, 2);
+  }
+  function switchAct(which, ev, posIn) {
+    let pos = posIn != null ? posIn : switchPos(which, ev);
+    const cur = view(which === 'shuffle' ? 'shuffle' : 'repeat');
+    if (posIn == null && pos === cur) pos = (cur + 1) % 3;       // a click on the slider itself moves it to the next position
+    if (which === 'shuffle') {
+      if (live.locked.includes('shuffle')) return;
+      if (pos == null) pos = (view('shuffle') + 1) % 3;
+      if (pos === 2 && caps.smart === false) { pos = 1; if (!ui.smartNoted) { ui.smartNoted = true; sp.notify('Retro Player: Spotify does not let the player switch on smart shuffle here'); } }
+      if (pos === cur) return;
+      setOpt('shuffle', pos, 2600); let ok = sp.setShuffleMode(pos);
+      if (pos === 2 && !ok) { caps.smart = false; buildAndSwap(false); pos = 1; setOpt('shuffle', 1, 2600); ok = sp.setShuffleMode(1); }
+      const tok = ui.shufTok = (ui.shufTok || 0) + 1;      // a newer choice cancels this check
+      if (pos === 2) later(() => { if (ui.shufTok !== tok) return; if (sp.shuffleMode() !== 2) { caps.smart = false; delete opt.shuffle; if (sp.shuffleMode() === 0) sp.setShuffleMode(1); refresh(true); } else caps.smart = true; }, 2200);
+      else if (!ok) delete opt.shuffle;
+    } else {
+      if (pos === cur) return;
+      setOpt('repeat', pos, 2600); if (!sp.setRepeat(pos)) delete opt.repeat;
+    }
+    refresh(true);
+  }
+  /* NOW: put the needle on what is playing (it becomes a station if it isn't one yet) */
+  async function nowAct() {
+    ui.nowLit = true; refresh(true); later(() => { ui.nowLit = false; refresh(true); }, 900);
+    const c = live.ctx; if (!c) return;
+    for (const i of [0, 1]) {
+      if (!sourceOk(i)) continue;
+      const L = await loadStations(i), k = L.findIndex((s) => s.uri === c);
+      if (k >= 0) { if (S.source !== i) { S.source = i; save(); sync(); } glideTo(k); return; }
+    }
+    const s = rawState() || {}, md = (s.context && s.context.metadata) || {};
+    const name = md.context_description || md.title || (s.item && s.item.metadata && s.item.metadata.context_description) || (/album/.test(c) ? 'This album' : 'Now playing');
+    if (S.source !== 0 && S.source !== 1) { S.source = 0; save(); await loadStations(0); }
+    const L = ST.lists[S.source] || (ST.lists[S.source] = []);
+    if (!L.length || L[0].uri !== c) { if (L.length && L[0].temp) L.shift(); L.unshift({ name, uri: c, temp: true }); ST.x += RPE.STATION; }
+    sync(); glideTo(0);
+  }
+  /* RADIO: a radio mix from what is playing (the playlist if you're in one, otherwise the song) */
+  async function radioAct() {
+    const seed = /^spotify:(playlist|album|artist):/.test(live.ctx) ? live.ctx : live.track.uri;
+    if (!seed || ui.radioLit) return;
+    ui.radioLit = true; refresh(true);
+    const u = await startRadio(seed);
+    ui.radioLit = false; refresh(true);
+    if (!u) sp.notify('Retro Player: Spotify did not start a radio for this');
+  }
+  function nextSource() {
+    let i = S.source;
+    for (let k = 0; k < 4; k++) { i = (i + 1) % 4; if (sourceOk(i)) break; }
+    S.source = i; save(); ST.mode = 'rest'; ST.x = 0;
+    sync(); ensureStations();
+  }
+  function dialClick(ev) {
+    const D = stage.D; if (!D.dial) return;
+    const x = localX(ev) - D.dial.x - D.dial.w / 2 + ST.x;
+    glideTo(Math.round(x / RPE.STATION));
+  }
+  function localX(ev) { const r = root.getBoundingClientRect(); return (ev.clientX - r.left) / stage.sc; }
+  function localY(ev) { const r = root.getBoundingClientRect(); return (ev.clientY - r.top) / stage.sc; }
+
+  /* ------------------------------------------------------------------ pointer: one handler for everything */
+  const drag = { active: false };
+  function onDown(ev) {
+    fitOnPress();
+    if (host && root && doc.activeElement !== root) try { root.focus({ preventScroll: true }); } catch (e) {}
+    if (ev.button !== 0 || !stage) return;
+    ev.preventDefault();
+    const el = ev.target.closest && ev.target.closest('[data-act]');
+    const a = el ? el.dataset.act : null;
+    try { root.setPointerCapture(ev.pointerId); } catch (e) {}
+    ui.lastDownAct = a; ui.lastDownAt = performance.now();
+    Object.assign(drag, { active: true, id: ev.pointerId, sx: ev.screenX, sy: ev.screenY, cx: ev.clientX, cy: ev.clientY, moved: false, kind: null, act: a, el, t0: performance.now() });
+    if (!a) { drag.kind = 'window'; WIN.dragStart(); return; }
+    const [k, v] = a.split(':');
+    if (k === 'switch') { drag.kind = 'switch'; drag.sw = v; sound('switch'); return; }
+    if (k === 'seek') {
+      if (!live.canSeek || !live.durMs) { drag.kind = null; return; }
+      drag.kind = 'seek'; drag.seek = (stage.D.layers.find((l) => l.act === 'seek') || {}).seek; seekPreview(ev); return;
+    }
+    if (k === 'knob' && v === 'vol' || k === 'wheel') { drag.kind = 'vol'; ui.knob = { active: true, v: view('vol'), v0: view('vol') }; return; }
+    if (k === 'knob' && v === 'tune' || k === 'dial') {
+      drag.kind = 'tune'; drag.x0 = ST.x; drag.lastX = ev.clientX; drag.lastY = ev.clientY; drag.lastT = performance.now(); drag.vel = 0; ST.mode = 'drag';
+      if (k === 'knob') { const p = stage.parts.flySkirt.l; drag.c = [p.x + p.w / 2, p.y + p.h / 2]; drag.a0 = Math.atan2(localY(ev) - drag.c[1], localX(ev) - drag.c[0]); drag.fly = true; }
+      kick(); return;
+    }
+    if (k === 'key' && (v === 'rew' || v === 'ff')) {
+      if (live.locked.includes(v)) return;
+      drag.kind = 'key'; ui.pressed = v; sync(); sound('down');
+      drag.holdTimer = later(() => {
+        if (!drag.active || !live.canSeek) return;
+        ui.wind = { dir: v === 'ff' ? 1 : -1, pos: posNow(), lastSync: 0 }; drag.wound = true; kick();
+      }, 380);
+      return;
+    }
+    if (k === 'key') { if (live.locked.includes(v)) return; drag.kind = 'key'; ui.pressed = v; sync(); sound('down'); return; }
+    drag.kind = 'button'; sound(/^(mat|light|dev|size|sound|lyrics)$/.test(k) ? 'tick' : k === 'switch' || k === 'knob' ? 'switch' : 'down');
+  }
+  function onMove(ev) {
+    if (!drag.active || ev.pointerId !== drag.id) return;
+    const dx = ev.screenX - drag.sx, dy = ev.screenY - drag.sy;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) >= 4) drag.moved = true;
+    if (drag.kind === 'window') WIN.dragMove(ev);
+    else if (drag.kind === 'seek') seekPreview(ev);
+    else if (drag.kind === 'vol') {
+      const v = clamp(ui.knob.v0 + (dx - dy) / 160, 0, 1);
+      setVolumeThrottled(v);
+    } else if (drag.kind === 'tune') {
+      const now = performance.now(), max = Math.max(0, (stations().length - 1) * RPE.STATION);
+      let x;
+      if (drag.fly) {
+        // the tuning wheel turns like the volume knob: drag up or right to go forward, 60 px per station
+        const d = (ev.clientX - drag.lastX) - (ev.clientY - drag.lastY);
+        x = ST.x + d / 60 * RPE.STATION;
+      } else x = ST.x - (ev.clientX - drag.lastX) / stage.sc;
+      const nx = x < 0 ? x * 0.35 : x > max ? max + (x - max) * 0.35 : x;
+      const dtm = Math.max(1, now - drag.lastT);
+      drag.vel = drag.vel * 0.6 + ((nx - ST.x) / dtm * 1000) * 0.4;
+      ST.x = nx; drag.lastX = ev.clientX; drag.lastY = ev.clientY; drag.lastT = now;
+      const n = nearest(); if (n !== ST.lastNearest) { ST.lastNearest = n; sync(); }
+      updateDial();
+    } else if (drag.kind === 'key') {
+      const inside = drag.el.contains(hitTest(ev));
+      if ((ui.pressed === drag.act.split(':')[1]) !== inside && !drag.wound) { ui.pressed = inside ? drag.act.split(':')[1] : null; sync(); }
+    }
+  }
+  function onUp(ev) {
+    if (!drag.active || ev.pointerId !== drag.id) return;
+    drag.active = false;
+    try { root.releasePointerCapture(ev.pointerId); } catch (e) {}
+    const k = drag.kind; drag.kind = null;
+    if (k === 'window') return WIN.dragEnd(ev);
+    if (k === 'switch') { const p = switchPos(drag.sw, ev); if (p != null) switchAct(drag.sw, ev, drag.moved ? p : null); return; }
+    if (k === 'seek') {
+      if (!ui.seek) return;
+      const pos = ui.seek.pos; ui.seek = null;
+      opt.posMs = { v: pos, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(pos);
+      return refresh(true);
+    }
+    if (k === 'vol') {
+      if (!drag.moved && drag.act === 'knob:vol') {/* a click on the knob does nothing */}
+      ui.volHoldUntil = performance.now() + 900; live.vol = ui.knob.v; ui.knob = null; flushVolume(); return refresh(true);
+    }
+    if (k === 'tune') {
+      if (!drag.moved && drag.act === 'dial') { ST.mode = 'rest'; return act('dial', ev); }
+      if (!drag.moved && drag.fly) {        // a click on the tuning wheel: left half = previous station, right half = next
+        const n = nearest() + (localX(ev) < drag.c[0] ? -1 : 1); return glideTo(n);
+      }
+      if (performance.now() - drag.lastT > 90 || drag.fly || Math.abs(drag.vel) < 700) drag.vel = 0;   // only a real flick of the dial keeps it spinning
+      ST.mode = 'fling'; ST.v = clamp(drag.vel, -1500, 1500); if (!drag.vel) { ST.mode = 'settle'; ST.target = nearest() * RPE.STATION; }
+      if (!drag.vel) ST.v = 0;
+      return kick();
+    }
+    if (k === 'key') {
+      cancel(drag.holdTimer);
+      const n = drag.act.split(':')[1];
+      ui.pressed = null; sound('up');
+      if (drag.wound && ui.wind) { const pos = ui.wind.pos; ui.wind = null; opt.posMs = { v: pos, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(pos); drag.wound = false; return refresh(true); }
+      if (drag.el.contains(hitTest(ev))) keyAct(n); else sync();
+      return;
+    }
+    if (k === 'button' && drag.el && drag.el.contains(hitTest(ev))) act(drag.act, ev);
+  }
+  function seekPreview(ev) {
+    const s = drag.seek; if (!s) return;
+    const f = clamp((localX(ev) - s.x0) / s.w, 0, 1);
+    ui.seek = { pos: f * live.durMs };
+    sync(); updateDrums(); updateReels();
+  }
+  const hitTest = (ev) => doc.elementFromPoint(ev.clientX, ev.clientY);
+  function onWheel(ev) {
+    const el = ev.target.closest && ev.target.closest('[data-act]'); if (!el || ev.ctrlKey) return;
+    const a = el.dataset.act;
+    if (a === 'knob:vol' || a === 'wheel:vol') { ev.preventDefault(); const v = clamp(view('vol') + (ev.deltaY < 0 ? 0.04 : -0.04), 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; setVolumeThrottled(v); flushVolume(); refresh(true); }
+    else if (a === 'seek' && live.canSeek && live.durMs) { ev.preventDefault(); const pos = clamp(posNow() + (ev.deltaY + ev.deltaX > 0 ? -5000 : 5000), 0, live.durMs - 500); opt.posMs = { v: pos, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(pos); refresh(true); }
+    else if (a === 'dial' || a === 'knob:tune') { ev.preventDefault(); ST.mode = 'settle'; ST.target = clamp(nearest() + (ev.deltaY + ev.deltaX > 0 ? 1 : -1), 0, Math.max(0, stations().length - 1)) * RPE.STATION; kick(); }
+  }
+  let volT = 0, volPending = null;
+  function setVolumeThrottled(v) {
+    if (Math.round(v * 20) !== Math.round(view('vol') * 20) && Math.round(v * 20) !== ui.lastTick) { ui.lastTick = Math.round(v * 20); sound('tick'); }
+    if (ui.knob) ui.knob.v = v;
+    volPending = v; sync();
+    const now = performance.now(); if (now - volT > 50) { volT = now; sp.setVolume(v); volPending = null; }
+  }
+  function flushVolume() { if (volPending != null) { sp.setVolume(volPending); volPending = null; } }
+  function onKey(e) {
+    if (e.key === 'D' && e.shiftKey) { ui.diag = !ui.diag; if (stage) stage.diagEl.style.display = ui.diag ? 'block' : 'none'; return; }
+    if (e.key === 'Escape' && S.drawer) { toggleDrawer(); return; }
+    if (e.key === ' ') { e.preventDefault(); keyAct('playpause'); }
+    else if (e.key === 'ArrowRight') keyAct('ff');
+    else if (e.key === 'ArrowLeft') keyAct('rew');
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const v = clamp(view('vol') + (e.key === 'ArrowUp' ? 0.05 : -0.05), 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; sp.setVolume(v); refresh(true); }
+  }
+  function attach(r) {
+    r.addEventListener('pointerdown', (e) => safe('press', () => onDown(e)));
+    r.addEventListener('pointermove', (e) => safe('move', () => onMove(e)));
+    r.addEventListener('pointerup', (e) => safe('release', () => onUp(e)));
+    r.addEventListener('pointercancel', (e) => safe('release', () => onUp(e)));
+    r.addEventListener('lostpointercapture', (e) => drag.active && safe('release', () => onUp(e)));
+    r.addEventListener('wheel', (e) => safe('wheel', () => onWheel(e)), { passive: false });
+    r.addEventListener('dblclick', (e) => { e.preventDefault(); e.stopPropagation(); });
+    r.addEventListener('dragstart', (e) => e.preventDefault());
+    r.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /* ------------------------------------------------------------------ the window: floating, or inside Spotify as a fallback */
+  let pip = null, host = null, visible = false, lastToggle = 0, opening = false;
+  function snapAxis(pos, size, lo, hi) {
+    if (Math.abs(pos - (lo + GAP)) <= SNAP) return lo + GAP;
+    if (Math.abs(hi - GAP - (pos + size)) <= SNAP) return hi - GAP - size;
+    return pos;
+  }
+  const scr = () => { const s = (pip && pip.screen) || {}; return [s.availLeft || 0, s.availTop || 0, s.availWidth || 0, s.availHeight || 0]; };
+  const WIN = {
+    frame: 0, want: null,
+    dragStart() {
+      if (pip) { this.x0 = pip.screenX; this.y0 = pip.screenY; }
+      else if (host) { this.x0 = parseFloat(host.style.left) || 0; this.y0 = parseFloat(host.style.top) || 0; }
+    },
+    target(ev) {
+      let x = this.x0 + (ev.screenX - drag.sx), y = this.y0 + (ev.screenY - drag.sy);
+      if (pip) {
+        const [L, T, Wd, Hd] = scr();
+        if (Wd && Hd) { x = snapAxis(x, pip.outerWidth, L, L + Wd); y = snapAxis(y, pip.outerHeight, T, T + Hd); }
+      } else {
+        const [w, h] = dims();
+        x = snapAxis(x, w, 0, innerWidth);
+        if (Math.abs(y - TOP_BAR) <= SNAP) y = TOP_BAR; else if (Math.abs(innerHeight - GAP - (y + h)) <= SNAP) y = innerHeight - GAP - h;
+        y = Math.max(TOP_BAR, y);
+      }
+      return [Math.round(x), Math.round(y)];
+    },
+    dragMove(ev) {
+      if (!drag.moved) return;
+      this.want = this.target(ev);
+      const w = doc.defaultView || window;
+      if (!this.frame) this.frame = w.requestAnimationFrame(() => this.apply());
+    },
+    apply() {
+      this.frame = 0; if (!this.want) return;
+      const [x, y] = this.want;
+      if (pip) { try { pip.moveTo(x, y); } catch (e) { errors.push('move window: ' + e.message); } glassFollow(x); }
+      else if (host) { host.style.left = x + 'px'; host.style.top = y + 'px'; }
+    },
+    dragEnd(ev) {
+      if (!drag.moved) return;
+      this.want = this.target(ev); this.apply();
+      if (pip) S.pipPos = [pip.screenX, pip.screenY]; else if (host) S.inPos = [parseFloat(host.style.left) || 0, parseFloat(host.style.top) || 0];
+      save();
+    },
+  };
+  /* the glass reflections drift a little as the player moves across the screen */
+  function glassFollow(x) {
+    if (RM || !stage) return;
+    const [L, , Wd] = scr(); if (!Wd) return;
+    ui.glassX = clamp(((x - L) / Math.max(1, Wd - (pip ? pip.outerWidth : 0)) - 0.5) * 8, -4, 4);
+    for (const [n, p] of Object.entries(stage.parts)) if (GLASS.test(n)) p.el.style.transform = `translateX(${(ui.glassX * stage.sc).toFixed(2)}px)`;
+  }
+  function dims(st) {
+    const D = (st || stage) && (st || stage).D; if (!D) return [0, 0];
+    const sc = (st || stage).sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)];
+  }
+  const chrome = () => (pip ? [Math.max(0, pip.outerWidth - pip.innerWidth), Math.max(0, pip.outerHeight - pip.innerHeight)] : [0, 0]);
+  let expected = null, pendingFit = false, userResizeTimer = null;
+  function tryResize(w, h) {
+    const [cw, ch] = chrome();
+    // a player snapped to the right or bottom edge stays snapped as it grows or shrinks
+    const [L, T, Wd, Hd] = scr(), ox = pip.screenX, oy = pip.screenY, ow = pip.outerWidth, oh = pip.outerHeight;
+    const right = Wd && Math.abs(ox + ow - (L + Wd - GAP)) <= 2, bottom = Hd && Math.abs(oy + oh - (T + Hd - GAP)) <= 2;
+    let nx = right ? L + Wd - GAP - (w + cw) : ox, ny = bottom ? T + Hd - GAP - (h + ch) : oy;
+    if (Wd && nx + w + cw > L + Wd) nx = Math.max(L, L + Wd - (w + cw));
+    if (Hd && ny + h + ch > T + Hd) ny = Math.max(T, T + Hd - (h + ch));
+    const growing = w + cw > ow || h + ch > oh;
+    try {
+      if (growing && (nx !== ox || ny !== oy)) try { pip.moveTo(nx, ny); } catch (e) {}
+      expected = [w, h]; pip.resizeTo(w + cw, h + ch); pendingFit = false;
+      if (!growing && (nx !== ox || ny !== oy)) try { pip.moveTo(nx, ny); } catch (e) {}
+      return true;
+    } catch (e) { pendingFit = true; return false; }
+  }
+  /* change the window's size, and run fn in the same frame the new size arrives: no strip, no flash */
+  let afterResizeFn = null, afterResizeTimer = null;
+  function resizeThen(w, h, fn) {
+    if (!pip || (Math.abs(pip.innerWidth - w) <= 1 && Math.abs(pip.innerHeight - h) <= 1)) { fn(); return; }
+    afterResizeFn = fn;
+    cancel(afterResizeTimer);
+    afterResizeTimer = later(runAfterResize, 450);
+    if (!tryResize(w, h)) runAfterResize();
+  }
+  function runAfterResize() { cancel(afterResizeTimer); const f = afterResizeFn; afterResizeFn = null; if (f) safe('after resize', f); later(fitCheck, 60); }
+  function fitCheck() {
+    if (!pip || !stage || looking) return;
+    const D = stage.D, sc = stage.sc, w = Math.round(D.w * sc), h = Math.round(D.h * sc);
+    if (pip.innerWidth >= w - 2 && pip.innerHeight >= h - 2) return;     // the drawer has its own way out
+    // the system won't make the window this big: step down to the largest size that fits, and remember it
+    const i = SIZES.indexOf(scale());
+    if (i > 0 && !ui.fitStepping) {
+      ui.fitStepping = true; S.maxSize = Object.assign({}, S.maxSize, { [S.form]: SIZES[i - 1] }); save();
+      if (!ui.fitNoted) { ui.fitNoted = true; sp.notify('Retro Player: that is the largest size this screen allows'); }
+      setLook({ size: SIZES[i - 1] }).finally(() => { ui.fitStepping = false; later(fitCheck, 120); });
+    }
+  }
+  function fitOnPress() { if (pip && pendingFit && stage) { const [w, h] = dims(); tryResize(w, h); } }
+  function keepOnScreen() {
+    if (!pip) return;
+    const [L, T, Wd, Hd] = scr(); if (!Wd) return;
+    const x = clamp(pip.screenX, L, L + Wd - pip.outerWidth), y = clamp(pip.screenY, T, T + Hd - pip.outerHeight);
+    if (x !== pip.screenX || y !== pip.screenY) try { pip.moveTo(x, y); } catch (e) {}
+  }
+  function onPipResize() {
+    if (!pip || !stage) return;
+    if (expected && Math.abs(pip.innerWidth - expected[0]) <= 2 && Math.abs(pip.innerHeight - expected[1]) <= 2) { runAfterResize(); return; }
+    if (afterResizeFn) return;          // our own resize is still on its way
+    expected = null;
+    // the user dragged the window's edge: preview by scaling, then settle on the nearest size
+    const D = stage.D, hh = D.h + (S.drawer ? drawerH() : 0);
+    const z = clamp(Math.min(pip.innerWidth / D.w, pip.innerHeight / hh), SIZES[0], SIZES[SIZES.length - 1]);
+    root.style.transformOrigin = '0 0'; root.style.transform = `scale(${z / stage.sc})`;
+    cancel(userResizeTimer);
+    userResizeTimer = later(() => safe('user resize', () => {
+      const nz = SIZES.reduce((a, b) => (Math.abs(b - z) < Math.abs(a - z) ? b : a));
+      if (nz === stage.sc) { root.style.transform = ''; return; }   // the system keeps a minimum size: nothing to rebuild
+      setLook({ size: nz }, true);
+    }), 280);
+  }
+
+  /* swap a freshly built stage in; resize the window in the order that never shows a gap */
+  async function buildAndSwap(resize) {
+    const prev = stage;
+    const ns = await buildStage();
+    if (!visible) return;
+    const [nw, nh] = dims(ns);
+    const doSwap = () => {
+      const old = root;
+      root = ns.root; stage = ns; attach(root);
+      if (pip) paintBody();
+      if (old && old.parentNode) old.parentNode.replaceChild(root, old); else mount();
+      if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; keepInside(); }
+      if (prev) cleanup(prev);
+      startReels(); stage.drums = {}; refresh(true); updateMarquee(); updateDial(); safe('meters', () => frameMeters(performance.now(), 0)); kick();
+    };
+    if (pip && resize !== false) { await new Promise((res) => resizeThen(nw, nh, () => { doSwap(); res(); })); later(keepOnScreen, 120); }
+    else doSwap();
+  }
+  function paintBody() {
+    if (!pip) return;
+    const t = { alu: 'alu', walnut: 'walnut', plastic: 'plastic_dark', anod: 'anod', enamel: 'enamel' }[S.mat], sc = scale();
+    pip.document.body.style.background = t ? `${FACE_BG[S.mat]} url(${A.tex[t]}) 0 0 / ${720 * sc}px ${(t === 'walnut' ? 280 : 250) * sc}px` : FACE_BG[S.mat];
+  }
+  function cleanup(st) {
+    for (const p of Object.values(st.parts)) { if (p.anim) p.anim.cancel(); if (p.el.tagName.toLowerCase() === 'canvas') { p.el.width = p.el.height = 0; } }
+    st.root.remove();
+  }
+  function mount() {
+    if (pip) pip.document.body.appendChild(root);
+    else if (host) host.appendChild(root);
+  }
+  let looking = false, lookQueued = null;
+  async function setLook(ch, fromUser) {
+    if (looking) { lookQueued = Object.assign(lookQueued || {}, ch); return; }
+    looking = true;
+    try {
+      if (ch.form) { S.form = ch.form; }
+      if (ch.mat) S.mat = ch.mat;
+      if (ch.light) S.light = ch.light;
+      if (ch.size) S.size[S.form] = ch.size;
+      save();
+      if (S.form === 'L') ensureStations();
+      await buildAndSwap(fromUser ? 'user' : true);
+      if (fromUser && pip) { root.style.transform = ''; const [w, h] = dims(); tryResize(w, h); }
+    } catch (e) { errors.push('look: ' + e.message); }
+    looking = false;
+    if (lookQueued) { const q = lookQueued; lookQueued = null; setLook(q); }
+  }
+  async function toggleDrawer() {
+    S.drawer = !S.drawer;
+    const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)]; })();
+    const dr = stage.drawerEl;
+    if (S.drawer) {
+      dr.innerHTML = drawerHTML(); dr.style.display = 'block';
+      loadDevices(); cancel(DEV.timer); const tick = () => { if (!S.drawer || !visible) return; loadDevices(); DEV.timer = later(tick, 8000); }; DEV.timer = later(tick, 8000);
+      ui.drawerFrom = pip ? [pip.screenX, pip.screenY] : null;
+      dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
+      resizeThen(w, h, () => {
+        root.style.height = h + 'px'; if (host) host.style.height = h + 'px';
+        if (pip && pip.innerHeight < h - 2) {       // the system wouldn't make the window taller: the drawer comes up over the keys
+          const vis = pip.innerHeight; root.style.height = vis + 'px';
+          dr.style.top = Math.max(0, vis - drawerH() * stage.sc) + 'px'; dr.style.boxShadow = '0 -6px 14px rgba(0,0,0,.6)';
+        }
+        (doc.defaultView || window).requestAnimationFrame(() => (doc.defaultView || window).requestAnimationFrame(() => root.classList.add('drawer-in')));
+      });
+    } else {
+      root.classList.remove('drawer-in');
+      later(() => resizeThen(w, h, () => {
+        dr.style.display = 'none'; root.style.height = h + 'px'; if (host) host.style.height = h + 'px';
+        const f = ui.drawerFrom; ui.drawerFrom = null;      // go back to where it was before the drawer opened
+        if (pip && f && (pip.screenY !== f[1] || pip.screenX !== f[0])) try { pip.moveTo(f[0], f[1]); keepOnScreen(); } catch (e) {}
+      }), 230);
+    }
+    sync();
+  }
+
+  async function openFloating() {
+    const D = RPE[FORM_FN[S.form]]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'x' });
+    const sc = scale(), w = Math.round(D.w * sc), h = Math.round(D.h * sc);
+    const pw = await window.documentPictureInPicture.requestWindow({ width: w, height: h, disallowReturnToOpener: true });
+    pip = pw; doc = pw.document;
+    doc.title = 'Retro Player';
+    const base = doc.createElement('style');
+    base.textContent = `html,body{margin:0;padding:0;overflow:hidden;height:100%}body{display:flex;align-items:safe center;justify-content:safe center}`;
+    doc.head.appendChild(base);
+    injectCSS(doc);
+    if (S.pipPos) {
+      try { const [L, T, Wd, Hd] = scr(); pw.moveTo(clamp(S.pipPos[0], L, L + (Wd || 1e5) - 80), clamp(S.pipPos[1], T, T + (Hd || 1e5) - 60)); } catch (e) {}
+    }
+    pendingFit = Math.abs(pw.innerWidth - w) > 2 || Math.abs(pw.innerHeight - h) > 2;
+    pw.addEventListener('resize', () => safe('window resize', onPipResize));
+    { const sw = (pw.screen && pw.screen.availWidth) || 0; if (S.maxScreenW !== sw) { S.maxSize = {}; S.maxScreenW = sw; save(); } }   // a different screen: sizes may fit again
+    pw.addEventListener('keydown', (e) => safe('key', () => onKey(e)));
+    const watchDpr = () => { try { pw.matchMedia(`(resolution: ${pw.devicePixelRatio}dppx)`).addEventListener('change', () => { safe('screen change', () => visible && pip === pw && setLook({})); watchDpr(); }, { once: true }); } catch (e) {} };
+    watchDpr();
+    pw.addEventListener('pagehide', () => {
+      try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {}
+      if (pip === pw) { pip = null; visible = false; S.drawer = false; doc = document; if (stage) cleanup(stage); stage = null; root = null; }
+    });
+  }
+  function keepInside() {
+    if (!host) return;
+    const [w, h] = dims(); let x = parseFloat(host.style.left) || 0, y = parseFloat(host.style.top) || 0;
+    x = clamp(x, 40 - w, innerWidth - 40); y = clamp(y, TOP_BAR, innerHeight - 40);
+    host.style.left = x + 'px'; host.style.top = y + 'px';
+  }
+  function openInside() {
+    doc = document; injectCSS(document);
+    host = document.createElement('div'); host.id = 'retro-host';
+    Object.assign(host.style, { position: 'fixed', zIndex: 9999, borderRadius: '10px', overflow: 'hidden', boxShadow: '0 14px 40px rgba(0,0,0,.55),0 3px 10px rgba(0,0,0,.4)' });
+    const [x, y] = S.inPos || [Math.round(innerWidth / 2 - 300), 120];
+    host.style.left = x + 'px'; host.style.top = y + 'px';
+    document.body.appendChild(host);
+    document.addEventListener('keydown', insideKeys, true);
+  }
+  function insideKeys(e) { if (host && host.contains(document.activeElement)) safe('key', () => onKey(e)); }
+  async function show() {
+    if (visible || opening) return;
+    opening = true; visible = true;
+    try {
+      await ensureAssets();
+      const wantFloat = caps.floating && S.inside !== true;
+      if (wantFloat) {
+        try { await openFloating(); }
+        catch (e) { errors.push('floating window: ' + e.message); pip = null; doc = document; sp.notify('Retro Player opens inside Spotify (the floating window was refused)'); openInside(); }
+      } else openInside();
+      safe('state', readLive);
+      if (S.form === 'L') ensureStations();
+      await buildAndSwap(false);
+      powerOn();
+      if (pip) { const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 2 || Math.abs(pip.innerHeight - h) > 2) pendingFit = !tryResize(w, h); }
+      pollStart(); later(fitCheck, 600);
+    } catch (e) { errors.push('open: ' + e.message); }
+    opening = false;
+  }
+  function powerOn() {
+    if (RM || !stage) return;
+    VIS.powerOn = performance.now(); VIS.lv = [-20, -20];
+    for (const [n, p] of Object.entries(stage.parts)) if (/^lamp/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-in' });
+    kick();
+  }
+  function hide() {
+    if (!visible) return;
+    if (SND.ctx) { if (SND.ctx.state !== 'closed') SND.ctx.close().catch(() => {}); SND.ctx = null; }
+    visible = false; S.drawer = false;
+    if (pip) { const pw = pip; try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {} pip = null; if (stage) cleanup(stage); stage = null; root = null; try { pw.close(); } catch (e) {} }
+    if (host) { if (stage) cleanup(stage); stage = null; root = null; host.remove(); host = null; document.removeEventListener('keydown', insideKeys, true); }
+    doc = document;
+  }
+  function toggle() { lastToggle = performance.now(); visible ? hide() : show(); }
+
+  /* ------------------------------------------------------------------ the state poll (4 times a second while open) */
+  let pollOn = false, lastSig = '';
+  function refresh(force) {
+    if (!stage) return;
+    safe('state', readLive);
+    const st = viewState();
+    const sig = JSON.stringify([st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit]);
+    if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
+    safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee);
+    if (ui.diag) safe('diag', drawDiag);
+    kick();
+  }
+  function pollStart() {
+    if (pollOn) return; pollOn = true;
+    const loop = () => {
+      if (!visible) { pollOn = false; return; }
+      const hidden = doc.visibilityState === 'hidden';
+      if (!hidden) refresh(false);
+      (doc.defaultView || window).setTimeout(loop, hidden ? 1500 : view('playing') || drag.active ? 250 : 900);
+    };
+    loop();
+  }
+  function drawDiag() {
+    const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '?';
+    stage.diagEl.textContent = `Retro Player ${VERSION}  ${pip ? 'floating' : 'inside'}  form ${S.form}  size ${scale()}  dpr ${stage.dpr}
+frames/s ${rafOn ? fps : 0} (0 = resting)   heap ${mem}\nalso: lyrics ${caps.lyrics}  song facts ${caps.facts}  speakers ${caps.speakers}
+can: analysis ${caps.analysis}  playlists ${caps.playlists}  albums ${caps.albums}  liked ${caps.liked}  radio ${caps.radio}  smart shuffle ${caps.smart}
+track ${live.track.type || '-'}  locked ${live.locked.join(',') || '-'}  context ${live.ctx ? 'yes' : 'no'}
+errors: ${errors.slice(-4).join(' | ') || 'none'}`;
+  }
+
+  /* ------------------------------------------------------------------ the icon in Spotify's top bar */
+  function iconTarget(t) { return t && t.closest && t.closest('a[href="/retroplayer"], a[href$="/retroplayer"], [aria-label="Retro Player"]'); }
+  document.addEventListener('click', (e) => { if (!iconTarget(e.target)) return; e.preventDefault(); e.stopImmediatePropagation(); toggle(); }, true);
+
+  /* ------------------------------------------------------------------ start (nothing heavy until the icon is clicked) */
+  function start() {
+    safe('song listener', () => SP().Player.addEventListener('songchange', () => { if (visible) { refresh(true); if (S.form === 'L' && S.source === 3) loadStations(3, true).then(() => sync()); } }));
+    safe('play listener', () => SP().Player.addEventListener('onplaypause', () => visible && refresh(true)));
+    window.__retro = {
+      toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) toggle(); },
+      isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
+      setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
+      _internals: { soundState: () => (SND.ctx ? SND.ctx.state : 'none'), live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
+        where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
+        part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },
+    };
+    // fonts are warmed when Spotify is idle, so the first open is quick
+    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => ensureAssets()), 8000);
+  }
+  (function wait() {
+    const s = window.Spicetify;
+    if (!s || !s.Player || !s.Platform || !document.body || !window.RPE) return setTimeout(wait, 300);
+    start();
+  })();
+})();
