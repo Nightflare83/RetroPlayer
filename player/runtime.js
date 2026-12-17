@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '1.0';
+  const VERSION = '3.0 dev';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1019,7 +1019,6 @@
     },
     dragMove(ev) {
       if (!drag.moved) return;
-      if (window.__nativeDrag) { window.__nativeDrag.start(); return; }     // in the Mac app the window follows the pointer natively
       this.want = this.target(ev);
       const w = doc.defaultView || window;
       if (!this.frame) this.frame = w.requestAnimationFrame(() => this.apply());
@@ -1032,7 +1031,6 @@
     },
     dragEnd(ev) {
       if (!drag.moved) return;
-      if (window.__nativeDrag) return;
       this.want = this.target(ev); this.apply();
       if (pip) S.pipPos = [pip.screenX, pip.screenY]; else if (host) S.inPos = [parseFloat(host.style.left) || 0, parseFloat(host.style.top) || 0];
       save();
@@ -1286,13 +1284,34 @@
     };
     loop();
   }
+  /* frame watch, shown in the diagnostics (Shift+D): every screen frame of the player's window is timed while it is open */
+  const FW = { on: false, last: 0, dropped: 0, worst: 0, since: 0, asked: 0, fps: 0, cnt: 0, t0: 0 };
+  function frameStats() {
+    const w = doc.defaultView || window;
+    FW.asked = performance.now();
+    if (!FW.on) {
+      Object.assign(FW, { on: true, last: 0, dropped: 0, worst: 0, since: performance.now(), t0: performance.now(), cnt: 0 });
+      const loop = (now) => {
+        if (performance.now() - FW.asked > 3000 || !ui.diag) { FW.on = false; return; }
+        if (FW.last && doc.visibilityState === 'visible') {
+          const dt = now - FW.last; FW.cnt++;
+          if (dt > 25) FW.dropped += Math.max(1, Math.round(dt / 16.67) - 1);
+          if (dt > FW.worst) FW.worst = dt;
+          if (now - FW.t0 >= 1000) { FW.fps = FW.cnt; FW.cnt = 0; FW.t0 = now; }
+        }
+        FW.last = now; w.requestAnimationFrame(loop);
+      };
+      w.requestAnimationFrame(loop);
+    }
+    return `\nscreen frames ${FW.fps}/s   dropped ${FW.dropped} in ${Math.round((performance.now() - FW.since) / 1000)} s   longest gap ${Math.round(FW.worst)} ms`;
+  }
   function drawDiag() {
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '?';
-    stage.diagEl.textContent = `Retro Player ${VERSION}  ${window.__RP_APP ? 'app' : pip ? 'floating' : 'inside'}  form ${S.form}  size ${scale()}  dpr ${stage.dpr}
+    stage.diagEl.textContent = `Retro Player ${VERSION}  ${pip ? 'floating' : 'inside'}  form ${S.form}  size ${scale()}  dpr ${stage.dpr}
 frames/s ${rafOn ? fps : 0} (0 = resting)   heap ${mem}\nalso: lyrics ${caps.lyrics}  song facts ${caps.facts}  speakers ${caps.speakers}
 can: analysis ${caps.analysis}  playlists ${caps.playlists}  albums ${caps.albums}  liked ${caps.liked}  radio ${caps.radio}  smart shuffle ${caps.smart}
 track ${live.track.type || '-'}  locked ${live.locked.join(',') || '-'}  context ${live.ctx ? 'yes' : 'no'}
-errors: ${errors.slice(-4).join(' | ') || 'none'}${window.__frameStats ? window.__frameStats() : ''}`;
+errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
   }
 
   /* ------------------------------------------------------------------ the icon in Spotify's top bar */

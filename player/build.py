@@ -11,6 +11,6 @@ for w in (500, 600):
 head = ('// Retro Player for Spotify (Spicetify extension). Fonts: Jost and IBM Plex Sans Arabic, both under the SIL Open Font License 1.1.\n'
         'window.__RETRO_ASSETS=' + json.dumps({'tex': tex, 'fonts': fonts}) + ';\n')
 out = head + open('engine.js').read() + '\n' + open('runtime.js').read()
-os.makedirs('dist', exist_ok=True)
-open('dist/retroplayer.js', 'w').write(out)
+os.makedirs('../dist', exist_ok=True)
+open('../dist/retroplayer.js', 'w').write(out)
 print(len(out), 'bytes')

@@ -1,7 +1,4 @@
-player/dist/
 node_modules/
 __pycache__/
 *.pyc
 .DS_Store
-app/build/
-app/web/retroplayer.js

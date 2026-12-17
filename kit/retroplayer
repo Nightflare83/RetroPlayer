@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# retroplayer: the Retro Player command (linked into ~/.local/bin by kit/install.sh)
+set -uo pipefail
+SELF="$0"
+while [[ -L "$SELF" ]]; do t="$(readlink "$SELF")"; [[ "$t" = /* ]] && SELF="$t" || SELF="$(dirname "$SELF")/$t"; done
+KIT="$(cd "$(dirname "$SELF")" && pwd)"
+HOME_DIR="$(dirname "$KIT")"
+REPO="Nightflare83/RetroPlayer"
+say() { printf '%s\n' "$*"; }
+source "$KIT/common.sh"
+
+spice_dir() { if [[ -n "${RETROPLAYER_SPICE_DIR:-}" ]]; then echo "$RETROPLAYER_SPICE_DIR"; elif find_spicetify; then dirname "$("$SPICETIFY" -c)"; else echo "$HOME/.config/spicetify"; fi; }
+spotify_running() { pgrep -x Spotify >/dev/null 2>&1; }
+mark() { if "$@"; then printf '  ok   '; else printf '  --   '; fi; }
+
+case "${1:-help}" in
+	status)
+		D="$(spice_dir)"; INI="$D/config-xpui.ini"
+		say "Retro Player $(cat "$HOME_DIR/installed-version" 2>/dev/null || echo '?')"
+		mark [ -f "$D/Extensions/retroplayer.js" ]; say "player file in Spicetify's Extensions"
+		mark cmp -s "$D/Extensions/retroplayer.js" "$HOME_DIR/dist/retroplayer.js"; say "it is this version (not version 2 or an older copy)"
+		mark [ -f "$D/CustomApps/retroplayer/index.js" ]; say "cassette icon app in Spicetify's CustomApps"
+		mark list_has "$INI" extensions retroplayer.js; say "listed in Spicetify's extensions"
+		mark list_has "$INI" custom_apps retroplayer; say "listed in Spicetify's custom apps"
+		find_spotify; A="${SPOTIFY_APP:-/Applications/Spotify.app}/Contents/Resources/Apps"
+		mark [ -d "$A/xpui" ]; say "Spicetify is applied to Spotify (if not: retroplayer apply)"
+		mark spotify_running; say "Spotify is running"
+		latest="$(curl -fsSL --max-time 4 "https://raw.githubusercontent.com/$REPO/main/kit/VERSION" 2>/dev/null || true)"
+		[[ -n "$latest" ]] && say "newest on GitHub: $latest"
+		;;
+	apply)
+		say "Applying Spicetify and reopening Spotify"
+		spice_apply && say "Done." || { say "Spicetify could not be applied (see above)."; exit 1; }
+		;;
+	update)
+		branch="${2:-main}"
+		TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+		say "Downloading Retro Player ($branch) from GitHub"
+		curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/$branch" | tar -xz -C "$TMP" --strip-components 1 || { say "The download failed."; exit 1; }
+		bash "$TMP/kit/install.sh"
+		;;
+	revert)
+		D="$(spice_dir)"
+		[[ -f "$HOME_DIR/dist/retroplayer-v2.js" ]] || { say "Version 2 is not in this kit. Run: retroplayer update"; exit 1; }
+		cp "$HOME_DIR/dist/retroplayer-v2.js" "$D/Extensions/retroplayer.js"
+		echo "2 (reverted)" > "$HOME_DIR/installed-version"
+		say "Version 2 is back in place. \"retroplayer update\" returns to the newest."
+		spice_apply
+		;;
+	uninstall)
+		bash "$KIT/uninstall.sh"
+		;;
+	version|--version|-v)
+		cat "$HOME_DIR/installed-version" 2>/dev/null || cat "$KIT/VERSION"
+		;;
+	help|-h|--help|*)
+		cat <<HELP
+retroplayer <command>
+
+  status       what is installed, and whether Spotify has it
+  apply        put Retro Player back into Spotify, e.g. after a Spotify update
+  update       install the newest version from GitHub
+  revert       go back to Retro Player version 2
+  uninstall    remove Retro Player from Spotify
+  version      the installed version
+
+In Spotify: the cassette icon in the top bar opens and closes Retro Player.
+HELP
+		;;
+esac

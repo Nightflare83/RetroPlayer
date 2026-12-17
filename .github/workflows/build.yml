@@ -1,8 +1,8 @@
-name: Build Mac app
+name: Build the installer
 on:
   push:
     branches: [main]
-    paths: ['app/**', 'player/**', 'bridge/**', '.github/workflows/build.yml']
+    paths: ['kit/**', 'dist/**', 'spicetify/**', '.github/workflows/build.yml']
   workflow_dispatch: {}
 permissions:
   contents: write
@@ -14,19 +14,17 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Toolchain
-        run: sw_vers && swiftc --version
-      - name: Bundle the player
-        run: python3 player/build.py
-      - name: Build the app
-        run: bash app/build.sh
+      - name: Check the kit's scripts
+        run: for f in kit/*.sh kit/retroplayer; do bash -n "$f"; done
+      - name: Build Install Retro Player.app
+        run: bash kit/build-installer.sh
       - name: Publish to the builds branch
-        if: success()
         run: |
           mkdir out
-          cp "app/build/Retro Player.zip" app/build/build-info.txt out/
+          cp "build/Install Retro Player.zip" out/
+          echo "Retro Player $(cat kit/VERSION), from ${GITHUB_SHA::7}" > out/build-info.txt
           cd out
           git init -q -b builds
           git add .
-          git -c user.name="build" -c user.email="build@users.noreply.github.com" commit -qm "Build from ${GITHUB_SHA::7}"
+          git -c user.name="build" -c user.email="build@users.noreply.github.com" commit -qm "Installer from ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" builds

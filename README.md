@@ -1,18 +1,45 @@
 # Retro Player
 
-A physical-looking cassette deck, Walkman and tuner for Spotify on the Mac.
+A physical-looking cassette deck, Walkman and tuner that plays Spotify on the Mac. It lives inside
+Spotify (through Spicetify) and opens in its own floating window.
 
-## Version 2 (tag `v2`)
+## Install
 
-The Spicetify extension: one file, `dist/retroplayer-v2.js`, that runs inside Spotify and opens the player in a floating window.
+**With the installer:** download `Install Retro Player.zip` from the
+[builds branch](https://github.com/Nightflare83/RetroPlayer/tree/builds), open **Install Retro Player**
+and click Install. Opening it again offers Uninstall.
+
+**From Terminal:**
+
+```
+curl -fsSL https://raw.githubusercontent.com/Nightflare83/RetroPlayer/main/kit/get.sh | bash
+```
+
+**From a clone:** `kit/install.sh`
+
+Each puts the player into Spicetify (`Extensions/retroplayer.js`) with its cassette icon
+(`CustomApps/retroplayer`), keeps the kit in `~/.config/retroplayer`, links the `retroplayer` command
+into `~/.local/bin`, then applies Spicetify and reopens Spotify. Running it again is safe.
+
+Needs: Spotify from spotify.com, and [Spicetify](https://spicetify.app).
+
+## The command
+
+```
+retroplayer status      what is installed, and whether Spotify has it
+retroplayer apply       put Retro Player back into Spotify, e.g. after a Spotify update
+retroplayer update      install the newest version from GitHub
+retroplayer revert      go back to Retro Player version 2
+retroplayer uninstall   remove Retro Player from Spotify
+```
+
+## The project
 
 - `player/engine.js`: draws every player form and material as SVG
-- `player/runtime.js`: the player itself (controls, Spotify, animation, window)
+- `player/runtime.js`: the player (controls, Spotify, animation, window)
 - `player/tex/`: textures and fonts (Jost and IBM Plex Sans Arabic, SIL Open Font License 1.1)
-- `player/harness.html` + `player/audit.py`: a copy of Spotify for testing, and the 158-check audit
-- `spicetify/customapp/`: the top-bar cassette icon
-
-Build: `python3 player/build.py` writes `player/dist/retroplayer.js`.
-
-Install: copy the file into `~/.config/spicetify/Extensions/`, then
-`osascript -e 'quit app "Spotify"'; sleep 3; spicetify apply -n; open -a Spotify`
+- `player/build.py`: bundles them into `dist/retroplayer.js`, the file Spicetify loads
+- `player/harness.html` + `player/audit.py`: a stand-in Spotify for testing, and the 158-check audit
+- `spicetify/customapp/`: the cassette icon in Spotify's top bar
+- `kit/`: installer, uninstaller, the `retroplayer` command, and the installer app (built on GitHub)
+- `dist/retroplayer-v2.js`: version 2, kept for `retroplayer revert` (also on the `version-2` branch)
