@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script src="assets.js"></script>
+<script src="engine.js"></script>
+<style>
+html,body{margin:0}
+body{width:1400px;padding:44px 50px 56px;font-family:Jost,sans-serif;color:#d8d4cc;background:#2b2926;box-sizing:border-box}
+h1{font-size:28px;font-weight:600;margin:0 0 6px;color:#efe9df}
+.sub{font-size:15px;color:#aaa397;margin:0 0 30px;max-width:980px;line-height:1.45}
+h2{font-size:17px;font-weight:600;color:#e6e0d5;margin:8px 0 16px}
+.row{display:flex;gap:44px;align-items:flex-start;margin-bottom:36px;flex-wrap:wrap}
+.cap{font-size:13.5px;color:#aaa397;margin-top:10px;max-width:600px;line-height:1.4}
+.cap b{color:#efe9df;font-weight:600}
+.win{border-radius:10px;overflow:hidden;box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 12px 30px rgba(0,0,0,.45);line-height:0;display:inline-block}
+.crop{border-radius:8px;overflow:hidden;line-height:0;display:inline-block;position:relative;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+</style></head><body>
+<h1>Retro Player: five models and the Walkman</h1>
+<div class="sub">Each model is a whole set from one era, not a colour scheme: its own meters, keys, counter, lettering and light. Pictures are still, so the way each one moves and sounds is described under it.</div>
+<div id="out"></div>
+<script>
+RPE.setTextures(RP_TEX); RPE.setFontCSS(RP_FONTCSS);
+const DPR = 2;
+async function bake(D, scale) {
+  let svg = RPE.composeSVG(D);
+  const W = Math.round(D.w * scale * DPR), H = Math.round(D.h * scale * DPR);
+  svg = svg.replace(/width="[\d.]+" height="[\d.]+">/, `width="${W}" height="${H}">`);
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const img = new Image(); img.src = url; await img.decode();
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  c.getContext('2d').drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url);
+  c.style.width = D.w * scale + 'px'; c.style.height = D.h * scale + 'px'; return c;
+}
+const song = { title: 'Windowlicker', artist: 'Aphex Twin', durS: 367, posS: 103, prog: .28, dur: '6:07', playing: true, vol: .62, levels: [-4, -7], peaks: [1, -2], facts: '122 BPM · A minor', form: 'M' };
+async function cell(row, D, scale, cap, round) {
+  const c = await bake(D, scale); const d = document.createElement('div'); const w = document.createElement('div'); w.className = 'win'; if (round) w.style.borderRadius = (12 * scale) + 'px'; w.append(c); d.append(w);
+  d.insertAdjacentHTML('beforeend', `<div class="cap">${cap}</div>`); row.append(d);
+}
+const CAPS = {
+  silver: '<b>Silver</b>: late-1970s Japanese deck. Needle meters, piano keys that lock down while playing. <i>Bulbs warm up when it opens; keys land with a heavy clunk.</i>',
+  walnut: '<b>Walnut</b>: walnut case, champagne face, meters lit blue like a 1970s receiver dial. <i>Dial lamps fade in; heavy flywheel on the Tuner.</i>',
+  black84: "<b>Black '84</b>: the digital era. Fluorescent bar meters that hold their peaks, a segment-display counter, soft-touch keys with a small lamp above each. <i>The display flickers on and the segments light in sequence; keys answer with a soft click.</i>",
+  glass: '<b>Black glass</b>: everything behind black glass, lettering that glows through it, blue-lit meters. <i>Dark and blank when off; the lettering lights up when it opens.</i>',
+  bauhaus: '<b>Bauhaus</b>: cream enamel, lower-case lettering, one small meter, flush square keys with Play in red-orange, no screws. <i>Hardly any movement: the calm one.</i>',
+};
+(async () => {
+  await RPE.warmFonts();
+  const out = document.getElementById('out');
+  let row;
+  const order = ['silver', 'walnut', 'black84', 'glass', 'bauhaus'];
+  for (let i = 0; i < order.length; i++) {
+    row = document.createElement('div'); row.className = 'row'; out.append(row);
+    const k = order[i];
+    await cell(row, RPE.deck({ model: k, state: Object.assign({}, song), px: DPR * 1.2, prefix: 'm' + i }), 1.2, CAPS[k]);
+  }
+  out.insertAdjacentHTML('beforeend', '<h2>The Walkman (the new Pocket), in the Silver and Black \'84 finishes</h2>');
+  row = document.createElement('div'); row.className = 'row'; out.append(row);
+  await cell(row, RPE.walkman({ model: 'silver', state: Object.assign({}, song, { form: 'S' }), px: DPR * 1.25, prefix: 'w1' }), 1.25, '<b>Walkman, Silver</b>: the tape turns behind its window, with the song on the cassette label. Chunky keys, a thumbwheel for volume.', true);
+  row = document.createElement('div'); row.className = 'row'; out.append(row);
+  await cell(row, RPE.walkman({ model: 'black84', state: Object.assign({}, song, { form: 'S', liked: true }), px: DPR * 1.25, prefix: 'w2' }), 1.25, "<b>Walkman, Black '84</b>: the same player in the black finish.", true);
+  document.body.dataset.done = 1;
+})().catch((e) => { document.body.dataset.err = e.stack; document.body.dataset.done = 1; });
+</script>
+</body></html>

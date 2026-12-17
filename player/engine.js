@@ -12,10 +12,16 @@ const LIGHTS = {
   rose:  { name: 'LED red',    c: [255, 64, 56] },      // 1970s red LED digits
   ember: { name: 'Neon orange', c: [255, 112, 44] },    // neon and Nixie tubes
   pearl: { name: 'Warm white', c: [248, 232, 204] },    // a frosted bulb
+  dial:  { name: 'Dial blue',  c: [86, 166, 255] },     // a tuner dial lit through blue filters
 };
 
 /* Each material changes the hardware, not just the colour. */
 const MATS = {
+  glass: { name: 'Black glass', face: { glass: true }, ink: '#7ee2b0', hi: null, engraved: false, legendGlow: [126, 226, 176],
+    lip: 'rgba(255,255,255,.12)', lipDark: 'rgba(0,0,0,.7)', edge: .28,
+    key: { acrylic: true, icon: '#8fe6bd' },
+    knob: { skirt: 'chrome', face: 'cap', capC: ['#2b2c30', '#08080a'], pointer: '#e4e8ec' },
+    slider: { chrome: true }, screw: 'black', light: 'dial' },
   alu: { name: 'Brushed aluminium', metal: true, face: { tex: 'alu' }, ink: '#373b3f', hi: 'rgba(255,255,255,.72)', engraved: true,
     lip: 'rgba(255,255,255,.85)', lipDark: 'rgba(0,0,0,.30)', edge: .85,
     key: { tex: 'alu', icon: '#34373b', iconHi: 'rgba(255,255,255,.75)' },
@@ -47,6 +53,19 @@ const MATS = {
     knob: { skirt: 'smooth', skirtC: ['#2c211a', '#6b5444'], face: 'bakelite', pointer: '#efe5d0' },
     slider: { fill: ['#f2ecdd', '#d5cab2'] }, screw: 'metal', light: 'pearl' },
 };
+
+/* the five models: each a whole set, not a skin. What differs: material, light, meters, keys, counter, lettering */
+const MODELS = {
+  silver:  { name: 'Silver',      mat: 'alu',     light: 'amber', sub: 'STEREO CASSETTE DECK  SD-78',  meters: 'needle', tint: .18, keys: 'piano', counter: 'drum' },
+  walnut:  { name: 'Walnut',      mat: 'walnut',  light: 'dial',  sub: 'STEREO CASSETTE DECK  W-72',   meters: 'needle', tint: .7,  keys: 'piano', counter: 'drum' },
+  black84: { name: "Black '84",   mat: 'anod',    light: 'mint',  sub: 'DIGITAL CASSETTE DECK  DX-84', meters: 'bar',    keys: 'soft',  counter: 'vfd' },
+  glass:   { name: 'Black glass', mat: 'glass',   light: 'dial',  sub: 'STEREO CASSETTE DECK  G-78',   meters: 'needle', tint: .92, keys: 'piano', counter: 'drum' },
+  bauhaus: { name: 'Bauhaus',     mat: 'enamel',  light: 'pearl', sub: 'cassette deck',               meters: 'single', tint: .08, keys: 'flush', counter: 'drum', lower: true, plain: true },
+};
+function modelMat(md) {
+  if (md.mat === 'enamel' && md.plain) return Object.assign({}, MATS.enamel, { accent: null, play: '#e0562a' });
+  return MATS[md.mat];
+}
 
 let TEX = {};          // name -> url (data: in pictures, blob: in the player)
 let FONTCSS = '';      // @font-face rules with data urls, for SVG drawn as images
@@ -89,6 +108,7 @@ function txt(p, m, x, y, s, o = {}) {
   let out = '';
   if (m.engraved && !o.flat) out += `<text ${base} y="${r2(y + 0.55)}" fill="${m.hi}" opacity="${op}">${esc(s)}</text>`;
   if (m.under && !o.flat) out += `<text ${base} y="${r2(y + 0.8)}" fill="#000" opacity="${.6 * op}">${esc(s)}</text>`;
+  if (m.legendGlow && !o.flat) out += `<text ${base} y="${y}" fill="${rgba(m.legendGlow, .55 * op)}" filter="url(#${p}b1)">${esc(s)}</text>`;
   out += `<text ${base} y="${y}" fill="${fill}" opacity="${op}">${esc(s)}</text>`;
   return out;
 }
@@ -117,7 +137,16 @@ function screw(p, m, x, y, rr = 3.1, ang = 30) {
 /* ------------------------------------------------------------------ face / case */
 function face(p, m, L, x, y, w, h, px) {
   let s = '';
-  if (m.face.acrylic) {
+  if (m.face.glass) {
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#050607"/>
+    <linearGradient id="${p}gl0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2024"/><stop offset=".5" stop-color="#08090a"/><stop offset="1" stop-color="#030304"/></linearGradient>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}gl0)"/>
+    <linearGradient id="${p}gl1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".22" stop-color="#fff" stop-opacity=".02"/><stop offset=".23" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}gl1)"/>
+    <path d="M${x + w * .58} ${y} L${x + w * .64} ${y} L${x + w * .44} ${y + h} L${x + w * .38} ${y + h}Z" fill="#fff" opacity=".035"/>
+    <rect x="${x}" y="${y + 1}" width="${w}" height=".9" fill="#fff" opacity=".2"/>`;
+    s += grain(p, x, y, w, h, .18);
+  } else if (m.face.acrylic) {
     s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#141417"/>
     <linearGradient id="${p}acr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a30"/><stop offset=".55" stop-color="#16161a"/><stop offset="1" stop-color="#0d0d10"/></linearGradient>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}acr)"/>
@@ -192,7 +221,7 @@ function knobFace(p, m, R, L) {
   <circle cx="${R + .3}" cy="${R + .8}" r="${fr + .6}" fill="#000" opacity=".5" filter="url(#${p}b1)"/>`;
   if (k.face === 'cap') {
     s += `<radialGradient id="${p}cap" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="${k.capC[0]}"/><stop offset="1" stop-color="${k.capC[1]}"/></radialGradient>
-    <circle cx="${R}" cy="${R}" r="${fr}" fill="url(#${p}cap)"/><circle cx="${R}" cy="${R}" r="${fr * .55}" fill="none" stroke="${k.insert}" stroke-width="1.2" opacity=".85"/>`;
+    <circle cx="${R}" cy="${R}" r="${fr}" fill="url(#${p}cap)"/>${k.insert ? `<circle cx="${R}" cy="${R}" r="${fr * .55}" fill="none" stroke="${k.insert}" stroke-width="1.2" opacity=".85"/>` : `<ellipse cx="${R - fr * .3}" cy="${R - fr * .4}" rx="${fr * .42}" ry="${fr * .2}" fill="#fff" opacity=".16" transform="rotate(-35 ${R - fr * .3} ${R - fr * .4})" filter="url(#${p}b1)"/>`}`;
   } else if (k.face === 'bakelite') {
     s += `<radialGradient id="${p}bak" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#7a5a44"/><stop offset=".55" stop-color="#3a2a1f"/><stop offset="1" stop-color="#1f1610"/></radialGradient>
     <circle cx="${R}" cy="${R}" r="${fr}" fill="url(#${p}bak)"/><ellipse cx="${R - fr * .32}" cy="${R - fr * .42}" rx="${fr * .38}" ry="${fr * .2}" fill="#fff" opacity=".28" transform="rotate(-35 ${R - fr * .32} ${R - fr * .42})" filter="url(#${p}b1)"/>`;
@@ -290,15 +319,15 @@ function lamp(p, L0, on) {
 }
 
 /* ------------------------------------------------------------------ VU meter */
-function vuStatic(p, m, L, x, y, w, h, label) {
-  const paper = mix([246, 238, 216], L, .18), deep = mix([226, 210, 170], L, .22);
+function vuStatic(p, m, L, x, y, w, h, label, tint = .18) {
+  const paper = mix([246, 238, 216], L, tint), deep = mix([226, 210, 170], L, Math.min(1, tint + .04));
   const cx = w / 2, cy = h + 26, R = h + 18;
   const pos = (v) => -120 + 60 * Math.pow((v + 20) / 23, 1.55);
   const pt = (r, a) => [r2(cx + r * Math.cos(a * Math.PI / 180)), r2(cy + r * Math.sin(a * Math.PI / 180))];
   const arc = (r, a0, a1) => { const [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1); return `M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`; };
   let inner = `<radialGradient id="${p}vu${label}" cx=".5" cy="1.15" r="1.05"><stop offset="0" stop-color="rgb(${mix(paper, [255, 255, 255], .5)})"/><stop offset=".5" stop-color="rgb(${paper})"/><stop offset="1" stop-color="rgb(${deep})"/></radialGradient>
   <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vu${label})"/>
-  <radialGradient id="${p}vub${label}" cx=".5" cy=".95" r=".75"><stop offset="0" stop-color="${rgba(mix([255, 214, 140], L, .3), .45)}"/><stop offset=".6" stop-color="${rgba(mix([255, 196, 110], L, .35), .12)}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vub${label})"/>
+  <radialGradient id="${p}vub${label}" cx=".5" cy=".95" r=".75"><stop offset="0" stop-color="${rgba(mix([255, 214, 140], L, Math.max(.3, tint)), .45)}"/><stop offset=".6" stop-color="${rgba(mix([255, 196, 110], L, Math.max(.35, tint)), .12)}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vub${label})"/>
   <radialGradient id="${p}vuv${label}" cx=".5" cy=".7" r=".85"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#2a1a06" stop-opacity=".38"/></radialGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vuv${label})"/>
   <linearGradient id="${p}vud${label}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1c08" stop-opacity=".55"/><stop offset=".26" stop-color="#3a2a10" stop-opacity="0"/></linearGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vud${label})"/><g transform="translate(${x} ${y})">
   <path d="${arc(R - 12, pos(-20), pos(0))}" stroke="#2b2925" stroke-width=".7" fill="none"/>
@@ -334,6 +363,89 @@ function glassOver(p, w, h, r = 3) {
   <path d="M${w * .72} 0 H${w * .8} L${w * .58} ${h} H${w * .52}Z" fill="#fff" opacity=".045"/>
   <rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="${r}" fill="none" stroke="#fff" stroke-opacity=".16"/>
   <rect x="1" y="1.1" width="${w - 2}" height=".6" rx=".3" fill="#fff" opacity=".35"/>`;
+}
+
+/* ------------------------------------------------------------------ fluorescent bar meters (Black '84) */
+const BAR = { n: 24, lo: -40, hi: 6 };
+const barIndex = (db) => Math.max(0, Math.min(BAR.n, Math.round((db - BAR.lo) / (BAR.hi - BAR.lo) * BAR.n)));
+function barGeom(w) { const x0 = 16, span = w - x0 - 8, sw = span / BAR.n; return { x0, sw, segW: sw - 1.3 }; }
+function barMeterStatic(P, m, L, x, y, w, h) {
+  const g = barGeom(w);
+  let inner = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#050807"/>`;
+  [0, 1].forEach((r) => {
+    const yy = y + 10 + r * 15;
+    inner += `<text x="${x + 6}" y="${yy + 6}" font-family="${FONT}" font-size="5.4" font-weight="700" fill="${rgba(L, .55)}">${r ? 'R' : 'L'}</text>`;
+    for (let i = 0; i < BAR.n; i++) inner += `<rect x="${r2(x + g.x0 + i * g.sw)}" y="${yy}" width="${r2(g.segW)}" height="7" rx=".5" fill="${rgba(L, .07)}"/>`;
+  });
+  [-40, -30, -20, -10, -6, -3, 0, 3, 6].forEach((v) => {
+    const i = barIndex(v) - .5, tx = x + g.x0 + i * g.sw + g.segW / 2;
+    inner += `<text x="${r2(tx)}" y="${y + 44}" font-family="${FONT}" font-size="4.3" font-weight="600" text-anchor="middle" fill="${rgba(L, v > 0 ? .75 : .5)}">${v > 0 ? '+' + v : v}</text>`;
+  });
+  inner += `<text x="${x + w - 7}" y="${y + 7.2}" font-family="${FONT}" font-size="4" font-weight="600" letter-spacing=".8" text-anchor="end" fill="${rgba(L, .45)}">PEAK HOLD</text>`;
+  return well(P, m, x, y, w, h, 3, '#050807', inner);
+}
+function barMeterLit(P, L, w, levels, peaks) {
+  const g = barGeom(w); let s = '';
+  [0, 1].forEach((r) => {
+    const yy = 10 + r * 15, n = barIndex(levels[r]), pk = barIndex(peaks ? peaks[r] : levels[r] + 3);
+    const seg = (i, a) => {
+      const hot = i >= barIndex(0), c = hot ? mix(L, [255, 255, 255], .35) : L;
+      return `<rect x="${r2(g.x0 + i * g.sw)}" y="${yy}" width="${r2(g.segW)}" height="7" rx=".5" fill="${rgba(c, a)}"/>`;
+    };
+    let glow = '';
+    for (let i = 0; i < n; i++) { s += seg(i, .95); }
+    if (pk > n) s += seg(pk - 1, .9);
+    glow = `<rect x="${g.x0}" y="${yy - 1}" width="${r2(n * g.sw)}" height="9" fill="${rgba(L, .35)}" filter="url(#${P}b2)"/>`;
+    s = glow + s;
+  });
+  return s;
+}
+
+/* ------------------------------------------------------------------ segment digits, as on a fluorescent display */
+const SEG7 = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+function segDigit(L, x, y, d, sz, on = 1) {
+  const w = sz * .55, h = sz, t = sz * .12, segs = {
+    a: [t, 0, w - 2 * t, t], d: [t, h - t, w - 2 * t, t], g: [t, h / 2 - t / 2, w - 2 * t, t],
+    f: [0, t, t, h / 2 - 1.5 * t], b: [w - t, t, t, h / 2 - 1.5 * t], e: [0, h / 2 + t / 2, t, h / 2 - 1.5 * t], c: [w - t, h / 2 + t / 2, t, h / 2 - 1.5 * t] };
+  let s = `<g transform="translate(${r2(x)} ${r2(y)}) skewX(-7)">`;
+  for (const [k, r] of Object.entries(segs)) {
+    const lit = on && SEG7[d] && SEG7[d].includes(k);
+    s += `<rect x="${r2(r[0])}" y="${r2(r[1])}" width="${r2(r[2])}" height="${r2(r[3])}" rx="${r2(t / 2)}" fill="${lit ? rgba(mix(L, [255, 255, 255], .2), 1) : rgba(L, .07)}"/>`;
+  }
+  return s + '</g>';
+}
+function segTime(P, L, x, y, sec, sz) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const dg = [Math.floor(sec / 600) % 10, Math.floor(sec / 60) % 10, Math.floor(sec % 60 / 10), sec % 10];
+  let s = '', cx = x;
+  dg.forEach((d, i) => { s += segDigit(L, cx, y, d, sz); cx += sz * .72; if (i === 1) { s += `<rect x="${r2(cx + sz * .02)}" y="${r2(y + sz * .28)}" width="${r2(sz * .12)}" height="${r2(sz * .12)}" fill="${rgba(L, 1)}"/><rect x="${r2(cx - sz * .02)}" y="${r2(y + sz * .62)}" width="${r2(sz * .12)}" height="${r2(sz * .12)}" fill="${rgba(L, 1)}"/>`; cx += sz * .3; } });
+  return `<g filter="url(#${P}b1)" opacity=".55">${s}</g>${s}`;
+}
+
+/* ------------------------------------------------------------------ soft-touch keys (Black '84): flat, quiet, a small lamp above each */
+function softKey(p, m, L, w, h, icon, state, lit) {
+  const down = state === 'down', locked = state === 'locked', t = down ? .9 : 0, g = U(p);
+  return `<rect x=".6" y="1.4" width="${w - 1.2}" height="${h}" rx="2.2" fill="#000" opacity=".6" filter="url(#${p}b1)"/>
+  <g transform="translate(0 ${t})">
+  <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2e31"/><stop offset=".5" stop-color="#1d1e21"/><stop offset="1" stop-color="#141517"/></linearGradient>
+  <rect x="0" y="0" width="${w}" height="${h - t}" rx="2.2" fill="url(#${g})"/>
+  <rect x=".4" y=".3" width="${w - .8}" height=".7" rx=".35" fill="#fff" opacity="${down ? .1 : .22}"/>
+  <rect x="0" y="${h - t - 1.2}" width="${w}" height="1.2" rx=".6" fill="#000" opacity=".5"/>
+  <g transform="translate(${w / 2 - 4.2} ${(h - t) / 2 - 4.4}) scale(${8.4 / 24})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : '#c9ccd1'}"/></g></g>`;
+}
+function softLed(p, L, on) {
+  return `<rect x="0" y="0" width="7" height="2.4" rx=".6" fill="#0a0b0c"/><rect x=".6" y=".5" width="5.8" height="1.4" rx=".4" fill="${on ? rgba(L, 1) : rgba(L, .12)}"/>${on ? `<rect x="-1.5" y="-1.2" width="10" height="4.8" rx="2" fill="${rgba(L, .45)}" filter="url(#${p}b1)"/>` : ''}`;
+}
+
+/* ------------------------------------------------------------------ flush keys (Bauhaus): square, level with the face, one in colour */
+function flushKey(p, m, w, h, icon, state, accent) {
+  const down = state === 'down', locked = state === 'locked', fill = accent || '#e9e3d6', ink = accent ? '#fff6ec' : '#4a382a', g = U(p);
+  return `<rect x="-.6" y="-.6" width="${w + 1.2}" height="${h + 1.2}" rx="1.4" fill="#000" opacity=".22"/>
+  <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${down ? 0 : .16}"/><stop offset="1" stop-color="#000" stop-opacity="${down ? .16 : .06}"/></linearGradient>
+  <rect x="0" y="0" width="${w}" height="${h}" rx="1.2" fill="${fill}"/>
+  <rect x="0" y="0" width="${w}" height="${h}" rx="1.2" fill="url(#${g})"/>
+  ${down ? `<rect x=".6" y=".6" width="${w - 1.2}" height="1.4" fill="#000" opacity=".12"/>` : `<rect x=".5" y=".4" width="${w - 1}" height=".6" fill="#fff" opacity=".5"/>`}
+  <g transform="translate(${w / 2 - 4.6} ${h / 2 - 4.6}) scale(${9.2 / 24})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${ink}"/></g>`;
 }
 
 /* ------------------------------------------------------------------ counter: mechanical drums */
@@ -459,7 +571,10 @@ const KEYS = [['rew', 42], ['stop', 42], ['play', 56], ['pause', 42], ['ff', 42]
 /* Builds every layer of the Deck. Each layer: {name, x, y, w, h, svg (local coords), origin, kind}
    kind 'still' = baked once per look; 'part' = moves (transform); 'label' = re-baked per song */
 function deck(o) {
-  const m = MATS[o.mat], L = LIGHTS[o.light].c, st = o.state, px = o.px || 2, P = o.prefix || 'd';
+  const md = MODELS[o.model] || null;
+  const m = md ? modelMat(md) : MATS[o.mat], L = LIGHTS[md ? md.light : o.light].c, st = o.state, px = o.px || 2, P = o.prefix || 'd';
+  const T = (t) => (md && md.lower ? t.toLowerCase() : t);
+  const meterKind = md ? md.meters : 'needle', keyKind = md ? md.keys : 'piano', countKind = md ? md.counter : 'drum', tint = md ? md.tint : .18;
   const lay = deckLayout(m), F = lay.F;
   const layers = [];
   const add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
@@ -470,9 +585,14 @@ function deck(o) {
   if (lay.wal) s += caseWalnut(P, lay.W, lay.H, lay.bx, lay.by, DECK.w, DECK.h);
   s += face(P, m, L, lay.bx, lay.by, DECK.w, DECK.h, px);
   if (m.accent) s += `<rect x="${F(18, 0)[0]}" y="${F(0, 30)[1]}" width="${DECK.w - 36}" height="1.1" fill="${m.accent}" opacity=".9"/>`;
-  [[8, 8], [DECK.w - 8, 8], [8, DECK.h - 8], [DECK.w - 8, DECK.h - 8]].forEach(([x, y], i) => { s += screw(P, m, ...F(x, y), 2.6, [20, 65, 110, 35][i]); });
-  s += txt(P, m, ...F(20, 23), 'RETRO PLAYER', { size: 9.5, weight: 600, ls: 3.2 });
-  s += txt(P, m, ...F(144, 23), 'CASSETTE DECK  RP-2', { size: 5.6, weight: 500, ls: 1.6, op: .8 });
+  if (!(md && md.plain)) [[8, 8], [DECK.w - 8, 8], [8, DECK.h - 8], [DECK.w - 8, DECK.h - 8]].forEach(([x, y], i) => { s += screw(P, m, ...F(x, y), 2.6, [20, 65, 110, 35][i]); });
+  if (md && md.lower) {
+    s += txt(P, m, ...F(20, 23), 'retro player', { size: 10, weight: 600, ls: .4 });
+    s += txt(P, m, ...F(98, 23), md.sub, { size: 6.4, weight: 400, ls: .3, op: .75 });
+  } else {
+    s += txt(P, m, ...F(20, 23), 'RETRO PLAYER', { size: 9.5, weight: 600, ls: 3.2 });
+    s += txt(P, m, ...F(144, 23), md ? md.sub : 'CASSETTE DECK  RP-2', { size: 5.6, weight: 500, ls: 1.6, op: .8 });
+  }
   // S/M/L buttons sit in a recess
   s += buttonWells(P, m, lay.sml);
   // door: a recess holding the cassette
@@ -481,19 +601,26 @@ function deck(o) {
   const k = lay.cas.k, cw = CAS.W * k, ch = CAS.H * k, cx = dx + (dw - cw) / 2, cy = dy + (dh - ch) / 2 + 2;
   s += `<g transform="translate(${cx} ${cy}) scale(${k})">${casUnder(P)}</g>`;
   // meters, counter, lamps, switches, knob
-  lay.meters.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, L, x, y, w, h, i ? 'R' : 'L'); });
+  const mw = lay.meters[1][0] + lay.meters[1][2] - lay.meters[0][0], [mx0, my0, , mh0] = lay.meters[0];
+  const single = [mx0 + (mw - 104) / 2, my0, 104, mh0];
+  if (meterKind === 'bar') s += barMeterStatic(P, m, L, mx0, my0, mw, mh0);
+  else if (meterKind === 'single') s += vuStatic(P, m, L, ...single, 'L', tint).replace(/>L<\/text>/, '><\/text>');
+  else lay.meters.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, L, x, y, w, h, i ? 'R' : 'L', tint); });
   s += displayGlass(P, m, L, ...lay.info);
   const C = counterStatic(P, m, lay.counter[0], lay.counter[1], 4);
-  s += C.svg + txt(P, m, lay.counter[0], lay.counter[1] + 31, 'COUNTER', { size: 5.4 });
-  s += txt(P, m, lay.lamp[0] + 14, lay.lamp[1] + 8, 'PLAY', { size: 5.4 }) + txt(P, m, lay.lamp[0] + 14, lay.lamp[1] + 22, 'TIME LEFT', { size: 5.4 });
-  s += switchStatic(P, m, ...lay.sw[0]) + txt(P, m, lay.sw[0][0] + 62, lay.sw[0][1] + 8, 'SHUFFLE', { size: 5.4 });
-  s += switchStatic(P, m, ...lay.sw[1]) + txt(P, m, lay.sw[1][0] + 62, lay.sw[1][1] + 8, 'REPEAT', { size: 5.4 });
+  if (countKind === 'vfd') s += displayGlass(P, m, L, lay.counter[0], lay.counter[1], C.w, C.h);
+  else s += C.svg;
+  s += txt(P, m, lay.counter[0], lay.counter[1] + 31, T('COUNTER'), { size: 5.4 });
+  s += txt(P, m, lay.lamp[0] + 14, lay.lamp[1] + 8, T('PLAY'), { size: 5.4 }) + txt(P, m, lay.lamp[0] + 14, lay.lamp[1] + 22, T('TIME LEFT'), { size: 5.4 });
+  s += switchStatic(P, m, ...lay.sw[0]) + txt(P, m, lay.sw[0][0] + 62, lay.sw[0][1] + 8, T('SHUFFLE'), { size: 5.4 });
+  s += switchStatic(P, m, ...lay.sw[1]) + txt(P, m, lay.sw[1][0] + 62, lay.sw[1][1] + 8, T('REPEAT'), { size: 5.4 });
   const [kx, ky, kd] = lay.knob;
-  s += knobStatic(P, m, kx, ky, kd, true) + txt(P, m, kx, ky + kd / 2 + 14, 'VOLUME', { size: 5.4, anchor: 'middle' });
-  // piano key bed
+  s += knobStatic(P, m, kx, ky, kd, true) + txt(P, m, kx, ky + kd / 2 + 14, T('VOLUME'), { size: 5.4, anchor: 'middle' });
+  // the key bed: deep for piano keys, shallow for soft-touch, none for flush keys
   const kw = KEYS.reduce((a, [, w]) => a + w + 3, 0) + 3;
-  s += well(P, m, lay.keys[0], lay.keys[1], kw, 34, 2.5, '#0e0e0f');
-  s += seekStatic(P, m, ...F(316, 203), 204, 'TAPE POSITION');
+  if (keyKind === 'piano') s += well(P, m, lay.keys[0], lay.keys[1], kw, 34, 2.5, '#0e0e0f');
+  else if (keyKind === 'soft') s += well(P, m, lay.keys[0], lay.keys[1], kw, 34, 3, '#0c0d0e');
+  s += seekStatic(P, m, ...F(316, 203), 204, T('TAPE POSITION'));
   add('base', 'still', 0, 0, lay.W, lay.H, s);
 
   /* ---- reels (behind the cassette shell) */
@@ -516,8 +643,12 @@ function deck(o) {
    <rect x="2" y="1.2" width="${dw - 4}" height=".7" rx=".35" fill="#fff" opacity=".3"/>`);
 
   /* ---- meter needles + glass */
-  lay.meters.forEach(([x, y, w, h], i) => {
-    add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h] });
+  if (meterKind === 'bar') {
+    add('bars', 'part', mx0, my0, mw, mh0, barMeterLit(P, L, mw, st.levels || [-8, -9], st.peaks), { clip: [0, 0, mw, mh0] });
+    add('vuglass0', 'still', mx0, my0, mw, mh0, displayGlassOver(P, mw, mh0, 3));
+  } else (meterKind === 'single' ? [single] : lay.meters).forEach(([x, y, w, h], i) => {
+    const lv = st.levels || [-8, -9], v = meterKind === 'single' ? Math.max(lv[0], lv[1] || lv[0]) : lv[i];
+    add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle(v), clip: [0, 0, w, h] });
     add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
   });
   /* ---- info display: song facts, or the lyrics */
@@ -532,12 +663,15 @@ function deck(o) {
   const t = Math.max(0, Math.floor(st.counterLeft ? (st.durS - st.posS) : st.posS || 0));
   const digits = [Math.floor(t / 600) % 10, Math.floor(t / 60) % 10, Math.floor(t % 60 / 10), t % 10];
   const drH = 17;
-  digits.forEach((d, i) => {
+  if (countKind === 'vfd') {
+    add('vfdCount', 'part', lay.counter[0], lay.counter[1], C.w, C.h, segTime(P, L, 6, 4.4, t, 13.2), { label: true });
+    add('counterGlass', 'still', lay.counter[0], lay.counter[1], C.w, C.h, displayGlassOver(P, C.w, C.h, 2.5));
+  } else digits.forEach((d, i) => {
     const x = lay.counter[0] + 4 + i * C.dw + (i >= 2 ? 6 : 0), y = lay.counter[1] + 2.5;
     add('drum' + i, 'part', x, y, C.dw - 1.2, drH, drum(P, C.dw, drH), { shiftY: -(d + 1) * drH, clip: [0, 0, C.dw - 1.2, drH], sheet: drH * 12 });
     add('drumShade' + i, 'still', x, y, C.dw - 1.2, drH, drumShade(C.dw, drH));
   });
-  add('counterGlass', 'still', lay.counter[0], lay.counter[1], C.w, C.h, glassOver(P, C.w, C.h, 2.5));
+  if (countKind !== 'vfd') add('counterGlass', 'still', lay.counter[0], lay.counter[1], C.w, C.h, glassOver(P, C.w, C.h, 2.5));
   /* ---- lamps */
   add('lampPlay', 'part', lay.lamp[0], lay.lamp[1], 12, 12, lamp(P, L, !!st.playing));
   add('lampLeft', 'part', lay.lamp[0], lay.lamp[1] + 14, 12, 12, lamp(P, L, !!st.counterLeft));
@@ -545,7 +679,7 @@ function deck(o) {
   [[0, st.shuffle || 0], [1, st.repeat || 0]].forEach(([i, v]) => {
     const [x, y] = lay.sw[i];
     add('sw' + i, 'part', x + 1.2, y + .4, 12, 10.4, switchSlider(P, m), { shiftX: v * 18.8 });
-    add('swLabels' + i, 'part', x, y - 9.5, 52, 8, switchLabels(P, m, L, i ? ['OFF', 'ALL', 'ONE'] : ['OFF', 'ON', st.noSmart ? '' : 'SMART'], v));
+    add('swLabels' + i, 'part', x, y - 9.5, 52, 8, switchLabels(P, m, L, (i ? ['OFF', 'ALL', 'ONE'] : ['OFF', 'ON', st.noSmart ? '' : 'SMART']).map(T), v));
   });
   /* ---- knob: skirt turns, face stays, pointer turns */
   const R = kd / 2, ang = -135 + 270 * (st.vol == null ? .6 : st.vol);
@@ -561,7 +695,13 @@ function deck(o) {
     if (st.locked && st.locked.includes(n)) state = 'locked';
     if (st.pressed === n) state = 'down';
     const icon = n === 'heart' ? (st.liked ? 'heart' : 'heartO') : n;
-    add('key_' + n, 'part', x, lay.keys[1] + 3, w, 28, key(P, m, L, w, 28, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
+    if (keyKind === 'soft') {
+      const on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) || (n === 'heart' && st.liked);
+      add('led_' + n, 'part', x + w / 2 - 3.5, lay.keys[1] + 4, 7, 2.4, softLed(P, L, on));
+      add('key_' + n, 'part', x + 1, lay.keys[1] + 10, w - 2, 20, softKey(P, m, L, w - 2, 20, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
+    } else if (keyKind === 'flush') {
+      add('key_' + n, 'part', x + 1, lay.keys[1] + 3, w - 2, 26, flushKey(P, m, w - 2, 26, icon, state, n === 'play' ? m.play : null), { act: 'key:' + n });
+    } else add('key_' + n, 'part', x, lay.keys[1] + 3, w, 28, key(P, m, L, w, 28, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
     x += w + 3;
   });
   /* ---- S / M / L buttons */
@@ -738,6 +878,55 @@ function thumbRidges(P, m, w, h) {
 function fmtT(sec, neg) {
   sec = Math.max(0, Math.floor(sec || 0));
   return (neg ? '−' : '') + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+
+/* ================================================================== the Walkman (S): a personal stereo, the tape seen through its window */
+const WALKMAN = { w: 520, h: 116 };
+const WKEYS = [['rew', 40], ['playpause', 52], ['ff', 40], ['stop', 40], ['heart', 30]];
+function walkman(o) {
+  const md = MODELS[o.model] || MODELS.silver;
+  const m = modelMat(md), L = LIGHTS[md.light].c, st = o.state, px = o.px || 2, P = o.prefix || 'w';
+  const W = WALKMAN.w, H = WALKMAN.h, T = (t) => (md.lower ? t.toLowerCase() : t);
+  const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
+  well.n = 0;
+  const win = [14, 14, 142, 88], kb = [172, 60], wheel = [494, 14, 16, 88], sml = [338, 14];
+  // body: rounded like a hand-held player, light along the top edge, shadow along the bottom
+  let s = `<clipPath id="${P}body"><rect x="0" y="0" width="${W}" height="${H}" rx="12"/></clipPath><g clip-path="url(#${P}body)">`;
+  s += face(P, m, L, 0, 0, W, H, px);
+  s += `<rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>
+  <rect x="2" y="1.2" width="${W - 4}" height="1" rx=".5" fill="#fff" opacity=".35"/></g>`;
+  // the window onto the tape
+  s += well(P, m, ...win, 7, '#09090a');
+  const k = 1.24, cw = CAS.W * k, ch = CAS.H * k, cx = win[0] + (win[2] - cw) / 2, cy = win[1] + (win[3] - ch) / 2;
+  s += `<g transform="translate(${cx} ${cy}) scale(${k})">${casUnder(P)}</g>`;
+  s += txt(P, m, kb[0] - 2, 30, T('RETRO PLAYER'), { size: md.lower ? 10 : 9, weight: 600, ls: md.lower ? .4 : 3 });
+  s += txt(P, m, kb[0] - 2, 41, md.lower ? 'personal cassette player' : 'STEREO CASSETTE PLAYER  WM-1', { size: 5.2, weight: 500, ls: md.lower ? .2 : 1.4, op: .8 });
+  s += txt(P, m, kb[0] + 14, 53.6, T('PLAY'), { size: 5 });
+  s += well(P, m, kb[0], kb[1], kbedW(WKEYS), 36, 3, '#0e0e0f');
+  s += seekStatic(P, m, kb[0] + 4, 104, kbedW(WKEYS) - 8, '').replace(/<text[^]*$/, '');
+  // the thumbwheel sits in a slot at the right edge
+  s += well(P, m, ...wheel, 3, '#0b0b0c');
+  s += txt(P, m, wheel[0] - 4, wheel[1] + 8, '+', { size: 7, ls: 0, anchor: 'end' }) + txt(P, m, wheel[0] - 4, wheel[1] + wheel[3] - 2, '−', { size: 7, ls: 0, anchor: 'end' });
+  s += txt(P, m, wheel[0] - 4, wheel[1] + wheel[3] / 2 + 2, T('VOL'), { size: 5, anchor: 'end' });
+  s += buttonWells(P, m, sml);
+  add('base', 'still', 0, 0, W, H, s);
+  // reels, the cassette with this song on its label, the window glass
+  [['reelL', CAS.hubL, st.rotL || 0], ['reelR', CAS.hubR, st.rotR || 0]].forEach(([n, h, rot], i) => {
+    const R = CAS.packMax * k, rad = packRadii(st.prog || 0)[i];
+    add(n + 'Pack', 'part', cx + h[0] * k - R, cy + h[1] * k - R, 2 * R, 2 * R, `<g transform="scale(${k})">${reelPack(P)}</g>`, { origin: [R, R], scale: rad / CAS.packMax });
+    const hr = CAS.hubR0 * k;
+    add(n + 'Hub', 'part', cx + h[0] * k - hr, cy + h[1] * k - hr, 2 * hr, 2 * hr, `<g transform="scale(${k})">${reelHub(P)}</g>`, { origin: [hr, hr], rotate: rot });
+  });
+  add('cassette', 'label', cx, cy, cw, ch, `<g transform="scale(${k})">${casOver(P, L, st)}</g>`);
+  add('door', 'still', win[0], win[1], win[2], win[3], `<rect width="${win[2]}" height="${win[3]}" rx="7" fill="#20242a" opacity=".28"/>` + glassOver(P, win[2], win[3], 7));
+  add('lampPlay', 'part', kb[0], 44.5, 12, 12, lamp(P, L, !!st.playing));
+  keyRow(add, P, m, L, kb[0] + 3, kb[1] + 3, WKEYS, st, 30);
+  addSeek(add, P, m, kb[0] + 4, 104, kbedW(WKEYS) - 8, st);
+  const v = st.vol == null ? .6 : st.vol, ww = wheel[2] - 4, wh = wheel[3] - 4;
+  add('wheel', 'part', wheel[0] + 2, wheel[1] + 2, ww, wh, thumbRidges(P, m, ww, wh), { clip: [0, 0, ww, wh], shiftY: -((v * 40) % 4), act: 'wheel:vol' });
+  add('wheelShade', 'still', wheel[0] + 2, wheel[1] + 2, ww, wh, `<linearGradient id="${P}ws" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".14"/><stop offset=".65" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient><rect width="${ww}" height="${wh}" fill="url(#${P}ws)"/>`);
+  formButtons(add, P, m, L, sml, Object.assign({}, st, { form: 'S' }));
+  return { form: 'S', w: W, h: H, layers, mat: m, light: L, prefix: P, px, cas: { x: cx, y: cy, k } };
 }
 
 /* ================================================================== the Tuner (L) */
@@ -919,5 +1108,5 @@ async function warmFonts(timeout = 2500) {
   }
 }
 
-G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { textW = f; }, warmFonts, LIGHTS, MATS, CAS, DECK, deck, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { MODELS, walkman, WALKMAN, pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { textW = f; }, warmFonts, LIGHTS, MATS, CAS, DECK, deck, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);
