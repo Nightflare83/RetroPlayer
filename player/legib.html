@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script src="assets.js"></script>
+<script src="engine.js"></script>
+<style>html,body{margin:0;background:#777}body{width:1600px;padding:20px}.c{margin:0 0 24px;line-height:0}.c svg{display:block}</style></head><body>
+<div id="out"></div>
+<script>
+/* Legibility check page: every player and form drawn as live SVG at its default size, so each text can be measured. */
+RPE.setTextures(RP_TEX); RPE.setFontCSS(RP_FONTCSS);
+const st = { title: 'Carrier Wave (Extended Night Mix)', artist: 'Delta Nine', album: 'Signal', facts: '126 BPM · A minor', factsShort: '126 BPM', durS: 367, posS: 103, prog: .28, dur: '6:07', playing: true, vol: .62,
+  levels: [-4, -7], peaks: [1, -2], shuffle: 1, repeat: 0, stations: ['Liked Songs', 'Discover Weekly', 'Warp Classics', 'Late Night', 'Radio: Boards'], tuned: 1, dialX: 118, source: 0 };
+window.CONFIGS = [];
+const Q = new URLSearchParams(location.search), only = Q.get('only');
+(async () => {
+  await RPE.warmFonts();
+  const list = RPE.legibilityList ? RPE.legibilityList() : [];
+  for (const c of list) {
+    if (only && !c.id.includes(only)) continue;
+    const D = RPE[c.fn](Object.assign({ state: Object.assign({}, st, { form: c.form }), px: 2, prefix: 'q' + CONFIGS.length }, c.opts));
+    const div = document.createElement('div'); div.className = 'c'; div.dataset.id = c.id;
+    div.innerHTML = RPE.composeSVG(D);
+    const svg = div.firstElementChild; svg.setAttribute('width', D.w * c.scale); svg.setAttribute('height', D.h * c.scale);
+    document.getElementById('out').append(div);
+    CONFIGS.push(c.id);
+  }
+  document.fonts && await document.fonts.ready;
+  window.READY = true;
+})();
+</script></body></html>

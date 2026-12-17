@@ -4,19 +4,19 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.0';
+  const VERSION = '3.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
   const FORM_FN = { S: 'pocket', M: 'deck', L: 'tuner', Z: 'shade' };
-  const formFn = (form, model) => (form === 'M' ? model : FORM_FN[form]);
+  const formFn = (form, model) => (form === 'M' ? model : form === 'S' ? model + 'S' : form === 'L' ? model + 'L' : FORM_FN[form]);
   const FACE_BG = { alu: '#c4c8cc', walnut: '#4a2e1b', plastic: '#323335', acrylic: '#151518', anod: '#3a3c40', enamel: '#e5ddc9' };
   const MAT_ORDER = ['alu', 'walnut', 'plastic', 'acrylic', 'anod', 'enamel'];
   const LIGHT_ORDER = ['amber', 'ice', 'mint', 'rose', 'ember', 'pearl'];
   const MODELS = {
     silver:  { name: 'Silver', mat: 'alu', light: 'amber', bg: '#c4c8cc', snd: 1 },
     black84: { name: "Black '84", mat: 'anod', light: 'mint', bg: '#2c2e31', snd: .6, soft: true },
-    glass:   { name: 'Black glass', mat: 'acrylic', light: 'ice', bg: '#08090b', snd: .65, soft: true },
+    glass:   { name: 'Black glass', mat: 'acrylic', light: 'ice', bg: '#070d19', snd: .65, soft: true },
     bauhaus: { name: 'Bauhaus', mat: 'enamel', light: 'pearl', bg: '#ecebe6', snd: .5, soft: true },
   };
   const MODEL_ORDER = ['silver', 'black84', 'glass', 'bauhaus'];
@@ -24,13 +24,14 @@
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, source: 0, drawer: false, lyrics: false, sound: true };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, source: 0, drawer: false, lyrics: false, sound: true };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
   if (!MAT_ORDER.includes(S.mat)) S.mat = 'alu';
   if (!LIGHT_ORDER.includes(S.light)) S.light = 'amber';
   for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = DEF.size[f];
+  if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
   if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'glass', enamel: 'bauhaus' }[S.mat] || 'silver';
   S.mat = MODELS[S.model].mat; S.light = MODELS[S.model].light;
   S.drawer = false;
@@ -523,7 +524,7 @@
     const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root'; r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px';
-    r.style.background = S.form === 'M' ? MODELS[S.model].bg : FACE_BG[S.mat];
+    r.style.background = S.form !== 'Z' ? MODELS[S.model].bg : FACE_BG[S.mat];
     // shared filters and patterns for the live vector parts
     const defsSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
@@ -564,7 +565,9 @@
     if (S.drawer) r.classList.add('drawer-in');
     const diag = doc.createElement('div'); diag.className = 'rp-diag'; diag.style.display = ui.diag ? 'block' : 'none'; r.appendChild(diag);
     await Promise.all(bakes);
-    return { root: r, parts, D, sc, dpr, gen, look, drawerEl: dr, diagEl: diag, sig: '', drums: {}, anim: {} };
+    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: dr, diagEl: diag, sig: '', drums: {}, anim: {} };
+    if (ui.doorOpen) doorAnim(true, st0, true);
+    return st0;
   }
   function tip(act) {
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
@@ -574,7 +577,7 @@
   function drawerHTML() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
     const SW = { silver: `background-image:url(${A.tex.alu})`, black84: `background:radial-gradient(circle at 70% 35%,#5eeed0 0 12%,transparent 16%),url(${A.tex.anod}) 0 0/cover`,
-      glass: 'background:radial-gradient(circle at 50% 42%,#5a9cff 0 16%,transparent 20%),linear-gradient(90deg,#c9cdd1 0 9%,#0a0b0d 9% 91%,#c9cdd1 91%)', bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
+      glass: 'background:radial-gradient(circle at 50% 42%,#a8d4ff 0 16%,transparent 20%),linear-gradient(90deg,#c9cdd1 0 9%,#0c1830 9% 91%,#c9cdd1 91%)', bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
     const chips = MODEL_ORDER.map((k) => `<div class="rp-chip${S.model === k ? ' on' : ''}" data-act="model:${k}" title="${MODELS[k].name}" style="${SW[k]}"></div>`).join('');
     const lib = ui.library ? stations().slice(0, 8).map((st, i) => `<div class="rp-btn rp-dev" data-act="tape:${i}" title="Play ${esc(st.name)}">${esc(st.name.length > 16 ? st.name.slice(0, 15) + '…' : st.name)}</div>`).join('') || '<span class="rp-val" style="min-width:0">loading your playlists…</span>' : '';
     if (ui.library) return `<div class="rp-dr"><div class="rp-g" style="flex-wrap:wrap;row-gap:.5em"><b>TAPES</b>${lib}</div></div>`;
@@ -799,7 +802,7 @@
       case 'mat': return setLook({ mat: v });
       case 'model': if (!MODELS[v] || v === S.model) return; return setLook({ model: v }, true);
       case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
-      case 'tape': { const st = stations()[+v]; if (!st) return; sound('clunk'); ui.library = false; if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
+      case 'tape': { const st = stations()[+v]; if (!st) return; sound('clunk'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
       case 'light': return setLook({ light: v });
       case 'size': {
         const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1), cap = (S.maxSize || {})[S.form];
@@ -832,7 +835,7 @@
       case 'eject': {      // Eject: the tapes you can load (your playlists) come up in the drawer
         sound('clunk'); ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
         if (S.drawer && ui.library) { toggleDrawer(); return; }
-        ui.library = true; if (S.drawer) { stage.drawerEl.innerHTML = drawerHTML(); } else toggleDrawer(); return;
+        ui.library = true; doorAnim(true); if (S.drawer) { stage.drawerEl.innerHTML = drawerHTML(); } else toggleDrawer(); return;
       }
       case 'heart': {
         const uri = live.track.uri; if (!uri || live.locked.includes('heart')) return;
@@ -869,6 +872,23 @@
       setOpt('repeat', pos, 2600); if (!sp.setRepeat(pos)) delete opt.repeat;
     }
     refresh(true);
+  }
+  /* Eject: the cassette door tilts open on its hinge and the tape rises; closing reverses it */
+  const DOOR_PARTS = ['cassette', 'casLight', 'reelLPack', 'reelRPack', 'reelLHub', 'reelRHub'];
+  function doorAnim(open, st = stage, now = false) {
+    ui.doorOpen = !!open;
+    if (!st || st.look.form !== 'M') return;
+    const p = st.parts, door = p.door; if (!door) return;
+    const fast = now || RM, cas = p.cassette, lift = open && cas ? -(cas.l.h * .3 * st.sc) : 0;
+    door.wrap.style.transformOrigin = '50% 100%';
+    door.wrap.style.transition = fast ? 'none' : open ? 'scale .34s cubic-bezier(.25,1.3,.5,1), filter .34s' : 'scale .26s cubic-bezier(.5,0,.75,0), filter .26s';
+    door.wrap.style.scale = open ? '1 .5' : '';
+    door.wrap.style.filter = open ? 'brightness(.72)' : '';
+    for (const n of DOOR_PARTS) {
+      const q = p[n]; if (!q) continue;
+      q.wrap.style.transition = fast ? 'none' : open ? 'translate .4s cubic-bezier(.3,1.35,.5,1) .08s' : 'translate .22s cubic-bezier(.5,0,.75,0)';
+      q.wrap.style.translate = open ? `0 ${lift.toFixed(1)}px` : '';
+    }
   }
   /* Black glass: one MODE knob sets shuffle and repeat together */
   const MODE_SET = [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]];
@@ -1206,7 +1226,7 @@
   }
   function paintBody() {
     if (!pip) return;
-    if (S.form === 'M') { pip.document.body.style.background = MODELS[S.model].bg; return; }
+    if (S.form !== 'Z') { pip.document.body.style.background = MODELS[S.model].bg; return; }
     const t = { alu: 'alu', walnut: 'walnut', plastic: 'plastic_dark', anod: 'anod', enamel: 'enamel' }[S.mat], sc = scale();
     pip.document.body.style.background = t ? `${FACE_BG[S.mat]} url(${A.tex[t]}) 0 0 / ${720 * sc}px ${(t === 'walnut' ? 280 : 250) * sc}px` : FACE_BG[S.mat];
   }
@@ -1238,7 +1258,7 @@
   }
   async function toggleDrawer() {
     S.drawer = !S.drawer;
-    if (!S.drawer) later(() => { if (!S.drawer) ui.library = false; }, 300);
+    if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('clunk'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)]; })();
     const dr = stage.drawerEl;
     if (S.drawer) {

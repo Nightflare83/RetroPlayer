@@ -86,6 +86,41 @@ async def main():
             await pg.wait_for_timeout(1200)
             log = await pg.evaluate("LOG.slice(-4)")
             check('choosing a tape plays it', any('playUri' in l for l in log), log[-2:])
+        # Eject opens the cassette door: the door tilts on its hinge and the tape rises
+        await model('silver')
+        await click('key:eject'); await pg.wait_for_timeout(900)
+        door = await pg.evaluate("[__retro._internals.stage.parts.door.wrap.style.scale, __retro._internals.stage.parts.cassette.wrap.style.translate]")
+        check('Eject opens the cassette door and lifts the tape', door[0] == '1 0.5' and door[1].startswith('0px -'), door)
+        await click('drawer'); await pg.wait_for_timeout(900)
+        door = await pg.evaluate("[__retro._internals.stage.parts.door.wrap.style.scale, __retro._internals.stage.parts.cassette.wrap.style.translate]")
+        check('Closing the drawer closes the door again', door == ['', ''], door)
+        # every player has its own small and large version, and they work
+        for k in ['silver', 'black84', 'glass', 'bauhaus']:
+            await model(k)
+            for f in ['S', 'L']:
+                await pg.evaluate(f"__retro._internals.act('form:{f}')"); await pg.wait_for_timeout(1500)
+                D = await pg.evaluate("[__retro._internals.stage.D.model, __retro._internals.stage.D.form, Object.keys(__retro._internals.stage.parts).length]")
+                check(f'{k}: {f} is its own version', D[0] == k and D[1] == f, D)
+                await pg.screenshot(path=f"/tmp/ct_{k}_{f}.png", clip={"x": 30, "y": 70, "width": 820, "height": 330})
+                s0 = (await state())['playing']
+                await click('key:playpause' if f == 'S' else 'key:pause') or True
+                await pg.wait_for_timeout(500)
+                if f == 'S': check(f'{k} S: play/pause key works', (await state())['playing'] != s0)
+                await click('key:play'); await pg.wait_for_timeout(300)
+                if f == 'S' and k == 'black84':
+                    v0 = (await state())['vol']; await click('vol:+')
+                    check(f'{k} S: VOL + works', (await state())['vol'] > v0)
+                elif f == 'S':
+                    pt = await where('knob:vol'); v0 = (await state())['vol']
+                    await pg.mouse.move(pt[0], pt[1]); await pg.mouse.wheel(0, 200 if v0 > .5 else -200); await pg.wait_for_timeout(400)
+                    check(f'{k} S: volume knob works', abs((await state())['vol'] - v0) > .02)
+                if f == 'L':
+                    x0 = await pg.evaluate("__retro._internals.ST.x")
+                    await click('tune:+'); await pg.wait_for_timeout(1400)
+                    check(f'{k} L: next station moves the dial', await pg.evaluate("__retro._internals.ST.x") != x0)
+                    s1 = await pg.evaluate("__retro.settings.source"); await click('knob:source'); await pg.wait_for_timeout(900)
+                    check(f'{k} L: the source names switch the source', await pg.evaluate("__retro.settings.source") != s1)
+                    await pg.evaluate("__retro._internals.act('form:M')"); await pg.wait_for_timeout(1200)
         # Tuner and Pocket still follow the chosen player's look
         await model('black84')
         await pg.evaluate("__retro._internals.act('form:L')"); await pg.wait_for_timeout(1500)
