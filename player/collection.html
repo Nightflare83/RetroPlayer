@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script src="assets.js"></script>
+<script src="engine.js"></script>
+<style>
+html,body{margin:0}
+body{width:1400px;padding:44px 50px 56px;font-family:Jost,sans-serif;color:#d8d4cc;background:#2b2926;box-sizing:border-box}
+h1{font-size:28px;font-weight:600;margin:0 0 6px;color:#efe9df}
+.sub{font-size:15px;color:#aaa397;margin:0 0 30px;max-width:980px;line-height:1.45}
+h2{font-size:17px;font-weight:600;color:#e6e0d5;margin:8px 0 16px}
+.row{display:flex;gap:44px;align-items:flex-start;margin-bottom:36px;flex-wrap:wrap}
+.cap{font-size:13.5px;color:#aaa397;margin-top:10px;max-width:600px;line-height:1.4}
+.cap b{color:#efe9df;font-weight:600}
+.win{border-radius:10px;overflow:hidden;box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 12px 30px rgba(0,0,0,.45);line-height:0;display:inline-block}
+.crop{border-radius:8px;overflow:hidden;line-height:0;display:inline-block;position:relative;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+</style></head><body>
+<h1>Retro Player: four players, previews</h1>
+<div class="sub">Four separate products. Each cassette takes its shell colour, label art and stripe from the album playing (the album art here is made up for the preview).</div>
+<div id="out"></div>
+<script>
+RPE.setTextures(RP_TEX); RPE.setFontCSS(RP_FONTCSS);
+const DPR = 2;
+async function bake(D, scale) {
+  let svg = RPE.composeSVG(D);
+  const W = Math.round(D.w * scale * DPR), H = Math.round(D.h * scale * DPR);
+  svg = svg.replace(/width="[\d.]+" height="[\d.]+">/, `width="${W}" height="${H}">`);
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const img = new Image(); img.src = url; await img.decode();
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  c.getContext('2d').drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url);
+  c.style.width = D.w * scale + 'px'; c.style.height = D.h * scale + 'px'; return c;
+}
+// made-up album covers, and the colours a player would read from a real one
+function art(kind) {
+  const c = document.createElement('canvas'); c.width = c.height = 300; const g = c.getContext('2d');
+  if (kind === 0) { const gr = g.createLinearGradient(0, 0, 0, 300); gr.addColorStop(0, '#2a1446'); gr.addColorStop(.6, '#c2412d'); gr.addColorStop(1, '#f3a23a'); g.fillStyle = gr; g.fillRect(0, 0, 300, 300); g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(150, 190, 62, 0, 7); g.fill(); g.fillStyle = '#1b0d2c'; g.fillRect(0, 222, 300, 78); }
+  if (kind === 1) { g.fillStyle = '#efe9dc'; g.fillRect(0, 0, 300, 300); g.fillStyle = '#1d1d1d'; g.fillRect(60, 60, 18, 180); g.fillStyle = '#d8442b'; g.beginPath(); g.arc(190, 150, 54, 0, 7); g.fill(); }
+  if (kind === 2) { g.fillStyle = '#0d3b3e'; g.fillRect(0, 0, 300, 300); for (let i = 0; i < 14; i++) { g.fillStyle = i % 2 ? '#13615f' : '#2fb3a1'; g.fillRect(0, 40 + i * 16, 300, 6); } g.fillStyle = '#e8f4ef'; g.font = '700 40px sans-serif'; g.fillText('SIGNAL', 70, 70); }
+  if (kind === 3) { g.fillStyle = '#111'; g.fillRect(0, 0, 300, 300); g.fillStyle = '#c4161c'; g.beginPath(); g.moveTo(0, 300); g.lineTo(300, 0); g.lineTo(300, 300); g.fill(); g.strokeStyle = '#eee'; g.lineWidth = 6; g.strokeRect(40, 40, 120, 120); }
+  const d = g.getImageData(0, 0, 300, 300).data; let r = 0, gg = 0, b = 0, n = 0, best = null, bs = -1;
+  for (let i = 0; i < d.length; i += 4 * 37) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), sat = (mx - mn) * (mx > 40 ? 1 : 0); if (sat > bs) { bs = sat; best = [d[i], d[i + 1], d[i + 2]]; } }
+  return { art: c.toDataURL('image/jpeg', .9), palette: { dom: [r / n, gg / n, b / n].map(Math.round), vivid: best } };
+}
+const base = { durS: 367, posS: 103, prog: .28, dur: '6:07', playing: true, vol: .62, levels: [-4, -7], peaks: [1, -2], form: 'M' };
+const SONGS = [
+  { title: 'Night Drive', artist: 'Halcyon', album: 'Low Sun', facts: '118 BPM · F minor' },
+  { title: 'Quiet Rooms', artist: 'Ilse Brandt', album: 'Form', facts: '92 BPM · C major' },
+  { title: 'Carrier Wave', artist: 'Delta Nine', album: 'Signal', facts: '126 BPM · A minor', shuffle: 1 },
+  { title: 'Red Line', artist: 'Mono Atlas', album: 'Vector', facts: '104 BPM · D minor', repeat: 1 },
+];
+async function cell(row, D, scale, cap, radius) {
+  const c = await bake(D, scale); const d = document.createElement('div'); const w = document.createElement('div'); w.className = 'win'; if (radius) w.style.borderRadius = radius * scale + 'px'; w.append(c); d.append(w);
+  d.insertAdjacentHTML('beforeend', `<div class="cap">${cap}</div>`); row.append(d);
+}
+(async () => {
+  await RPE.warmFonts();
+  const out = document.getElementById('out');
+  const arts = [0, 1, 2, 3].map(art);
+  const st = (i, extra) => Object.assign({}, base, SONGS[i], arts[i], extra || {});
+  const P = [
+    ['silver', 0, '<b>Silver</b>: late-1970s silver deck. Diamond-cut edges around the panel, door, meters and counter; bat-handle toggles for shuffle and repeat; mechanical counter with its reset button; piano keys with Eject (which opens the tape library).', 0],
+    ['black84', 2, "<b>Black '84</b>: logic-control deck. One fluorescent display for everything: the title in dot-matrix, peak bars that turn orange above 0 dB, a segment clock and status words. Soft-touch keys with lamps, volume on two keys, a lit cassette compartment.", 0],
+    ['glass', 3, '<b>Black glass</b>: symmetric, glass front between polished aluminium ends and handles. Lettering printed behind the glass and visible only when lit. Big blue meters, a rotary MODE selector instead of switches, glass push-buttons, a large volume knob.', 0],
+    ['bauhaus', 1, '<b>Bauhaus</b>: a white radio-cassette after Braun. Speaker holes punched in rings, the tape behind a plain window, square keys with Play in orange, a flat volume disc, one small level pointer, lower-case lettering. No screws, no chrome.', 16],
+  ];
+  if (location.search.includes('cas')) {
+    const row = document.createElement('div'); row.className = 'row'; out.append(row);
+    for (const [i, f] of [[0, 'silver'], [1, 'bauhaus'], [2, 'black84']]) {
+      const D = RPE[f]({ state: st(i), px: DPR * 3, prefix: 'c' + i }); const c = await bake(D, 3);
+      const dl = D.layers.find((l) => l.name === 'door'); const k = 3 * DPR, cc = document.createElement('canvas');
+      cc.width = dl.w * k; cc.height = dl.h * k; cc.getContext('2d').drawImage(c, dl.x * k, dl.y * k, dl.w * k, dl.h * k, 0, 0, cc.width, cc.height);
+      cc.style.width = dl.w * 1.9 + 'px'; const w = document.createElement('div'); w.className = 'win'; w.append(cc); row.append(w); }
+    document.body.dataset.done = 1; return;
+  }
+  for (let i = 0; i < P.length; i++) {
+    const [f, si, cap, rad] = P[i];
+    const row = document.createElement('div'); row.className = 'row'; out.append(row);
+    await cell(row, RPE[f]({ state: st(si), px: DPR * 1.2, prefix: 'p' + i }), 1.2, cap, rad);
+  }
+  document.body.dataset.done = 1;
+})().catch((e) => { document.body.dataset.err = e.stack; document.body.dataset.done = 1; });
+</script>
+</body></html>
