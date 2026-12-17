@@ -4,14 +4,22 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.0 dev';
+  const VERSION = '3.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
   const FORM_FN = { S: 'pocket', M: 'deck', L: 'tuner', Z: 'shade' };
+  const formFn = (form, model) => (form === 'M' ? model : FORM_FN[form]);
   const FACE_BG = { alu: '#c4c8cc', walnut: '#4a2e1b', plastic: '#323335', acrylic: '#151518', anod: '#3a3c40', enamel: '#e5ddc9' };
   const MAT_ORDER = ['alu', 'walnut', 'plastic', 'acrylic', 'anod', 'enamel'];
   const LIGHT_ORDER = ['amber', 'ice', 'mint', 'rose', 'ember', 'pearl'];
+  const MODELS = {
+    silver:  { name: 'Silver', mat: 'alu', light: 'amber', bg: '#c4c8cc', snd: 1 },
+    black84: { name: "Black '84", mat: 'anod', light: 'mint', bg: '#2c2e31', snd: .6, soft: true },
+    glass:   { name: 'Black glass', mat: 'acrylic', light: 'ice', bg: '#08090b', snd: .65, soft: true },
+    bauhaus: { name: 'Bauhaus', mat: 'enamel', light: 'pearl', bg: '#ecebe6', snd: .5, soft: true },
+  };
+  const MODEL_ORDER = ['silver', 'black84', 'glass', 'bauhaus'];
   const TAPE_MM_S = 47.6;
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
@@ -23,6 +31,8 @@
   if (!MAT_ORDER.includes(S.mat)) S.mat = 'alu';
   if (!LIGHT_ORDER.includes(S.light)) S.light = 'amber';
   for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = DEF.size[f];
+  if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'glass', enamel: 'bauhaus' }[S.mat] || 'silver';
+  S.mat = MODELS[S.model].mat; S.light = MODELS[S.model].light;
   S.drawer = false;
   const save = () => { try { localStorage.setItem(LSK, JSON.stringify(S)); } catch (e) {} };
 
@@ -84,7 +94,7 @@
       if (/^spotify:image:/.test(img)) img = 'https://i.scdn.co/image/' + img.split(':').pop();
       const uri = it.uri || '';
       const type = it.type || (uri.split(':')[1] || '');
-      return { title: it.name || m.title || '', artist, uri, img, type, album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
+      return { title: it.name || m.title || '', artist, uri, img, type, albumName: m.album_title || (it.album && it.album.name) || '', album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
     },
     restrictions() {
       const s = rawState(); const r = (s && s.restrictions) || {};
@@ -358,12 +368,38 @@
         const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
         o.connect(ga).connect(c.destination); o.start(at); o.stop(at + len + 0.02);
       };
-      if (kind === 'down') { burst(t0, 0.03, 'bandpass', 1500, 0.9, 0.07); thump(t0, 110, 0.05, 0.09); }
-      else if (kind === 'up') burst(t0, 0.014, 'highpass', 2600, 0.7, 0.035);
+      const md = S.form === 'M' ? MODELS[S.model] : MODELS.silver, gv = md.snd;
+      if (kind === 'down' && md.soft) { burst(t0, 0.012, 'bandpass', 2800, 1.1, 0.06 * gv); thump(t0, 180, 0.02, 0.04 * gv); }
+      else if (kind === 'down') { burst(t0, 0.03, 'bandpass', 1500, 0.9, 0.07); thump(t0, 110, 0.05, 0.09); }
+      else if (kind === 'up') burst(t0, 0.014, 'highpass', 2600, 0.7, 0.035 * (md.soft ? .5 : 1));
       else if (kind === 'switch') { burst(t0, 0.012, 'bandpass', 3200, 1.2, 0.06); burst(t0 + 0.02, 0.01, 'bandpass', 2400, 1.2, 0.035); }
       else if (kind === 'tick') burst(t0, 0.005, 'highpass', 4200, 0.7, 0.022);
       else if (kind === 'clunk') { burst(t0, 0.04, 'bandpass', 900, 0.8, 0.08); thump(t0, 75, 0.08, 0.12); }
     } catch (e) {}
+  }
+
+  /* ------------------------------------------------------------------ the cassette takes its colours from the album's cover */
+  const ART = new Map();
+  function artPalette(url) {
+    if (ART.has(url) || !/^https:\/\/i\.scdn\.co\//.test(url)) return;
+    ART.set(url, { loading: true });
+    if (ART.size > 60) ART.delete(ART.keys().next().value);
+    const img = new Image(); img.crossOrigin = 'anonymous'; img.decoding = 'async';
+    img.onload = () => safe('art', () => {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 64, 64);
+      const d = g.getImageData(0, 0, 64, 64).data; let r = 0, gg = 0, b = 0, n = 0, best = null, bs = -1;
+      for (let i = 0; i < d.length; i += 4 * 3) {
+        r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
+        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), sat = mx > 40 ? (mx - mn) * (1 - Math.abs(mx - 150) / 300) : 0;
+        if (sat > bs) { bs = sat; best = [d[i], d[i + 1], d[i + 2]]; }
+      }
+      const dom = [r / n, gg / n, b / n].map(Math.round);
+      ART.set(url, { art: c.toDataURL('image/jpeg', .85), palette: { dom, vivid: bs > 40 ? best : dom } });
+      refresh(true);
+    });
+    img.onerror = () => ART.set(url, { failed: true });
+    img.src = url;
   }
 
   /* ------------------------------------------------------------------ the Tuner's stations */
@@ -430,6 +466,8 @@
       source: S.source, noRadio: caps.radio === false, noSmart: caps.smart === false, lyrics: S.lyrics, nowLit: ui.nowLit, radioLit: ui.radioLit,
     };
     const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
+    const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
+    st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
     if (S.form === 'L') { st.stations = stations().map((s) => s.name); st.tuned = ST.mode === 'rest' ? tunedIndex() : nearest(); if (st.tuned < 0) st.tuned = null; }
@@ -471,20 +509,21 @@
   const drawerH = () => (S.form === 'Z' ? 128 : S.form === 'S' ? 66 : DRAWER_H);
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
-  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|dialStrip|drum\d|fly(Skirt|Pointer))$/;
+  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
+  const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText'];
 
   function describe(look) {
     const st = viewState(); st.form = look.form;
-    return RPE[FORM_FN[look.form]]({ mat: look.mat, light: look.light, state: st, px: look.sc * look.dpr, prefix: look.P });
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, state: st, px: look.sc * look.dpr, prefix: look.P });
   }
   /* build a whole new stage off-screen, then swap it in at once */
   async function buildStage() {
     await ensureAssets();
     gen++;
-    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
+    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root'; r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px';
-    r.style.background = FACE_BG[S.mat];
+    r.style.background = S.form === 'M' ? MODELS[S.model].bg : FACE_BG[S.mat];
     // shared filters and patterns for the live vector parts
     const defsSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
@@ -511,7 +550,7 @@
         el.setAttribute('viewBox', `0 0 ${l.w} ${l.h}`);
         el.setAttribute('width', l.w * sc); el.setAttribute('height', l.h * sc);
         el.innerHTML = l.svg;
-        if (ANIMATED.test(l.name) || /Skirt|Pointer|sw\d|wheel|reel[LR]Pack/.test(l.name)) el.style.willChange = 'transform';
+        if (ANIMATED.test(l.name) || /Skirt|Pointer|sw\d|wheel|disc|slider\d|reel[LR]Pack/.test(l.name)) el.style.willChange = 'transform';
       }
       wrap.appendChild(el); r.appendChild(wrap);
       parts[l.name] = { wrap, el, l, svg: l.svg };
@@ -530,19 +569,18 @@
   function tip(act) {
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
       'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Look and size', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
-      'knob:vol': 'Volume (drag or scroll)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
+      'knob:vol': 'Volume (drag or scroll)', 'knob:mode': 'Mode: normal, shuffle, smart shuffle, repeat, repeat one', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
   function drawerHTML() {
-    const chips = MAT_ORDER.map((m) => {
-      const tex = { alu: 'alu', walnut: 'walnut', plastic: 'plastic_dark', acrylic: '', anod: 'anod', enamel: 'enamel' }[m];
-      const bg = tex ? `background-image:url(${A.tex[tex]})` : 'background:linear-gradient(160deg,#3a3a40,#121215 55%,#0b0b0d)';
-      return `<div class="rp-chip${S.mat === m ? ' on' : ''}" data-act="mat:${m}" title="${RPE.MATS[m].name}" style="${bg}"></div>`;
-    }).join('');
-    const dots = LIGHT_ORDER.map((k) => { const c = RPE.LIGHTS[k].c.join(','); return `<div class="rp-dot${S.light === k ? ' on' : ''}" data-act="light:${k}" title="${RPE.LIGHTS[k].name} light" style="background:radial-gradient(circle at 40% 35%,#fff,rgb(${c}) 45%,rgba(${c},.6));box-shadow:0 0 0 .18em #0b0b0c,0 0 .5em rgba(${c},.7)"></div>`; }).join('');
     const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
+    const SW = { silver: `background-image:url(${A.tex.alu})`, black84: `background:radial-gradient(circle at 70% 35%,#5eeed0 0 12%,transparent 16%),url(${A.tex.anod}) 0 0/cover`,
+      glass: 'background:radial-gradient(circle at 50% 42%,#5a9cff 0 16%,transparent 20%),linear-gradient(90deg,#c9cdd1 0 9%,#0a0b0d 9% 91%,#c9cdd1 91%)', bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
+    const chips = MODEL_ORDER.map((k) => `<div class="rp-chip${S.model === k ? ' on' : ''}" data-act="model:${k}" title="${MODELS[k].name}" style="${SW[k]}"></div>`).join('');
+    const lib = ui.library ? stations().slice(0, 8).map((st, i) => `<div class="rp-btn rp-dev" data-act="tape:${i}" title="Play ${esc(st.name)}">${esc(st.name.length > 16 ? st.name.slice(0, 15) + '…' : st.name)}</div>`).join('') || '<span class="rp-val" style="min-width:0">loading your playlists…</span>' : '';
+    if (ui.library) return `<div class="rp-dr"><div class="rp-g" style="flex-wrap:wrap;row-gap:.5em"><b>TAPES</b>${lib}</div></div>`;
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
     const tog = (act, on, label) => `<div class="rp-btn rp-tog${on ? ' on' : ''}" data-act="${act}" title="${label} on or off">${on ? 'ON' : 'OFF'}</div>`;
-    return `<div class="rp-dr"><div class="rp-g"><b>MATERIAL</b>${chips}</div><div class="rp-g"><b>LIGHT</b>${dots}</div>
+    return `<div class="rp-dr"><div class="rp-g"><b>PLAYER</b>${chips}<span class="rp-val" style="min-width:0;text-align:left">${MODELS[S.model].name}</span></div>
       <div class="rp-g"><b>SIZE</b><div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div></div>
       <div class="rp-g"><b>SPEAKERS</b>${devs}</div><div class="rp-g"><b>LYRICS</b>${tog('lyrics', S.lyrics, 'Lyrics')}<b style="margin-left:.9em">SOUNDS</b>${tog('sound', S.sound, 'Key sounds')}</div>
 </div>`;
@@ -573,7 +611,9 @@
     if (l.origin) p.el.style.transformOrigin = `${l.origin[0] * sc}px ${l.origin[1] * sc}px`;
     if (/reel[LR]Pack/.test(l.name)) p.el.style.transition = 'transform 1.2s linear';
     else if (/^sw\d$/.test(l.name)) p.el.style.transition = 'transform .14s cubic-bezier(.3,.7,.4,1)';
-    else if (/(vol|knob)(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = ui.knob ? 'none' : 'transform .12s ease-out';
+    else if (/(vol|knob)(Skirt|Pointer)$/.test(l.name) || l.name === 'disc') p.el.style.transition = ui.knob ? 'none' : 'transform .12s ease-out';
+    else if (/^mode(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .18s cubic-bezier(.3,1.5,.5,1)';
+    else if (/^slider\d$/.test(l.name)) p.el.style.transition = 'transform .12s cubic-bezier(.3,.7,.4,1)';
     else if (/^src(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .16s cubic-bezier(.3,1.4,.5,1)';
     else if (l.name === 'seekCap') p.el.style.transition = 'none';
     else if (GLASS.test(l.name)) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
@@ -624,7 +664,7 @@
   /* long titles scroll: pause, glide to the end, pause, glide back (the browser runs it) */
   function updateMarquee() {
     if (!stage) return;
-    for (const n of ['title', 'info']) marqueeOf(stage.parts[n]);
+    for (const n of MARQUEES) marqueeOf(stage.parts[n]);
   }
   function marqueeOf(p) {
     if (!p || !p.l.marquee) return;
@@ -672,9 +712,23 @@
   function frameMeters(now, dt) {
     if (!stage || S.form === 'S') return;
     const tg = meterTargets(now);
+    const bars = stage.parts.bars, ptr = stage.parts.levelPointer;
     for (let i = 0; i < 2; i++) {
-      const up = tg[i] > VIS.lv[i], tau = up ? 0.075 : 0.32;      // VU ballistics: quick up, slow fall
+      const fast = !!bars, up = tg[i] > VIS.lv[i], tau = fast ? (up ? 0.02 : 0.18) : up ? 0.075 : 0.32;      // VU ballistics: quick up, slow fall; peak meters faster
       VIS.lv[i] += (tg[i] - VIS.lv[i]) * (1 - Math.exp(-dt / tau));
+      // peaks hold for 1.2 s, then sink
+      VIS.pk = VIS.pk || [-40, -40]; VIS.pkT = VIS.pkT || [0, 0];
+      if (VIS.lv[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.lv[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
+    }
+    if (bars) {
+      const key = VIS.lv.concat(VIS.pk).map((v) => Math.round((v + 33) / 39 * 30)).join();
+      if (bars.key !== key) { bars.key = key; bars.el.innerHTML = RPE.b84Bars(stage.look.P, VIS.lv, VIS.pk); }
+    }
+    if (ptr && ptr.l.pointer) {
+      const f = clamp((Math.max(VIS.lv[0], VIS.lv[1]) + 30) / 33, 0, 1), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
+      if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
+    }
+    for (let i = 0; i < 2; i++) {
       const p = stage.parts['needle' + i]; if (!p) continue;
       const ang = 90 - 120 + 60 * Math.pow(clamp(VIS.lv[i] + 20, 0, 23.5) / 23, 1.55);
       if (p.ang == null || Math.abs(p.ang - ang) > 0.15) {
@@ -743,6 +797,9 @@
       case 'counter': S.counterLeft = !S.counterLeft; save(); return refresh(true);
       case 'switch': return switchAct(v, ev);
       case 'mat': return setLook({ mat: v });
+      case 'model': if (!MODELS[v] || v === S.model) return; return setLook({ model: v }, true);
+      case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
+      case 'tape': { const st = stations()[+v]; if (!st) return; sound('clunk'); ui.library = false; if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
       case 'light': return setLook({ light: v });
       case 'size': {
         const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1), cap = (S.maxSize || {})[S.form];
@@ -752,7 +809,7 @@
       case 'close': return hide();
       case 'shade': if (S.form !== 'Z') { S.shadeFrom = S.form; } return setLook({ form: 'Z' });
       case 'unshade': return setLook({ form: S.shadeFrom && S.shadeFrom !== 'Z' ? S.shadeFrom : 'M' });
-      case 'knob': if (v === 'source') return nextSource(); return;
+      case 'knob': if (v === 'source') return nextSource(); if (v === 'mode') return modeNext(); return;
       case 'dial': return dialClick(ev);
       case 'info': case 'lyrics': S.lyrics = !S.lyrics; save(); if (S.lyrics) loadLyrics(live.track.uri); if (S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); return refresh(true);
       case 'sound': S.sound = !S.sound; save(); if (stage) stage.drawerEl.innerHTML = drawerHTML(); sound('switch'); return;
@@ -772,6 +829,11 @@
       case 'stop': setOpt('playing', false); sp.pause(); sp.seek(1); opt.posMs = { v: 0, t0, until: t0 + 1500 }; break;
       case 'rew': sp.back(); break;
       case 'ff': sp.next(); break;
+      case 'eject': {      // Eject: the tapes you can load (your playlists) come up in the drawer
+        sound('clunk'); ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
+        if (S.drawer && ui.library) { toggleDrawer(); return; }
+        ui.library = true; if (S.drawer) { stage.drawerEl.innerHTML = drawerHTML(); } else toggleDrawer(); return;
+      }
       case 'heart': {
         const uri = live.track.uri; if (!uri || live.locked.includes('heart')) return;
         const b = !view('liked'); setOpt('liked', b, 4000);
@@ -784,17 +846,18 @@
   }
   function switchPos(which, ev) {
     const hit = stage.D.layers.find((l) => l.act === 'switch:' + which);
+    if (ev && hit && hit.swV) return clamp(2 - Math.floor(((localY(ev) - hit.swV[0]) / hit.swV[1]) * 3), 0, 2);     // an up-down toggle: top, middle, bottom
     if (!ev || !hit || !hit.sw) return null;
     return clamp(Math.floor(((localX(ev) - hit.sw[0]) / hit.sw[1]) * 3), 0, 2);
   }
   function switchAct(which, ev, posIn) {
     let pos = posIn != null ? posIn : switchPos(which, ev);
     const cur = view(which === 'shuffle' ? 'shuffle' : 'repeat');
-    if (posIn == null && pos === cur) pos = (cur + 1) % 3;       // a click on the slider itself moves it to the next position
+    if (posIn == null && (pos === cur || pos == null)) pos = (cur + 1) % 3;       // a click on the slider itself, a toggle or a lit key: the next position
     if (which === 'shuffle') {
       if (live.locked.includes('shuffle')) return;
       if (pos == null) pos = (view('shuffle') + 1) % 3;
-      if (pos === 2 && caps.smart === false) { pos = 1; if (!ui.smartNoted) { ui.smartNoted = true; sp.notify('Retro Player: Spotify does not let the player switch on smart shuffle here'); } }
+      if (pos === 2 && caps.smart === false) { pos = posIn == null && cur === 1 ? 0 : 1; if (!ui.smartNoted) { ui.smartNoted = true; sp.notify('Retro Player: Spotify does not let the player switch on smart shuffle here'); } }
       if (pos === cur) return;
       setOpt('shuffle', pos, 2600); let ok = sp.setShuffleMode(pos);
       if (pos === 2 && !ok) { caps.smart = false; buildAndSwap(false); pos = 1; setOpt('shuffle', 1, 2600); ok = sp.setShuffleMode(1); }
@@ -805,6 +868,17 @@
       if (pos === cur) return;
       setOpt('repeat', pos, 2600); if (!sp.setRepeat(pos)) delete opt.repeat;
     }
+    refresh(true);
+  }
+  /* Black glass: one MODE knob sets shuffle and repeat together */
+  const MODE_SET = [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]];
+  function modeNow() { const sh = view('shuffle'), rp = view('repeat'); return rp ? (rp === 2 ? 4 : 3) : sh ? (sh === 2 ? 2 : 1) : 0; }
+  function modeNext() {
+    let i = (modeNow() + 1) % 5;
+    if (i === 2 && caps.smart === false) i = 3;
+    const [sh, rp] = MODE_SET[i];
+    if (view('repeat') !== rp) switchAct('repeat', null, rp);
+    if (view('shuffle') !== sh) switchAct('shuffle', null, sh);
     refresh(true);
   }
   /* NOW: put the needle on what is playing (it becomes a station if it isn't one yet) */
@@ -871,6 +945,7 @@
       if (k === 'knob') { const p = stage.parts.flySkirt.l; drag.c = [p.x + p.w / 2, p.y + p.h / 2]; drag.a0 = Math.atan2(localY(ev) - drag.c[1], localX(ev) - drag.c[0]); drag.fly = true; }
       kick(); return;
     }
+    if (k === 'model' || k === 'tape') { drag.kind = 'button'; sound('tick'); return; }
     if (k === 'key' && (v === 'rew' || v === 'ff')) {
       if (live.locked.includes(v)) return;
       drag.kind = 'key'; ui.pressed = v; sync(); sound('down');
@@ -917,7 +992,7 @@
     try { root.releasePointerCapture(ev.pointerId); } catch (e) {}
     const k = drag.kind; drag.kind = null;
     if (k === 'window') return WIN.dragEnd(ev);
-    if (k === 'switch') { const p = switchPos(drag.sw, ev); if (p != null) switchAct(drag.sw, ev, drag.moved ? p : null); return; }
+    if (k === 'switch') { const p = switchPos(drag.sw, ev); switchAct(drag.sw, ev, p != null && drag.moved ? p : null); return; }
     if (k === 'seek') {
       if (!ui.seek) return;
       const pos = ui.seek.pos; ui.seek = null;
@@ -1131,6 +1206,7 @@
   }
   function paintBody() {
     if (!pip) return;
+    if (S.form === 'M') { pip.document.body.style.background = MODELS[S.model].bg; return; }
     const t = { alu: 'alu', walnut: 'walnut', plastic: 'plastic_dark', anod: 'anod', enamel: 'enamel' }[S.mat], sc = scale();
     pip.document.body.style.background = t ? `${FACE_BG[S.mat]} url(${A.tex[t]}) 0 0 / ${720 * sc}px ${(t === 'walnut' ? 280 : 250) * sc}px` : FACE_BG[S.mat];
   }
@@ -1148,6 +1224,7 @@
     looking = true;
     try {
       if (ch.form) { S.form = ch.form; }
+      if (ch.model) { S.model = ch.model; S.mat = MODELS[ch.model].mat; S.light = MODELS[ch.model].light; }
       if (ch.mat) S.mat = ch.mat;
       if (ch.light) S.light = ch.light;
       if (ch.size) S.size[S.form] = ch.size;
@@ -1161,6 +1238,7 @@
   }
   async function toggleDrawer() {
     S.drawer = !S.drawer;
+    if (!S.drawer) later(() => { if (!S.drawer) ui.library = false; }, 300);
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)]; })();
     const dr = stage.drawerEl;
     if (S.drawer) {
@@ -1188,7 +1266,7 @@
   }
 
   async function openFloating() {
-    const D = RPE[FORM_FN[S.form]]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'x' });
+    const D = RPE[formFn(S.form, S.model)]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'x' });
     const sc = scale(), w = Math.round(D.w * sc), h = Math.round(D.h * sc);
     const pw = await window.documentPictureInPicture.requestWindow({ width: w, height: h, disallowReturnToOpener: true });
     pip = pw; doc = pw.document;
@@ -1268,7 +1346,7 @@
     if (!stage) return;
     safe('state', readLive);
     const st = viewState();
-    const sig = JSON.stringify([st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit]);
+    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit]);
     if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
     safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee);
     if (ui.diag) safe('diag', drawDiag);

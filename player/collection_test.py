@@ -1,0 +1,98 @@
+"""Checks the four players inside the stand-in Spotify: each one opens, its controls work, nothing errors.
+   python3 collection_test.py   (pictures go to /tmp/ct_<model>.png)"""
+import asyncio, json, os, sys
+from playwright.async_api import async_playwright
+HERE = os.path.dirname(os.path.abspath(__file__))
+URL = "file://" + HERE + "/harness.html"
+results = []
+def check(name, ok, info=''):
+    results.append(ok); print(('PASS ' if ok else 'FAIL ') + name + (f'  [{info}]' if info != '' else ''))
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        ctx = await b.new_context(viewport={"width": 1400, "height": 900}, device_scale_factor=2)
+        pg = await ctx.new_page()
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.add_init_script("Object.defineProperty(window,'documentPictureInPicture',{value:undefined,configurable:true})")
+        await pg.goto(URL); await pg.wait_for_timeout(600)
+        await pg.evaluate("localStorage.setItem('retroplayer', JSON.stringify({form:'M', inPos:[40,80], mat:'enamel'}))")
+        await pg.reload(); await pg.wait_for_timeout(600)
+        await pg.click('#fakeapp')
+        await pg.wait_for_function("__retro.isOpen() && document.querySelector('.rp-root')", timeout=15000)
+        await pg.evaluate("Spicetify.Player.play()"); await pg.wait_for_timeout(1500)
+        check('an old material setting picks its player (cream enamel -> Bauhaus)', await pg.evaluate("__retro.settings.model") == 'bauhaus')
+
+        async def where(a): return await pg.evaluate(f"__retro._internals.where('{a}')")
+        async def click(a):
+            pt = await where(a)
+            if not pt: return False
+            await pg.mouse.click(pt[0], pt[1]); await pg.wait_for_timeout(350); return True
+        async def state(): return await pg.evaluate("({sh: __retro._internals.view('shuffle'), rp: Spicetify.Player.data.repeat, vol: Spicetify.Player.getVolume(), playing: !Spicetify.Player.data.isPaused, title: Spicetify.Player.data.item && Spicetify.Player.data.item.name})")
+        async def model(k):
+            await pg.evaluate(f"__retro._internals.act('model:{k}')"); await pg.wait_for_timeout(1400)
+
+        for k in ['silver', 'black84', 'glass', 'bauhaus']:
+            await model(k)
+            d = await pg.evaluate("__retro.diag()")
+            parts = await pg.evaluate("Object.keys(document.querySelector('.rp-root') ? __retro._internals.stage.parts : {})")
+            check(f'{k}: opens as its own player', await pg.evaluate("__retro.settings.model") == k and 'reelLHub' in parts, f"{d['stage']}")
+            await pg.wait_for_timeout(900)
+            await pg.screenshot(path=f"/tmp/ct_{k}.png", clip={"x": 30, "y": 70, "width": 820, "height": 360})
+            # play / pause
+            s0 = (await state())['playing']
+            await click('key:pause') or await click('key:play')
+            await pg.wait_for_timeout(500)
+            check(f'{k}: pause key steers Spotify', (await state())['playing'] != s0)
+            await click('key:play'); await pg.wait_for_timeout(400)
+            # shuffle and repeat: toggles, lit keys, the mode knob or the sliders
+            before = await state()
+            if k == 'glass':
+                await click('knob:mode'); await pg.wait_for_timeout(500)
+                after = await state()
+                check('glass: the MODE knob steps shuffle/repeat', (after['sh'], after['rp']) != (before['sh'], before['rp']), (before, after))
+            else:
+                await click('switch:shuffle'); await pg.wait_for_timeout(500)
+                after = await state()
+                check(f'{k}: shuffle control changes shuffle', after['sh'] != before['sh'], (before['sh'], after['sh']))
+                b2 = await state(); await click('switch:repeat'); await pg.wait_for_timeout(500)
+                check(f'{k}: repeat control changes repeat', (await state())['rp'] != b2['rp'])
+            # volume
+            v0 = (await state())['vol']
+            if k == 'black84':
+                await click('vol:+'); await click('vol:+')
+                txt = await pg.evaluate("__retro._internals.stage.parts.vfdTitle.svg")
+                check("black84: VOL + raises volume and shows it on the display", (await state())['vol'] > v0 and 'VOLUME' in txt)
+            else:
+                pt = await where('knob:vol')
+                await pg.mouse.move(pt[0], pt[1]); await pg.mouse.wheel(0, -200); await pg.wait_for_timeout(500)
+                check(f'{k}: volume control changes Spotify volume', abs((await state())['vol'] - v0) > .02)
+            # meters move
+            await pg.wait_for_timeout(600)
+            moved = await pg.evaluate("""(() => { const p = __retro._internals.stage.parts;
+              if (p.bars) return p.bars.el.innerHTML.length > 200;
+              if (p.levelPointer) return /translateX\\((?!0px)/.test(p.levelPointer.el.style.transform);
+              return /rotate/.test(p.needle0.el.style.transform); })()""")
+            check(f'{k}: meters follow the music', moved)
+        # eject: the tapes come up, one plays
+        await model('silver')
+        await click('key:eject'); await pg.wait_for_timeout(1500)
+        tapes = await pg.evaluate("[...document.querySelectorAll('[data-act^=\"tape:\"]')].map(e => e.textContent)")
+        check('Eject shows your playlists as tapes', len(tapes) >= 2, tapes[:3])
+        if tapes:
+            r = await pg.evaluate("(() => { const b = document.querySelector('[data-act=\"tape:1\"]').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()")
+            await pg.mouse.click(r[0], r[1])
+            await pg.wait_for_timeout(1200)
+            log = await pg.evaluate("LOG.slice(-4)")
+            check('choosing a tape plays it', any('playUri' in l for l in log), log[-2:])
+        # Tuner and Pocket still follow the chosen player's look
+        await model('black84')
+        await pg.evaluate("__retro._internals.act('form:L')"); await pg.wait_for_timeout(1500)
+        check('the Tuner follows the player (Black \'84 -> black anodised)', await pg.evaluate("__retro.settings.mat") == 'anod')
+        await pg.evaluate("__retro._internals.act('form:M')"); await pg.wait_for_timeout(1200)
+        errors = await pg.evaluate("__retro.errors.slice()")
+        check('no script errors', not errs and not errors, (errs + errors)[:4])
+        await b.close()
+    print(f"\n{sum(results)}/{len(results)} passed")
+asyncio.run(main())

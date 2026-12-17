@@ -438,14 +438,14 @@ function softLed(p, L, on) {
 }
 
 /* ------------------------------------------------------------------ flush keys (Bauhaus): square, level with the face, one in colour */
-function flushKey(p, m, w, h, icon, state, accent) {
+function flushKey(p, m, w, h, icon, state, accent, isz = 9.2) {
   const down = state === 'down', locked = state === 'locked', fill = accent || '#e9e3d6', ink = accent ? '#fff6ec' : '#4a382a', g = U(p);
   return `<rect x="-.6" y="-.6" width="${w + 1.2}" height="${h + 1.2}" rx="1.4" fill="#000" opacity=".22"/>
   <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${down ? 0 : .16}"/><stop offset="1" stop-color="#000" stop-opacity="${down ? .16 : .06}"/></linearGradient>
   <rect x="0" y="0" width="${w}" height="${h}" rx="1.2" fill="${fill}"/>
   <rect x="0" y="0" width="${w}" height="${h}" rx="1.2" fill="url(#${g})"/>
   ${down ? `<rect x=".6" y=".6" width="${w - 1.2}" height="1.4" fill="#000" opacity=".12"/>` : `<rect x=".5" y=".4" width="${w - 1}" height=".6" fill="#fff" opacity=".5"/>`}
-  <g transform="translate(${w / 2 - 4.6} ${h / 2 - 4.6}) scale(${9.2 / 24})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${ink}"/></g>`;
+  <g transform="translate(${r2(w / 2 - isz / 2)} ${r2(h / 2 - isz / 2)}) scale(${r2(isz / 24)})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${ink}"/></g>`;
 }
 
 /* ------------------------------------------------------------------ counter: mechanical drums */
@@ -1171,6 +1171,10 @@ function addCassette(add0, P, L, st, x, y, k, light) {
 }
 
 /* ---------- shared small parts */
+function displayLine(st, fallback) {
+  if (st.lyrics) return st.title ? (st.lyricNow || st.lyricMsg || '♪') : 'Nothing playing';
+  return fallback;
+}
 // a polished, diamond-cut chamfer around an opening or a panel: bright where it faces the light, dark below
 function chamfer(P, x, y, w, h, r, t = 1.6) {
   const id = U(P);
@@ -1210,6 +1214,7 @@ function glowText(P, L, x, y, t, size, weight, op = 1, anchor = 'start', ls = 0)
 /* ================================================================== SILVER: a late-1970s silver deck, refined */
 const SILVER = { w: 560, h: 250 };
 function silver(o) {
+  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const m = MATS.alu, L = LIGHTS.amber.c, st = o.state, px = o.px || 2, P = o.prefix || 'si', W = SILVER.w, H = SILVER.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
@@ -1238,8 +1243,11 @@ function silver(o) {
   // two bat-handle toggles in place of slide switches
   [['SHUFFLE', ['SMART', 'ON', 'OFF']], ['REPEAT', ['ONE', 'ALL', 'OFF']]].forEach(([name, pos], i) => {
     const [x, y] = tg[i];
-    s += txt(P, m, x, y - 22, name, { size: 5.4, anchor: 'middle' });
-    pos.forEach((t, j) => { s += txt(P, m, x + 12, y - 11 + j * 13, t, { size: 4.8, ls: .8, op: .85 }); });
+    s += txt(P, m, x, y - 28, name, { size: 5.4, anchor: 'middle' });
+    pos.forEach((t, j) => {
+      const ty = y - 15 + j * 15;
+      s += `<rect x="${x + 11}" y="${ty - .3}" width="4" height=".6" fill="${m.ink}" opacity=".7"/>` + txt(P, m, x + 18, ty + 1.8, t, { size: 4.9, ls: .8, op: .9 });
+    });
   });
   s += knobStatic(P, m, knob[0], knob[1], knob[2], true) + txt(P, m, knob[0], knob[1] + knob[2] / 2 + 14, 'VOLUME', { size: 5.4, anchor: 'middle' });
   s += well(P, m, keys[0], keys[1], kbedW(SKEYS), 34, 2.5, '#0e0e0f');
@@ -1252,8 +1260,9 @@ function silver(o) {
     add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
   });
   {
-    const [ix, iy, iw, ih] = info, t = st.facts || (st.title ? st.title : 'Nothing playing');
-    add('info', 'part', ix + 6, iy + 2, iw - 12, ih - 4, litText(P, L, 0, 9.6, t, 7.4, 600, .9), { clip: [0, 0, iw - 12, ih - 4], label: true });
+    const [ix, iy, iw, ih] = info, t = displayLine(st, st.facts || (st.title ? `${st.title}  ·  ${st.artist || ''}` : 'Nothing playing'));
+    add('info', 'part', ix + 6, iy + 2, iw - 12, ih - 4, litText(P, L, 0, 9.6, t, 7.4, 600, .9), { clip: [0, 0, iw - 12, ih - 4], label: true, marquee: { textW: textW(t, 7.4, 600), viewW: iw - 12 } });
+    add('hitInfo', 'hit', ix, iy, iw, ih, '', { act: 'info' });
     add('infoGlass', 'still', ix, iy, iw, ih, displayGlassOver(P, iw, ih, 4));
   }
   const tt = Math.max(0, Math.floor(st.posS || 0)), dg = [Math.floor(tt / 600) % 10, Math.floor(tt / 60) % 10, Math.floor(tt % 60 / 10), tt % 10];
@@ -1268,17 +1277,19 @@ function silver(o) {
   add('lampLeft', 'part', cnt[0], cnt[1] + 53, 12, 12, lamp(P, L, !!st.counterLeft));
   [[0, st.shuffle || 0], [1, st.repeat || 0]].forEach(([i, v]) => {
     const [x, y] = tg[i];
-    add('toggle' + i, 'part', x - 10, y - 20, 20, 40, `<g transform="translate(10 20)">${toggle(P, 2 - v)}</g>`, { act: i ? 'switch:repeat' : 'switch:shuffle' });
+    add('toggle' + i, 'part', x - 13, y - 26, 26, 52, `<g transform="translate(13 26) scale(1.3)">${toggle(P, 2 - v)}</g>`, { act: i ? 'switch:repeat' : 'switch:shuffle', swV: [y - 26, 52] });
   });
   const R = knob[2] / 2, ang = -135 + 270 * (st.vol == null ? .6 : st.vol);
   add('knobSkirt', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobSkirt(P, m, R), { origin: [R, R], rotate: ang });
   add('knobFace', 'still', knob[0] - R, knob[1] - R, knob[2], knob[2], knobFace(P, m, R, L));
   add('knobPointer', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobPointer(P, m, R), { origin: [R, R], rotate: ang });
+  add('hitKnob', 'hit', knob[0] - R - 6, knob[1] - R - 6, knob[2] + 12, knob[2] + 12, '', { act: 'knob:vol' });
   let x = keys[0] + 3;
   SKEYS.forEach(([n, w]) => {
     let state = 'up';
     if (n === 'play' && st.playing) state = 'down';
     if (n === 'pause' && !st.playing && st.posS > 0) state = 'down';
+    if (st.locked && st.locked.includes(n)) state = 'locked';
     const icon = n === 'heart' ? (st.liked ? 'heart' : 'heartO') : n;
     add('key_' + n, 'part', x, keys[1] + 3, w, 28, key(P, m, L, w, 28, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
     x += w + 3;
@@ -1289,8 +1300,20 @@ function silver(o) {
 }
 
 /* ================================================================== BLACK '84: the logic-control deck */
+const B84L = [94, 238, 208], B84HOT = [255, 128, 64], B84SEG = 30, B84SW = 196 / 30;
+const b84Seg = (db) => Math.max(0, Math.min(B84SEG, Math.round((db + 33) / 39 * B84SEG)));
+function b84Bars(P, lv, pk) {
+  let bars = '';
+  [0, 1].forEach((r) => {
+    const n = b84Seg(lv[r]), p = b84Seg(pk[r]);
+    for (let i = 0; i < n; i++) bars += `<rect x="${r2(i * B84SW)}" y="${r * 11}" width="${r2(B84SW - 1.3)}" height="6" fill="${rgba(i >= 25 ? B84HOT : tintW(B84L, .15), 1)}"/>`;
+    if (p > n) bars += `<rect x="${r2((p - 1) * B84SW)}" y="${r * 11}" width="${r2(B84SW - 1.3)}" height="6" fill="${rgba(p > 25 ? B84HOT : tintW(B84L, .15), 1)}"/>`;
+  });
+  return `<g filter="url(#${P}b1)" opacity=".55">${bars}</g>${bars}`;
+}
 const B84 = { w: 584, h: 236 };
 function black84(o) {
+  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const m = MATS.anod, L = [94, 238, 208], HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
@@ -1333,21 +1356,14 @@ function black84(o) {
   add('door', 'still', ...door, `<rect width="${door[2]}" height="${door[3]}" rx="4" fill="#0c1110" opacity=".42"/>` + glassOver(P, door[2], door[3], 4));
   // display contents
   const dm = dotMask(P, vw, 22);
-  const title = st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE';
+  const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
   add('vfdTitle', 'part', vx + 8, vy + 22, vw - 16, 22, `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="15.5" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .2), 1)}">${esc(title.toUpperCase())}</text></g><g filter="url(#${P}b1)" opacity=".5" mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="15.5" font-weight="700" letter-spacing=".6" fill="${rgba(L, 1)}">${esc(title.toUpperCase())}</text></g>`, { clip: [0, 0, vw - 16, 22], label: true, marquee: { textW: textW(title, 15.5, 700) * 1.08, viewW: vw - 16 } });
   const legends = [['PLAY', !!st.playing], ['PAUSE', !st.playing && st.posS > 0], ['SHUFFLE', !!st.shuffle], ['SMART', st.shuffle === 2], ['REPEAT', !!st.repeat], ['1', st.repeat === 2], ['DOLBY NR', true]];
   let lx = 8, ls = '';
   legends.forEach(([t, on]) => { ls += `<text x="${lx}" y="8" font-family="${FONT}" font-size="5.2" font-weight="700" letter-spacing=".8" fill="${rgba(on ? tintW(L, .15) : L, on ? 1 : .09)}">${t}</text>`; lx += t.length * 3.5 + 9; });
   add('vfdLegends', 'part', vx, vy + 6, vw, 10, `<g filter="url(#${P}b1)" opacity=".45">${ls}</g>${ls}`, { label: true });
   const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3];
-  const seg = (db) => Math.max(0, Math.min(nseg, Math.round((db + 33) / 39 * nseg)));
-  let bars = '';
-  [0, 1].forEach((r) => {
-    const n = seg(lv[r]), p = seg(pk[r]);
-    for (let i = 0; i < n; i++) bars += `<rect x="${r2(i * sw)}" y="${r * 11}" width="${r2(sw - 1.3)}" height="6" fill="${rgba(i >= 25 ? HOT : tintW(L, .15), 1)}"/>`;
-    if (p > n) bars += `<rect x="${r2((p - 1) * sw)}" y="${r * 11}" width="${r2(sw - 1.3)}" height="6" fill="${rgba(p > 25 ? HOT : tintW(L, .15), 1)}"/>`;
-  });
-  add('bars', 'part', bx0, vy + 52.6, bw, 17, `<g filter="url(#${P}b1)" opacity=".55">${bars}</g>${bars}`);
+  add('bars', 'part', bx0, vy + 52.6, bw, 17, b84Bars(P, lv, pk), { bars: true });
   add('vfdTime', 'part', vx + 244, vy + 50, 70, 30, segTime(P, L, 2, 3, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 22), { label: true });
   const pw = vw - 20, pf = r2(pw * (st.prog || 0));
   add('vfdSeek', 'part', vx + 10, vy + vh - 8, pw, 4, `<rect width="${pw}" height="2" y="1" fill="${rgba(L, .1)}"/><rect width="${pf}" height="2" y="1" fill="${rgba(tintW(L, .15), 1)}"/><rect x="${pf - 1.2}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .4), 1)}"/>`);
@@ -1356,7 +1372,7 @@ function black84(o) {
   TK.forEach(([n, w], i) => {
     const on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0);
     add('led_' + n, 'part', kxs[i] + w / 2 - 3.5, keysY - 6, 7, 2.4, softLed(P, L, on));
-    add('key_' + n, 'part', kxs[i], keysY, w, 20, softKey(P, m, L, w, 20, n, on ? 'down' : 'up', false), { act: 'key:' + n });
+    add('key_' + n, 'part', kxs[i], keysY, w, 20, softKey(P, m, L, w, 20, n, st.locked && st.locked.includes(n) ? 'locked' : on ? 'down' : 'up', false), { act: 'key:' + n });
   });
   [['−', 0], ['+', 1]].forEach(([t, i]) => {
     add('vol' + i, 'part', vk[0] + i * 27, keysY, 24, 20, softKey(P, m, L, 24, 20, i ? 'plus' : 'minus', 'up', false), { act: i ? 'vol:+' : 'vol:-' });
@@ -1374,6 +1390,7 @@ function black84(o) {
 /* ================================================================== BLACK GLASS: symmetric, glass-fronted, aluminium ends */
 const GLASS = { w: 640, h: 236 };
 function glass(o) {
+  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const m = MATS.glass, L = [120, 228, 170], BLUE = [70, 150, 255], st = o.state, px = o.px || 2, P = o.prefix || 'gl', W = GLASS.w, H = GLASS.h, E = 20;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
@@ -1423,8 +1440,9 @@ function glass(o) {
     add('vuglass' + i, 'still', x, y, w, h, `<rect width="${w}" height="${h}" fill="#000" opacity=".12"/>`);
   });
   {
-    const [sx, sy, sw2, sh] = strip, t = st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE';
-    add('stripText', 'part', sx + 8, sy + 2, sw2 - 16, 14, glowText(P, L, (sw2 - 16) / 2, 10, t, 8, 600, 1, 'middle', .4), { clip: [0, 0, sw2 - 16, 14], label: true });
+    const [sx, sy, sw2, sh] = strip, t = displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE'), tw = textW(t, 8, 600), fits = tw < sw2 - 20;
+    add('stripText', 'part', sx + 8, sy + 2, sw2 - 16, 14, glowText(P, L, fits ? (sw2 - 16) / 2 : 0, 10, t, 8, 600, 1, fits ? 'middle' : 'start', .4), { clip: [0, 0, sw2 - 16, 14], label: true, marquee: { textW: tw, viewW: sw2 - 16 } });
+    add('hitInfo', 'hit', sx, sy, sw2, sh - 8, '', { act: 'info' });
     const pw = sw2 - 16, pf = r2(pw * (st.prog || 0));
     add('stripSeek', 'part', sx + 8, sy + sh - 5, pw, 3, `<rect width="${pw}" height="1.2" y=".9" fill="${rgba(L, .12)}"/><rect width="${pf}" height="1.2" y=".9" fill="${rgba(L, .9)}"/><circle cx="${pf}" cy="1.5" r="1.5" fill="${rgba(tintW(L, .5), 1)}"/>`);
     add('hitSeek', 'hit', sx, sy + sh - 10, sw2, 12, '', { act: 'seek', seek: { x0: sx + 8, w: pw } });
@@ -1434,7 +1452,7 @@ function glass(o) {
     add('key_' + n, 'part', x, btnY, bw, 22, `<rect x="1" y="2" width="${bw - 2}" height="22" rx="2" fill="#000" opacity=".6" filter="url(#${P}b1)"/>
     <linearGradient id="${P}bt${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2024"/><stop offset="1" stop-color="#0a0b0d"/></linearGradient>
     <rect x="0" y="0" width="${bw}" height="20" rx="2" fill="url(#${P}bt${i})"/><rect x=".5" y=".5" width="${bw - 1}" height="19" rx="1.6" fill="none" stroke="#fff" stroke-opacity=".14"/>
-    <rect x="1" y="1" width="${bw - 2}" height="7" rx="1.4" fill="#fff" opacity=".06"/>` + glowText(P, L, bw / 2, 13, t, 5.8, 700, on ? 1 : .55, 'middle', 1), { act: 'key:' + n });
+    <rect x="1" y="1" width="${bw - 2}" height="7" rx="1.4" fill="#fff" opacity=".06"/><g opacity="${st.locked && st.locked.includes(n) ? 0.3 : 1}">` + glowText(P, L, bw / 2, 13, t, 5.8, 700, on ? 1 : .55, 'middle', 1) + '</g>', { act: 'key:' + n });
   });
   // mode selector: a pointer on a black knob, its legends lit only at the chosen position
   let ml = '';
@@ -1442,9 +1460,10 @@ function glass(o) {
   add('modeLegends', 'part', mode[0] - mode[2] / 2 - 34, mode[1] - mode[2] / 2 - 34, mode[2] + 68, mode[2] + 68, ml, { label: true });
   [[mode, mAng(mi)], [vol, -135 + 270 * (st.vol == null ? .6 : st.vol)]].forEach(([[x, y, d], ang], i) => {
     const R = d / 2;
-    add('knobSkirt' + i, 'part', x - R, y - R, d, d, knobSkirt(P, m, R), { origin: [R, R], rotate: ang });
-    add('knobFace' + i, 'still', x - R, y - R, d, d, knobFace(P, m, R, L));
-    add('knobPointer' + i, 'part', x - R, y - R, d, d, knobPointer(P, m, R), { origin: [R, R], rotate: ang, act: i ? 'knob:vol' : 'knob:mode' });
+    const n = i ? 'knob' : 'mode';
+    add(n + 'Skirt', 'part', x - R, y - R, d, d, knobSkirt(P, m, R), { origin: [R, R], rotate: ang });
+    add(n + 'Face', 'still', x - R, y - R, d, d, knobFace(P, m, R, L));
+    add(n + 'Pointer', 'part', x - R, y - R, d, d, knobPointer(P, m, R), { origin: [R, R], rotate: ang, act: i ? 'knob:vol' : 'knob:mode' });
   });
   formButtons(add, P, m, L, [W - E - 152, 14], Object.assign({}, st, { form: 'M' }));
   return { form: 'M', model: 'glass', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
@@ -1453,6 +1472,7 @@ function glass(o) {
 /* ================================================================== BAUHAUS: a white radio-cassette, after Braun */
 const BAU = { w: 470, h: 250 };
 function bauhaus(o) {
+  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const m = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
   const L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
@@ -1489,16 +1509,16 @@ function bauhaus(o) {
   add('base', 'still', 0, 0, W, H, s);
   addCassette.pending();
   add('door', 'still', ...win, `<rect width="${win[2]}" height="${win[3]}" rx="4" fill="#e9eef2" opacity=".06"/>` + glassOver(P, win[2], win[3], 4));
-  const lv = Math.max(...(st.levels || [-8, -9])), lx = lvl[0] + 8 + Math.max(0, Math.min(1, (lv + 30) / 33)) * (lvl[2] - 16);
-  add('levelPointer', 'part', lx - 1, lvl[1] + 1, 2, lvl[3] - 2, `<rect x=".4" y="0" width="1.2" height="${lvl[3] - 2}" fill="rgb(${ORANGE})"/>`);
+  const lv = Math.max(...(st.levels || [-8, -9])), span = lvl[2] - 16;
+  add('levelPointer', 'part', lvl[0] + 8 - 1, lvl[1] + 1, 2, lvl[3] - 2, `<rect x=".4" y="0" width="1.2" height="${lvl[3] - 2}" fill="rgb(${ORANGE})"/>`, { shiftX: Math.max(0, Math.min(1, (lv + 30) / 33)) * span, pointer: { span } });
   const t = Math.max(0, Math.floor(st.posS || 0));
   add('time', 'part', tm[0], tm[1], tm[2], tm[3], `<text x="${tm[2] / 2}" y="13" font-family="${FONT}" font-size="11" font-weight="500" text-anchor="middle" fill="#2e2e2d">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</text>`, { act: 'counter', label: true });
   // keys: square, level with the body, one in colour
   const BK = ['rew', 'play', 'pause', 'stop', 'ff', 'heart'];
   BK.forEach((n, i) => {
-    const x = win[0] + i * 31, state = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) ? 'down' : 'up';
+    const x = win[0] + i * 31, state = st.locked && st.locked.includes(n) ? 'locked' : (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) ? 'down' : 'up';
     const icon = n === 'heart' ? (st.liked ? 'heart' : 'heartO') : n;
-    add('key_' + n, 'part', x, keysY, 25, 25, flushKey(P, m, 25, 25, icon, state, n === 'play' ? `rgb(${ORANGE})` : null), { act: 'key:' + n });
+    add('key_' + n, 'part', x, keysY, 25, 25, flushKey(P, m, 25, 25, icon, state, n === 'play' ? `rgb(${ORANGE})` : null, 7.2), { act: 'key:' + n });
   });
   add('lampPlay', 'part', 24 + 160, 22, 8, 8, `<circle cx="4" cy="4" r="2.6" fill="${st.playing ? `rgb(${GREEN})` : '#b9b7b1'}"/>${st.playing ? `<circle cx="4" cy="4" r="4" fill="rgba(${GREEN},.35)" filter="url(#${P}b1)"/>` : ''}`);
   const ang = (st.vol == null ? .6 : st.vol) * 300;
@@ -1507,7 +1527,8 @@ function bauhaus(o) {
   ribs += `<circle cx="${dr}" cy="${dr}" r="${dr * .55}" fill="none" stroke="#c9c7c1" stroke-width=".6"/><circle cx="${dr}" cy="${dr - dr * .72}" r="2.4" fill="rgb(${ORANGE})"/>`;
   add('disc', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, ribs, { origin: [dr, dr], rotate: ang, act: 'knob:vol' });
   [[st.shuffle || 0, 150], [st.repeat || 0, 196]].forEach(([v, y], i) => {
-    add('slider' + i, 'part', 397 + v * 16, y - 2, 18, 12, `<rect x="0" y="0" width="18" height="12" rx="3" fill="#f4f3ef" stroke="#a9a7a1" stroke-width=".6"/><rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : '#b9b7b1'}"/>`, { act: i ? 'switch:repeat' : 'switch:shuffle' });
+    add('slider' + i, 'part', 397, y - 2, 18, 12, `<rect x="0" y="0" width="18" height="12" rx="3" fill="#f4f3ef" stroke="#a9a7a1" stroke-width=".6"/><rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : '#b9b7b1'}"/>`, { shiftX: v * 16 });
+    add('hitSw' + i, 'hit', 393, y - 5, 58, 18, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [397, 50] });
   });
   formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [326, 14], Object.assign({}, st, { form: 'M' }));
   return { form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
@@ -1533,5 +1554,5 @@ async function warmFonts(timeout = 2500) {
   }
 }
 
-G.RPE = { silver, black84, glass, bauhaus, SILVER, B84, GLASS, BAU, MODELS, walkman, WALKMAN, pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { textW = f; }, warmFonts, LIGHTS, MATS, CAS, DECK, deck, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { b84Bars, silver, black84, glass, bauhaus, SILVER, B84, GLASS, BAU, MODELS, walkman, WALKMAN, pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { textW = f; }, warmFonts, LIGHTS, MATS, CAS, DECK, deck, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -14,10 +14,16 @@ const LIGHTS = {
   rose:  { name: 'LED red',    c: [255, 64, 56] },      // 1970s red LED digits
   ember: { name: 'Neon orange', c: [255, 112, 44] },    // neon and Nixie tubes
   pearl: { name: 'Warm white', c: [248, 232, 204] },    // a frosted bulb
+  dial:  { name: 'Dial blue',  c: [86, 166, 255] },     // a tuner dial lit through blue filters
 };
 
 /* Each material changes the hardware, not just the colour. */
 const MATS = {
+  glass: { name: 'Black glass', face: { glass: true }, ink: '#7ee2b0', hi: null, engraved: false, legendGlow: [126, 226, 176],
+    lip: 'rgba(255,255,255,.12)', lipDark: 'rgba(0,0,0,.7)', edge: .28,
+    key: { acrylic: true, icon: '#8fe6bd' },
+    knob: { skirt: 'chrome', face: 'cap', capC: ['#2b2c30', '#08080a'], pointer: '#e4e8ec' },
+    slider: { chrome: true }, screw: 'black', light: 'dial' },
   alu: { name: 'Brushed aluminium', metal: true, face: { tex: 'alu' }, ink: '#373b3f', hi: 'rgba(255,255,255,.72)', engraved: true,
     lip: 'rgba(255,255,255,.85)', lipDark: 'rgba(0,0,0,.30)', edge: .85,
     key: { tex: 'alu', icon: '#34373b', iconHi: 'rgba(255,255,255,.75)' },
@@ -49,6 +55,19 @@ const MATS = {
     knob: { skirt: 'smooth', skirtC: ['#2c211a', '#6b5444'], face: 'bakelite', pointer: '#efe5d0' },
     slider: { fill: ['#f2ecdd', '#d5cab2'] }, screw: 'metal', light: 'pearl' },
 };
+
+/* the five models: each a whole set, not a skin. What differs: material, light, meters, keys, counter, lettering */
+const MODELS = {
+  silver:  { name: 'Silver',      mat: 'alu',     light: 'amber', sub: 'STEREO CASSETTE DECK  SD-78',  meters: 'needle', tint: .18, keys: 'piano', counter: 'drum' },
+  walnut:  { name: 'Walnut',      mat: 'walnut',  light: 'dial',  sub: 'STEREO CASSETTE DECK  W-72',   meters: 'needle', tint: .7,  keys: 'piano', counter: 'drum' },
+  black84: { name: "Black '84",   mat: 'anod',    light: 'mint',  sub: 'DIGITAL CASSETTE DECK  DX-84', meters: 'bar',    keys: 'soft',  counter: 'vfd' },
+  glass:   { name: 'Black glass', mat: 'glass',   light: 'dial',  sub: 'STEREO CASSETTE DECK  G-78',   meters: 'needle', tint: .92, keys: 'piano', counter: 'drum' },
+  bauhaus: { name: 'Bauhaus',     mat: 'enamel',  light: 'pearl', sub: 'cassette deck',               meters: 'single', tint: .08, keys: 'flush', counter: 'drum', lower: true, plain: true },
+};
+function modelMat(md) {
+  if (md.mat === 'enamel' && md.plain) return Object.assign({}, MATS.enamel, { accent: null, play: '#e0562a' });
+  return MATS[md.mat];
+}
 
 let TEX = {};          // name -> url (data: in pictures, blob: in the player)
 let FONTCSS = '';      // @font-face rules with data urls, for SVG drawn as images
@@ -91,6 +110,7 @@ function txt(p, m, x, y, s, o = {}) {
   let out = '';
   if (m.engraved && !o.flat) out += `<text ${base} y="${r2(y + 0.55)}" fill="${m.hi}" opacity="${op}">${esc(s)}</text>`;
   if (m.under && !o.flat) out += `<text ${base} y="${r2(y + 0.8)}" fill="#000" opacity="${.6 * op}">${esc(s)}</text>`;
+  if (m.legendGlow && !o.flat) out += `<text ${base} y="${y}" fill="${rgba(m.legendGlow, .55 * op)}" filter="url(#${p}b1)">${esc(s)}</text>`;
   out += `<text ${base} y="${y}" fill="${fill}" opacity="${op}">${esc(s)}</text>`;
   return out;
 }
@@ -119,7 +139,16 @@ function screw(p, m, x, y, rr = 3.1, ang = 30) {
 /* ------------------------------------------------------------------ face / case */
 function face(p, m, L, x, y, w, h, px) {
   let s = '';
-  if (m.face.acrylic) {
+  if (m.face.glass) {
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#050607"/>
+    <linearGradient id="${p}gl0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2024"/><stop offset=".5" stop-color="#08090a"/><stop offset="1" stop-color="#030304"/></linearGradient>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}gl0)"/>
+    <linearGradient id="${p}gl1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".22" stop-color="#fff" stop-opacity=".02"/><stop offset=".23" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}gl1)"/>
+    <path d="M${x + w * .58} ${y} L${x + w * .64} ${y} L${x + w * .44} ${y + h} L${x + w * .38} ${y + h}Z" fill="#fff" opacity=".035"/>
+    <rect x="${x}" y="${y + 1}" width="${w}" height=".9" fill="#fff" opacity=".2"/>`;
+    s += grain(p, x, y, w, h, .18);
+  } else if (m.face.acrylic) {
     s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#141417"/>
     <linearGradient id="${p}acr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a30"/><stop offset=".55" stop-color="#16161a"/><stop offset="1" stop-color="#0d0d10"/></linearGradient>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}acr)"/>
@@ -194,7 +223,7 @@ function knobFace(p, m, R, L) {
   <circle cx="${R + .3}" cy="${R + .8}" r="${fr + .6}" fill="#000" opacity=".5" filter="url(#${p}b1)"/>`;
   if (k.face === 'cap') {
     s += `<radialGradient id="${p}cap" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="${k.capC[0]}"/><stop offset="1" stop-color="${k.capC[1]}"/></radialGradient>
-    <circle cx="${R}" cy="${R}" r="${fr}" fill="url(#${p}cap)"/><circle cx="${R}" cy="${R}" r="${fr * .55}" fill="none" stroke="${k.insert}" stroke-width="1.2" opacity=".85"/>`;
+    <circle cx="${R}" cy="${R}" r="${fr}" fill="url(#${p}cap)"/>${k.insert ? `<circle cx="${R}" cy="${R}" r="${fr * .55}" fill="none" stroke="${k.insert}" stroke-width="1.2" opacity=".85"/>` : `<ellipse cx="${R - fr * .3}" cy="${R - fr * .4}" rx="${fr * .42}" ry="${fr * .2}" fill="#fff" opacity=".16" transform="rotate(-35 ${R - fr * .3} ${R - fr * .4})" filter="url(#${p}b1)"/>`}`;
   } else if (k.face === 'bakelite') {
     s += `<radialGradient id="${p}bak" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#7a5a44"/><stop offset=".55" stop-color="#3a2a1f"/><stop offset="1" stop-color="#1f1610"/></radialGradient>
     <circle cx="${R}" cy="${R}" r="${fr}" fill="url(#${p}bak)"/><ellipse cx="${R - fr * .32}" cy="${R - fr * .42}" rx="${fr * .38}" ry="${fr * .2}" fill="#fff" opacity=".28" transform="rotate(-35 ${R - fr * .32} ${R - fr * .42})" filter="url(#${p}b1)"/>`;
@@ -214,7 +243,7 @@ function knobPointer(p, m, R) {
 /* ------------------------------------------------------------------ keys */
 const ICON = {
   rew: 'M11.5 6v12L3 12zM20.5 6v12L12 12z', ff: 'M3.5 6v12l8.5-6zM12.5 6v12L21 12z', stop: 'M6.5 6.5h11v11h-11z',
-  play: 'M8 5.5v13l10.5-6.5z', pause: 'M7 5.5h3.6v13H7zM13.4 5.5H17v13h-3.6z',
+  play: 'M8 5.5v13l10.5-6.5z', eject: 'M12 4.5 3.5 14h17zM3.5 16.5h17V19h-17z', minus: 'M5 10.8h14v2.4H5z', plus: 'M10.8 5h2.4v5.8H19v2.4h-5.8V19h-2.4v-5.8H5v-2.4h5.8z', pause: 'M7 5.5h3.6v13H7zM13.4 5.5H17v13h-3.6z',
   heart: 'M12 20.3 10.6 19C5.4 14.4 2 11.3 2 7.6 2 4.6 4.4 2.3 7.3 2.3c1.7 0 3.3.8 4.7 2 1.4-1.2 3-2 4.7-2 2.9 0 5.3 2.3 5.3 5.3 0 3.7-3.4 6.8-8.6 11.4z',
   heartO: 'M12 20.3 10.6 19C5.4 14.4 2 11.3 2 7.6 2 4.6 4.4 2.3 7.3 2.3c1.7 0 3.3.8 4.7 2 1.4-1.2 3-2 4.7-2 2.9 0 5.3 2.3 5.3 5.3 0 3.7-3.4 6.8-8.6 11.4zM12 17.6c4.6-4.1 7.6-6.9 7.6-10 0-1.9-1.4-3.3-3.3-3.3-1.4 0-2.8.9-3.3 2.2h-2C10.5 5.2 9.1 4.3 7.7 4.3 5.8 4.3 4.4 5.7 4.4 7.6c0 3.1 3 5.9 7.6 10z',
 };
@@ -292,15 +321,15 @@ function lamp(p, L0, on) {
 }
 
 /* ------------------------------------------------------------------ VU meter */
-function vuStatic(p, m, L, x, y, w, h, label) {
-  const paper = mix([246, 238, 216], L, .18), deep = mix([226, 210, 170], L, .22);
+function vuStatic(p, m, L, x, y, w, h, label, tint = .18) {
+  const paper = mix([246, 238, 216], L, tint), deep = mix([226, 210, 170], L, Math.min(1, tint + .04));
   const cx = w / 2, cy = h + 26, R = h + 18;
   const pos = (v) => -120 + 60 * Math.pow((v + 20) / 23, 1.55);
   const pt = (r, a) => [r2(cx + r * Math.cos(a * Math.PI / 180)), r2(cy + r * Math.sin(a * Math.PI / 180))];
   const arc = (r, a0, a1) => { const [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1); return `M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`; };
   let inner = `<radialGradient id="${p}vu${label}" cx=".5" cy="1.15" r="1.05"><stop offset="0" stop-color="rgb(${mix(paper, [255, 255, 255], .5)})"/><stop offset=".5" stop-color="rgb(${paper})"/><stop offset="1" stop-color="rgb(${deep})"/></radialGradient>
   <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vu${label})"/>
-  <radialGradient id="${p}vub${label}" cx=".5" cy=".95" r=".75"><stop offset="0" stop-color="${rgba(mix([255, 214, 140], L, .3), .45)}"/><stop offset=".6" stop-color="${rgba(mix([255, 196, 110], L, .35), .12)}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vub${label})"/>
+  <radialGradient id="${p}vub${label}" cx=".5" cy=".95" r=".75"><stop offset="0" stop-color="${rgba(mix([255, 214, 140], L, Math.max(.3, tint)), .45)}"/><stop offset=".6" stop-color="${rgba(mix([255, 196, 110], L, Math.max(.35, tint)), .12)}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vub${label})"/>
   <radialGradient id="${p}vuv${label}" cx=".5" cy=".7" r=".85"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#2a1a06" stop-opacity=".38"/></radialGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vuv${label})"/>
   <linearGradient id="${p}vud${label}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1c08" stop-opacity=".55"/><stop offset=".26" stop-color="#3a2a10" stop-opacity="0"/></linearGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vud${label})"/><g transform="translate(${x} ${y})">
   <path d="${arc(R - 12, pos(-20), pos(0))}" stroke="#2b2925" stroke-width=".7" fill="none"/>
@@ -336,6 +365,89 @@ function glassOver(p, w, h, r = 3) {
   <path d="M${w * .72} 0 H${w * .8} L${w * .58} ${h} H${w * .52}Z" fill="#fff" opacity=".045"/>
   <rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="${r}" fill="none" stroke="#fff" stroke-opacity=".16"/>
   <rect x="1" y="1.1" width="${w - 2}" height=".6" rx=".3" fill="#fff" opacity=".35"/>`;
+}
+
+/* ------------------------------------------------------------------ fluorescent bar meters (Black '84) */
+const BAR = { n: 24, lo: -40, hi: 6 };
+const barIndex = (db) => Math.max(0, Math.min(BAR.n, Math.round((db - BAR.lo) / (BAR.hi - BAR.lo) * BAR.n)));
+function barGeom(w) { const x0 = 16, span = w - x0 - 8, sw = span / BAR.n; return { x0, sw, segW: sw - 1.3 }; }
+function barMeterStatic(P, m, L, x, y, w, h) {
+  const g = barGeom(w);
+  let inner = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#050807"/>`;
+  [0, 1].forEach((r) => {
+    const yy = y + 10 + r * 15;
+    inner += `<text x="${x + 6}" y="${yy + 6}" font-family="${FONT}" font-size="5.4" font-weight="700" fill="${rgba(L, .55)}">${r ? 'R' : 'L'}</text>`;
+    for (let i = 0; i < BAR.n; i++) inner += `<rect x="${r2(x + g.x0 + i * g.sw)}" y="${yy}" width="${r2(g.segW)}" height="7" rx=".5" fill="${rgba(L, .07)}"/>`;
+  });
+  [-40, -30, -20, -10, -6, -3, 0, 3, 6].forEach((v) => {
+    const i = barIndex(v) - .5, tx = x + g.x0 + i * g.sw + g.segW / 2;
+    inner += `<text x="${r2(tx)}" y="${y + 44}" font-family="${FONT}" font-size="4.3" font-weight="600" text-anchor="middle" fill="${rgba(L, v > 0 ? .75 : .5)}">${v > 0 ? '+' + v : v}</text>`;
+  });
+  inner += `<text x="${x + w - 7}" y="${y + 7.2}" font-family="${FONT}" font-size="4" font-weight="600" letter-spacing=".8" text-anchor="end" fill="${rgba(L, .45)}">PEAK HOLD</text>`;
+  return well(P, m, x, y, w, h, 3, '#050807', inner);
+}
+function barMeterLit(P, L, w, levels, peaks) {
+  const g = barGeom(w); let s = '';
+  [0, 1].forEach((r) => {
+    const yy = 10 + r * 15, n = barIndex(levels[r]), pk = barIndex(peaks ? peaks[r] : levels[r] + 3);
+    const seg = (i, a) => {
+      const hot = i >= barIndex(0), c = hot ? mix(L, [255, 255, 255], .35) : L;
+      return `<rect x="${r2(g.x0 + i * g.sw)}" y="${yy}" width="${r2(g.segW)}" height="7" rx=".5" fill="${rgba(c, a)}"/>`;
+    };
+    let glow = '';
+    for (let i = 0; i < n; i++) { s += seg(i, .95); }
+    if (pk > n) s += seg(pk - 1, .9);
+    glow = `<rect x="${g.x0}" y="${yy - 1}" width="${r2(n * g.sw)}" height="9" fill="${rgba(L, .35)}" filter="url(#${P}b2)"/>`;
+    s = glow + s;
+  });
+  return s;
+}
+
+/* ------------------------------------------------------------------ segment digits, as on a fluorescent display */
+const SEG7 = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+function segDigit(L, x, y, d, sz, on = 1) {
+  const w = sz * .55, h = sz, t = sz * .12, segs = {
+    a: [t, 0, w - 2 * t, t], d: [t, h - t, w - 2 * t, t], g: [t, h / 2 - t / 2, w - 2 * t, t],
+    f: [0, t, t, h / 2 - 1.5 * t], b: [w - t, t, t, h / 2 - 1.5 * t], e: [0, h / 2 + t / 2, t, h / 2 - 1.5 * t], c: [w - t, h / 2 + t / 2, t, h / 2 - 1.5 * t] };
+  let s = `<g transform="translate(${r2(x)} ${r2(y)}) skewX(-7)">`;
+  for (const [k, r] of Object.entries(segs)) {
+    const lit = on && SEG7[d] && SEG7[d].includes(k);
+    s += `<rect x="${r2(r[0])}" y="${r2(r[1])}" width="${r2(r[2])}" height="${r2(r[3])}" rx="${r2(t / 2)}" fill="${lit ? rgba(mix(L, [255, 255, 255], .2), 1) : rgba(L, .07)}"/>`;
+  }
+  return s + '</g>';
+}
+function segTime(P, L, x, y, sec, sz) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const dg = [Math.floor(sec / 600) % 10, Math.floor(sec / 60) % 10, Math.floor(sec % 60 / 10), sec % 10];
+  let s = '', cx = x;
+  dg.forEach((d, i) => { s += segDigit(L, cx, y, d, sz); cx += sz * .72; if (i === 1) { s += `<rect x="${r2(cx + sz * .02)}" y="${r2(y + sz * .28)}" width="${r2(sz * .12)}" height="${r2(sz * .12)}" fill="${rgba(L, 1)}"/><rect x="${r2(cx - sz * .02)}" y="${r2(y + sz * .62)}" width="${r2(sz * .12)}" height="${r2(sz * .12)}" fill="${rgba(L, 1)}"/>`; cx += sz * .3; } });
+  return `<g filter="url(#${P}b1)" opacity=".55">${s}</g>${s}`;
+}
+
+/* ------------------------------------------------------------------ soft-touch keys (Black '84): flat, quiet, a small lamp above each */
+function softKey(p, m, L, w, h, icon, state, lit) {
+  const down = state === 'down', locked = state === 'locked', t = down ? .9 : 0, g = U(p);
+  return `<rect x=".6" y="1.4" width="${w - 1.2}" height="${h}" rx="2.2" fill="#000" opacity=".6" filter="url(#${p}b1)"/>
+  <g transform="translate(0 ${t})">
+  <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2e31"/><stop offset=".5" stop-color="#1d1e21"/><stop offset="1" stop-color="#141517"/></linearGradient>
+  <rect x="0" y="0" width="${w}" height="${h - t}" rx="2.2" fill="url(#${g})"/>
+  <rect x=".4" y=".3" width="${w - .8}" height=".7" rx=".35" fill="#fff" opacity="${down ? .1 : .22}"/>
+  <rect x="0" y="${h - t - 1.2}" width="${w}" height="1.2" rx=".6" fill="#000" opacity=".5"/>
+  <g transform="translate(${w / 2 - 4.2} ${(h - t) / 2 - 4.4}) scale(${8.4 / 24})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : '#c9ccd1'}"/></g></g>`;
+}
+function softLed(p, L, on) {
+  return `<rect x="0" y="0" width="7" height="2.4" rx=".6" fill="#0a0b0c"/><rect x=".6" y=".5" width="5.8" height="1.4" rx=".4" fill="${on ? rgba(L, 1) : rgba(L, .12)}"/>${on ? `<rect x="-1.5" y="-1.2" width="10" height="4.8" rx="2" fill="${rgba(L, .45)}" filter="url(#${p}b1)"/>` : ''}`;
+}
+
+/* ------------------------------------------------------------------ flush keys (Bauhaus): square, level with the face, one in colour */
+function flushKey(p, m, w, h, icon, state, accent, isz = 9.2) {
+  const down = state === 'down', locked = state === 'locked', fill = accent || '#e9e3d6', ink = accent ? '#fff6ec' : '#4a382a', g = U(p);
+  return `<rect x="-.6" y="-.6" width="${w + 1.2}" height="${h + 1.2}" rx="1.4" fill="#000" opacity=".22"/>
+  <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${down ? 0 : .16}"/><stop offset="1" stop-color="#000" stop-opacity="${down ? .16 : .06}"/></linearGradient>
+  <rect x="0" y="0" width="${w}" height="${h}" rx="1.2" fill="${fill}"/>
+  <rect x="0" y="0" width="${w}" height="${h}" rx="1.2" fill="url(#${g})"/>
+  ${down ? `<rect x=".6" y=".6" width="${w - 1.2}" height="1.4" fill="#000" opacity=".12"/>` : `<rect x=".5" y=".4" width="${w - 1}" height=".6" fill="#fff" opacity=".5"/>`}
+  <g transform="translate(${r2(w / 2 - isz / 2)} ${r2(h / 2 - isz / 2)}) scale(${r2(isz / 24)})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${ink}"/></g>`;
 }
 
 /* ------------------------------------------------------------------ counter: mechanical drums */
@@ -461,7 +573,10 @@ const KEYS = [['rew', 42], ['stop', 42], ['play', 56], ['pause', 42], ['ff', 42]
 /* Builds every layer of the Deck. Each layer: {name, x, y, w, h, svg (local coords), origin, kind}
    kind 'still' = baked once per look; 'part' = moves (transform); 'label' = re-baked per song */
 function deck(o) {
-  const m = MATS[o.mat], L = LIGHTS[o.light].c, st = o.state, px = o.px || 2, P = o.prefix || 'd';
+  const md = MODELS[o.model] || null;
+  const m = md ? modelMat(md) : MATS[o.mat], L = LIGHTS[md ? md.light : o.light].c, st = o.state, px = o.px || 2, P = o.prefix || 'd';
+  const T = (t) => (md && md.lower ? t.toLowerCase() : t);
+  const meterKind = md ? md.meters : 'needle', keyKind = md ? md.keys : 'piano', countKind = md ? md.counter : 'drum', tint = md ? md.tint : .18;
   const lay = deckLayout(m), F = lay.F;
   const layers = [];
   const add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
@@ -472,9 +587,14 @@ function deck(o) {
   if (lay.wal) s += caseWalnut(P, lay.W, lay.H, lay.bx, lay.by, DECK.w, DECK.h);
   s += face(P, m, L, lay.bx, lay.by, DECK.w, DECK.h, px);
   if (m.accent) s += `<rect x="${F(18, 0)[0]}" y="${F(0, 30)[1]}" width="${DECK.w - 36}" height="1.1" fill="${m.accent}" opacity=".9"/>`;
-  [[8, 8], [DECK.w - 8, 8], [8, DECK.h - 8], [DECK.w - 8, DECK.h - 8]].forEach(([x, y], i) => { s += screw(P, m, ...F(x, y), 2.6, [20, 65, 110, 35][i]); });
-  s += txt(P, m, ...F(20, 23), 'RETRO PLAYER', { size: 9.5, weight: 600, ls: 3.2 });
-  s += txt(P, m, ...F(144, 23), 'CASSETTE DECK  RP-2', { size: 5.6, weight: 500, ls: 1.6, op: .8 });
+  if (!(md && md.plain)) [[8, 8], [DECK.w - 8, 8], [8, DECK.h - 8], [DECK.w - 8, DECK.h - 8]].forEach(([x, y], i) => { s += screw(P, m, ...F(x, y), 2.6, [20, 65, 110, 35][i]); });
+  if (md && md.lower) {
+    s += txt(P, m, ...F(20, 23), 'retro player', { size: 10, weight: 600, ls: .4 });
+    s += txt(P, m, ...F(98, 23), md.sub, { size: 6.4, weight: 400, ls: .3, op: .75 });
+  } else {
+    s += txt(P, m, ...F(20, 23), 'RETRO PLAYER', { size: 9.5, weight: 600, ls: 3.2 });
+    s += txt(P, m, ...F(144, 23), md ? md.sub : 'CASSETTE DECK  RP-2', { size: 5.6, weight: 500, ls: 1.6, op: .8 });
+  }
   // S/M/L buttons sit in a recess
   s += buttonWells(P, m, lay.sml);
   // door: a recess holding the cassette
@@ -483,19 +603,26 @@ function deck(o) {
   const k = lay.cas.k, cw = CAS.W * k, ch = CAS.H * k, cx = dx + (dw - cw) / 2, cy = dy + (dh - ch) / 2 + 2;
   s += `<g transform="translate(${cx} ${cy}) scale(${k})">${casUnder(P)}</g>`;
   // meters, counter, lamps, switches, knob
-  lay.meters.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, L, x, y, w, h, i ? 'R' : 'L'); });
+  const mw = lay.meters[1][0] + lay.meters[1][2] - lay.meters[0][0], [mx0, my0, , mh0] = lay.meters[0];
+  const single = [mx0 + (mw - 104) / 2, my0, 104, mh0];
+  if (meterKind === 'bar') s += barMeterStatic(P, m, L, mx0, my0, mw, mh0);
+  else if (meterKind === 'single') s += vuStatic(P, m, L, ...single, 'L', tint).replace(/>L<\/text>/, '><\/text>');
+  else lay.meters.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, L, x, y, w, h, i ? 'R' : 'L', tint); });
   s += displayGlass(P, m, L, ...lay.info);
   const C = counterStatic(P, m, lay.counter[0], lay.counter[1], 4);
-  s += C.svg + txt(P, m, lay.counter[0], lay.counter[1] + 31, 'COUNTER', { size: 5.4 });
-  s += txt(P, m, lay.lamp[0] + 14, lay.lamp[1] + 8, 'PLAY', { size: 5.4 }) + txt(P, m, lay.lamp[0] + 14, lay.lamp[1] + 22, 'TIME LEFT', { size: 5.4 });
-  s += switchStatic(P, m, ...lay.sw[0]) + txt(P, m, lay.sw[0][0] + 62, lay.sw[0][1] + 8, 'SHUFFLE', { size: 5.4 });
-  s += switchStatic(P, m, ...lay.sw[1]) + txt(P, m, lay.sw[1][0] + 62, lay.sw[1][1] + 8, 'REPEAT', { size: 5.4 });
+  if (countKind === 'vfd') s += displayGlass(P, m, L, lay.counter[0], lay.counter[1], C.w, C.h);
+  else s += C.svg;
+  s += txt(P, m, lay.counter[0], lay.counter[1] + 31, T('COUNTER'), { size: 5.4 });
+  s += txt(P, m, lay.lamp[0] + 14, lay.lamp[1] + 8, T('PLAY'), { size: 5.4 }) + txt(P, m, lay.lamp[0] + 14, lay.lamp[1] + 22, T('TIME LEFT'), { size: 5.4 });
+  s += switchStatic(P, m, ...lay.sw[0]) + txt(P, m, lay.sw[0][0] + 62, lay.sw[0][1] + 8, T('SHUFFLE'), { size: 5.4 });
+  s += switchStatic(P, m, ...lay.sw[1]) + txt(P, m, lay.sw[1][0] + 62, lay.sw[1][1] + 8, T('REPEAT'), { size: 5.4 });
   const [kx, ky, kd] = lay.knob;
-  s += knobStatic(P, m, kx, ky, kd, true) + txt(P, m, kx, ky + kd / 2 + 14, 'VOLUME', { size: 5.4, anchor: 'middle' });
-  // piano key bed
+  s += knobStatic(P, m, kx, ky, kd, true) + txt(P, m, kx, ky + kd / 2 + 14, T('VOLUME'), { size: 5.4, anchor: 'middle' });
+  // the key bed: deep for piano keys, shallow for soft-touch, none for flush keys
   const kw = KEYS.reduce((a, [, w]) => a + w + 3, 0) + 3;
-  s += well(P, m, lay.keys[0], lay.keys[1], kw, 34, 2.5, '#0e0e0f');
-  s += seekStatic(P, m, ...F(316, 203), 204, 'TAPE POSITION');
+  if (keyKind === 'piano') s += well(P, m, lay.keys[0], lay.keys[1], kw, 34, 2.5, '#0e0e0f');
+  else if (keyKind === 'soft') s += well(P, m, lay.keys[0], lay.keys[1], kw, 34, 3, '#0c0d0e');
+  s += seekStatic(P, m, ...F(316, 203), 204, T('TAPE POSITION'));
   add('base', 'still', 0, 0, lay.W, lay.H, s);
 
   /* ---- reels (behind the cassette shell) */
@@ -518,8 +645,12 @@ function deck(o) {
    <rect x="2" y="1.2" width="${dw - 4}" height=".7" rx=".35" fill="#fff" opacity=".3"/>`);
 
   /* ---- meter needles + glass */
-  lay.meters.forEach(([x, y, w, h], i) => {
-    add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h] });
+  if (meterKind === 'bar') {
+    add('bars', 'part', mx0, my0, mw, mh0, barMeterLit(P, L, mw, st.levels || [-8, -9], st.peaks), { clip: [0, 0, mw, mh0] });
+    add('vuglass0', 'still', mx0, my0, mw, mh0, displayGlassOver(P, mw, mh0, 3));
+  } else (meterKind === 'single' ? [single] : lay.meters).forEach(([x, y, w, h], i) => {
+    const lv = st.levels || [-8, -9], v = meterKind === 'single' ? Math.max(lv[0], lv[1] || lv[0]) : lv[i];
+    add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle(v), clip: [0, 0, w, h] });
     add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
   });
   /* ---- info display: song facts, or the lyrics */
@@ -534,12 +665,15 @@ function deck(o) {
   const t = Math.max(0, Math.floor(st.counterLeft ? (st.durS - st.posS) : st.posS || 0));
   const digits = [Math.floor(t / 600) % 10, Math.floor(t / 60) % 10, Math.floor(t % 60 / 10), t % 10];
   const drH = 17;
-  digits.forEach((d, i) => {
+  if (countKind === 'vfd') {
+    add('vfdCount', 'part', lay.counter[0], lay.counter[1], C.w, C.h, segTime(P, L, 6, 4.4, t, 13.2), { label: true });
+    add('counterGlass', 'still', lay.counter[0], lay.counter[1], C.w, C.h, displayGlassOver(P, C.w, C.h, 2.5));
+  } else digits.forEach((d, i) => {
     const x = lay.counter[0] + 4 + i * C.dw + (i >= 2 ? 6 : 0), y = lay.counter[1] + 2.5;
     add('drum' + i, 'part', x, y, C.dw - 1.2, drH, drum(P, C.dw, drH), { shiftY: -(d + 1) * drH, clip: [0, 0, C.dw - 1.2, drH], sheet: drH * 12 });
     add('drumShade' + i, 'still', x, y, C.dw - 1.2, drH, drumShade(C.dw, drH));
   });
-  add('counterGlass', 'still', lay.counter[0], lay.counter[1], C.w, C.h, glassOver(P, C.w, C.h, 2.5));
+  if (countKind !== 'vfd') add('counterGlass', 'still', lay.counter[0], lay.counter[1], C.w, C.h, glassOver(P, C.w, C.h, 2.5));
   /* ---- lamps */
   add('lampPlay', 'part', lay.lamp[0], lay.lamp[1], 12, 12, lamp(P, L, !!st.playing));
   add('lampLeft', 'part', lay.lamp[0], lay.lamp[1] + 14, 12, 12, lamp(P, L, !!st.counterLeft));
@@ -547,7 +681,7 @@ function deck(o) {
   [[0, st.shuffle || 0], [1, st.repeat || 0]].forEach(([i, v]) => {
     const [x, y] = lay.sw[i];
     add('sw' + i, 'part', x + 1.2, y + .4, 12, 10.4, switchSlider(P, m), { shiftX: v * 18.8 });
-    add('swLabels' + i, 'part', x, y - 9.5, 52, 8, switchLabels(P, m, L, i ? ['OFF', 'ALL', 'ONE'] : ['OFF', 'ON', st.noSmart ? '' : 'SMART'], v));
+    add('swLabels' + i, 'part', x, y - 9.5, 52, 8, switchLabels(P, m, L, (i ? ['OFF', 'ALL', 'ONE'] : ['OFF', 'ON', st.noSmart ? '' : 'SMART']).map(T), v));
   });
   /* ---- knob: skirt turns, face stays, pointer turns */
   const R = kd / 2, ang = -135 + 270 * (st.vol == null ? .6 : st.vol);
@@ -563,7 +697,13 @@ function deck(o) {
     if (st.locked && st.locked.includes(n)) state = 'locked';
     if (st.pressed === n) state = 'down';
     const icon = n === 'heart' ? (st.liked ? 'heart' : 'heartO') : n;
-    add('key_' + n, 'part', x, lay.keys[1] + 3, w, 28, key(P, m, L, w, 28, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
+    if (keyKind === 'soft') {
+      const on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) || (n === 'heart' && st.liked);
+      add('led_' + n, 'part', x + w / 2 - 3.5, lay.keys[1] + 4, 7, 2.4, softLed(P, L, on));
+      add('key_' + n, 'part', x + 1, lay.keys[1] + 10, w - 2, 20, softKey(P, m, L, w - 2, 20, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
+    } else if (keyKind === 'flush') {
+      add('key_' + n, 'part', x + 1, lay.keys[1] + 3, w - 2, 26, flushKey(P, m, w - 2, 26, icon, state, n === 'play' ? m.play : null), { act: 'key:' + n });
+    } else add('key_' + n, 'part', x, lay.keys[1] + 3, w, 28, key(P, m, L, w, 28, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
     x += w + 3;
   });
   /* ---- S / M / L buttons */
@@ -742,6 +882,55 @@ function fmtT(sec, neg) {
   return (neg ? '−' : '') + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
 
+/* ================================================================== the Walkman (S): a personal stereo, the tape seen through its window */
+const WALKMAN = { w: 520, h: 116 };
+const WKEYS = [['rew', 40], ['playpause', 52], ['ff', 40], ['stop', 40], ['heart', 30]];
+function walkman(o) {
+  const md = MODELS[o.model] || MODELS.silver;
+  const m = modelMat(md), L = LIGHTS[md.light].c, st = o.state, px = o.px || 2, P = o.prefix || 'w';
+  const W = WALKMAN.w, H = WALKMAN.h, T = (t) => (md.lower ? t.toLowerCase() : t);
+  const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
+  well.n = 0;
+  const win = [14, 14, 142, 88], kb = [172, 60], wheel = [494, 14, 16, 88], sml = [338, 14];
+  // body: rounded like a hand-held player, light along the top edge, shadow along the bottom
+  let s = `<clipPath id="${P}body"><rect x="0" y="0" width="${W}" height="${H}" rx="12"/></clipPath><g clip-path="url(#${P}body)">`;
+  s += face(P, m, L, 0, 0, W, H, px);
+  s += `<rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>
+  <rect x="2" y="1.2" width="${W - 4}" height="1" rx=".5" fill="#fff" opacity=".35"/></g>`;
+  // the window onto the tape
+  s += well(P, m, ...win, 7, '#09090a');
+  const k = 1.24, cw = CAS.W * k, ch = CAS.H * k, cx = win[0] + (win[2] - cw) / 2, cy = win[1] + (win[3] - ch) / 2;
+  s += `<g transform="translate(${cx} ${cy}) scale(${k})">${casUnder(P)}</g>`;
+  s += txt(P, m, kb[0] - 2, 30, T('RETRO PLAYER'), { size: md.lower ? 10 : 9, weight: 600, ls: md.lower ? .4 : 3 });
+  s += txt(P, m, kb[0] - 2, 41, md.lower ? 'personal cassette player' : 'STEREO CASSETTE PLAYER  WM-1', { size: 5.2, weight: 500, ls: md.lower ? .2 : 1.4, op: .8 });
+  s += txt(P, m, kb[0] + 14, 53.6, T('PLAY'), { size: 5 });
+  s += well(P, m, kb[0], kb[1], kbedW(WKEYS), 36, 3, '#0e0e0f');
+  s += seekStatic(P, m, kb[0] + 4, 104, kbedW(WKEYS) - 8, '').replace(/<text[^]*$/, '');
+  // the thumbwheel sits in a slot at the right edge
+  s += well(P, m, ...wheel, 3, '#0b0b0c');
+  s += txt(P, m, wheel[0] - 4, wheel[1] + 8, '+', { size: 7, ls: 0, anchor: 'end' }) + txt(P, m, wheel[0] - 4, wheel[1] + wheel[3] - 2, '−', { size: 7, ls: 0, anchor: 'end' });
+  s += txt(P, m, wheel[0] - 4, wheel[1] + wheel[3] / 2 + 2, T('VOL'), { size: 5, anchor: 'end' });
+  s += buttonWells(P, m, sml);
+  add('base', 'still', 0, 0, W, H, s);
+  // reels, the cassette with this song on its label, the window glass
+  [['reelL', CAS.hubL, st.rotL || 0], ['reelR', CAS.hubR, st.rotR || 0]].forEach(([n, h, rot], i) => {
+    const R = CAS.packMax * k, rad = packRadii(st.prog || 0)[i];
+    add(n + 'Pack', 'part', cx + h[0] * k - R, cy + h[1] * k - R, 2 * R, 2 * R, `<g transform="scale(${k})">${reelPack(P)}</g>`, { origin: [R, R], scale: rad / CAS.packMax });
+    const hr = CAS.hubR0 * k;
+    add(n + 'Hub', 'part', cx + h[0] * k - hr, cy + h[1] * k - hr, 2 * hr, 2 * hr, `<g transform="scale(${k})">${reelHub(P)}</g>`, { origin: [hr, hr], rotate: rot });
+  });
+  add('cassette', 'label', cx, cy, cw, ch, `<g transform="scale(${k})">${casOver(P, L, st)}</g>`);
+  add('door', 'still', win[0], win[1], win[2], win[3], `<rect width="${win[2]}" height="${win[3]}" rx="7" fill="#20242a" opacity=".28"/>` + glassOver(P, win[2], win[3], 7));
+  add('lampPlay', 'part', kb[0], 44.5, 12, 12, lamp(P, L, !!st.playing));
+  keyRow(add, P, m, L, kb[0] + 3, kb[1] + 3, WKEYS, st, 30);
+  addSeek(add, P, m, kb[0] + 4, 104, kbedW(WKEYS) - 8, st);
+  const v = st.vol == null ? .6 : st.vol, ww = wheel[2] - 4, wh = wheel[3] - 4;
+  add('wheel', 'part', wheel[0] + 2, wheel[1] + 2, ww, wh, thumbRidges(P, m, ww, wh), { clip: [0, 0, ww, wh], shiftY: -((v * 40) % 4), act: 'wheel:vol' });
+  add('wheelShade', 'still', wheel[0] + 2, wheel[1] + 2, ww, wh, `<linearGradient id="${P}ws" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".14"/><stop offset=".65" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient><rect width="${ww}" height="${wh}" fill="url(#${P}ws)"/>`);
+  formButtons(add, P, m, L, sml, Object.assign({}, st, { form: 'S' }));
+  return { form: 'S', w: W, h: H, layers, mat: m, light: L, prefix: P, px, cas: { x: cx, y: cy, k } };
+}
+
 /* ================================================================== the Tuner (L) */
 const TUNER = { w: 700, h: 250 };
 const TKEYS = [['rew', 40], ['stop', 40], ['play', 52], ['pause', 40], ['ff', 40], ['heart', 30]];
@@ -901,6 +1090,452 @@ function composeSVG(D) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${D.w} ${D.h}" width="${D.w}" height="${D.h}"><style>${FONTCSS}</style>${defs(D.prefix, D.px)}${body}</svg>`;
 }
 
+/* ================================================================== the collection: four players, each its own product
+   Silver (a late-1970s silver deck), Black '84 (logic-control era), Black glass (glass-fronted, symmetric),
+   Bauhaus (a white radio-cassette after Braun). They share only the cassette and the small helpers above. */
+
+/* ---------- the cassette, closer to the real thing: two shell halves, five screws, write-protect tabs,
+   the tape running across the head openings with its felt pad, and colours taken from the album artwork */
+const darken = (c, t) => mix(c, [0, 0, 0], t), tintW = (c, t) => mix(c, [255, 255, 255], t);
+const lumOf = (c) => .3 * c[0] + .59 * c[1] + .11 * c[2];
+function casPalette(st) {
+  const pal = st.palette;
+  if (!pal) return { shell: [38, 38, 41], shellHi: [70, 70, 74], band: [200, 120, 50], light: false };
+  const d = pal.dom, light = lumOf(d) > 175;
+  const shell = light ? mix(d, [232, 230, 224], .78) : mix(d, [16, 16, 18], .66);
+  return { shell, shellHi: tintW(shell, .18), band: pal.vivid || d, light, art: st.art };
+}
+function cas2Under(p, pc) {
+  const [wx, wy, ww, wh] = CAS.win;
+  return `<rect x="0" y="0" width="${CAS.W}" height="${CAS.H}" rx="2.6" fill="rgb(${darken(pc.shell, .45)})"/><rect x="${wx}" y="${wy - 8}" width="${ww}" height="${wh + 16}" fill="#231e1b"/>`;
+}
+function cas2Over(p, L, st) {
+  const pc = casPalette(st), W = CAS.W, H = CAS.H, [wx, wy, ww, wh] = CAS.win;
+  const win = `M${wx + 3} ${wy}H${wx + ww - 3}A3 3 0 0 1 ${wx + ww} ${wy + 3}V${wy + wh - 3}A3 3 0 0 1 ${wx + ww - 3} ${wy + wh}H${wx + 3}A3 3 0 0 1 ${wx} ${wy + wh - 3}V${wy + 3}A3 3 0 0 1 ${wx + 3} ${wy}Z`;
+  const shell = `M2.6 0H${W - 2.6}A2.6 2.6 0 0 1 ${W} 2.6V${H - 2.6}A2.6 2.6 0 0 1 ${W - 2.6} ${H}H2.6A2.6 2.6 0 0 1 0 ${H - 2.6}V2.6A2.6 2.6 0 0 1 2.6 0Z`;
+  const lab = [7.4, 3.4, W - 14.8, 41.4], id = U(p), ink = '#2a2622', soft = '#7b7266';
+  const title = st.title || 'No tape', artist = st.artist || '', album = st.album || '';
+  let s = `<linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(${pc.shellHi})"/><stop offset=".5" stop-color="rgb(${pc.shell})"/><stop offset="1" stop-color="rgb(${darken(pc.shell, .2)})"/></linearGradient>
+  <path d="${shell}${win}" fill="url(#${id}s)" fill-rule="evenodd"/>
+  <path d="${shell}" fill="none" stroke="#fff" stroke-opacity="${pc.light ? .5 : .14}" stroke-width=".35"/>`;
+  // write-protect tabs along the top edge
+  s += [9.5, W - 13.5].map((x) => `<rect x="${x}" y="0" width="4" height="1.6" fill="rgb(${darken(pc.shell, .55)})"/>`).join('');
+  // paper label around the window: the album's art on the left, title and artist set like a pre-recorded tape
+  s += `<clipPath id="${id}l"><path d="M${lab[0] + 1.4} ${lab[1]}H${lab[0] + lab[2] - 1.4}A1.4 1.4 0 0 1 ${lab[0] + lab[2]} ${lab[1] + 1.4}V${lab[1] + lab[3]}H${lab[0]}V${lab[1] + 1.4}A1.4 1.4 0 0 1 ${lab[0] + 1.4} ${lab[1]}Z${win}" clip-rule="evenodd"/></clipPath>
+  <g clip-path="url(#${id}l)"><rect x="${lab[0]}" y="${lab[1]}" width="${lab[2]}" height="${lab[3]}" fill="#f2eee5"/>
+  <rect x="${lab[0]}" y="${wy + wh + 1.6}" width="${lab[2]}" height="${lab[1] + lab[3] - wy - wh - 1.6}" fill="rgb(${pc.band})"/>
+  <rect x="${lab[0]}" y="${wy + wh + 1.1}" width="${lab[2]}" height=".35" fill="rgb(${pc.band})" opacity=".6"/></g>`;
+  const ax = lab[0] + 2.2, ay = lab[1] + 2.2, as = 11.6;
+  if (pc.art) s += `<clipPath id="${id}a"><rect x="${ax}" y="${ay}" width="${as}" height="${as}" rx=".5"/></clipPath><image href="${pc.art}" x="${ax}" y="${ay}" width="${as}" height="${as}" clip-path="url(#${id}a)" preserveAspectRatio="xMidYMid slice"/><rect x="${ax}" y="${ay}" width="${as}" height="${as}" rx=".5" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".2"/>`;
+  else s += `<rect x="${ax}" y="${ay}" width="${as}" height="${as}" rx=".5" fill="rgb(${pc.band})" opacity=".5"/>`;
+  const tx = ax + as + 2.4, maxW = lab[0] + lab[2] - tx - 7;
+  const fit = (t, size) => (t.length * size * .52 > maxW ? ` textLength="${r2(maxW)}" lengthAdjust="spacingAndGlyphs"` : '');
+  const rtl = (t) => (ARABIC.test(t) ? ' direction="rtl" unicode-bidi="plaintext"' : '');
+  s += `<text x="${tx}" y="${ay + 4.3}" font-family="${FONT}" font-size="4.1" font-weight="600" fill="${ink}"${fit(title, 4.1)}${rtl(title)}>${esc(title)}</text>
+  <text x="${tx}" y="${ay + 8.4}" font-family="${FONT}" font-size="3" font-weight="500" fill="${soft}"${fit(artist + (album ? '  ·  ' + album : ''), 3)}${rtl(artist)}>${esc(artist + (album ? '  ·  ' + album : ''))}</text>
+  <circle cx="${lab[0] + lab[2] - 3.6}" cy="${ay + 3}" r="2.1" fill="none" stroke="${ink}" stroke-width=".3"/><text x="${lab[0] + lab[2] - 3.6}" y="${ay + 4.15}" font-family="${FONT}" font-size="3.1" font-weight="700" text-anchor="middle" fill="${ink}">A</text>
+  <text x="${lab[0] + 2.2}" y="${lab[1] + lab[3] - 1.6}" font-family="${FONT}" font-size="2.5" font-weight="600" letter-spacing=".4" fill="${lumOf(pc.band) > 150 ? ink : '#fff'}" opacity=".85">${esc((st.facts || 'STEREO').toUpperCase())}</text>
+  <text x="${lab[0] + lab[2] - 2.2}" y="${lab[1] + lab[3] - 1.6}" font-family="${FONT}" font-size="2.5" font-weight="600" text-anchor="end" fill="${lumOf(pc.band) > 150 ? ink : '#fff'}" opacity=".85">${esc(st.dur || '')}</text>
+  <path d="${win}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width=".45"/>`;
+  for (let i = 0; i <= 12; i++) { const x = wx + 8 + i * (ww - 16) / 12; s += `<line x1="${r2(x)}" y1="${wy + wh - .6}" x2="${r2(x)}" y2="${wy + wh - (i % 3 ? 1.5 : 2.6)}" stroke="#fff" stroke-opacity=".32" stroke-width=".2"/>`; }
+  s += `<path d="M${wx} ${wy} H${wx + ww} V${wy + 4.5} L${wx} ${wy + 11}Z" fill="#fff" opacity=".07"/>`;
+  // the head end: raised, wider at the edge, with the five openings the tape crosses
+  const hd = darken(pc.shell, .12);
+  s += `<path d="M21.6 49.4 H${W - 21.6} L${W - 13.8} ${H} H13.8Z" fill="rgb(${hd})"/>
+  <path d="M21.6 49.4 H${W - 21.6}" stroke="#fff" stroke-opacity="${pc.light ? .5 : .16}" stroke-width=".3"/>`;
+  const holes = [[15.6, 5.2], [32.4, 7.6], [46.2, 8], [60.4, 7.6], [79.6, 5.2]];
+  s += holes.map(([x, w]) => `<rect x="${x}" y="${H - 3.6}" width="${w}" height="3.6" fill="#0b0b0c"/>`).join('');
+  // felt pad on its spring behind the tape, at the head opening; the tape itself, crossing every opening
+  s += `<rect x="${W / 2 - 2.4}" y="${H - 2.1}" width="4.8" height="1.3" fill="#cdbb95"/><rect x="${W / 2 - 1.2}" y="${H - 3.4}" width="2.4" height="1.3" fill="#8f8a80"/>`;
+  s += holes.map(([x, w]) => `<rect x="${x}" y="${H - 1.05}" width="${w}" height=".95" fill="#5a3a20"/><rect x="${x}" y="${H - 1.05}" width="${w}" height=".22" fill="#a2774c" opacity=".7"/>`).join('');
+  s += [[25.6, 57.4], [W - 25.6, 57.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="#080809"/>`).join('');
+  [[4.2, 4.2], [W - 4.2, 4.2], [4.2, H - 4.2], [W - 4.2, H - 4.2], [W / 2, 53.6]].forEach(([x, y], i) => {
+    s += `<circle cx="${x}" cy="${y}" r="1.5" fill="rgb(${darken(pc.shell, .6)})"/><circle cx="${x}" cy="${y}" r="1.05" fill="#8a8e93"/><circle cx="${x - .25}" cy="${y - .3}" r=".5" fill="#c9cdd1" opacity=".7"/><path d="M${x - .75} ${y}H${x + .75}M${x} ${y - .75}V${y + .75}" stroke="#2a2a2a" stroke-width=".3" transform="rotate(${[12, 40, 75, 25, 60][i]} ${x} ${y})"/>`;
+  });
+  return s;
+}
+/* cassette layers for any player: interior, both reels, the shell with its label */
+function addCassette(add0, P, L, st, x, y, k, light) {
+  const pc = casPalette(st), cw = CAS.W * k, ch = CAS.H * k, later = [];
+  const add = (...a) => later.push(a);
+  addCassette.pending = () => { later.forEach((a) => add0(...a)); later.length = 0; };
+  const out = `<g transform="translate(${x} ${y}) scale(${k})">${cas2Under(P, pc)}</g>`;
+  const [rl, rr] = packRadii(st.prog || 0);
+  [['reelL', CAS.hubL, rl, st.rotL || 0], ['reelR', CAS.hubR, rr, st.rotR || 40]].forEach(([n, h, rad, rot]) => {
+    const R = CAS.packMax * k;
+    add(n + 'Pack', 'part', x + h[0] * k - R, y + h[1] * k - R, 2 * R, 2 * R, `<g transform="scale(${k})">${reelPack(P)}</g>`, { origin: [R, R], scale: rad / CAS.packMax });
+    const hr = CAS.hubR0 * k;
+    add(n + 'Hub', 'part', x + h[0] * k - hr, y + h[1] * k - hr, 2 * hr, 2 * hr, `<g transform="scale(${k})">${reelHub(P)}</g>`, { origin: [hr, hr], rotate: rot });
+  });
+  add('cassette', 'label', x, y, cw, ch, `<g transform="scale(${k})">${cas2Over(P, L, st)}</g>`);
+  if (light) add('casLight', 'still', x, y, cw, ch, `<radialGradient id="${P}cl" cx=".5" cy="-.1" r=".9"><stop offset="0" stop-color="${rgba(light, .32)}"/><stop offset="1" stop-color="${rgba(light, 0)}"/></radialGradient><rect width="${cw}" height="${ch}" rx="${2.6 * k}" fill="url(#${P}cl)"/>`);
+  return out;
+}
+
+/* ---------- shared small parts */
+function displayLine(st, fallback) {
+  if (st.lyrics) return st.title ? (st.lyricNow || st.lyricMsg || '♪') : 'Nothing playing';
+  return fallback;
+}
+// a polished, diamond-cut chamfer around an opening or a panel: bright where it faces the light, dark below
+function chamfer(P, x, y, w, h, r, t = 1.6) {
+  const id = U(P);
+  return `<linearGradient id="${id}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".35"/><stop offset=".55" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>
+  <rect x="${x - t / 2}" y="${y - t / 2}" width="${w + t}" height="${h + t}" rx="${r + t / 2}" fill="none" stroke="url(#${id})" stroke-width="${t}"/>`;
+}
+// a bat-handle toggle seen from the front: hex nut, chrome bushing, lever pointing up, level or down
+function toggle(P, pos) {
+  const dy = [-1, 0, 1][pos], id = U(P);
+  let s = `<polygon points="0,-7 6.06,-3.5 6.06,3.5 0,7 -6.06,3.5 -6.06,-3.5" fill="#6f747a"/><polygon points="0,-7 6.06,-3.5 6.06,3.5 0,7 -6.06,3.5 -6.06,-3.5" fill="url(#${P}lightTL)" opacity=".8"/>
+  <circle r="4.2" fill="#2b2d30"/><radialGradient id="${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b8bdc2"/><stop offset="1" stop-color="#5d6268"/></radialGradient><circle r="3.6" fill="url(#${id})"/>`;
+  if (dy === 0) s += `<ellipse rx="3" ry="3" fill="#e9ecef"/><circle r="1.4" fill="#9aa0a6"/>`;
+  else {
+    const len = 13, tip = dy * len;
+    s += `<path d="M-1.7 0 L-2.6 ${tip} A2.6 2.6 0 0 0 2.6 ${tip} L1.7 0Z" fill="#000" opacity=".35" filter="url(#${P}b1)" transform="translate(1.5 ${dy > 0 ? 2 : 2})"/>
+    <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d838a"/><stop offset=".35" stop-color="#ffffff"/><stop offset=".7" stop-color="#a6acb2"/><stop offset="1" stop-color="#5a5f65"/></linearGradient>
+    <path d="M-1.7 0 L-2.6 ${tip} A2.6 2.6 0 0 0 2.6 ${tip} L1.7 0Z" fill="url(#${id}b)"/><ellipse cx="0" cy="${tip}" rx="2.6" ry="1.4" fill="#f4f6f8"/>`;
+  }
+  return s;
+}
+// a dot-matrix look for fluorescent text: the text, seen through a mask of round dots
+function dotMask(P, w, h, pitch = 1.25) {
+  const id = U(P);
+  return { id, def: `<pattern id="${id}p" patternUnits="userSpaceOnUse" width="${pitch}" height="${pitch}"><circle cx="${pitch / 2}" cy="${pitch / 2}" r="${r2(pitch * .36)}" fill="#fff"/></pattern><mask id="${id}"><rect width="${w}" height="${h}" fill="url(#${id}p)"/></mask>` };
+}
+function vfdWindow(P, m, x, y, w, h, tint) {
+  // dark filter glass, the faint wires stretched across a fluorescent display, and the reflection of the room
+  let inner = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#050908"/>`;
+  [.22, .5, .78].forEach((f) => { inner += `<line x1="${x}" y1="${r2(y + h * f)}" x2="${x + w}" y2="${r2(y + h * f)}" stroke="#a9b8b3" stroke-opacity=".09" stroke-width=".35"/>`; });
+  return well(P, m, x, y, w, h, 3, '#050908', inner);
+}
+function glowText(P, L, x, y, t, size, weight, op = 1, anchor = 'start', ls = 0) {
+  const b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" letter-spacing="${ls}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
+  return `<text ${b} fill="${rgba(L, .5 * op)}" filter="url(#${P}b1)">${esc(t)}</text><text ${b} fill="${rgba(tintW(L, .25), op)}">${esc(t)}</text>`;
+}
+
+/* ================================================================== SILVER: a late-1970s silver deck, refined */
+const SILVER = { w: 560, h: 250 };
+function silver(o) {
+  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  const m = MATS.alu, L = LIGHTS.amber.c, st = o.state, px = o.px || 2, P = o.prefix || 'si', W = SILVER.w, H = SILVER.h;
+  const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
+  well.n = 0;
+  const door = [20, 40, 222, 152], met = [[256, 42, 94, 58], [360, 42, 94, 58]], cnt = [470, 44], info = [256, 108, 198, 16];
+  const tg = [[272, 158], [362, 158]], knob = [503, 168, 64], keys = [20, 206], seek = [362, 218, 176];
+  const SKEYS = [['eject', 34], ['rew', 42], ['stop', 42], ['play', 58], ['pause', 42], ['ff', 42], ['heart', 32]];
+  let s = face(P, m, L, 0, 0, W, H, px);
+  // the panel's own diamond-cut edge, and a hairline groove under the name
+  s += `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="2" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect x="0" y="0" width="${W}" height="${H}" rx="2.4" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>
+  <rect x="18" y="31" width="${W - 36}" height=".7" fill="#000" opacity=".28"/><rect x="18" y="31.7" width="${W - 36}" height=".7" fill="#fff" opacity=".7"/>`;
+  [[9, 9], [W - 9, 9], [9, H - 9], [W - 9, H - 9]].forEach(([x, y], i) => { s += screw(P, m, x, y, 2.6, [20, 65, 110, 35][i]); });
+  s += txt(P, m, 22, 24, 'RETRO PLAYER', { size: 9.5, weight: 600, ls: 3.2 }) + txt(P, m, 146, 24, 'STEREO CASSETTE DECK  SD-78', { size: 5.6, weight: 500, ls: 1.6, op: .8 });
+  s += buttonWells(P, m, [414, 13]);
+  // the cassette well and its door, framed by a bright chamfer
+  s += well(P, m, ...door, 5, '#0a0a0b') + chamfer(P, ...door, 5);
+  const k = 1.9, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 2;
+  s += addCassette(add, P, L, st, cx, cy, k, null);
+  // two VU meters in polished bezels
+  met.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, L, x, y, w, h, i ? 'R' : 'L', .2) + chamfer(P, x, y, w, h, 3, 1.8); });
+  s += displayGlass(P, m, L, ...info) + chamfer(P, ...info, 4, 1.2);
+  // mechanical counter, with its reset button
+  const C = counterStatic(P, m, cnt[0], cnt[1], 4);
+  s += C.svg + chamfer(P, cnt[0], cnt[1], C.w, C.h, 2.5, 1.2) + txt(P, m, cnt[0], cnt[1] + 32, 'COUNTER', { size: 5.4 });
+  s += `<circle cx="${cnt[0] + C.w + 9}" cy="${cnt[1] + 11}" r="5.2" fill="#000" opacity=".35" filter="url(#${P}b1)"/>` + txt(P, m, cnt[0] + C.w + 9, cnt[1] + 25, 'RESET', { size: 4.6, anchor: 'middle', ls: .8 });
+  s += txt(P, m, cnt[0] + 14, cnt[1] + 47, 'PLAY', { size: 5.4 }) + txt(P, m, cnt[0] + 14, cnt[1] + 61, 'REMAIN', { size: 5.4 });
+  // two bat-handle toggles in place of slide switches
+  [['SHUFFLE', ['SMART', 'ON', 'OFF']], ['REPEAT', ['ONE', 'ALL', 'OFF']]].forEach(([name, pos], i) => {
+    const [x, y] = tg[i];
+    s += txt(P, m, x, y - 28, name, { size: 5.4, anchor: 'middle' });
+    pos.forEach((t, j) => {
+      const ty = y - 15 + j * 15;
+      s += `<rect x="${x + 11}" y="${ty - .3}" width="4" height=".6" fill="${m.ink}" opacity=".7"/>` + txt(P, m, x + 18, ty + 1.8, t, { size: 4.9, ls: .8, op: .9 });
+    });
+  });
+  s += knobStatic(P, m, knob[0], knob[1], knob[2], true) + txt(P, m, knob[0], knob[1] + knob[2] / 2 + 14, 'VOLUME', { size: 5.4, anchor: 'middle' });
+  s += well(P, m, keys[0], keys[1], kbedW(SKEYS), 34, 2.5, '#0e0e0f');
+  s += seekStatic(P, m, seek[0], seek[1], seek[2], 'TAPE POSITION');
+  add('base', 'still', 0, 0, W, H, s);
+  addCassette.pending();
+  add('door', 'still', ...door, `<rect width="${door[2]}" height="${door[3]}" rx="5" fill="#2a2018" opacity=".2"/>` + glassOver(P, door[2], door[3], 5));
+  met.forEach(([x, y, w, h], i) => {
+    add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h] });
+    add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
+  });
+  {
+    const [ix, iy, iw, ih] = info, t = displayLine(st, st.facts || (st.title ? `${st.title}  ·  ${st.artist || ''}` : 'Nothing playing'));
+    add('info', 'part', ix + 6, iy + 2, iw - 12, ih - 4, litText(P, L, 0, 9.6, t, 7.4, 600, .9), { clip: [0, 0, iw - 12, ih - 4], label: true, marquee: { textW: textW(t, 7.4, 600), viewW: iw - 12 } });
+    add('hitInfo', 'hit', ix, iy, iw, ih, '', { act: 'info' });
+    add('infoGlass', 'still', ix, iy, iw, ih, displayGlassOver(P, iw, ih, 4));
+  }
+  const tt = Math.max(0, Math.floor(st.posS || 0)), dg = [Math.floor(tt / 600) % 10, Math.floor(tt / 60) % 10, Math.floor(tt % 60 / 10), tt % 10];
+  dg.forEach((d, i) => {
+    const x = cnt[0] + 4 + i * C.dw + (i >= 2 ? 6 : 0), y = cnt[1] + 2.5;
+    add('drum' + i, 'part', x, y, C.dw - 1.2, 17, drum(P, C.dw, 17), { shiftY: -(d + 1) * 17, clip: [0, 0, C.dw - 1.2, 17] });
+    add('drumShade' + i, 'still', x, y, C.dw - 1.2, 17, drumShade(C.dw, 17));
+  });
+  add('counterGlass', 'still', cnt[0], cnt[1], C.w, C.h, glassOver(P, C.w, C.h, 2.5));
+  add('reset', 'part', cnt[0] + C.w + 4, cnt[1] + 6, 10, 10, `<radialGradient id="${P}rs" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#b9bec4"/><stop offset="1" stop-color="#6a6f75"/></radialGradient><circle cx="5" cy="5" r="4.6" fill="#3a3d41"/><circle cx="5" cy="5" r="3.9" fill="url(#${P}rs)"/>`, { act: 'counter' });
+  add('lampPlay', 'part', cnt[0], cnt[1] + 39, 12, 12, lamp(P, L, !!st.playing));
+  add('lampLeft', 'part', cnt[0], cnt[1] + 53, 12, 12, lamp(P, L, !!st.counterLeft));
+  [[0, st.shuffle || 0], [1, st.repeat || 0]].forEach(([i, v]) => {
+    const [x, y] = tg[i];
+    add('toggle' + i, 'part', x - 13, y - 26, 26, 52, `<g transform="translate(13 26) scale(1.3)">${toggle(P, 2 - v)}</g>`, { act: i ? 'switch:repeat' : 'switch:shuffle', swV: [y - 26, 52] });
+  });
+  const R = knob[2] / 2, ang = -135 + 270 * (st.vol == null ? .6 : st.vol);
+  add('knobSkirt', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobSkirt(P, m, R), { origin: [R, R], rotate: ang });
+  add('knobFace', 'still', knob[0] - R, knob[1] - R, knob[2], knob[2], knobFace(P, m, R, L));
+  add('knobPointer', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobPointer(P, m, R), { origin: [R, R], rotate: ang });
+  add('hitKnob', 'hit', knob[0] - R - 6, knob[1] - R - 6, knob[2] + 12, knob[2] + 12, '', { act: 'knob:vol' });
+  let x = keys[0] + 3;
+  SKEYS.forEach(([n, w]) => {
+    let state = 'up';
+    if (n === 'play' && st.playing) state = 'down';
+    if (n === 'pause' && !st.playing && st.posS > 0) state = 'down';
+    if (st.locked && st.locked.includes(n)) state = 'locked';
+    const icon = n === 'heart' ? (st.liked ? 'heart' : 'heartO') : n;
+    add('key_' + n, 'part', x, keys[1] + 3, w, 28, key(P, m, L, w, 28, icon, state, n === 'heart' && st.liked), { act: 'key:' + n });
+    x += w + 3;
+  });
+  formButtons(add, P, m, L, [414, 13], Object.assign({}, st, { form: 'M' }));
+  addSeek(add, P, m, seek[0], seek[1], seek[2], st);
+  return { form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
+}
+
+/* ================================================================== BLACK '84: the logic-control deck */
+const B84L = [94, 238, 208], B84HOT = [255, 128, 64], B84SEG = 30, B84SW = 196 / 30;
+const b84Seg = (db) => Math.max(0, Math.min(B84SEG, Math.round((db + 33) / 39 * B84SEG)));
+function b84Bars(P, lv, pk) {
+  let bars = '';
+  [0, 1].forEach((r) => {
+    const n = b84Seg(lv[r]), p = b84Seg(pk[r]);
+    for (let i = 0; i < n; i++) bars += `<rect x="${r2(i * B84SW)}" y="${r * 11}" width="${r2(B84SW - 1.3)}" height="6" fill="${rgba(i >= 25 ? B84HOT : tintW(B84L, .15), 1)}"/>`;
+    if (p > n) bars += `<rect x="${r2((p - 1) * B84SW)}" y="${r * 11}" width="${r2(B84SW - 1.3)}" height="6" fill="${rgba(p > 25 ? B84HOT : tintW(B84L, .15), 1)}"/>`;
+  });
+  return `<g filter="url(#${P}b1)" opacity=".55">${bars}</g>${bars}`;
+}
+const B84 = { w: 584, h: 236 };
+function black84(o) {
+  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  const m = MATS.anod, L = [94, 238, 208], HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
+  const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
+  well.n = 0;
+  const door = [18, 42, 214, 136], vfd = [246, 42, 320, 92], keysY = 160, fnY = 206;
+  let s = face(P, m, L, 0, 0, W, H, px);
+  // hairline silver rules, the way these decks were finished
+  [32, 196].forEach((y) => { s += `<rect x="0" y="${y}" width="${W}" height=".6" fill="#000" opacity=".6"/><rect x="0" y="${y + .6}" width="${W}" height=".5" fill="#d9dde1" opacity=".38"/>`; });
+  s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
+  s += txt(P, m, 20, 22, 'RETRO PLAYER', { size: 8.4, weight: 600, ls: 3 }) + txt(P, m, 132, 22, 'DX-84', { size: 8.4, weight: 300, ls: 1.4, op: .9 });
+  s += txt(P, m, 178, 22, 'LOGIC CONTROL  ·  AUTO REVERSE', { size: 4.8, weight: 500, ls: 1.2, op: .6 });
+  s += buttonWells(P, m, [438, 12]);
+  // a lit cassette compartment behind a smoked door with a thin silver trim
+  s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
+  const k = 1.84, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 1;
+  s += addCassette(add, P, L, st, cx, cy, k, [255, 246, 226]);
+  // the fluorescent display: one window for everything
+  s += vfdWindow(P, m, ...vfd);
+  const [vx, vy, vw, vh] = vfd, bx0 = vx + 22, bw = 196, nseg = 30, sw = bw / nseg;
+  [0, 1].forEach((r) => {
+    s += `<text x="${vx + 9}" y="${vy + 58 + r * 11}" font-family="${FONT}" font-size="5.6" font-weight="700" fill="${rgba(L, .5)}">${r ? 'R' : 'L'}</text>`;
+    for (let i = 0; i < nseg; i++) s += `<rect x="${r2(bx0 + i * sw)}" y="${vy + 52.6 + r * 11}" width="${r2(sw - 1.3)}" height="6" fill="${rgba(i >= 25 ? HOT : L, .07)}"/>`;
+  });
+  [['-30', 2], ['-20', 8], ['-10', 15], ['-6', 19], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text x="${r2(bx0 + i * sw - .65)}" y="${vy + 82}" font-family="${FONT}" font-size="4.2" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? HOT : L, .5)}">${t}</text>`; });
+  s += `<text x="${bx0 + bw + 2}" y="${vy + 82}" font-family="${FONT}" font-size="4" font-weight="600" fill="${rgba(L, .4)}">dB</text>`;
+  s += `<rect x="${vx + 236}" y="${vy + 50}" width=".5" height="34" fill="${rgba(L, .12)}"/>`;
+  // soft-touch transport: a lamp above each key
+  const TK = [['rew', 42], ['play', 60], ['pause', 42], ['stop', 42], ['ff', 42]];
+  let kx = vx;
+  const kxs = TK.map(([, w]) => { const x0 = kx; kx += w + 7; return x0; });
+  s += well(P, m, vx - 4, keysY - 10, kx - vx + 1, 36, 3, '#0b0c0d');
+  // volume: two keys, the level shown on the display
+  const vk = [vx + 270, keysY];
+  s += well(P, m, vk[0] - 4, keysY - 10, 60, 36, 3, '#0b0c0d') + txt(P, m, vk[0] + 26, keysY - 14, 'VOLUME', { size: 4.6, anchor: 'middle', ls: 1.2 });
+  // the function keys, each with its own small lamp
+  const FK = [['SHUFFLE', 'switch:shuffle', !!st.shuffle], ['REPEAT', 'switch:repeat', !!st.repeat], ['♥ LIKE', 'key:heart', !!st.liked], ['REMAIN', 'counter', !!st.counterLeft], ['DISPLAY', 'info', false]];
+  s += txt(P, m, 92, fnY + 9.5, 'OPEN / CLOSE', { size: 4.6, ls: 1, op: .7 });
+  add('base', 'still', 0, 0, W, H, s);
+  addCassette.pending();
+
+  add('door', 'still', ...door, `<rect width="${door[2]}" height="${door[3]}" rx="4" fill="#0c1110" opacity=".42"/>` + glassOver(P, door[2], door[3], 4));
+  // display contents
+  const dm = dotMask(P, vw, 22);
+  const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
+  add('vfdTitle', 'part', vx + 8, vy + 22, vw - 16, 22, `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="15.5" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .2), 1)}">${esc(title.toUpperCase())}</text></g><g filter="url(#${P}b1)" opacity=".5" mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="15.5" font-weight="700" letter-spacing=".6" fill="${rgba(L, 1)}">${esc(title.toUpperCase())}</text></g>`, { clip: [0, 0, vw - 16, 22], label: true, marquee: { textW: textW(title, 15.5, 700) * 1.08, viewW: vw - 16 } });
+  const legends = [['PLAY', !!st.playing], ['PAUSE', !st.playing && st.posS > 0], ['SHUFFLE', !!st.shuffle], ['SMART', st.shuffle === 2], ['REPEAT', !!st.repeat], ['1', st.repeat === 2], ['DOLBY NR', true]];
+  let lx = 8, ls = '';
+  legends.forEach(([t, on]) => { ls += `<text x="${lx}" y="8" font-family="${FONT}" font-size="5.2" font-weight="700" letter-spacing=".8" fill="${rgba(on ? tintW(L, .15) : L, on ? 1 : .09)}">${t}</text>`; lx += t.length * 3.5 + 9; });
+  add('vfdLegends', 'part', vx, vy + 6, vw, 10, `<g filter="url(#${P}b1)" opacity=".45">${ls}</g>${ls}`, { label: true });
+  const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3];
+  add('bars', 'part', bx0, vy + 52.6, bw, 17, b84Bars(P, lv, pk), { bars: true });
+  add('vfdTime', 'part', vx + 244, vy + 50, 70, 30, segTime(P, L, 2, 3, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 22), { label: true });
+  const pw = vw - 20, pf = r2(pw * (st.prog || 0));
+  add('vfdSeek', 'part', vx + 10, vy + vh - 8, pw, 4, `<rect width="${pw}" height="2" y="1" fill="${rgba(L, .1)}"/><rect width="${pf}" height="2" y="1" fill="${rgba(tintW(L, .15), 1)}"/><rect x="${pf - 1.2}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .4), 1)}"/>`);
+  add('hitSeek', 'hit', vx + 6, vy + vh - 14, pw + 8, 14, '', { act: 'seek', seek: { x0: vx + 10, w: pw } });
+  add('vfdGlass', 'still', vx, vy, vw, vh, `<rect width="${vw}" height="${vh}" rx="3" fill="#0d2a26" opacity=".18"/>` + glassOver(P, vw, vh, 3));
+  TK.forEach(([n, w], i) => {
+    const on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0);
+    add('led_' + n, 'part', kxs[i] + w / 2 - 3.5, keysY - 6, 7, 2.4, softLed(P, L, on));
+    add('key_' + n, 'part', kxs[i], keysY, w, 20, softKey(P, m, L, w, 20, n, st.locked && st.locked.includes(n) ? 'locked' : on ? 'down' : 'up', false), { act: 'key:' + n });
+  });
+  [['−', 0], ['+', 1]].forEach(([t, i]) => {
+    add('vol' + i, 'part', vk[0] + i * 27, keysY, 24, 20, softKey(P, m, L, 24, 20, i ? 'plus' : 'minus', 'up', false), { act: i ? 'vol:+' : 'vol:-' });
+  });
+  add('key_eject', 'part', 20, fnY, 64, 14, softKey(P, m, L, 64, 14, 'eject', 'up', false), { act: 'key:eject' });
+  FK.forEach(([t, act, on], i) => {
+    const x = vx + i * 64;
+    add('fled' + i, 'part', x, fnY + 5.8, 7, 2.4, softLed(P, L, on));
+    add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="9.3" font-family="${FONT}" font-size="5" font-weight="600" letter-spacing=".8" text-anchor="middle" fill="#c9ccd1">${t}</text>`, { act });
+  });
+  formButtons(add, P, m, L, [438, 12], Object.assign({}, st, { form: 'M' }));
+  return { form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
+}
+
+/* ================================================================== BLACK GLASS: symmetric, glass-fronted, aluminium ends */
+const GLASS = { w: 640, h: 236 };
+function glass(o) {
+  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  const m = MATS.glass, L = [120, 228, 170], BLUE = [70, 150, 255], st = o.state, px = o.px || 2, P = o.prefix || 'gl', W = GLASS.w, H = GLASS.h, E = 20;
+  const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
+  well.n = 0;
+  const cx0 = W / 2, met = [[cx0 - 122, 46, 116, 66], [cx0 + 6, 46, 116, 66]], win = [E + 22, 46, 152, 90], strip = [cx0 - 122, 122, 244, 22];
+  const right = [W - E - 174, 46, 152, 100], btnY = 168, mode = [E + 92, 192, 46], vol = [W - E - 70, 186, 58];
+  let s = face(P, m, L, E, 0, W - 2 * E, H, px);
+  // polished aluminium end caps, with a top and bottom trim
+  const capG = U(P);
+  s += `<linearGradient id="${capG}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5c6167"/><stop offset=".25" stop-color="#e9ecef"/><stop offset=".5" stop-color="#a7adb3"/><stop offset=".8" stop-color="#f6f8f9"/><stop offset="1" stop-color="#6b7076"/></linearGradient>`;
+  [[0, E], [W - E, E]].forEach(([x, w]) => { s += `<rect x="${x}" y="0" width="${w}" height="${H}" fill="url(#${capG})"/>` + grain(P, x, 0, w, H, .35) + `<rect x="${x}" y="0" width="${w}" height="${H}" fill="url(#${P}lightTL)" opacity=".25"/>`; });
+  s += `<rect x="${E}" y="0" width="${W - 2 * E}" height="2.2" fill="url(#${capG})" opacity=".9"/><rect x="${E}" y="${H - 2.2}" width="${W - 2 * E}" height="2.2" fill="url(#${capG})" opacity=".9"/>`;
+  // lettering is printed on the back of the glass: green, and only visible because it is lit
+  s += glowText(P, tintW(L, .55), cx0, 28, 'RETRO PLAYER', 12, 600, 1, 'middle', 4);
+  s += glowText(P, L, cx0, 38, 'G-1  STEREO CASSETTE DECK', 5.2, 500, .8, 'middle', 1.6);
+  // the tape window on the left and the time on the right, balanced about the meters
+  s += well(P, m, ...win, 4, '#040506');
+  const k = 1.3, cw = CAS.W * k, ch = CAS.H * k, ccx = win[0] + (win[2] - cw) / 2, ccy = win[1] + (win[3] - ch) / 2;
+  s += addCassette(add, P, L, st, ccx, ccy, k, [180, 210, 255]);
+  s += well(P, m, right[0], right[1], right[2], 40, 4, '#030405');
+  s += glowText(P, L, right[0] + right[2] / 2, right[1] + 50, 'TIME', 5.2, 600, .85, 'middle', 1.6);
+  // blue meters flush behind the glass
+  met.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, BLUE, x, y, w, h, i ? 'R' : 'L', .9); });
+  s += well(P, m, ...strip, 3, '#030405');
+  // the transport: six glass push-buttons whose legends light
+  const BT = [['rew', 'REW'], ['play', 'PLAY'], ['pause', 'PAUSE'], ['stop', 'STOP'], ['ff', 'FF'], ['heart', 'LIKE']], bw = 36, gap = 6;
+  const bx0 = cx0 - (BT.length * bw + (BT.length - 1) * gap) / 2;
+  // mode selector and volume: large knobs with chrome rings
+  s += knobStatic(P, m, mode[0], mode[1], mode[2], false) + knobStatic(P, m, vol[0], vol[1], vol[2], false);
+  const MODES = ['NORMAL', 'SHUFFLE', 'SMART', 'REPEAT', 'REPEAT 1'], mAng = (i) => -100 + i * 50;
+  const mi = st.repeat ? (st.repeat === 2 ? 4 : 3) : st.shuffle ? (st.shuffle === 2 ? 2 : 1) : 0;
+  s += glowText(P, L, mode[0], mode[1] + mode[2] / 2 + 16, 'MODE', 5.4, 600, .85, 'middle', 1.6) + glowText(P, L, vol[0], vol[1] + vol[2] / 2 + 16, 'VOLUME', 5.4, 600, .85, 'middle', 1.6);
+  for (let i = 0; i <= 10; i++) { const a = (-225 + 27 * i) * Math.PI / 180, r0 = vol[2] / 2 + 5, r1 = r0 + (i % 5 ? 3 : 5); s += `<line x1="${r2(vol[0] + r0 * Math.cos(a))}" y1="${r2(vol[1] + r0 * Math.sin(a))}" x2="${r2(vol[0] + r1 * Math.cos(a))}" y2="${r2(vol[1] + r1 * Math.sin(a))}" stroke="${rgba(L, .75)}" stroke-width="${i % 5 ? .7 : 1.1}"/>`; }
+  add('base', 'still', 0, 0, W, H, s);
+  addCassette.pending();
+  // polished handles standing proud of the end caps
+  [E / 2, W - E / 2].forEach((hx, i) => {
+    add('handle' + i, 'still', hx - 7, 14, 14, H - 28, `<rect x="2" y="2" width="12" height="${H - 28}" rx="5" fill="#000" opacity=".45" filter="url(#${P}b2)"/>
+    <linearGradient id="${P}hg${i}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4c5157"/><stop offset=".3" stop-color="#ffffff"/><stop offset=".55" stop-color="#9aa0a6"/><stop offset=".85" stop-color="#e3e6e9"/><stop offset="1" stop-color="#555a60"/></linearGradient>
+    <rect x="1" y="0" width="10" height="${H - 30}" rx="5" fill="url(#${P}hg${i})"/>${[6, H - 36].map((y) => `<rect x="1" y="${y - 2}" width="10" height="1" fill="#000" opacity=".25"/>`).join('')}`);
+  });
+  add('door', 'still', ...win, `<rect width="${win[2]}" height="${win[3]}" rx="4" fill="#0a0d12" opacity=".5"/>` + glassOver(P, win[2], win[3], 4));
+  add('time', 'part', right[0], right[1], right[2], 40, segTime(P, L, 22, 8, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 24), { label: true });
+  const leg = [['PLAY', !!st.playing], ['PAUSE', !st.playing && st.posS > 0], ['REMAIN', !!st.counterLeft]];
+  add('legends', 'part', right[0], right[1] + 58, right[2], 34, leg.map(([t, on], i) => glowText(P, L, right[2] / 2 + (i - 1) * 50, 10, t, 5.6, 700, on ? 1 : .1, 'middle', 1.2)).join('') + glowText(P, L, right[2] / 2, 28, st.facts || '', 6, 500, .7, 'middle', .6), { label: true });
+  met.forEach(([x, y, w, h], i) => {
+    add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h] });
+    add('vuglass' + i, 'still', x, y, w, h, `<rect width="${w}" height="${h}" fill="#000" opacity=".12"/>`);
+  });
+  {
+    const [sx, sy, sw2, sh] = strip, t = displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE'), tw = textW(t, 8, 600), fits = tw < sw2 - 20;
+    add('stripText', 'part', sx + 8, sy + 2, sw2 - 16, 14, glowText(P, L, fits ? (sw2 - 16) / 2 : 0, 10, t, 8, 600, 1, fits ? 'middle' : 'start', .4), { clip: [0, 0, sw2 - 16, 14], label: true, marquee: { textW: tw, viewW: sw2 - 16 } });
+    add('hitInfo', 'hit', sx, sy, sw2, sh - 8, '', { act: 'info' });
+    const pw = sw2 - 16, pf = r2(pw * (st.prog || 0));
+    add('stripSeek', 'part', sx + 8, sy + sh - 5, pw, 3, `<rect width="${pw}" height="1.2" y=".9" fill="${rgba(L, .12)}"/><rect width="${pf}" height="1.2" y=".9" fill="${rgba(L, .9)}"/><circle cx="${pf}" cy="1.5" r="1.5" fill="${rgba(tintW(L, .5), 1)}"/>`);
+    add('hitSeek', 'hit', sx, sy + sh - 10, sw2, 12, '', { act: 'seek', seek: { x0: sx + 8, w: pw } });
+  }
+  BT.forEach(([n, t], i) => {
+    const x = bx0 + i * (bw + gap), on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) || (n === 'heart' && st.liked);
+    add('key_' + n, 'part', x, btnY, bw, 22, `<rect x="1" y="2" width="${bw - 2}" height="22" rx="2" fill="#000" opacity=".6" filter="url(#${P}b1)"/>
+    <linearGradient id="${P}bt${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2024"/><stop offset="1" stop-color="#0a0b0d"/></linearGradient>
+    <rect x="0" y="0" width="${bw}" height="20" rx="2" fill="url(#${P}bt${i})"/><rect x=".5" y=".5" width="${bw - 1}" height="19" rx="1.6" fill="none" stroke="#fff" stroke-opacity=".14"/>
+    <rect x="1" y="1" width="${bw - 2}" height="7" rx="1.4" fill="#fff" opacity=".06"/><g opacity="${st.locked && st.locked.includes(n) ? 0.3 : 1}">` + glowText(P, L, bw / 2, 13, t, 5.8, 700, on ? 1 : .55, 'middle', 1) + '</g>', { act: 'key:' + n });
+  });
+  // mode selector: a pointer on a black knob, its legends lit only at the chosen position
+  let ml = '';
+  MODES.forEach((t, i) => { const a = (mAng(i) - 90) * Math.PI / 180, r = mode[2] / 2 + 9; ml += glowText(P, L, r2(mode[2] / 2 + 34 + r * Math.cos(a)), r2(mode[2] / 2 + 34 + r * Math.sin(a) + 2), t, 4.6, 700, i === mi ? 1 : .22, Math.cos(a) > .3 ? 'start' : Math.cos(a) < -.3 ? 'end' : 'middle', .6); });
+  add('modeLegends', 'part', mode[0] - mode[2] / 2 - 34, mode[1] - mode[2] / 2 - 34, mode[2] + 68, mode[2] + 68, ml, { label: true });
+  [[mode, mAng(mi)], [vol, -135 + 270 * (st.vol == null ? .6 : st.vol)]].forEach(([[x, y, d], ang], i) => {
+    const R = d / 2;
+    const n = i ? 'knob' : 'mode';
+    add(n + 'Skirt', 'part', x - R, y - R, d, d, knobSkirt(P, m, R), { origin: [R, R], rotate: ang });
+    add(n + 'Face', 'still', x - R, y - R, d, d, knobFace(P, m, R, L));
+    add(n + 'Pointer', 'part', x - R, y - R, d, d, knobPointer(P, m, R), { origin: [R, R], rotate: ang, act: i ? 'knob:vol' : 'knob:mode' });
+  });
+  formButtons(add, P, m, L, [W - E - 152, 14], Object.assign({}, st, { form: 'M' }));
+  return { form: 'M', model: 'glass', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
+}
+
+/* ================================================================== BAUHAUS: a white radio-cassette, after Braun */
+const BAU = { w: 470, h: 250 };
+function bauhaus(o) {
+  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  const m = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
+  const L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
+  const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
+  well.n = 0;
+  const grille = [102, 142, 74], win = [196, 46, 180, 116], lvl = [196, 172, 112, 14], tm = [318, 170, 58, 18], keysY = 198, disc = [422, 92, 30];
+  // body: white enamelled steel with softly radiused corners
+  const bg = U(P);
+  let s = `<rect x="0" y="0" width="${W}" height="${H}" rx="16" fill="#ecebe6"/>
+  <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
+  <rect x="0" y="0" width="${W}" height="${H}" rx="16" fill="url(#${bg})"/>` + `<g clip-path="url(#${P}bodyc)">${grain(P, 0, 0, W, H, .22)}</g><clipPath id="${P}bodyc"><rect width="${W}" height="${H}" rx="16"/></clipPath>
+  <rect x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="15.4" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="0" y="0" width="${W}" height="${H}" rx="16" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
+  // the speaker: holes punched in rings, as on a pocket radio of 1958
+  const [gx, gy, gr] = grille;
+  for (let r = 0; r <= gr; r += 6.4) {
+    const n = r === 0 ? 1 : Math.round(2 * Math.PI * r / 6.6);
+    for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="#3a3936"/>`; }
+  }
+  s += `<text x="24" y="30" font-family="${FONT}" font-size="11" font-weight="600" fill="#2e2e2d">retro player</text><text x="104" y="30" font-family="${FONT}" font-size="7" font-weight="400" fill="#7a7872">tc 1  cassette player</text>`;
+  s += buttonWells(P, m, [326, 14]);
+  // the tape, seen through a window with a narrow grey frame
+  s += `<rect x="${win[0] - 3}" y="${win[1] - 3}" width="${win[2] + 6}" height="${win[3] + 6}" rx="6" fill="#bdbbb5"/>` + well(P, m, ...win, 4, '#1e1e1f');
+  const k = 1.72, cw = CAS.W * k, ch = CAS.H * k, cx = win[0] + (win[2] - cw) / 2, cy = win[1] + (win[3] - ch) / 2;
+  s += addCassette(add, P, L, st, cx, cy, k, null);
+  // a small level scale with a moving pointer; elapsed time in a white window
+  s += `<rect x="${lvl[0]}" y="${lvl[1]}" width="${lvl[2]}" height="${lvl[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/>`;
+  for (let i = 0; i <= 12; i++) { const x = lvl[0] + 8 + i * (lvl[2] - 16) / 12; s += `<rect x="${r2(x - .3)}" y="${lvl[1] + 3}" width=".6" height="${i % 3 ? 3 : 5}" fill="${i >= 10 ? `rgb(${ORANGE})` : '#3b3b3a'}"/>`; }
+  s += `<text x="${lvl[0]}" y="${lvl[1] + 24}" font-family="${FONT}" font-size="6" font-weight="500" fill="#7a7872">level</text>`;
+  s += `<rect x="${tm[0]}" y="${tm[1]}" width="${tm[2]}" height="${tm[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/><text x="${tm[0]}" y="${tm[1] + 26}" font-family="${FONT}" font-size="6" font-weight="500" fill="#7a7872">time</text>`;
+  // volume: a flat ribbed disc set into the body
+  const [dx, dy, dr] = disc;
+  s += `<circle cx="${dx}" cy="${dy}" r="${dr + 3}" fill="#c9c7c1"/><circle cx="${dx}" cy="${dy + .8}" r="${dr + 1}" fill="#000" opacity=".25" filter="url(#${P}b1)"/>`;
+  s += `<text x="${dx}" y="${dy + dr + 16}" font-family="${FONT}" font-size="6" font-weight="500" text-anchor="middle" fill="#7a7872">volume</text>`;
+  [['shuffle', 150], ['repeat', 196]].forEach(([t, y]) => { s += `<rect x="396" y="${y}" width="52" height="8" rx="4" fill="#c9c7c1"/><rect x="397" y="${y + 1}" width="50" height="6" rx="3" fill="#8f8d87"/><text x="396" y="${y + 20}" font-family="${FONT}" font-size="6" font-weight="500" fill="#7a7872">${t}</text>`; });
+  add('base', 'still', 0, 0, W, H, s);
+  addCassette.pending();
+  add('door', 'still', ...win, `<rect width="${win[2]}" height="${win[3]}" rx="4" fill="#e9eef2" opacity=".06"/>` + glassOver(P, win[2], win[3], 4));
+  const lv = Math.max(...(st.levels || [-8, -9])), span = lvl[2] - 16;
+  add('levelPointer', 'part', lvl[0] + 8 - 1, lvl[1] + 1, 2, lvl[3] - 2, `<rect x=".4" y="0" width="1.2" height="${lvl[3] - 2}" fill="rgb(${ORANGE})"/>`, { shiftX: Math.max(0, Math.min(1, (lv + 30) / 33)) * span, pointer: { span } });
+  const t = Math.max(0, Math.floor(st.posS || 0));
+  add('time', 'part', tm[0], tm[1], tm[2], tm[3], `<text x="${tm[2] / 2}" y="13" font-family="${FONT}" font-size="11" font-weight="500" text-anchor="middle" fill="#2e2e2d">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</text>`, { act: 'counter', label: true });
+  // keys: square, level with the body, one in colour
+  const BK = ['rew', 'play', 'pause', 'stop', 'ff', 'heart'];
+  BK.forEach((n, i) => {
+    const x = win[0] + i * 31, state = st.locked && st.locked.includes(n) ? 'locked' : (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) ? 'down' : 'up';
+    const icon = n === 'heart' ? (st.liked ? 'heart' : 'heartO') : n;
+    add('key_' + n, 'part', x, keysY, 25, 25, flushKey(P, m, 25, 25, icon, state, n === 'play' ? `rgb(${ORANGE})` : null, 7.2), { act: 'key:' + n });
+  });
+  add('lampPlay', 'part', 24 + 160, 22, 8, 8, `<circle cx="4" cy="4" r="2.6" fill="${st.playing ? `rgb(${GREEN})` : '#b9b7b1'}"/>${st.playing ? `<circle cx="4" cy="4" r="4" fill="rgba(${GREEN},.35)" filter="url(#${P}b1)"/>` : ''}`);
+  const ang = (st.vol == null ? .6 : st.vol) * 300;
+  let ribs = `<radialGradient id="${P}dsc" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d8d6d0"/></radialGradient><circle cx="${dr}" cy="${dr}" r="${dr}" fill="url(#${P}dsc)"/>`;
+  for (let i = 0; i < 48; i++) ribs += `<line x1="${dr}" y1="1" x2="${dr}" y2="5" stroke="#9b9993" stroke-width=".8" transform="rotate(${i * 7.5} ${dr} ${dr})"/>`;
+  ribs += `<circle cx="${dr}" cy="${dr}" r="${dr * .55}" fill="none" stroke="#c9c7c1" stroke-width=".6"/><circle cx="${dr}" cy="${dr - dr * .72}" r="2.4" fill="rgb(${ORANGE})"/>`;
+  add('disc', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, ribs, { origin: [dr, dr], rotate: ang, act: 'knob:vol' });
+  [[st.shuffle || 0, 150], [st.repeat || 0, 196]].forEach(([v, y], i) => {
+    add('slider' + i, 'part', 397, y - 2, 18, 12, `<rect x="0" y="0" width="18" height="12" rx="3" fill="#f4f3ef" stroke="#a9a7a1" stroke-width=".6"/><rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : '#b9b7b1'}"/>`, { shiftX: v * 16 });
+    add('hitSw' + i, 'hit', 393, y - 5, 58, 18, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [397, 50] });
+  });
+  formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [326, 14], Object.assign({}, st, { form: 'M' }));
+  return { form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
+}
+
 /* Fonts inside SVG images load on their own schedule; draw a sample until every face shows,
    so the first real bake never falls back to a system font. */
 async function warmFonts(timeout = 2500) {
@@ -921,7 +1556,7 @@ async function warmFonts(timeout = 2500) {
   }
 }
 
-G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { textW = f; }, warmFonts, LIGHTS, MATS, CAS, DECK, deck, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { b84Bars, silver, black84, glass, bauhaus, SILVER, B84, GLASS, BAU, MODELS, walkman, WALKMAN, pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { textW = f; }, warmFonts, LIGHTS, MATS, CAS, DECK, deck, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Retro Player: the running player. Uses the drawing engine (RPE) for every pixel.
@@ -930,14 +1565,22 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.0 dev';
+  const VERSION = '3.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
   const FORM_FN = { S: 'pocket', M: 'deck', L: 'tuner', Z: 'shade' };
+  const formFn = (form, model) => (form === 'M' ? model : FORM_FN[form]);
   const FACE_BG = { alu: '#c4c8cc', walnut: '#4a2e1b', plastic: '#323335', acrylic: '#151518', anod: '#3a3c40', enamel: '#e5ddc9' };
   const MAT_ORDER = ['alu', 'walnut', 'plastic', 'acrylic', 'anod', 'enamel'];
   const LIGHT_ORDER = ['amber', 'ice', 'mint', 'rose', 'ember', 'pearl'];
+  const MODELS = {
+    silver:  { name: 'Silver', mat: 'alu', light: 'amber', bg: '#c4c8cc', snd: 1 },
+    black84: { name: "Black '84", mat: 'anod', light: 'mint', bg: '#2c2e31', snd: .6, soft: true },
+    glass:   { name: 'Black glass', mat: 'acrylic', light: 'ice', bg: '#08090b', snd: .65, soft: true },
+    bauhaus: { name: 'Bauhaus', mat: 'enamel', light: 'pearl', bg: '#ecebe6', snd: .5, soft: true },
+  };
+  const MODEL_ORDER = ['silver', 'black84', 'glass', 'bauhaus'];
   const TAPE_MM_S = 47.6;
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
@@ -949,6 +1592,8 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
   if (!MAT_ORDER.includes(S.mat)) S.mat = 'alu';
   if (!LIGHT_ORDER.includes(S.light)) S.light = 'amber';
   for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = DEF.size[f];
+  if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'glass', enamel: 'bauhaus' }[S.mat] || 'silver';
+  S.mat = MODELS[S.model].mat; S.light = MODELS[S.model].light;
   S.drawer = false;
   const save = () => { try { localStorage.setItem(LSK, JSON.stringify(S)); } catch (e) {} };
 
@@ -1010,7 +1655,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
       if (/^spotify:image:/.test(img)) img = 'https://i.scdn.co/image/' + img.split(':').pop();
       const uri = it.uri || '';
       const type = it.type || (uri.split(':')[1] || '');
-      return { title: it.name || m.title || '', artist, uri, img, type, album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
+      return { title: it.name || m.title || '', artist, uri, img, type, albumName: m.album_title || (it.album && it.album.name) || '', album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
     },
     restrictions() {
       const s = rawState(); const r = (s && s.restrictions) || {};
@@ -1284,12 +1929,38 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
         const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
         o.connect(ga).connect(c.destination); o.start(at); o.stop(at + len + 0.02);
       };
-      if (kind === 'down') { burst(t0, 0.03, 'bandpass', 1500, 0.9, 0.07); thump(t0, 110, 0.05, 0.09); }
-      else if (kind === 'up') burst(t0, 0.014, 'highpass', 2600, 0.7, 0.035);
+      const md = S.form === 'M' ? MODELS[S.model] : MODELS.silver, gv = md.snd;
+      if (kind === 'down' && md.soft) { burst(t0, 0.012, 'bandpass', 2800, 1.1, 0.06 * gv); thump(t0, 180, 0.02, 0.04 * gv); }
+      else if (kind === 'down') { burst(t0, 0.03, 'bandpass', 1500, 0.9, 0.07); thump(t0, 110, 0.05, 0.09); }
+      else if (kind === 'up') burst(t0, 0.014, 'highpass', 2600, 0.7, 0.035 * (md.soft ? .5 : 1));
       else if (kind === 'switch') { burst(t0, 0.012, 'bandpass', 3200, 1.2, 0.06); burst(t0 + 0.02, 0.01, 'bandpass', 2400, 1.2, 0.035); }
       else if (kind === 'tick') burst(t0, 0.005, 'highpass', 4200, 0.7, 0.022);
       else if (kind === 'clunk') { burst(t0, 0.04, 'bandpass', 900, 0.8, 0.08); thump(t0, 75, 0.08, 0.12); }
     } catch (e) {}
+  }
+
+  /* ------------------------------------------------------------------ the cassette takes its colours from the album's cover */
+  const ART = new Map();
+  function artPalette(url) {
+    if (ART.has(url) || !/^https:\/\/i\.scdn\.co\//.test(url)) return;
+    ART.set(url, { loading: true });
+    if (ART.size > 60) ART.delete(ART.keys().next().value);
+    const img = new Image(); img.crossOrigin = 'anonymous'; img.decoding = 'async';
+    img.onload = () => safe('art', () => {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 64, 64);
+      const d = g.getImageData(0, 0, 64, 64).data; let r = 0, gg = 0, b = 0, n = 0, best = null, bs = -1;
+      for (let i = 0; i < d.length; i += 4 * 3) {
+        r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
+        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), sat = mx > 40 ? (mx - mn) * (1 - Math.abs(mx - 150) / 300) : 0;
+        if (sat > bs) { bs = sat; best = [d[i], d[i + 1], d[i + 2]]; }
+      }
+      const dom = [r / n, gg / n, b / n].map(Math.round);
+      ART.set(url, { art: c.toDataURL('image/jpeg', .85), palette: { dom, vivid: bs > 40 ? best : dom } });
+      refresh(true);
+    });
+    img.onerror = () => ART.set(url, { failed: true });
+    img.src = url;
   }
 
   /* ------------------------------------------------------------------ the Tuner's stations */
@@ -1356,6 +2027,8 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
       source: S.source, noRadio: caps.radio === false, noSmart: caps.smart === false, lyrics: S.lyrics, nowLit: ui.nowLit, radioLit: ui.radioLit,
     };
     const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
+    const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
+    st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
     if (S.form === 'L') { st.stations = stations().map((s) => s.name); st.tuned = ST.mode === 'rest' ? tunedIndex() : nearest(); if (st.tuned < 0) st.tuned = null; }
@@ -1397,20 +2070,21 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
   const drawerH = () => (S.form === 'Z' ? 128 : S.form === 'S' ? 66 : DRAWER_H);
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
-  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|dialStrip|drum\d|fly(Skirt|Pointer))$/;
+  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
+  const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText'];
 
   function describe(look) {
     const st = viewState(); st.form = look.form;
-    return RPE[FORM_FN[look.form]]({ mat: look.mat, light: look.light, state: st, px: look.sc * look.dpr, prefix: look.P });
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, state: st, px: look.sc * look.dpr, prefix: look.P });
   }
   /* build a whole new stage off-screen, then swap it in at once */
   async function buildStage() {
     await ensureAssets();
     gen++;
-    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
+    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root'; r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px';
-    r.style.background = FACE_BG[S.mat];
+    r.style.background = S.form === 'M' ? MODELS[S.model].bg : FACE_BG[S.mat];
     // shared filters and patterns for the live vector parts
     const defsSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
@@ -1437,7 +2111,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
         el.setAttribute('viewBox', `0 0 ${l.w} ${l.h}`);
         el.setAttribute('width', l.w * sc); el.setAttribute('height', l.h * sc);
         el.innerHTML = l.svg;
-        if (ANIMATED.test(l.name) || /Skirt|Pointer|sw\d|wheel|reel[LR]Pack/.test(l.name)) el.style.willChange = 'transform';
+        if (ANIMATED.test(l.name) || /Skirt|Pointer|sw\d|wheel|disc|slider\d|reel[LR]Pack/.test(l.name)) el.style.willChange = 'transform';
       }
       wrap.appendChild(el); r.appendChild(wrap);
       parts[l.name] = { wrap, el, l, svg: l.svg };
@@ -1456,19 +2130,18 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
   function tip(act) {
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
       'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Look and size', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
-      'knob:vol': 'Volume (drag or scroll)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
+      'knob:vol': 'Volume (drag or scroll)', 'knob:mode': 'Mode: normal, shuffle, smart shuffle, repeat, repeat one', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
   function drawerHTML() {
-    const chips = MAT_ORDER.map((m) => {
-      const tex = { alu: 'alu', walnut: 'walnut', plastic: 'plastic_dark', acrylic: '', anod: 'anod', enamel: 'enamel' }[m];
-      const bg = tex ? `background-image:url(${A.tex[tex]})` : 'background:linear-gradient(160deg,#3a3a40,#121215 55%,#0b0b0d)';
-      return `<div class="rp-chip${S.mat === m ? ' on' : ''}" data-act="mat:${m}" title="${RPE.MATS[m].name}" style="${bg}"></div>`;
-    }).join('');
-    const dots = LIGHT_ORDER.map((k) => { const c = RPE.LIGHTS[k].c.join(','); return `<div class="rp-dot${S.light === k ? ' on' : ''}" data-act="light:${k}" title="${RPE.LIGHTS[k].name} light" style="background:radial-gradient(circle at 40% 35%,#fff,rgb(${c}) 45%,rgba(${c},.6));box-shadow:0 0 0 .18em #0b0b0c,0 0 .5em rgba(${c},.7)"></div>`; }).join('');
     const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
+    const SW = { silver: `background-image:url(${A.tex.alu})`, black84: `background:radial-gradient(circle at 70% 35%,#5eeed0 0 12%,transparent 16%),url(${A.tex.anod}) 0 0/cover`,
+      glass: 'background:radial-gradient(circle at 50% 42%,#5a9cff 0 16%,transparent 20%),linear-gradient(90deg,#c9cdd1 0 9%,#0a0b0d 9% 91%,#c9cdd1 91%)', bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
+    const chips = MODEL_ORDER.map((k) => `<div class="rp-chip${S.model === k ? ' on' : ''}" data-act="model:${k}" title="${MODELS[k].name}" style="${SW[k]}"></div>`).join('');
+    const lib = ui.library ? stations().slice(0, 8).map((st, i) => `<div class="rp-btn rp-dev" data-act="tape:${i}" title="Play ${esc(st.name)}">${esc(st.name.length > 16 ? st.name.slice(0, 15) + '…' : st.name)}</div>`).join('') || '<span class="rp-val" style="min-width:0">loading your playlists…</span>' : '';
+    if (ui.library) return `<div class="rp-dr"><div class="rp-g" style="flex-wrap:wrap;row-gap:.5em"><b>TAPES</b>${lib}</div></div>`;
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
     const tog = (act, on, label) => `<div class="rp-btn rp-tog${on ? ' on' : ''}" data-act="${act}" title="${label} on or off">${on ? 'ON' : 'OFF'}</div>`;
-    return `<div class="rp-dr"><div class="rp-g"><b>MATERIAL</b>${chips}</div><div class="rp-g"><b>LIGHT</b>${dots}</div>
+    return `<div class="rp-dr"><div class="rp-g"><b>PLAYER</b>${chips}<span class="rp-val" style="min-width:0;text-align:left">${MODELS[S.model].name}</span></div>
       <div class="rp-g"><b>SIZE</b><div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div></div>
       <div class="rp-g"><b>SPEAKERS</b>${devs}</div><div class="rp-g"><b>LYRICS</b>${tog('lyrics', S.lyrics, 'Lyrics')}<b style="margin-left:.9em">SOUNDS</b>${tog('sound', S.sound, 'Key sounds')}</div>
 </div>`;
@@ -1499,7 +2172,9 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
     if (l.origin) p.el.style.transformOrigin = `${l.origin[0] * sc}px ${l.origin[1] * sc}px`;
     if (/reel[LR]Pack/.test(l.name)) p.el.style.transition = 'transform 1.2s linear';
     else if (/^sw\d$/.test(l.name)) p.el.style.transition = 'transform .14s cubic-bezier(.3,.7,.4,1)';
-    else if (/(vol|knob)(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = ui.knob ? 'none' : 'transform .12s ease-out';
+    else if (/(vol|knob)(Skirt|Pointer)$/.test(l.name) || l.name === 'disc') p.el.style.transition = ui.knob ? 'none' : 'transform .12s ease-out';
+    else if (/^mode(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .18s cubic-bezier(.3,1.5,.5,1)';
+    else if (/^slider\d$/.test(l.name)) p.el.style.transition = 'transform .12s cubic-bezier(.3,.7,.4,1)';
     else if (/^src(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .16s cubic-bezier(.3,1.4,.5,1)';
     else if (l.name === 'seekCap') p.el.style.transition = 'none';
     else if (GLASS.test(l.name)) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
@@ -1550,7 +2225,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
   /* long titles scroll: pause, glide to the end, pause, glide back (the browser runs it) */
   function updateMarquee() {
     if (!stage) return;
-    for (const n of ['title', 'info']) marqueeOf(stage.parts[n]);
+    for (const n of MARQUEES) marqueeOf(stage.parts[n]);
   }
   function marqueeOf(p) {
     if (!p || !p.l.marquee) return;
@@ -1598,9 +2273,23 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
   function frameMeters(now, dt) {
     if (!stage || S.form === 'S') return;
     const tg = meterTargets(now);
+    const bars = stage.parts.bars, ptr = stage.parts.levelPointer;
     for (let i = 0; i < 2; i++) {
-      const up = tg[i] > VIS.lv[i], tau = up ? 0.075 : 0.32;      // VU ballistics: quick up, slow fall
+      const fast = !!bars, up = tg[i] > VIS.lv[i], tau = fast ? (up ? 0.02 : 0.18) : up ? 0.075 : 0.32;      // VU ballistics: quick up, slow fall; peak meters faster
       VIS.lv[i] += (tg[i] - VIS.lv[i]) * (1 - Math.exp(-dt / tau));
+      // peaks hold for 1.2 s, then sink
+      VIS.pk = VIS.pk || [-40, -40]; VIS.pkT = VIS.pkT || [0, 0];
+      if (VIS.lv[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.lv[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
+    }
+    if (bars) {
+      const key = VIS.lv.concat(VIS.pk).map((v) => Math.round((v + 33) / 39 * 30)).join();
+      if (bars.key !== key) { bars.key = key; bars.el.innerHTML = RPE.b84Bars(stage.look.P, VIS.lv, VIS.pk); }
+    }
+    if (ptr && ptr.l.pointer) {
+      const f = clamp((Math.max(VIS.lv[0], VIS.lv[1]) + 30) / 33, 0, 1), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
+      if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
+    }
+    for (let i = 0; i < 2; i++) {
       const p = stage.parts['needle' + i]; if (!p) continue;
       const ang = 90 - 120 + 60 * Math.pow(clamp(VIS.lv[i] + 20, 0, 23.5) / 23, 1.55);
       if (p.ang == null || Math.abs(p.ang - ang) > 0.15) {
@@ -1669,6 +2358,9 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
       case 'counter': S.counterLeft = !S.counterLeft; save(); return refresh(true);
       case 'switch': return switchAct(v, ev);
       case 'mat': return setLook({ mat: v });
+      case 'model': if (!MODELS[v] || v === S.model) return; return setLook({ model: v }, true);
+      case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
+      case 'tape': { const st = stations()[+v]; if (!st) return; sound('clunk'); ui.library = false; if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
       case 'light': return setLook({ light: v });
       case 'size': {
         const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1), cap = (S.maxSize || {})[S.form];
@@ -1678,7 +2370,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
       case 'close': return hide();
       case 'shade': if (S.form !== 'Z') { S.shadeFrom = S.form; } return setLook({ form: 'Z' });
       case 'unshade': return setLook({ form: S.shadeFrom && S.shadeFrom !== 'Z' ? S.shadeFrom : 'M' });
-      case 'knob': if (v === 'source') return nextSource(); return;
+      case 'knob': if (v === 'source') return nextSource(); if (v === 'mode') return modeNext(); return;
       case 'dial': return dialClick(ev);
       case 'info': case 'lyrics': S.lyrics = !S.lyrics; save(); if (S.lyrics) loadLyrics(live.track.uri); if (S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); return refresh(true);
       case 'sound': S.sound = !S.sound; save(); if (stage) stage.drawerEl.innerHTML = drawerHTML(); sound('switch'); return;
@@ -1698,6 +2390,11 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
       case 'stop': setOpt('playing', false); sp.pause(); sp.seek(1); opt.posMs = { v: 0, t0, until: t0 + 1500 }; break;
       case 'rew': sp.back(); break;
       case 'ff': sp.next(); break;
+      case 'eject': {      // Eject: the tapes you can load (your playlists) come up in the drawer
+        sound('clunk'); ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
+        if (S.drawer && ui.library) { toggleDrawer(); return; }
+        ui.library = true; if (S.drawer) { stage.drawerEl.innerHTML = drawerHTML(); } else toggleDrawer(); return;
+      }
       case 'heart': {
         const uri = live.track.uri; if (!uri || live.locked.includes('heart')) return;
         const b = !view('liked'); setOpt('liked', b, 4000);
@@ -1710,17 +2407,18 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
   }
   function switchPos(which, ev) {
     const hit = stage.D.layers.find((l) => l.act === 'switch:' + which);
+    if (ev && hit && hit.swV) return clamp(2 - Math.floor(((localY(ev) - hit.swV[0]) / hit.swV[1]) * 3), 0, 2);     // an up-down toggle: top, middle, bottom
     if (!ev || !hit || !hit.sw) return null;
     return clamp(Math.floor(((localX(ev) - hit.sw[0]) / hit.sw[1]) * 3), 0, 2);
   }
   function switchAct(which, ev, posIn) {
     let pos = posIn != null ? posIn : switchPos(which, ev);
     const cur = view(which === 'shuffle' ? 'shuffle' : 'repeat');
-    if (posIn == null && pos === cur) pos = (cur + 1) % 3;       // a click on the slider itself moves it to the next position
+    if (posIn == null && (pos === cur || pos == null)) pos = (cur + 1) % 3;       // a click on the slider itself, a toggle or a lit key: the next position
     if (which === 'shuffle') {
       if (live.locked.includes('shuffle')) return;
       if (pos == null) pos = (view('shuffle') + 1) % 3;
-      if (pos === 2 && caps.smart === false) { pos = 1; if (!ui.smartNoted) { ui.smartNoted = true; sp.notify('Retro Player: Spotify does not let the player switch on smart shuffle here'); } }
+      if (pos === 2 && caps.smart === false) { pos = posIn == null && cur === 1 ? 0 : 1; if (!ui.smartNoted) { ui.smartNoted = true; sp.notify('Retro Player: Spotify does not let the player switch on smart shuffle here'); } }
       if (pos === cur) return;
       setOpt('shuffle', pos, 2600); let ok = sp.setShuffleMode(pos);
       if (pos === 2 && !ok) { caps.smart = false; buildAndSwap(false); pos = 1; setOpt('shuffle', 1, 2600); ok = sp.setShuffleMode(1); }
@@ -1731,6 +2429,17 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
       if (pos === cur) return;
       setOpt('repeat', pos, 2600); if (!sp.setRepeat(pos)) delete opt.repeat;
     }
+    refresh(true);
+  }
+  /* Black glass: one MODE knob sets shuffle and repeat together */
+  const MODE_SET = [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]];
+  function modeNow() { const sh = view('shuffle'), rp = view('repeat'); return rp ? (rp === 2 ? 4 : 3) : sh ? (sh === 2 ? 2 : 1) : 0; }
+  function modeNext() {
+    let i = (modeNow() + 1) % 5;
+    if (i === 2 && caps.smart === false) i = 3;
+    const [sh, rp] = MODE_SET[i];
+    if (view('repeat') !== rp) switchAct('repeat', null, rp);
+    if (view('shuffle') !== sh) switchAct('shuffle', null, sh);
     refresh(true);
   }
   /* NOW: put the needle on what is playing (it becomes a station if it isn't one yet) */
@@ -1797,6 +2506,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
       if (k === 'knob') { const p = stage.parts.flySkirt.l; drag.c = [p.x + p.w / 2, p.y + p.h / 2]; drag.a0 = Math.atan2(localY(ev) - drag.c[1], localX(ev) - drag.c[0]); drag.fly = true; }
       kick(); return;
     }
+    if (k === 'model' || k === 'tape') { drag.kind = 'button'; sound('tick'); return; }
     if (k === 'key' && (v === 'rew' || v === 'ff')) {
       if (live.locked.includes(v)) return;
       drag.kind = 'key'; ui.pressed = v; sync(); sound('down');
@@ -1843,7 +2553,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
     try { root.releasePointerCapture(ev.pointerId); } catch (e) {}
     const k = drag.kind; drag.kind = null;
     if (k === 'window') return WIN.dragEnd(ev);
-    if (k === 'switch') { const p = switchPos(drag.sw, ev); if (p != null) switchAct(drag.sw, ev, drag.moved ? p : null); return; }
+    if (k === 'switch') { const p = switchPos(drag.sw, ev); switchAct(drag.sw, ev, p != null && drag.moved ? p : null); return; }
     if (k === 'seek') {
       if (!ui.seek) return;
       const pos = ui.seek.pos; ui.seek = null;
@@ -2057,6 +2767,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
   }
   function paintBody() {
     if (!pip) return;
+    if (S.form === 'M') { pip.document.body.style.background = MODELS[S.model].bg; return; }
     const t = { alu: 'alu', walnut: 'walnut', plastic: 'plastic_dark', anod: 'anod', enamel: 'enamel' }[S.mat], sc = scale();
     pip.document.body.style.background = t ? `${FACE_BG[S.mat]} url(${A.tex[t]}) 0 0 / ${720 * sc}px ${(t === 'walnut' ? 280 : 250) * sc}px` : FACE_BG[S.mat];
   }
@@ -2074,6 +2785,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
     looking = true;
     try {
       if (ch.form) { S.form = ch.form; }
+      if (ch.model) { S.model = ch.model; S.mat = MODELS[ch.model].mat; S.light = MODELS[ch.model].light; }
       if (ch.mat) S.mat = ch.mat;
       if (ch.light) S.light = ch.light;
       if (ch.size) S.size[S.form] = ch.size;
@@ -2087,6 +2799,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
   }
   async function toggleDrawer() {
     S.drawer = !S.drawer;
+    if (!S.drawer) later(() => { if (!S.drawer) ui.library = false; }, 300);
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)]; })();
     const dr = stage.drawerEl;
     if (S.drawer) {
@@ -2114,7 +2827,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
   }
 
   async function openFloating() {
-    const D = RPE[FORM_FN[S.form]]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'x' });
+    const D = RPE[formFn(S.form, S.model)]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'x' });
     const sc = scale(), w = Math.round(D.w * sc), h = Math.round(D.h * sc);
     const pw = await window.documentPictureInPicture.requestWindow({ width: w, height: h, disallowReturnToOpener: true });
     pip = pw; doc = pw.document;
@@ -2194,7 +2907,7 @@ G.RPE = { pocket, tuner, shade, POCKET, TUNER, STATION, SOURCES, fmtT, ARABIC, s
     if (!stage) return;
     safe('state', readLive);
     const st = viewState();
-    const sig = JSON.stringify([st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit]);
+    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit]);
     if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
     safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee);
     if (ui.diag) safe('diag', drawDiag);
