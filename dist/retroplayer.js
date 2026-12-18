@@ -1605,7 +1605,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.8';
+  const VERSION = '3.8.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1661,11 +1661,16 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
      (on Spotify 1.3.13 some Spicetify helpers throw, so the raw player state comes first) */
   const SP = () => window.Spicetify;
   const API = () => (SP() && SP().Platform) || {};
+  // Spotify keeps two copies of the player state; Spicetify's can lag behind (after a seek, a pause from the phone or TV,
+  // a new song). Read both and trust the one stamped most recently.
   function rawState() {
-    const s = SP();
-    for (const c of [s && s.Player && s.Player.data, s && s.Platform && s.Platform.PlayerAPI && s.Platform.PlayerAPI._state])
-      if (c && typeof c === 'object' && ('isPaused' in c || 'item' in c)) return c;
-    return null;
+    const s = SP(); let best = null, bt = -1;
+    for (const c of [s && s.Platform && s.Platform.PlayerAPI && s.Platform.PlayerAPI._state, s && s.Player && s.Player.data]) {
+      if (!c || typeof c !== 'object' || !('isPaused' in c || 'item' in c)) continue;
+      const t = typeof c.timestamp === 'number' ? c.timestamp : 0;
+      if (t > bt) { best = c; bt = t; }
+    }
+    return best;
   }
   const sp = {
     playing() { const s = rawState(); if (s && typeof s.isPaused === 'boolean') return !s.isPaused && !!s.item; return !!attempt(() => SP().Player.isPlaying()); },
@@ -1854,7 +1859,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     if (now - VIS.powerOn < 520) return [3, 3];        // switched on: the needles swing up once, then settle
     if (!view('playing')) return [-21, -21];
     // between two readings of Spotify's position, the music has moved on: carry it forward, so the needles follow the song
-    const t = (posNow() + (ui.wind || ui.seek || opt.posMs ? 0 : Math.min(1500, performance.now() - (live.posAt || performance.now())))) / 1000;
+    const t = posNow() / 1000;      // already counted on from the last reading
     if (VIS.analysis) {
       const s = segAt(t), att = clamp(1 - (t - s.start - (s.loudness_max_time || 0)) / Math.max(0.12, s.duration || 0.2), 0, 1);
       const db = ((s.loudness_max == null ? -30 : s.loudness_max) + 4) * 0.9 - (1 - att) * 3;
@@ -2164,7 +2169,8 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     if (ui.wind) return ui.wind.pos;
     if (ui.seek) return ui.seek.pos;
     if (opt.posMs && performance.now() < opt.posMs.until) return opt.posMs.v + (view('playing') ? performance.now() - opt.posMs.t0 : 0);
-    return live.posMs;
+    // between two readings the tape keeps moving: count on from the last one (a few seconds at most)
+    return live.playing && live.posAt ? Math.min(live.posMs + Math.min(4000, performance.now() - live.posAt), live.durMs || Infinity) : live.posMs;
   }
   function viewState() {
     const t = live.track, dur = live.durMs / 1000, pos = posNow() / 1000;
@@ -2464,13 +2470,13 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   }
   function marqueeOf(p) {
     if (!p || !p.l.marquee) return;
-    const m = p.l.marquee, key = p.el.textContent + '|' + m.viewW + '|' + stage.sc + '|' + S.scroll;
+    const m = p.l.marquee, key = (p.svg || p.el.textContent) + '|' + m.viewW + '|' + stage.sc + '|' + S.scroll;      // the drawing itself: a dot-matrix line has no text in it
     if (p.mq === key) return;
     if (p.anim) { p.anim.cancel(); p.anim = null; }
     p.el.style.transform = '';
     // measure the line as it is drawn (fonts, capitals, letter spacing all included) against the window it shows through
     let tl = Infinity, tr = -Infinity;
-    for (const t of p.el.querySelectorAll('text')) { if (t.closest('[filter]')) continue; const r = t.getBoundingClientRect(); if (r.width) { tl = Math.min(tl, r.left); tr = Math.max(tr, r.right); } }
+    for (const t of p.el.querySelectorAll('text, use')) { if (t.closest('[filter]')) continue; const r = t.getBoundingClientRect(); if (r.width) { tl = Math.min(tl, r.left); tr = Math.max(tr, r.right); } }
     const wr = p.wrap.getBoundingClientRect();
     if (!isFinite(tl) || !wr.width) return;           // not drawn yet: try again on the next refresh
     p.mq = key;
@@ -2520,6 +2526,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
         safe('meters', () => frameMeters(now, dt));
         safe('dial', () => frameDial(now, dt));
         safe('wind', () => frameWind(now, dt));
+        if (now - lastPoll > 700 && now - (FW.backup || 0) > 300) { FW.backup = now; safe('reading', () => refresh(false)); }   // a second engine for the reading
       }
       w.requestAnimationFrame(tick);
     };
@@ -3244,6 +3251,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     }
     pendingFit = Math.abs(pw.innerWidth - w) > 2 || Math.abs(pw.innerHeight - h) > 2;
     pw.addEventListener('resize', () => safe('window resize', onPipResize));
+    pollWatch(pw); later(() => pollStart(true), 50);      // the state reading moves to the floating window
     { const sw = (pw.screen && pw.screen.availWidth) || 0; if (S.maxScreenW !== sw) { S.maxSize = {}; S.maxScreenW = sw; save(); } }   // a different screen: sizes may fit again
     pw.addEventListener('keydown', (e) => safe('key', () => onKey(e)));
     const watchDpr = () => { try { pw.matchMedia(`(resolution: ${pw.devicePixelRatio}dppx)`).addEventListener('change', () => { safe('screen change', () => visible && pip === pw && setLook({})); watchDpr(); }, { once: true }); } catch (e) {} };
@@ -3284,7 +3292,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
       await buildAndSwap(false);
       powerOn();
       if (pip) { const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 2 || Math.abs(pip.innerHeight - h) > 2) pendingFit = !tryResize(w, h); }
-      pollStart(); later(fitCheck, 600);
+      pollStart(true); later(fitCheck, 600);
     } catch (e) { errors.push('open: ' + e.message); }
     opening = false;
   }
@@ -3316,15 +3324,25 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     if (ui.diag) safe('diag', drawDiag);
     kick();
   }
-  function pollStart() {
-    if (pollOn) return; pollOn = true;
+  /* the reading of Spotify's state, four times a second while playing. It is what moves the time, the meters and the
+     scrolling title, so it must never stop: each round is timed on the window the player is shown in *now* (a timer on a
+     floating window dies with it), and a watchdog on both windows starts a new round if one is ever overdue */
+  let pollGen = 0, lastPoll = 0;
+  function pollStart(force) {
+    if (pollOn && !force && performance.now() - lastPoll < 2500) return;
+    pollOn = true; const gen = ++pollGen;
     const loop = () => {
+      if (gen !== pollGen) return;
+      lastPoll = performance.now();
       if (!visible) { pollOn = false; return; }
       const hidden = doc.visibilityState === 'hidden';
       if (!hidden) refresh(false);
-      (doc.defaultView || window).setTimeout(loop, hidden ? 1500 : view('playing') || drag.active ? 250 : 900);
+      try { (doc.defaultView || window).setTimeout(loop, hidden ? 1500 : view('playing') || drag.active ? 250 : 900); } catch (e) { window.setTimeout(loop, 250); }
     };
     loop();
+  }
+  function pollWatch(w) {
+    try { w.setInterval(() => { if (visible && performance.now() - lastPoll > 2000) pollStart(true); }, 1000); } catch (e) {}
   }
   /* frame watch, shown in the diagnostics (Shift+D): every screen frame of the player's window is timed while it is open */
   const FW = { on: false, last: 0, dropped: 0, worst: 0, since: 0, asked: 0, fps: 0, cnt: 0, t0: 0 };
@@ -3363,12 +3381,14 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
   /* ------------------------------------------------------------------ start (nothing heavy until the icon is clicked) */
   function start() {
     safe('song listener', () => SP().Player.addEventListener('songchange', () => { if (visible) { refresh(true); if (S.form === 'L' && S.source === 3) loadStations(3, true).then(() => sync()); } }));
-    safe('play listener', () => SP().Player.addEventListener('onplaypause', () => visible && refresh(true)));
+    safe('play listener', () => SP().Player.addEventListener('onplaypause', () => { if (visible) { refresh(true); pollStart(); } }));
+    safe('progress listener', () => SP().Player.addEventListener('onprogress', () => { if (visible) pollStart(); }));      // Spotify's own tick doubles as a watchdog
+    pollWatch(window);
     window.__retro = {
       toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) toggle(); },
       isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
       setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
-      _internals: { soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
+      _internals: { pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
         where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },
     };

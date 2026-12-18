@@ -596,6 +596,26 @@ async def capped(b):
     await ctx.close()
 
 
+async def keeps_reading(b):
+    """The time, meters and scrolling title all hang on one reading of Spotify's state. It must survive the floating
+    window being closed and opened again, and a stale copy of Spotify's state."""
+    ctx = await b.new_context(viewport={"width": 1200, "height": 760}); pg = await ctx.new_page()
+    await pg.goto(BASE); await pg.evaluate("localStorage.setItem('retroplayer', JSON.stringify({form:'M', model:'black84'}))"); await pg.reload(); await pg.wait_for_timeout(600)
+    await pg.click('#fakeapp'); await pg.wait_for_timeout(2000)
+    await pg.evaluate("Spicetify.Player.play()"); await pg.wait_for_timeout(800)
+    sig = "JSON.stringify(__retro._internals.stage ? __retro._internals.stage.parts.vfdTime.svg : null)"
+    moved = []
+    for r in range(3):
+        a = await pg.evaluate(sig); await pg.wait_for_timeout(2500); moved.append(a != await pg.evaluate(sig))
+        if len(ctx.pages) > 1: await ctx.pages[-1].close()
+        await pg.wait_for_timeout(300); await pg.click('#fakeapp'); await pg.wait_for_timeout(1500)
+    rep("The time keeps running after the floating window is closed and opened again", all(moved), str(moved))
+    # Spicetify's copy of the state frozen in the past: the newer copy is used
+    await pg.evaluate("(()=>{const P=Spicetify.Player, g=Object.getOwnPropertyDescriptor(P,'data').get.bind(P), d=g(); Object.defineProperty(Spicetify.Platform.PlayerAPI,'_state',{configurable:true,get:g}); Object.defineProperty(P,'data',{configurable:true,get:()=>Object.assign({},d,{timestamp:1,positionAsOfTimestamp:0,isPaused:true})})})()")
+    a = await pg.evaluate(sig); await pg.wait_for_timeout(2500)
+    rep("...and when one copy of Spotify's state is stale", a != await pg.evaluate(sig))
+    await ctx.close()
+
 async def main():
     which = sys.argv[1:] or ["deck", "pocket", "tuner", "fall", "float", "perf", "new", "feat", "fix3", "fix4", "cap"]
     async with async_playwright() as pw:
@@ -607,6 +627,7 @@ async def main():
             await inside_tuner(b, "?noradio")
         if "fall" in which: await fallbacks(b)
         if "float" in which: await floating(b)
+        if "float" in which or "read" in which: await keeps_reading(b)
         if "perf" in which: await performance(b)
         if "new" in which: await new_features(b)
         if "feat" in which: await features2(b)
