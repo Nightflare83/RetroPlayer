@@ -7,7 +7,7 @@ async def main():
         b = await p.chromium.launch(); pg = await (await b.new_context(viewport={"width": 1640, "height": 1000}, device_scale_factor=2)).new_page()
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         for id in sys.argv[1:]:
-            await pg.goto("file://" + HERE + "/legib.html?only=" + id); await pg.wait_for_function("window.READY", timeout=60000); await pg.wait_for_timeout(300)
+            await pg.goto("file://" + HERE + "/legib.html?state=" + os.environ.get("STATE", "") + "&only=" + id); await pg.wait_for_function("window.READY", timeout=60000); await pg.wait_for_timeout(300)
             el = await pg.query_selector('.c > svg'); await el.screenshot(path=f"/tmp/look_{id}.png")
         print("errors", errs[:3]); await b.close()
 asyncio.run(main())

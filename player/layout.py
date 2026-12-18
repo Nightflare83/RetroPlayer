@@ -5,7 +5,8 @@ import asyncio, os, sys, json
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 ONLY = sys.argv[1] if len(sys.argv) > 1 else ''
-URL = "file://" + HERE + "/legib.html" + (f"?only={ONLY}" if ONLY else '')
+STATE = os.environ.get('STATE', '')
+URL = "file://" + HERE + "/legib.html?state=" + STATE + (f"&only={ONLY}" if ONLY else '')
 EDGE = 10.0      # design units: the least room between anything and the panel's edge (12 px at the default size)
 GAP = 3.0        # design units: the least room between a label and a box it doesn't belong to
 
@@ -23,7 +24,12 @@ COLLECT = r"""(EDGE) => {
       if (el.closest('defs,clipPath,mask,pattern,linearGradient,radialGradient,filter')) continue;
       if (!vis(el)) continue;
       const lay = el.closest('[data-layer]'); if (!lay) continue;
-      let r0 = el.getBoundingClientRect(), r = { left: r0.left, top: r0.top, right: r0.right, bottom: r0.bottom, width: r0.width, height: r0.height };
+      let r0 = el.getBoundingClientRect();
+      if (el.tagName === 'circle') {      // a turned circle is still the same circle: measure it from its centre
+        const M = el.getScreenCTM(), c = new DOMPoint(el.cx.baseVal.value, el.cy.baseVal.value).matrixTransform(M), rr = el.r.baseVal.value * Math.hypot(M.a, M.b);
+        r0 = { left: c.x - rr - scrollX, top: c.y - rr - scrollY, right: c.x + rr - scrollX, bottom: c.y + rr - scrollY, width: 2 * rr, height: 2 * rr };
+      }
+      let r = { left: r0.left, top: r0.top, right: r0.right, bottom: r0.bottom, width: r0.width, height: r0.height };
       // what a clip hides doesn't count: cut the box to every clip on the way up
       for (let g = el.parentNode; g && g !== svg; g = g.parentNode) {
         const cp = g.getAttribute && g.getAttribute('clip-path'); if (!cp) continue;

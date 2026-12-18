@@ -9,6 +9,13 @@
 RPE.setTextures(RP_TEX); RPE.setFontCSS(RP_FONTCSS);
 const st = { title: 'Carrier Wave (Extended Night Mix)', artist: 'Delta Nine', album: 'Signal', facts: '126 BPM · A minor', factsShort: '126 BPM', durS: 367, posS: 103, prog: .28, dur: '6:07', playing: true, vol: .62,
   levels: [-4, -7], peaks: [1, -2], shuffle: 1, repeat: 0, stations: ['Liked Songs', 'Discover Weekly', 'Warp Classics', 'Late Night', 'Radio: Boards'], tuned: 1, dialX: 118, source: 0 };
+const PRESETS = {
+  empty: { title: '', artist: '', album: '', facts: '', durS: 0, posS: 0, prog: 0, dur: '', playing: false, levels: [-40, -40], peaks: [-40, -40], shuffle: 0, repeat: 0, stations: [], tuned: 0, dialX: 0 },
+  long: { title: 'Selected Ambient Works Volume II (Remastered Deluxe Edition) — Disc 2', artist: 'Aphex Twin, Richard D. James & The Warp Orchestra', album: 'Selected Ambient Works Volume II', facts: '128 BPM · F♯ minor · 2003 remaster', shuffle: 2, repeat: 2, vol: 1, stations: ['A playlist with a very long name indeed for testing', 'Discover Weekly', 'Short'] },
+  arabic: { title: 'أنا لك على طول', artist: 'عبد الحليم حافظ', album: 'الأغاني الكاملة', facts: '96 BPM', vol: 0, stations: ['أغاني الزمن الجميل', 'Liked Songs'] },
+  ad: { title: 'Advertisement', artist: 'Spotify', locked: ['rew', 'ff', 'stop', 'heart', 'playpause'], playing: true },
+  lyrics: { lyrics: ['I can see the lights from here', 'Carrier wave, carrier wave'], liked: true, counterLeft: true },
+};
 window.CONFIGS = [];
 const Q = new URLSearchParams(location.search), only = Q.get('only');
 (async () => {
@@ -16,7 +23,7 @@ const Q = new URLSearchParams(location.search), only = Q.get('only');
   const list = RPE.legibilityList ? RPE.legibilityList() : [];
   for (const c of list) {
     if (only && !c.id.includes(only)) continue;
-    const D = RPE[c.fn](Object.assign({ state: Object.assign({}, st, { form: c.form }), px: 2, prefix: 'q' + CONFIGS.length }, c.opts));
+    const D = RPE[c.fn](Object.assign({ state: Object.assign({}, st, PRESETS[Q.get('state')] || {}, { form: c.form, model: c.id.split('-')[0] }), px: 2, prefix: 'q' + CONFIGS.length }, c.opts));
     const div = document.createElement('div'); div.className = 'c'; div.dataset.id = c.id; div.dataset.inset = JSON.stringify(c.inset || [0, 0, 0, 0]);
     div.innerHTML = RPE.composeSVG(D);
     const svg = div.firstElementChild; svg.setAttribute('width', D.w * c.scale); svg.setAttribute('height', D.h * c.scale);
