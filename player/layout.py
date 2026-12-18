@@ -6,7 +6,7 @@ from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 ONLY = sys.argv[1] if len(sys.argv) > 1 else ''
 STATE = os.environ.get('STATE', '')
-URL = "file://" + HERE + "/legib.html?state=" + STATE + (f"&only={ONLY}" if ONLY else '')
+URL = "file://" + HERE + "/legib.html?cw=" + os.environ.get("CW", "") + "&state=" + STATE + (f"&only={ONLY}" if ONLY else '')
 EDGE = 10.0      # design units: the least room between anything and the panel's edge (12 px at the default size)
 GAP = 3.0        # design units: the least room between a label and a box it doesn't belong to
 
@@ -56,7 +56,7 @@ COLLECT = r"""(EDGE) => {
     }
     for (const g of svg.querySelectorAll('[data-layer]')) {
       const n = g.dataset.layer, kind = g.dataset.kind;
-      if (kind !== 'part' || /^(title|artist|time|info|vfdTitle|stripText|dialStrip|bars|needle\d|reel|drum|seekLine|vfdSeek|stripSeek|levelPointer|art|cassette|legends|vfdLegends|modeLegends|srcLegend|dialSource|lampPlay|lampLeft|lampTuned|toggleNames|swName|vfdPlay|led_|fled)/.test(n)) continue;
+      if (kind !== 'part' || /^(title|artist|time|info|vfdTitle|stripText|dialStrip|bars|needle\d|reel|drum|seekLine|vfdSeek|stripSeek|levelPointer|art|cassette|legends|vfdLegends|modeLegends|srcLegend|dialSource|lampPlay|lampLeft|lampTuned|toggleNames|swName|vfdPlay|led_|fled|casTitle|casArtist)/.test(n)) continue;
       const [bx, by, bw, bh] = g.dataset.box.split(' ').map(Number), M = svg.getScreenCTM();
       const p0 = new DOMPoint(bx, by).matrixTransform(M), p1 = new DOMPoint(bx + bw, by + bh).matrixTransform(M);
       boxes.push({ what: n, r: [p0.x - scrollX, p0.y - scrollY, p1.x - scrollX, p1.y - scrollY], round: /Skirt$|^disc$/.test(n) });

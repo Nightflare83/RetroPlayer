@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.4';
+  const VERSION = '3.5';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -25,7 +25,7 @@
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full' };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, glass: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full' };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -34,6 +34,9 @@
   for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = DEF.size[f];
   if (!Array.isArray(S.snap) || S.snap.length !== 2) S.snap = [null, null];
   if (!['full', 'calm'].includes(S.motion)) S.motion = 'full';
+  S.cw = Object.assign({ silver: 0, black84: 0, glass: 0, bauhaus: 0 }, typeof S.cw === 'object' && S.cw || {});
+  for (const k in S.cw) S.cw[k] = Math.max(0, Math.min(2, S.cw[k] | 0));
+  const cwNow = () => RPE.CW[S.model][S.cw[S.model] || 0];
   if (!['off', 'slow', 'normal', 'fast'].includes(S.scroll)) S.scroll = 'normal';
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
@@ -534,15 +537,15 @@
     (d.head || d.documentElement).appendChild(s);
   }
   const scale = () => S.size[S.form];
-  const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 190 : 136);
+  const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 214 : 160);
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
-  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
-  const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText'];
+  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
+  const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText', 'casTitle', 'casArtist'];
 
   function describe(look) {
     const st = viewState(); st.form = look.form;
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, state: st, px: look.sc * look.dpr, prefix: look.P });
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P });
   }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
@@ -551,7 +554,7 @@
     prewarmT = later(() => safe('prewarm', async () => {
       if (!stage || !visible || S.drawer || drag.active) return;
       const next = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length], md = MODELS[next];
-      const sc = scale(), dpr = dprOf(), P = 'rp' + ((gen + 1) % 2), look = { form: S.form, model: next, mat: md.mat, light: md.light, sc, dpr, P }, D = describe(look);
+      const sc = scale(), dpr = dprOf(), P = 'rp' + ((gen + 1) % 2), look = { form: S.form, model: next, cw: S.cw[next] || 0, mat: md.mat, light: md.light, sc, dpr, P }, D = describe(look);
       for (const l of D.layers) {
         if (!(l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name))) continue;
         const c = doc.createElement('canvas'); await bakeInto(c, l, sc, dpr, P, sc * dpr); c.width = c.height = 0;
@@ -564,10 +567,10 @@
   async function buildStage() {
     await ensureAssets();
     gen++;
-    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
+    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root' + (calm() ? ' calm' : ''); r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px';
-    r.style.background = S.form !== 'Z' ? MODELS[S.model].bg : FACE_BG[S.mat];
+    r.style.background = S.form !== 'Z' ? cwNow().bg : FACE_BG[S.mat];
     // shared filters and patterns for the live vector parts
     const defsSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
@@ -616,6 +619,7 @@
   function tip(act) {
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
       'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
+      'cw:next': 'Next colour (key C)',
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % 4]].name} (keys 1 to 4, or T)`,
       'knob:vol': 'Volume (drag or scroll)', 'knob:mode': 'Mode: normal, shuffle, smart shuffle, repeat, repeat one', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
@@ -633,6 +637,7 @@
       : seg(MODEL_ORDER.map((k) => [k, MODELS[k].name, 'model:' + k]), S.model, 'Player');
     return `<div class="rp-dr" style="--cols:${narrow ? 1 : 2}">
       <div class="rp-g wide"><b>PLAYER</b>${players}</div>
+      <div class="rp-g wide"><b>COLOUR</b>${seg(RPE.CW[S.model].map((c, i) => [i, c.name, 'cw:' + i]), S.cw[S.model] || 0, 'Colour')}</div>
       <div class="rp-g"><b>SCROLL TITLE</b>${seg([['off', 'Off', 'opt:scroll:off'], ['slow', 'Slow', 'opt:scroll:slow'], ['normal', 'Normal', 'opt:scroll:normal'], ['fast', 'Fast', 'opt:scroll:fast']], S.scroll, 'Long titles scroll')}</div>
       <div class="rp-g"><b>DISPLAY</b>${seg([[false, 'Song facts', 'opt:display:facts'], [true, 'Lyrics', 'opt:display:lyrics']], !!S.lyrics, 'Second line shows')}</div>
       <div class="rp-g"><b>COUNTER</b>${seg([[false, 'Played', 'opt:counter:played'], [true, 'Left', 'opt:counter:left']], !!S.counterLeft, 'Time shown')}</div>
@@ -729,18 +734,30 @@
   }
   function marqueeOf(p) {
     if (!p || !p.l.marquee) return;
-    const m = p.l.marquee, key = m.textW.toFixed(1) + '|' + m.viewW + '|' + stage.sc;
+    const m = p.l.marquee, key = p.el.textContent + '|' + m.viewW + '|' + stage.sc + '|' + S.scroll;
     if (p.mq === key) return;
-    p.mq = key;
     if (p.anim) { p.anim.cancel(); p.anim = null; }
-    const over = m.textW - m.viewW + 6;
-    if (over <= 0 || RM || S.scroll === 'off') return;
-    const sc = stage.sc, dist = over * sc * (m.rtl ? 1 : -1);
+    p.el.style.transform = '';
+    // measure the line as it is drawn (fonts, capitals, letter spacing all included) against the window it shows through
+    let tl = Infinity, tr = -Infinity;
+    for (const t of p.el.querySelectorAll('text')) { if (t.closest('[filter]')) continue; const r = t.getBoundingClientRect(); if (r.width) { tl = Math.min(tl, r.left); tr = Math.max(tr, r.right); } }
+    const wr = p.wrap.getBoundingClientRect();
+    if (!isFinite(tl) || !wr.width) return;           // not drawn yet: try again on the next refresh
+    p.mq = key;
+    const sc = stage.sc, pad = 4 * sc, cutL = wr.left - tl, cutR = tr - wr.right;
+    if (cutL <= .5 && cutR <= .5) return;           // it fits
+    if (RM || S.scroll === 'off') {                // not scrolling: show the start of the line
+      if (cutL > .5 && !m.rtl) p.el.style.transform = `translateX(${cutL.toFixed(1)}px)`;
+      return;
+    }
+    // left to right: start with the beginning in view, travel until the end is in view; right to left the other way
+    const a = m.rtl ? -Math.max(0, cutR) : Math.max(0, cutL), b = m.rtl ? Math.max(0, cutL) + pad : -(Math.max(0, cutR) + pad);
+    const over = Math.abs(b - a) / sc;
     const scroll = over / ({ slow: 12, normal: 22, fast: 40 }[S.scroll] || 22), back = over / 90, hold = 2.2, hold2 = 1.4, T = hold + scroll + hold2 + back;
     p.anim = p.el.animate([
-      { transform: 'translateX(0)', offset: 0 }, { transform: 'translateX(0)', offset: hold / T, easing: 'ease-in-out' },
-      { transform: `translateX(${dist}px)`, offset: (hold + scroll) / T }, { transform: `translateX(${dist}px)`, offset: (hold + scroll + hold2) / T, easing: 'ease-in-out' },
-      { transform: 'translateX(0)', offset: 1 }], { duration: T * 1000, iterations: Infinity });
+      { transform: `translateX(${a}px)`, offset: 0 }, { transform: `translateX(${a}px)`, offset: hold / T, easing: 'ease-in-out' },
+      { transform: `translateX(${b}px)`, offset: (hold + scroll) / T }, { transform: `translateX(${b}px)`, offset: (hold + scroll + hold2) / T, easing: 'ease-in-out' },
+      { transform: `translateX(${a}px)`, offset: 1 }], { duration: T * 1000, iterations: Infinity });
   }
   function updateDial() {
     if (!stage) return;
@@ -783,7 +800,7 @@
     }
     if (bars) {
       const key = VIS.lv.concat(VIS.pk).map((v) => Math.round((v + 33) / 39 * 30)).join();
-      if (bars.key !== key) { bars.key = key; bars.el.innerHTML = RPE.b84Bars(stage.look.P, VIS.lv, VIS.pk); }
+      if (bars.key !== key) { bars.key = key; bars.el.innerHTML = RPE.b84Bars(stage.look.P, VIS.lv, VIS.pk, Array.isArray(bars.l.bars) ? bars.l.bars : undefined); }
     }
     if (ptr && ptr.l.pointer) {
       const f = clamp((Math.max(VIS.lv[0], VIS.lv[1]) + 30) / 33, 0, 1), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
@@ -870,6 +887,7 @@
       case 'switch': return switchAct(v, ev);
       case 'mat': return setLook({ mat: v });
       case 'model': if (!MODELS[v] || v === S.model) return; return setLook({ model: v }, true);
+      case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % 3 : +v; if (n === (S.cw[S.model] || 0)) return; sound('tick'); return setLook({ cw: n }, true); }
       case 'player': { const n = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]; sound('tick'); return setLook({ model: n }, true); }
       case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
       case 'tape': { const st = stations()[+v]; if (!st) return; sound('clunk'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
@@ -944,7 +962,7 @@
     refresh(true);
   }
   /* Eject: the cassette door tilts open on its hinge and the tape rises; closing reverses it */
-  const DOOR_PARTS = ['cassette', 'casLight', 'reelLPack', 'reelRPack', 'reelLHub', 'reelRHub'];
+  const DOOR_PARTS = ['cassette', 'casTitle', 'casArtist', 'casLight', 'reelLPack', 'reelRPack', 'reelLHub', 'reelRHub'];
   function doorAnim(open, st = stage, now = false) {
     ui.doorOpen = !!open;
     if (!st || st.look.form !== 'M') return;
@@ -1035,7 +1053,7 @@
       if (k === 'knob') { const p = stage.parts.flySkirt.l; drag.c = [p.x + p.w / 2, p.y + p.h / 2]; drag.a0 = Math.atan2(localY(ev) - drag.c[1], localX(ev) - drag.c[0]); drag.fly = true; }
       kick(); return;
     }
-    if (k === 'model' || k === 'tape' || k === 'player') { drag.kind = 'button'; sound('tick'); return; }
+    if (k === 'model' || k === 'tape' || k === 'player' || k === 'cw') { drag.kind = 'button'; sound('tick'); return; }
     if (k === 'key' && (v === 'rew' || v === 'ff')) {
       if (live.locked.includes(v)) return;
       drag.kind = 'key'; ui.pressed = v; sync(); sound('down');
@@ -1140,6 +1158,7 @@
     if (e.key === 'Escape' && S.drawer) { toggleDrawer(); return; }
     if (e.key === ' ') { e.preventDefault(); keyAct('playpause'); }
     else if (e.key === 't' || e.key === 'T') act('player:next');
+    else if (e.key === 'c' || e.key === 'C') act('cw:next');
     else if (/^[1-4]$/.test(e.key) && !e.metaKey && !e.ctrlKey) act('model:' + MODEL_ORDER[+e.key - 1]);
     else if (e.key === 'ArrowRight') keyAct('ff');
     else if (e.key === 'ArrowLeft') keyAct('rew');
@@ -1332,7 +1351,7 @@
   }
   function paintBody() {
     if (!pip) return;
-    if (S.form !== 'Z') { pip.document.body.style.background = MODELS[S.model].bg; return; }
+    if (S.form !== 'Z') { pip.document.body.style.background = cwNow().bg; return; }
     const t = { alu: 'alu', walnut: 'walnut', plastic: 'plastic_dark', anod: 'anod', enamel: 'enamel' }[S.mat], sc = scale();
     pip.document.body.style.background = t ? `${FACE_BG[S.mat]} url(${A.tex[t]}) 0 0 / ${720 * sc}px ${(t === 'walnut' ? 280 : 250) * sc}px` : FACE_BG[S.mat];
   }
@@ -1351,6 +1370,7 @@
     try {
       if (ch.form) { S.form = ch.form; }
       if (ch.model) { S.model = ch.model; S.mat = MODELS[ch.model].mat; S.light = MODELS[ch.model].light; ui.fadeNext = true; }
+      if (ch.cw != null) { S.cw[S.model] = ch.cw; ui.fadeNext = true; }
       if (ch.form) ui.fadeNext = true;
       if (ch.mat) S.mat = ch.mat;
       if (ch.light) S.light = ch.light;

@@ -128,6 +128,23 @@ async def main():
         check('Settings: the counter can show time left', await pg.evaluate("__retro.settings.counterLeft") is True)
         await pg.evaluate("__retro._internals.act('opt:counter:played')")
         await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
+        # three colourways for every player, in every size; key C steps through them
+        cwok = True
+        for k in ['silver', 'black84', 'glass', 'bauhaus']:
+            await pg.evaluate(f"__retro._internals.act('model:{k}')"); await pg.wait_for_timeout(700)
+            for c in [1, 2, 0]:
+                await pg.evaluate(f"__retro._internals.act('cw:{c}')"); await pg.wait_for_timeout(700)
+                got = await pg.evaluate("[__retro.settings.cw[__retro.settings.model], __retro._internals.stage.look.cw]")
+                if got != [c, c]: cwok = False
+        check('Every player has three colourways that draw', cwok)
+        await pg.evaluate("document.querySelector('.rp-root').focus()")
+        await pg.keyboard.press('c'); await pg.wait_for_timeout(800)
+        check('Key C moves to the next colour', await pg.evaluate("__retro.settings.cw.bauhaus") == 1)
+        await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
+        names = await pg.evaluate("[...document.querySelectorAll('[data-act^=\"cw:\"]')].map(e => e.textContent)")
+        check('The drawer lists the colours by name', names == ['Stone', 'Anthracite', 'Sage'], names)
+        await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
+        await pg.evaluate("__retro._internals.act('cw:0')"); await pg.wait_for_timeout(700)
         # Eject opens the cassette door: the door tilts on its hinge and the tape rises
         await model('silver')
         await click('key:eject'); await pg.wait_for_timeout(900)

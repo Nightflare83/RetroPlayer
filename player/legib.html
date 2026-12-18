@@ -23,6 +23,7 @@ const Q = new URLSearchParams(location.search), only = Q.get('only');
   const list = RPE.legibilityList ? RPE.legibilityList() : [];
   for (const c of list) {
     if (only && !c.id.includes(only)) continue;
+    if (Q.get('cw')) c.opts = Object.assign({}, c.opts, { cw: +Q.get('cw') });
     const D = RPE[c.fn](Object.assign({ state: Object.assign({}, st, PRESETS[Q.get('state')] || {}, { form: c.form, model: c.id.split('-')[0] }), px: 2, prefix: 'q' + CONFIGS.length }, c.opts));
     const div = document.createElement('div'); div.className = 'c'; div.dataset.id = c.id; div.dataset.inset = JSON.stringify(c.inset || [0, 0, 0, 0]);
     div.innerHTML = RPE.composeSVG(D);

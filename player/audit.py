@@ -249,7 +249,7 @@ async def fallbacks(b):
     ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80]}, "?empty")
     p = P(pg)
     await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(400)
-    rep("Nothing playing: the cassette says so", "No tape" in await p.ev("__retro._internals.stage.parts.cassette.svg"))
+    rep("Nothing playing: the cassette says so", "No tape" in await p.ev("(__retro._internals.stage.parts.casTitle || __retro._internals.stage.parts.cassette).svg"))
     rep("Nothing playing: the heart is locked", await p.ev("__retro._internals.live.locked.includes('heart')"))
     await p.click("form:S", 900)
     rep("Nothing playing: the Pocket says so", "Nothing playing" in await p.ev("__retro._internals.stage.parts.title.svg"))
