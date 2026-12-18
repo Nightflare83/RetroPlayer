@@ -703,6 +703,50 @@ function shade(o) {
   return { form: 'Z', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
+/* ------------------------------------------------------------------ Z: the slim strip, in each player's own materials,
+   display and keys. RADIUS: each body's own corner, so the window around it is cut to the same curve */
+const RADIUS = { silver: 2.4, black84: 2.4, bauhaus: { M: 16, S: 14, L: 14, Z: 9 } };
+const radiusOf = (md, form) => (typeof RADIUS[md] === 'object' ? RADIUS[md][form] : RADIUS[md]) || 0;
+function stripOf(md) {
+  return function (o) {
+    UID = 0; useFace(md);
+    const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'zs', W = SHADE.w, H = SHADE.h;
+    const layers = [], pend = [];
+    const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
+    well.n = 0;
+    const R = o.corner != null ? o.corner : radiusOf(md, 'Z'), disp = [9, 6, 248, 22], kx = 270, ky = md === 'black84' ? 12 : 8, at = [336, 10];
+    let s;
+    if (md === 'bauhaus') {
+      const bg = U(P);
+      s = `<rect width="${W}" height="${H}" rx="${R}" fill="#ecebe6"/><linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient><rect width="${W}" height="${H}" rx="${R}" fill="url(#${bg})"/>`
+        + `<rect x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-width="1.2"/><rect width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
+    } else {
+      s = face(P, m, L, 0, 0, W, H, px);
+      if (md === 'silver') s += `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
+      else s += `<rect width="${W}" height="1" fill="#fff" opacity=".22"/><rect y="${H - .8}" width="${W}" height=".8" fill="#000" opacity=".5"/>`;
+    }
+    s += skinWindow(sk, P, ...disp);
+    if (md === 'black84') s += well(P, m, kx - 4, ky - 8, 66, 27, 2.5, '#0b0c0d');
+    else if (md === 'silver') s += well(P, m, kx - 3, ky - 3, 62, 24, 2.5, '#0e0e0f');
+    s += well(P, md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m, at[0] - 3, at[1] - 2, 64, 18, 3, '#111');
+    add('base', 'still', 0, 0, W, H, s);
+    // the display: what is playing, and the time
+    const title = st.lyrics && st.title ? lines(st)[0] : st.title ? st.title + (st.artist ? '  ·  ' + st.artist : '') : 'Nothing playing';
+    const T = sk.disp === 'vfd' ? title.toUpperCase() : title, big = sk.disp === 'vfd' ? 10.5 : 9, tw = disp[2] - 60;
+    add('title', 'part', disp[0] + 7, disp[1] + 2, tw, 18, skinText(sk, P, ARABIC.test(T) ? tw : 0, 13, T, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, T, big, 600), viewW: tw, rtl: ARABIC.test(T) }, label: true });
+    const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0;
+    add('time', 'part', disp[0] + disp[2] - 52, disp[1] + 1, 46, 20, skinTime(sk, P, 46, sec, st.counterLeft, sk.disp === 'vfd' ? 11 : 9.5), { act: 'counter', label: true });
+    add('dispGlass', 'still', ...disp, skinWindowOver(sk, P, disp[2], disp[3]));
+    add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 56, disp[3], '', { act: 'info' });
+    layers.find((l) => l.name === 'base').svg += skinKeys(sk, add, P, kx, ky, [['playpause', 32], ['ff', 22]], st, md === 'black84' ? 16 : 18);
+    const bm = md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m;
+    add('btnSet', 'part', at[0], at[1], 18, 14, setBtn(P, bm, !!st.drawer), { act: 'drawer' });
+    add('btnRestore', 'part', at[0] + 20, at[1], 18, 14, winBtn(P, bm, 'restore'), { act: 'unshade' });
+    add('btnClose', 'part', at[0] + 40, at[1], 18, 14, winBtn(P, bm, 'close'), { act: 'close' });
+    return recolor({ form: 'Z', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: R }, sk.cw.map);
+  };
+}
+
 /* compose all layers into one SVG (pictures, and the inside-Spotify fallback) */
 function composeSVG(D) {
   let body = '';
@@ -961,7 +1005,7 @@ function silver(o) {
   });
   formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'silver' }));
   addSeek(add, P, m, seek[0], seek[1], seek[2], st);
-  return recolor({ form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px }, CWY.map);
+  return recolor({ form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: RADIUS.silver }, CWY.map);
 }
 
 /* ================================================================== BLACK '84: the logic-control deck */
@@ -1053,7 +1097,7 @@ function black84(o) {
     add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
   });
   formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'black84' }));
-  return recolor({ form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px }, CWY.map);
+  return recolor({ form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: RADIUS.black84 }, CWY.map);
 }
 
 /* ================================================================== BAUHAUS: a white radio-cassette, after Braun */
@@ -1119,7 +1163,7 @@ function bauhaus(o) {
     add('hitSw' + i, 'hit', 393, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [397, 50] });
   });
   formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
-  return recolor({ form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px }, CWY.map);
+  return recolor({ form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: o.corner != null ? o.corner : 16 }, CWY.map);
 }
 
 /* Fonts inside SVG images load on their own schedule; draw a sample until every face shows,
@@ -1375,7 +1419,7 @@ function pocketOf(md) {
     add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 66, disp[3] - 10, '', { act: 'info' });
     if (md === 'black84' && st.playing) add('vfdPlay', 'part', disp[0] + disp[2] - 64, disp[1] + 33, 56, 10, `<text x="56" y="8" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${rgba(tintW(L, .15), 1)}">PLAY</text>`, { label: true });
     formButtons(add, P, md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m, L, fb, Object.assign({}, st, { form: 'S', model: md }));
-    return recolor({ form: 'S', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px }, sk.cw.map);
+    return recolor({ form: 'S', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: md === 'bauhaus' && o.corner != null ? o.corner : radiusOf(md, 'S') }, sk.cw.map);
   };
 }
 
@@ -1518,11 +1562,12 @@ function tunerOf(md) {
     addSeek(add, P, md === 'bauhaus' ? MATS.enamel : m, seekA[0], seekA[1], seekA[2], st);
     formButtons(add, P, pb, L, fb, Object.assign({}, st, { form: 'L', model: md }));
     add('hitDial', 'hit', ...dial, '', { act: 'dial' });
-    return recolor({ form: 'L', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, dial: { x: dial[0], w: dial[2], step: STATION } }, sk.cw.map);
+    return recolor({ form: 'L', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: md === 'bauhaus' && o.corner != null ? o.corner : radiusOf(md, 'L'), dial: { x: dial[0], w: dial[2], step: STATION } }, sk.cw.map);
   };
 }
 const silverS = pocketOf('silver'), black84S = pocketOf('black84'), bauhausS = pocketOf('bauhaus');
 const silverL = tunerOf('silver'), black84L = tunerOf('black84'), bauhausL = tunerOf('bauhaus');
+const silverZ = stripOf('silver'), black84Z = stripOf('black84'), bauhausZ = stripOf('bauhaus');
 
 /* every player and form at its default size, for the legibility check */
 const LEGIB_MODELS = [['silver', 'alu', 'amber'], ['black84', 'anod', 'mint'], ['bauhaus', 'enamel', 'pearl']];
@@ -1533,9 +1578,9 @@ function legibilityList() {
     out.push({ id: md + '-M', fn: md, form: 'M', scale: 1.2, opts: { mat, light }, inset: cap });
     out.push({ id: md + '-S', fn: md + 'S', form: 'S', scale: 1.2, opts: { mat, light }, inset: cap2 });
     out.push({ id: md + '-L', fn: md + 'L', form: 'L', scale: 1.2, opts: { mat, light }, inset: cap2 });
-    out.push({ id: md + '-Z', fn: 'shade', form: 'Z', scale: 1.2, opts: { mat, light } });
+    out.push({ id: md + '-Z', fn: md + 'Z', form: 'Z', scale: 1.2, opts: { mat, light } });
   });
   return out;
 }
-G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, bauhausL, PKT, TUN, b84Bars, silver, black84, bauhaus, SILVER, B84, BAU, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, bauhausL, silverZ, black84Z, bauhausZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, SILVER, B84, BAU, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);

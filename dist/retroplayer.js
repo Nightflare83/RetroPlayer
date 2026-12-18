@@ -705,6 +705,50 @@ function shade(o) {
   return { form: 'Z', w: W, h: H, layers, mat: m, light: L, prefix: P, px };
 }
 
+/* ------------------------------------------------------------------ Z: the slim strip, in each player's own materials,
+   display and keys. RADIUS: each body's own corner, so the window around it is cut to the same curve */
+const RADIUS = { silver: 2.4, black84: 2.4, bauhaus: { M: 16, S: 14, L: 14, Z: 9 } };
+const radiusOf = (md, form) => (typeof RADIUS[md] === 'object' ? RADIUS[md][form] : RADIUS[md]) || 0;
+function stripOf(md) {
+  return function (o) {
+    UID = 0; useFace(md);
+    const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'zs', W = SHADE.w, H = SHADE.h;
+    const layers = [], pend = [];
+    const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
+    well.n = 0;
+    const R = o.corner != null ? o.corner : radiusOf(md, 'Z'), disp = [9, 6, 248, 22], kx = 270, ky = md === 'black84' ? 12 : 8, at = [336, 10];
+    let s;
+    if (md === 'bauhaus') {
+      const bg = U(P);
+      s = `<rect width="${W}" height="${H}" rx="${R}" fill="#ecebe6"/><linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient><rect width="${W}" height="${H}" rx="${R}" fill="url(#${bg})"/>`
+        + `<rect x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-width="1.2"/><rect width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
+    } else {
+      s = face(P, m, L, 0, 0, W, H, px);
+      if (md === 'silver') s += `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
+      else s += `<rect width="${W}" height="1" fill="#fff" opacity=".22"/><rect y="${H - .8}" width="${W}" height=".8" fill="#000" opacity=".5"/>`;
+    }
+    s += skinWindow(sk, P, ...disp);
+    if (md === 'black84') s += well(P, m, kx - 4, ky - 8, 66, 27, 2.5, '#0b0c0d');
+    else if (md === 'silver') s += well(P, m, kx - 3, ky - 3, 62, 24, 2.5, '#0e0e0f');
+    s += well(P, md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m, at[0] - 3, at[1] - 2, 64, 18, 3, '#111');
+    add('base', 'still', 0, 0, W, H, s);
+    // the display: what is playing, and the time
+    const title = st.lyrics && st.title ? lines(st)[0] : st.title ? st.title + (st.artist ? '  ·  ' + st.artist : '') : 'Nothing playing';
+    const T = sk.disp === 'vfd' ? title.toUpperCase() : title, big = sk.disp === 'vfd' ? 10.5 : 9, tw = disp[2] - 60;
+    add('title', 'part', disp[0] + 7, disp[1] + 2, tw, 18, skinText(sk, P, ARABIC.test(T) ? tw : 0, 13, T, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, T, big, 600), viewW: tw, rtl: ARABIC.test(T) }, label: true });
+    const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0;
+    add('time', 'part', disp[0] + disp[2] - 52, disp[1] + 1, 46, 20, skinTime(sk, P, 46, sec, st.counterLeft, sk.disp === 'vfd' ? 11 : 9.5), { act: 'counter', label: true });
+    add('dispGlass', 'still', ...disp, skinWindowOver(sk, P, disp[2], disp[3]));
+    add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 56, disp[3], '', { act: 'info' });
+    layers.find((l) => l.name === 'base').svg += skinKeys(sk, add, P, kx, ky, [['playpause', 32], ['ff', 22]], st, md === 'black84' ? 16 : 18);
+    const bm = md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m;
+    add('btnSet', 'part', at[0], at[1], 18, 14, setBtn(P, bm, !!st.drawer), { act: 'drawer' });
+    add('btnRestore', 'part', at[0] + 20, at[1], 18, 14, winBtn(P, bm, 'restore'), { act: 'unshade' });
+    add('btnClose', 'part', at[0] + 40, at[1], 18, 14, winBtn(P, bm, 'close'), { act: 'close' });
+    return recolor({ form: 'Z', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: R }, sk.cw.map);
+  };
+}
+
 /* compose all layers into one SVG (pictures, and the inside-Spotify fallback) */
 function composeSVG(D) {
   let body = '';
@@ -963,7 +1007,7 @@ function silver(o) {
   });
   formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'silver' }));
   addSeek(add, P, m, seek[0], seek[1], seek[2], st);
-  return recolor({ form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px }, CWY.map);
+  return recolor({ form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: RADIUS.silver }, CWY.map);
 }
 
 /* ================================================================== BLACK '84: the logic-control deck */
@@ -1055,7 +1099,7 @@ function black84(o) {
     add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
   });
   formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'black84' }));
-  return recolor({ form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px }, CWY.map);
+  return recolor({ form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: RADIUS.black84 }, CWY.map);
 }
 
 /* ================================================================== BAUHAUS: a white radio-cassette, after Braun */
@@ -1121,7 +1165,7 @@ function bauhaus(o) {
     add('hitSw' + i, 'hit', 393, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [397, 50] });
   });
   formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
-  return recolor({ form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px }, CWY.map);
+  return recolor({ form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: o.corner != null ? o.corner : 16 }, CWY.map);
 }
 
 /* Fonts inside SVG images load on their own schedule; draw a sample until every face shows,
@@ -1377,7 +1421,7 @@ function pocketOf(md) {
     add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 66, disp[3] - 10, '', { act: 'info' });
     if (md === 'black84' && st.playing) add('vfdPlay', 'part', disp[0] + disp[2] - 64, disp[1] + 33, 56, 10, `<text x="56" y="8" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${rgba(tintW(L, .15), 1)}">PLAY</text>`, { label: true });
     formButtons(add, P, md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m, L, fb, Object.assign({}, st, { form: 'S', model: md }));
-    return recolor({ form: 'S', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px }, sk.cw.map);
+    return recolor({ form: 'S', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: md === 'bauhaus' && o.corner != null ? o.corner : radiusOf(md, 'S') }, sk.cw.map);
   };
 }
 
@@ -1520,11 +1564,12 @@ function tunerOf(md) {
     addSeek(add, P, md === 'bauhaus' ? MATS.enamel : m, seekA[0], seekA[1], seekA[2], st);
     formButtons(add, P, pb, L, fb, Object.assign({}, st, { form: 'L', model: md }));
     add('hitDial', 'hit', ...dial, '', { act: 'dial' });
-    return recolor({ form: 'L', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, dial: { x: dial[0], w: dial[2], step: STATION } }, sk.cw.map);
+    return recolor({ form: 'L', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: md === 'bauhaus' && o.corner != null ? o.corner : radiusOf(md, 'L'), dial: { x: dial[0], w: dial[2], step: STATION } }, sk.cw.map);
   };
 }
 const silverS = pocketOf('silver'), black84S = pocketOf('black84'), bauhausS = pocketOf('bauhaus');
 const silverL = tunerOf('silver'), black84L = tunerOf('black84'), bauhausL = tunerOf('bauhaus');
+const silverZ = stripOf('silver'), black84Z = stripOf('black84'), bauhausZ = stripOf('bauhaus');
 
 /* every player and form at its default size, for the legibility check */
 const LEGIB_MODELS = [['silver', 'alu', 'amber'], ['black84', 'anod', 'mint'], ['bauhaus', 'enamel', 'pearl']];
@@ -1535,11 +1580,11 @@ function legibilityList() {
     out.push({ id: md + '-M', fn: md, form: 'M', scale: 1.2, opts: { mat, light }, inset: cap });
     out.push({ id: md + '-S', fn: md + 'S', form: 'S', scale: 1.2, opts: { mat, light }, inset: cap2 });
     out.push({ id: md + '-L', fn: md + 'L', form: 'L', scale: 1.2, opts: { mat, light }, inset: cap2 });
-    out.push({ id: md + '-Z', fn: 'shade', form: 'Z', scale: 1.2, opts: { mat, light } });
+    out.push({ id: md + '-Z', fn: md + 'Z', form: 'Z', scale: 1.2, opts: { mat, light } });
   });
   return out;
 }
-G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, bauhausL, PKT, TUN, b84Bars, silver, black84, bauhaus, SILVER, B84, BAU, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, bauhausL, silverZ, black84Z, bauhausZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, SILVER, B84, BAU, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Retro Player: the running player. Uses the drawing engine (RPE) for every pixel.
@@ -1548,13 +1593,12 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.6';
+  const VERSION = '3.7';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
   const FORM_FN = { S: 'pocket', M: 'deck', L: 'tuner', Z: 'shade' };
-  const formFn = (form, model) => (form === 'M' ? model : form === 'S' ? model + 'S' : form === 'L' ? model + 'L' : FORM_FN[form]);
-  const FACE_BG = { alu: '#c4c8cc', walnut: '#4a2e1b', plastic: '#323335', acrylic: '#151518', anod: '#3a3c40', enamel: '#e5ddc9' };
+  const formFn = (form, model) => (form === 'M' ? model : model + form);      // each player has its own S, L and slim Z
   const MAT_ORDER = ['alu', 'walnut', 'plastic', 'acrylic', 'anod', 'enamel'];
   const LIGHT_ORDER = ['amber', 'ice', 'mint', 'rose', 'ember', 'pearl'];
   const MODELS = {
@@ -1753,7 +1797,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     live.track = t;
     live.playing = sp.playing();
     live.durMs = sp.duration();
-    live.posMs = sp.position();
+    live.posMs = sp.position(); live.posAt = performance.now();
     live.shuffle = sp.shuffleMode();
     live.repeat = sp.repeat();
     if (!(ui.knob && ui.knob.active) && performance.now() > ui.volHoldUntil) live.vol = sp.volume();
@@ -1797,7 +1841,8 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   function meterTargets(now) {
     if (now - VIS.powerOn < 520) return [3, 3];        // switched on: the needles swing up once, then settle
     if (!view('playing')) return [-21, -21];
-    const t = posNow() / 1000;
+    // between two readings of Spotify's position, the music has moved on: carry it forward, so the needles follow the song
+    const t = (posNow() + (ui.wind || ui.seek || opt.posMs ? 0 : Math.min(1500, performance.now() - (live.posAt || performance.now())))) / 1000;
     if (VIS.analysis) {
       const s = segAt(t), att = clamp(1 - (t - s.start - (s.loudness_max_time || 0)) / Math.max(0.12, s.duration || 0.2), 0, 1);
       const db = ((s.loudness_max == null ? -30 : s.loudness_max) + 4) * 0.9 - (1 - att) * 3;
@@ -2058,21 +2103,35 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   .rp-tray::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.4em;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.03) 30%,rgba(0,0,0,.6));pointer-events:none}
   .rp-root.drawer-in .rp-tray{transform:none;transition:transform .42s cubic-bezier(.18,.9,.3,1.04)}
   .rp-root.calm .rp-tray{transition:none!important}
-  .rp-dr{position:absolute;left:0;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));align-content:center;row-gap:.5em;column-gap:1.6em;padding:.5em 1.5em .7em;color:#c9c4ba}
+  .rp-dr{font-family:var(--dr-font);position:absolute;left:0;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));align-content:center;row-gap:.5em;column-gap:1.6em;padding:.5em 1.5em .7em;color:#c9c4ba}
   .rp-g{display:flex;align-items:center;flex-wrap:wrap;gap:.3em;min-width:0}
-  .rp-g b{flex:0 0 9.4em;white-space:nowrap;font-weight:600;font-size:.7em;letter-spacing:.12em;color:#a29d93}
+  .rp-g b{flex:0 0 9.4em;white-space:nowrap;font-weight:600;font-size:.7em;letter-spacing:.12em;color:var(--dr-label)}
   .rp-g.wide{grid-column:1/-1}
-  .rp-seg{display:flex;border-radius:.26em;box-shadow:0 0 0 .07em #08080a,0 .16em .26em rgba(0,0,0,.7);overflow:hidden}
+  .rp-seg{display:flex;border-radius:.26em;box-shadow:0 0 0 .07em var(--dr-edge),0 .16em .26em rgba(0,0,0,.5);overflow:hidden}
   .rp-seg .rp-btn{border-radius:0;box-shadow:inset 0 .09em 0 rgba(255,255,255,.22),inset -.07em 0 0 rgba(0,0,0,.6);letter-spacing:.06em}
   .rp-seg .rp-btn.on{box-shadow:inset 0 .1em .22em rgba(0,0,0,.8)}
   .rp-chip{width:1.5em;height:1.5em;border-radius:.25em;background-size:cover;box-shadow:0 .1em .2em rgba(0,0,0,.8),inset 0 .06em 0 rgba(255,255,255,.35);pointer-events:auto;cursor:pointer}
   .rp-dot{width:1em;height:1em;border-radius:50%;pointer-events:auto;cursor:pointer;box-shadow:0 0 0 .18em #0b0b0c,0 .1em .2em rgba(0,0,0,.6)}
   .rp-chip.on,.rp-dot.on{outline:.12em solid var(--lit);outline-offset:.16em}
-  .rp-btn{pointer-events:auto;cursor:pointer;min-width:1.9em;height:1.75em;padding:0 .6em;border-radius:.22em;display:grid;place-items:center;font-size:.74em;font-weight:600;letter-spacing:.08em;white-space:nowrap;color:#d9d5cc;background:linear-gradient(#55565b,#3a3b3f 45%,#2a2b2e 78%,#1c1d1f);box-shadow:inset 0 .09em 0 rgba(255,255,255,.28),inset 0 -.16em 0 rgba(0,0,0,.35),0 0 0 .07em #08080a,0 .16em .26em rgba(0,0,0,.75)}
+  .rp-btn{pointer-events:auto;cursor:pointer;min-width:1.9em;height:1.75em;padding:0 .6em;border-radius:.22em;display:flex;align-items:center;justify-content:center;font-size:.74em;font-weight:600;letter-spacing:.08em;white-space:nowrap;color:var(--dr-btn-ink);background:var(--dr-btn);box-shadow:inset 0 .09em 0 rgba(255,255,255,.28),inset 0 -.16em 0 rgba(0,0,0,.25),0 0 0 .07em var(--dr-edge),0 .16em .26em rgba(0,0,0,.5)}
   .rp-btn:active{transform:translateY(.1em);box-shadow:inset 0 .06em 0 rgba(255,255,255,.12),0 0 0 .07em #08080a,0 .05em .1em rgba(0,0,0,.7)}
-  .rp-btn.on{color:var(--lit);text-shadow:0 0 .5em color-mix(in srgb,var(--lit) 60%,transparent);background:linear-gradient(#232427,#2c2d30);box-shadow:inset 0 .1em .22em rgba(0,0,0,.75),0 0 0 .07em #08080a,0 .04em 0 rgba(255,255,255,.08)}
+  .rp-btn.on{color:var(--dr-on-ink);text-shadow:0 0 .5em color-mix(in srgb,var(--lit) 60%,transparent);background:var(--dr-btn-on);box-shadow:inset 0 .1em .22em rgba(0,0,0,.55),0 0 0 .07em var(--dr-edge),0 .04em 0 rgba(255,255,255,.08)}
   .rp-dev{max-width:9em;overflow:hidden;white-space:nowrap;letter-spacing:.04em}
-  .rp-val{font-size:.74em;min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums;color:#e8e3d8}
+  .rp-val{font-size:.74em;min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums;color:var(--dr-text)}
+  /* the drawer belongs to the player it slides out of: its material, lettering and keys */
+  .rp-root{--dr-font:Jost,'IBM Plex Sans Arabic',sans-serif;--dr-label:#a29d93;--dr-text:#e8e3d8;--dr-btn:linear-gradient(#55565b,#3a3b3f 45%,#2a2b2e 78%,#1c1d1f);--dr-btn-ink:#d9d5cc;--dr-btn-on:linear-gradient(#232427,#2c2d30);--dr-on-ink:var(--lit);--dr-edge:#08080a}
+  .rp-root[data-model="silver"]{--dr-font:Archivo,Jost,'IBM Plex Sans Arabic',sans-serif}
+  .rp-root[data-model="black84"]{--dr-font:'Barlow Condensed',Jost,'IBM Plex Sans Arabic',sans-serif}
+  .rp-root[data-model="bauhaus"]{--dr-font:'Hanken Grotesk',Jost,'IBM Plex Sans Arabic',sans-serif}
+  .rp-root[data-tone="light"]{--dr-label:#4a4d52;--dr-text:#26282b;--dr-btn:linear-gradient(#fbfbfc,#e3e5e8 45%,#cdd0d4 80%,#b9bdc2);--dr-btn-ink:#2a2c2f;--dr-btn-on:linear-gradient(#c3c6ca,#d3d6da);--dr-on-ink:#1d1f22;--dr-edge:#7d8288}
+  .rp-root[data-model="bauhaus"][data-tone="light"]{--dr-label:#5f5d58;--dr-text:#2e2e2d;--dr-btn:linear-gradient(#f6f5f1,#e6e4de 60%,#d9d6cf);--dr-btn-ink:#3b3b3a;--dr-btn-on:linear-gradient(#d2cfc7,#dcd9d2);--dr-edge:#b5b1a6}
+  .rp-root[data-model="bauhaus"] .rp-g b,.rp-root[data-model="bauhaus"] .rp-btn{text-transform:lowercase;letter-spacing:.02em}
+  .rp-root[data-model="bauhaus"] .rp-g b{font-size:.74em;font-weight:500;flex-basis:8.2em}
+  .rp-root[data-model="black84"] .rp-g b{font-size:.78em;letter-spacing:.1em}
+  .rp-root[data-model="black84"] .rp-btn{font-size:.82em;letter-spacing:.06em}
+  .rp-root[data-tone="light"] .rp-btn.on{text-shadow:none}
+  .rp-root[data-tone="light"] .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,#e0771f);box-shadow:0 0 .35em var(--accent,#e0771f)}
+  .rp-root[data-tone="light"] .rp-drawer::before{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
   .rp-diag{position:absolute;left:4px;top:4px;z-index:9;max-width:96%;padding:6px 8px;border-radius:4px;background:rgba(0,0,0,.82);color:#9fe6b0;font:10px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}
   `;
   function injectCSS(d) {
@@ -2080,7 +2139,8 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     const s = d.createElement('style'); s.id = 'rp-css'; s.textContent = CSS + FONTCSS.replace(/@font-face\{font-family:'([^']+)'/g, "@font-face{font-family:'$1';font-display:block");
     (d.head || d.documentElement).appendChild(s);
     // the drawer's lettering is printed on it: load its faces now, so nothing is blank while the tray slides out
-    if (d.fonts) for (const w of [400, 500, 600, 700]) { d.fonts.load(`${w} 12px Jost`).catch(() => {}); d.fonts.load(`${w} 12px 'IBM Plex Sans Arabic'`, 'نور').catch(() => {}); }
+    if (d.fonts) for (const w of [400, 500, 600, 700]) for (const f of ['Jost', 'Archivo', 'Barlow Condensed', 'Hanken Grotesk']) d.fonts.load(`${w} 12px '${f}'`).catch(() => {});
+    if (d.fonts) d.fonts.load(`600 12px 'IBM Plex Sans Arabic'`, 'نور').catch(() => {});
   }
   const scale = () => S.size[S.form];
   const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 214 : 160);
@@ -2091,7 +2151,8 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
 
   function describe(look) {
     const st = viewState(); st.form = look.form;
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P });
+    // a floating window has the system's own rounded corners (about 10 px): a rounder body follows them instead of leaving corners of background
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? Math.min(RPE.radiusOf(look.model, look.form), 10 / look.sc) : null });
   }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
@@ -2117,7 +2178,11 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root' + (calm() ? ' calm' : ''); r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px';
-    r.style.background = S.form !== 'Z' ? cwNow().bg : FACE_BG[S.mat];
+    r.style.background = cwNow().bg;
+    // the drawer takes the player's own material: light or dark from the colourway, texture from the panel
+    const bgc = cwNow().bg, lum = (h) => { const n = parseInt(h.slice(1), 16); return .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255); };
+    r.dataset.model = S.model; r.dataset.tone = lum(bgc) > 140 ? 'light' : 'dark';
+    r.style.setProperty('--accent', { silver: '#e0771f', black84: '#5eeed0', bauhaus: '#e8562a' }[S.model] || '#e0771f');
     // shared filters and patterns for the live vector parts
     const defsSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
@@ -2153,7 +2218,13 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     const dr = doc.createElement('div'); dr.className = 'rp-drawer';
     Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 12 * sc + 'px', display: 'block' });      // always laid out (hidden below the player), so it opens complete
     const tray = doc.createElement('div'); tray.className = 'rp-tray';
-    tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,.06),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,.35)),linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,.03) 76%,rgba(255,255,255,0)),url(${A.tex.anod})`;
+    {
+      const light = r.dataset.tone === 'light', tex = S.model === 'bauhaus' ? null : light ? A.tex.alu : A.tex.anod;
+      tray.style.backgroundColor = cwNow().bg;
+      tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,${light ? .3 : .06}),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,${light ? .18 : .35})),linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,.03) 76%,rgba(255,255,255,0))` + (tex ? `,url(${tex})` : '');
+      // the panel's own texture, taking the colourway's colour (lighter metals multiply, dark ones lighten)
+      tray.style.backgroundBlendMode = tex ? `normal,normal,${light ? 'multiply' : 'luminosity'}` : 'normal';
+    }
     tray.innerHTML = drawerHTML(); dr.appendChild(tray); r.appendChild(dr);
     r.style.setProperty('--lit', `rgb(${RPE.LIGHTS[S.light].c.join(',')})`);
     if (S.drawer) r.classList.add('drawer-in');
@@ -2318,13 +2389,21 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
   function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5)) || ST.mode !== 'rest' || !!ui.wind); }
+  /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
+     it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
+  let loopWin = null, loopId = 0, lastTick = 0;
   function kick() {
-    if (rafOn || !wantFrames()) return;
-    rafOn = true; const w = doc.defaultView || window;
-    const tick = (now) => {
+    if (!wantFrames()) return;
+    const w = doc.defaultView || window;
+    if (rafOn && loopWin === w && performance.now() - lastTick < 500) return;
+    rafOn = true; loopWin = w; const id = ++loopId; lastTick = performance.now();
+    const tick = () => {
+      if (id !== loopId) return;
+      // one clock for everything: a floating window's own frame times count from when it opened, not from Spotify's start
+      const now = performance.now(); lastTick = now;
       if (!wantFrames()) { rafOn = false; return; }
       if (now - lastFrame >= 31) {          // 30 frames a second is plenty for needles
-        const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now; frames++;
+        const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000); lastFrame = now; frames++;
         if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
         safe('meters', () => frameMeters(now, dt));
         safe('dial', () => frameDial(now, dt));
@@ -2891,7 +2970,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
         if (old && old.parentNode) old.parentNode.replaceChild(root, old); else mount();
         if (prev) cleanup(prev);
       }
-      if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; anchorHost(nw, nh); keepInside(); }
+      if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; host.style.borderRadius = ((stage.D.radius || 0) * stage.sc).toFixed(1) + 'px'; anchorHost(nw, nh); keepInside(); }      // the window is cut to the body's own corner
       if (hadFocus) try { root.focus({ preventScroll: true }); } catch (e) {}       // the keys keep working after a change of look
       startReels(); stage.drums = {}; refresh(true); updateMarquee(); updateDial(); safe('meters', () => frameMeters(performance.now(), 0)); kick(); prewarm();
     };
@@ -2900,9 +2979,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   }
   function paintBody() {
     if (!pip) return;
-    if (S.form !== 'Z') { pip.document.body.style.background = cwNow().bg; return; }
-    const t = { alu: 'alu', walnut: 'walnut', plastic: 'plastic_dark', anod: 'anod', enamel: 'enamel' }[S.mat], sc = scale();
-    pip.document.body.style.background = t ? `${FACE_BG[S.mat]} url(${A.tex[t]}) 0 0 / ${720 * sc}px ${(t === 'walnut' ? 280 : 250) * sc}px` : FACE_BG[S.mat];
+    pip.document.body.style.background = cwNow().bg;
   }
   function cleanup(st) {
     for (const p of Object.values(st.parts)) { if (p.anim) p.anim.cancel(); if (p.el.tagName.toLowerCase() === 'canvas') { p.el.width = p.el.height = 0; } }
@@ -2997,7 +3074,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   function openInside() {
     doc = document; injectCSS(document);
     host = document.createElement('div'); host.id = 'retro-host';
-    Object.assign(host.style, { position: 'fixed', zIndex: 9999, borderRadius: '10px', overflow: 'hidden', boxShadow: '0 14px 40px rgba(0,0,0,.55),0 3px 10px rgba(0,0,0,.4)' });
+    Object.assign(host.style, { position: 'fixed', zIndex: 9999, borderRadius: '3px', overflow: 'hidden', boxShadow: '0 14px 40px rgba(0,0,0,.55),0 3px 10px rgba(0,0,0,.4)' });
     const [x, y] = S.inPos || [Math.round(innerWidth / 2 - 300), 120];
     host.style.left = x + 'px'; host.style.top = y + 'px';
     document.body.appendChild(host);

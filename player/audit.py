@@ -305,6 +305,10 @@ async def floating(b):
     rep("Snaps into the bottom-right corner", r == [1710 - 8 - W, 1025 - 8 - H], str(r))
     await ev("window._mv=[]")
     await pclick("key:play", 400)
+    n1 = await ev("(()=>{const p=__retro._internals.stage.parts;const q=p.needle0||p.bars||p.levelPointer;return q?(q.el.style.transform+q.el.innerHTML.length):''})()")
+    await pp.wait_for_timeout(900)
+    n2 = await ev("(()=>{const p=__retro._internals.stage.parts;const q=p.needle0||p.bars||p.levelPointer;return q?(q.el.style.transform+q.el.innerHTML.length):''})()")
+    rep("The meters move in the floating window", n1 != n2 and n1 != '', f"{n1[:40]} / {n2[:40]}")
     rep("Play works in the floating window, without moving it", await ev("Spicetify.Player._t.isPlaying()") and await ev("window._mv.length") == 0)
     await ev("window._bad=0")
     for f in ["S", "L", "M", "L", "S", "M"]:
