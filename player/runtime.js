@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.7';
+  const VERSION = '3.7.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -13,9 +13,9 @@
   const MAT_ORDER = ['alu', 'walnut', 'plastic', 'acrylic', 'anod', 'enamel'];
   const LIGHT_ORDER = ['amber', 'ice', 'mint', 'rose', 'ember', 'pearl'];
   const MODELS = {
-    silver:  { name: 'Silver', mat: 'alu', light: 'amber', bg: '#c4c8cc', snd: 1 },
-    black84: { name: "Black '84", mat: 'anod', light: 'mint', bg: '#2c2e31', snd: .6, soft: true },
-    bauhaus: { name: 'Bauhaus', mat: 'enamel', light: 'pearl', bg: '#ecebe6', snd: .5, soft: true },
+    silver:  { name: 'Ozaki', mat: 'alu', light: 'amber', bg: '#c4c8cc', snd: 1 },
+    black84: { name: 'Vectonic', mat: 'anod', light: 'mint', bg: '#2c2e31', snd: .6, soft: true },
+    bauhaus: { name: 'Lohr', mat: 'enamel', light: 'pearl', bg: '#ecebe6', snd: .5, soft: true },
   };
   const MODEL_ORDER = ['silver', 'black84', 'bauhaus'];
   const TAPE_MM_S = 47.6;
@@ -560,10 +560,12 @@
   const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
   const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText', 'casTitle', 'casArtist'];
 
+  const PIP_CORNER = 13;
   function describe(look) {
     const st = viewState(); st.form = look.form;
-    // a floating window has the system's own rounded corners (about 10 px): a rounder body follows them instead of leaving corners of background
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? Math.min(RPE.radiusOf(look.model, look.form), 10 / look.sc) : null });
+    // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and nothing can square them:
+    // there the body's own edge, bevel and outline follow the window's curve, so the corner reads as the device's own
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null });
   }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
