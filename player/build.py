@@ -14,7 +14,6 @@ FACES = [
     ('Barlow Condensed', '100 549', 'normal', 'barlow-condensed-latin-500-normal'), ('Barlow Condensed', '550 649', 'normal', 'barlow-condensed-latin-600-normal'),
     ('Barlow Condensed', '650 1000', 'normal', 'barlow-condensed-latin-700-normal'), ('Barlow Condensed', '100 1000', 'italic', 'barlow-condensed-latin-700-italic'),
     ('Barlow Semi Condensed', '100 1000', 'normal', 'barlow-semi-condensed-latin-600-normal'),
-    ('Michroma', '100 1000', 'normal', 'michroma-latin-400-normal'),
     ('Hanken Grotesk', '100 449', 'normal', 'hanken-grotesk-latin-400-normal'), ('Hanken Grotesk', '450 549', 'normal', 'hanken-grotesk-latin-500-normal'),
     ('Hanken Grotesk', '550 1000', 'normal', 'hanken-grotesk-latin-600-normal'),
     ('Krona One', '100 1000', 'normal', 'krona-one-latin-400-normal'),
@@ -24,7 +23,7 @@ faces = [list(f) for f in FACES]
 fontcss = ''.join(f"@font-face{{font-family:'{fam}';font-weight:{w};font-style:{st};src:url({fonts[f]}) format('woff2')}}" for fam, w, st, f in FACES)
 
 head = ('// Retro Player for Spotify (Spicetify extension). Fonts: Jost, IBM Plex Sans Arabic, Archivo, Barlow Condensed, Barlow Semi Condensed, '
-        'Michroma, Hanken Grotesk and Krona One, all under the SIL Open Font License 1.1.\n'
+        'Hanken Grotesk and Krona One, all under the SIL Open Font License 1.1.\n'
         'window.__RETRO_ASSETS=' + json.dumps({'tex': tex, 'fonts': fonts, 'faces': faces}) + ';\n')
 out = head + open('engine.js').read() + '\n' + open('runtime.js').read()
 os.makedirs('../dist', exist_ok=True)
