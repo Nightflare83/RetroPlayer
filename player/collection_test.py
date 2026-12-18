@@ -1,4 +1,4 @@
-"""Checks the four players inside the stand-in Spotify: each one opens, its controls work, nothing errors.
+"""Checks the three players inside the stand-in Spotify: each one opens, its controls work, nothing errors.
    python3 collection_test.py   (pictures go to /tmp/ct_<model>.png)"""
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
@@ -33,7 +33,7 @@ async def main():
         async def model(k):
             await pg.evaluate(f"__retro._internals.act('model:{k}')"); await pg.wait_for_timeout(1400)
 
-        for k in ['silver', 'black84', 'glass', 'bauhaus']:
+        for k in ['silver', 'black84', 'bauhaus']:
             await model(k)
             d = await pg.evaluate("__retro.diag()")
             parts = await pg.evaluate("Object.keys(document.querySelector('.rp-root') ? __retro._internals.stage.parts : {})")
@@ -48,16 +48,12 @@ async def main():
             await click('key:play'); await pg.wait_for_timeout(400)
             # shuffle and repeat: toggles, lit keys, the mode knob or the sliders
             before = await state()
-            if k == 'glass':
-                await click('knob:mode'); await pg.wait_for_timeout(500)
-                after = await state()
-                check('glass: the MODE knob steps shuffle/repeat', (after['sh'], after['rp']) != (before['sh'], before['rp']), (before, after))
-            else:
-                await click('switch:shuffle'); await pg.wait_for_timeout(500)
-                after = await state()
-                check(f'{k}: shuffle control changes shuffle', after['sh'] != before['sh'], (before['sh'], after['sh']))
-                b2 = await state(); await click('switch:repeat'); await pg.wait_for_timeout(500)
-                check(f'{k}: repeat control changes repeat', (await state())['rp'] != b2['rp'])
+            latch = k == 'silver'      # Ozaki: rows of interlocking buttons, one per position
+            await click(f"switch:shuffle:{1 if before['sh'] != 1 else 0}" if latch else 'switch:shuffle'); await pg.wait_for_timeout(500)
+            after = await state()
+            check(f'{k}: shuffle control changes shuffle', after['sh'] != before['sh'], (before['sh'], after['sh']))
+            b2 = await state(); await click(f"switch:repeat:{1 if b2['rp'] != 1 else 0}" if latch else 'switch:repeat'); await pg.wait_for_timeout(500)
+            check(f'{k}: repeat control changes repeat', (await state())['rp'] != b2['rp'])
             # volume
             v0 = (await state())['vol']
             if k == 'black84':
@@ -86,19 +82,19 @@ async def main():
             await pg.wait_for_timeout(1200)
             log = await pg.evaluate("LOG.slice(-4)")
             check('choosing a tape plays it', any('playUri' in l for l in log), log[-2:])
-        # the player button steps through the four players; keys 1 to 4 pick one; the old look fades out and is gone
+        # the player button steps through the three players; keys 1 to 4 pick one; the old look fades out and is gone
         await model('silver')
         seq = []
-        for i in range(4):
+        for i in range(3):
             await click('player:next'); await pg.wait_for_timeout(700); seq.append(await pg.evaluate("__retro.settings.model"))
-        check('The player button steps through all four players', seq == ['black84', 'glass', 'bauhaus', 'silver'], seq)
+        check('The player button steps through all three players', seq == ['black84', 'bauhaus', 'silver'], seq)
         check('...and the old look is removed after its fade', await pg.evaluate("document.querySelectorAll('.rp-root').length") == 1)
         await pg.evaluate("document.querySelector('.rp-root').focus()")
-        await pg.keyboard.press('3'); await pg.wait_for_timeout(800)
-        check('Key 3 picks Black glass', await pg.evaluate("__retro.settings.model") == 'glass')
+        await pg.keyboard.press('2'); await pg.wait_for_timeout(800)
+        check("Key 2 picks Black '84", await pg.evaluate("__retro.settings.model") == 'black84')
         await pg.keyboard.press('t'); await pg.wait_for_timeout(800)
         check('Key T moves to the next player', await pg.evaluate("__retro.settings.model") == 'bauhaus')
-        t2 = await pg.evaluate("(async()=>{const t0=performance.now(); await __retro.setLook({model:'glass'}); return performance.now()-t0})()")
+        t2 = await pg.evaluate("(async()=>{const t0=performance.now(); await __retro.setLook({model:'black84'}); return performance.now()-t0})()")
         check('A player seen before comes back at once', t2 < 40, f"{t2:.0f} ms")
         # snapped to the top-right corner, the player stays there through every change of player and size; the player button doesn't move
         host = await pg.evaluate("(() => { const h = document.getElementById('retro-host'); return [h.offsetLeft, h.offsetTop, h.offsetWidth]; })()")
@@ -107,7 +103,7 @@ async def main():
         snap = await pg.evaluate("__retro.settings.snap")
         check('Dragging to the top-right corner snaps there', snap == ['R', 'T'], snap)
         spots = []
-        for k in ['black84', 'glass', 'bauhaus', 'silver']:
+        for k in ['black84', 'bauhaus', 'silver']:
             await click('player:next'); await pg.wait_for_timeout(900)
             r = await pg.evaluate("(() => { const h = document.getElementById('retro-host'); return [innerWidth - (h.offsetLeft + h.offsetWidth), h.offsetTop]; })()")
             bp = await where('player:next'); spots.append((r[0], r[1], round(bp[0]), round(bp[1])))
@@ -130,7 +126,7 @@ async def main():
         await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
         # three colourways for every player, in every size; key C steps through them
         cwok = True
-        for k in ['silver', 'black84', 'glass', 'bauhaus']:
+        for k in ['silver', 'black84', 'bauhaus']:
             await pg.evaluate(f"__retro._internals.act('model:{k}')"); await pg.wait_for_timeout(700)
             for c in [1, 2, 0]:
                 await pg.evaluate(f"__retro._internals.act('cw:{c}')"); await pg.wait_for_timeout(700)
@@ -154,7 +150,7 @@ async def main():
         door = await pg.evaluate("[__retro._internals.stage.parts.door.wrap.style.scale, __retro._internals.stage.parts.cassette.wrap.style.translate]")
         check('Closing the drawer closes the door again', door == ['', ''], door)
         # every player has its own small and large version, and they work
-        for k in ['silver', 'black84', 'glass', 'bauhaus']:
+        for k in ['silver', 'black84', 'bauhaus']:
             await model(k)
             for f in ['S', 'L']:
                 await pg.evaluate(f"__retro._internals.act('form:{f}')"); await pg.wait_for_timeout(1500)

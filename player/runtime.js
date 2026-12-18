@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.5';
+  const VERSION = '3.6';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -16,16 +16,15 @@
   const MODELS = {
     silver:  { name: 'Silver', mat: 'alu', light: 'amber', bg: '#c4c8cc', snd: 1 },
     black84: { name: "Black '84", mat: 'anod', light: 'mint', bg: '#2c2e31', snd: .6, soft: true },
-    glass:   { name: 'Black glass', mat: 'acrylic', light: 'ice', bg: '#070d19', snd: .65, soft: true },
     bauhaus: { name: 'Bauhaus', mat: 'enamel', light: 'pearl', bg: '#ecebe6', snd: .5, soft: true },
   };
-  const MODEL_ORDER = ['silver', 'black84', 'glass', 'bauhaus'];
+  const MODEL_ORDER = ['silver', 'black84', 'bauhaus'];
   const TAPE_MM_S = 47.6;
   const calm = () => RM || S.motion === 'calm';       // the player's own "calm motion" setting, or the system's
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, glass: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full' };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full' };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -34,13 +33,14 @@
   for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = DEF.size[f];
   if (!Array.isArray(S.snap) || S.snap.length !== 2) S.snap = [null, null];
   if (!['full', 'calm'].includes(S.motion)) S.motion = 'full';
-  S.cw = Object.assign({ silver: 0, black84: 0, glass: 0, bauhaus: 0 }, typeof S.cw === 'object' && S.cw || {});
+  S.cw = Object.assign({ silver: 0, black84: 0, bauhaus: 0 }, typeof S.cw === 'object' && S.cw || {});
+  delete S.cw.glass;
   for (const k in S.cw) S.cw[k] = Math.max(0, Math.min(2, S.cw[k] | 0));
   const cwNow = () => RPE.CW[S.model][S.cw[S.model] || 0];
   if (!['off', 'slow', 'normal', 'fast'].includes(S.scroll)) S.scroll = 'normal';
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
-  if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'glass', enamel: 'bauhaus' }[S.mat] || 'silver';
+  if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'black84', enamel: 'bauhaus' }[S.mat] || 'silver';      // Black glass (retired in 3.6) opens as Black '84
   S.mat = MODELS[S.model].mat; S.light = MODELS[S.model].light;
   S.drawer = false;
   const save = () => { try { localStorage.setItem(LSK, JSON.stringify(S)); } catch (e) {} };
@@ -149,16 +149,16 @@
   let FONTCSS = '';
   async function initAssets() {
     RPE.setTextures(A.tex);
-    const faces = [['Jost', 400, A.fonts.jost400], ['Jost', 500, A.fonts.jost500], ['Jost', 600, A.fonts.jost600], ['Jost', 700, A.fonts.jost700], ['IBM Plex Sans Arabic', 500, A.fonts.ar500], ['IBM Plex Sans Arabic', 600, A.fonts.ar600]];
-    FONTCSS = faces.filter((f) => f[2]).map(([fam, w, d]) => `@font-face{font-family:'${fam}';font-weight:${w};src:url(${d}) format('woff2')}`).join('');
+    const faces = (A.faces || []).map(([fam, w, st, key]) => [fam, w, st, A.fonts[key]]);
+    FONTCSS = faces.filter((f) => f[3]).map(([fam, w, st, d]) => `@font-face{font-family:'${fam}';font-weight:${w};font-style:${st};src:url(${d}) format('woff2')}`).join('');
     RPE.setFontCSS(FONTCSS);
-    for (const [fam, w, d] of faces) {
-      if (!d) continue;
-      try { const ff = new FontFace(fam, `url(${d})`, { weight: String(w) }); document.fonts.add(ff); await ff.load(); } catch (e) { errors.push('font ' + fam + ' ' + w); }
-    }
-    // exact text widths, so long titles scroll by exactly their length
+    await Promise.all(faces.map(async ([fam, w, st, d]) => {
+      if (!d) return;
+      try { const ff = new FontFace(fam, `url(${d})`, { weight: w, style: st }); document.fonts.add(ff); await ff.load(); } catch (e) { errors.push('font ' + fam + ' ' + w); }
+    }));
+    // exact text widths in each player's own typeface, so long titles scroll by exactly their length
     const ctx = document.createElement('canvas').getContext('2d');
-    RPE.setTextW((t, size, weight = 500) => { ctx.font = `${weight} ${size * 10}px Jost, 'IBM Plex Sans Arabic', sans-serif`; return ctx.measureText(t).width / 10; });
+    RPE.setTextW((t, size, weight = 500, family = "Jost, 'IBM Plex Sans Arabic', sans-serif", ls = 0) => { ctx.font = `${weight} ${size * 10}px ${family}`; return ctx.measureText(t).width / 10 + ls * t.length; });
     await RPE.warmFonts();
   }
   let assetsReady = null;
@@ -535,6 +535,8 @@
     if (d.getElementById('rp-css')) return;
     const s = d.createElement('style'); s.id = 'rp-css'; s.textContent = CSS + FONTCSS.replace(/@font-face\{font-family:'([^']+)'/g, "@font-face{font-family:'$1';font-display:block");
     (d.head || d.documentElement).appendChild(s);
+    // the drawer's lettering is printed on it: load its faces now, so nothing is blank while the tray slides out
+    if (d.fonts) for (const w of [400, 500, 600, 700]) { d.fonts.load(`${w} 12px Jost`).catch(() => {}); d.fonts.load(`${w} 12px 'IBM Plex Sans Arabic'`, 'نور').catch(() => {}); }
   }
   const scale = () => S.size[S.form];
   const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 214 : 160);
@@ -566,6 +568,7 @@
   /* build a whole new stage off-screen, then swap it in at once */
   async function buildStage() {
     await ensureAssets();
+    if (!DEV.asked) { DEV.asked = true; later(() => safe('speakers', loadDevices), 1500); }      // the drawer's speakers list is ready before it is first opened
     gen++;
     const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root' + (calm() ? ' calm' : ''); r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
@@ -604,7 +607,7 @@
     }
     // the drawer: material, light, size, close
     const dr = doc.createElement('div'); dr.className = 'rp-drawer';
-    Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 12 * sc + 'px', display: S.drawer ? 'block' : 'none' });
+    Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 12 * sc + 'px', display: 'block' });      // always laid out (hidden below the player), so it opens complete
     const tray = doc.createElement('div'); tray.className = 'rp-tray';
     tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,.06),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,.35)),linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,.03) 76%,rgba(255,255,255,0)),url(${A.tex.anod})`;
     tray.innerHTML = drawerHTML(); dr.appendChild(tray); r.appendChild(dr);
@@ -620,13 +623,13 @@
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
       'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
       'cw:next': 'Next colour (key C)',
-      'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % 4]].name} (keys 1 to 4, or T)`,
-      'knob:vol': 'Volume (drag or scroll)', 'knob:mode': 'Mode: normal, shuffle, smart shuffle, repeat, repeat one', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
+      'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
+      'knob:vol': 'Volume (drag or scroll)', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
   function drawerHTML() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
     const SW = { silver: `background-image:url(${A.tex.alu})`, black84: `background:radial-gradient(circle at 70% 35%,#5eeed0 0 12%,transparent 16%),url(${A.tex.anod}) 0 0/cover`,
-      glass: 'background:radial-gradient(circle at 50% 42%,#a8d4ff 0 16%,transparent 20%),linear-gradient(90deg,#c9cdd1 0 9%,#0c1830 9% 91%,#c9cdd1 91%)', bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
+      bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
     const chips = MODEL_ORDER.map((k) => `<div class="rp-chip${S.model === k ? ' on' : ''}" data-act="model:${k}" title="${MODELS[k].name}" style="${SW[k]}"></div>`).join('');
     const lib = ui.library ? stations().slice(0, 8).map((st, i) => `<div class="rp-btn rp-dev" data-act="tape:${i}" title="Play ${esc(st.name)}">${esc(st.name.length > 16 ? st.name.slice(0, 15) + '…' : st.name)}</div>`).join('') || '<span class="rp-val" style="min-width:0">loading your playlists…</span>' : '';
     if (ui.library) return `<div class="rp-dr"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
@@ -884,7 +887,7 @@
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
         return;
       }
-      case 'switch': return switchAct(v, ev);
+      case 'switch': { const pv = a.split(':')[2]; return switchAct(v, ev, pv != null ? +pv : null); }      // a latching button names its position
       case 'mat': return setLook({ mat: v });
       case 'model': if (!MODELS[v] || v === S.model) return; return setLook({ model: v }, true);
       case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % 3 : +v; if (n === (S.cw[S.model] || 0)) return; sound('tick'); return setLook({ cw: n }, true); }
@@ -900,7 +903,7 @@
       case 'close': return hide();
       case 'shade': if (S.form !== 'Z') { S.shadeFrom = S.form; } return setLook({ form: 'Z' });
       case 'unshade': return setLook({ form: S.shadeFrom && S.shadeFrom !== 'Z' ? S.shadeFrom : 'M' });
-      case 'knob': if (v === 'source') return nextSource(); if (v === 'mode') return modeNext(); return;
+      case 'knob': if (v === 'source') return nextSource(); return;
       case 'dial': return dialClick(ev);
       case 'info': case 'lyrics': S.lyrics = !S.lyrics; save(); if (S.lyrics) loadLyrics(live.track.uri); if (S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); return refresh(true);
       case 'sound': S.sound = !S.sound; save(); if (stage) stage.drawerEl.innerHTML = drawerHTML(); sound('switch'); return;
@@ -978,17 +981,6 @@
       q.wrap.style.translate = open ? `0 ${lift.toFixed(1)}px` : '';
     }
   }
-  /* Black glass: one MODE knob sets shuffle and repeat together */
-  const MODE_SET = [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]];
-  function modeNow() { const sh = view('shuffle'), rp = view('repeat'); return rp ? (rp === 2 ? 4 : 3) : sh ? (sh === 2 ? 2 : 1) : 0; }
-  function modeNext() {
-    let i = (modeNow() + 1) % 5;
-    if (i === 2 && caps.smart === false) i = 3;
-    const [sh, rp] = MODE_SET[i];
-    if (view('repeat') !== rp) switchAct('repeat', null, rp);
-    if (view('shuffle') !== sh) switchAct('shuffle', null, sh);
-    refresh(true);
-  }
   /* NOW: put the needle on what is playing (it becomes a station if it isn't one yet) */
   async function nowAct() {
     ui.nowLit = true; refresh(true); later(() => { ui.nowLit = false; refresh(true); }, 900);
@@ -1042,7 +1034,7 @@
     Object.assign(drag, { active: true, id: ev.pointerId, sx: ev.screenX, sy: ev.screenY, cx: ev.clientX, cy: ev.clientY, moved: false, kind: null, act: a, el, t0: performance.now() });
     if (!a) { drag.kind = 'window'; WIN.dragStart(); return; }
     const [k, v] = a.split(':');
-    if (k === 'switch') { drag.kind = 'switch'; drag.sw = v; sound('switch'); return; }
+    if (k === 'switch') { drag.kind = 'switch'; drag.sw = v; drag.swPos = a.split(':')[2]; sound(drag.swPos != null ? 'down' : 'switch'); return; }      // a latching button, or a lever
     if (k === 'seek') {
       if (!live.canSeek || !live.durMs) { drag.kind = null; return; }
       drag.kind = 'seek'; drag.seek = (stage.D.layers.find((l) => l.act === 'seek') || {}).seek; seekPreview(ev); return;
@@ -1100,7 +1092,7 @@
     try { root.releasePointerCapture(ev.pointerId); } catch (e) {}
     const k = drag.kind; drag.kind = null;
     if (k === 'window') return WIN.dragEnd(ev);
-    if (k === 'switch') { const p = switchPos(drag.sw, ev); switchAct(drag.sw, ev, p != null && drag.moved ? p : null); return; }
+    if (k === 'switch') { if (drag.swPos != null) { switchAct(drag.sw, ev, +drag.swPos); return; } const p = switchPos(drag.sw, ev); switchAct(drag.sw, ev, p != null && drag.moved ? p : null); return; }
     if (k === 'seek') {
       if (!ui.seek) return;
       const pos = ui.seek.pos; ui.seek = null;
@@ -1159,7 +1151,7 @@
     if (e.key === ' ') { e.preventDefault(); keyAct('playpause'); }
     else if (e.key === 't' || e.key === 'T') act('player:next');
     else if (e.key === 'c' || e.key === 'C') act('cw:next');
-    else if (/^[1-4]$/.test(e.key) && !e.metaKey && !e.ctrlKey) act('model:' + MODEL_ORDER[+e.key - 1]);
+    else if (/^[1-9]$/.test(e.key) && MODEL_ORDER[+e.key - 1] && !e.metaKey && !e.ctrlKey) act('model:' + MODEL_ORDER[+e.key - 1]);
     else if (e.key === 'ArrowRight') keyAct('ff');
     else if (e.key === 'ArrowLeft') keyAct('rew');
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const v = clamp(view('vol') + (e.key === 'ArrowUp' ? 0.05 : -0.05), 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; sp.setVolume(v); refresh(true); }
@@ -1219,16 +1211,16 @@
     dragEnd(ev) {
       if (!drag.moved) return;
       this.want = this.target(ev); this.apply();
-      if (pip) S.pipPos = [pip.screenX, pip.screenY]; else if (host) S.inPos = [parseFloat(host.style.left) || 0, parseFloat(host.style.top) || 0];
-      S.snap = snapNow(); save();
+      if (pip) S.pipPos = this.want.slice(); else if (host) S.inPos = [parseFloat(host.style.left) || 0, parseFloat(host.style.top) || 0];
+      S.snap = snapNow(pip ? this.want : null); save();      // from where it was put, not where the system has got it to yet
     },
   };
   /* which screen edges the player sits against: [left|right|null, top|bottom|null] */
-  function snapNow() {
+  function snapNow(at) {
     const near = (a, b) => Math.abs(a - b) <= 3;
     if (pip) {
       const [L, T, Wd, Hd] = scr(); if (!Wd || !Hd) return [null, null];
-      const x = pip.screenX, y = pip.screenY, w = pip.outerWidth, h = pip.outerHeight;
+      const x = at ? at[0] : pip.screenX, y = at ? at[1] : pip.screenY, w = pip.outerWidth, h = pip.outerHeight;
       return [near(x, L + GAP) ? 'L' : near(x + w, L + Wd - GAP) ? 'R' : null, near(y, T + GAP) ? 'T' : near(y + h, T + Hd - GAP) ? 'B' : null];
     }
     if (host) {
@@ -1282,7 +1274,7 @@
     afterResizeTimer = later(runAfterResize, 450);
     if (!tryResize(w, h)) runAfterResize();
   }
-  function runAfterResize() { cancel(afterResizeTimer); const f = afterResizeFn; afterResizeFn = null; if (f) safe('after resize', f); later(fitCheck, 60); }
+  function runAfterResize() { cancel(afterResizeTimer); const f = afterResizeFn; afterResizeFn = null; safe('snap', snapPip); if (f) safe('after resize', f); later(fitCheck, 60); later(() => safe('snap', snapPip), 160); }
   function fitCheck() {
     if (!pip || !stage || looking) return;
     const D = stage.D, sc = stage.sc, w = Math.round(D.w * sc), h = Math.round(D.h * sc);
@@ -1295,9 +1287,22 @@
       setLook({ size: SIZES[i - 1] }).finally(() => { ui.fitStepping = false; later(fitCheck, 120); });
     }
   }
-  function fitOnPress() { if (pip && pendingFit && stage) { const [w, h] = dims(); tryResize(w, h); } }
+  function fitOnPress() { if (pip && pendingFit && stage) { const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 1 || Math.abs(pip.innerHeight - h) > 1) tryResize(w, h); else pendingFit = false; } }
+  /* floating: put the window back in the corner it is snapped to, from the size it actually has now
+     (a change of player can make it wider and shorter at once, and the system may hold the old position) */
+  function snapPip() {
+    if (!pip) return;
+    const [L, T, Wd, Hd] = scr(); if (!Wd || !Hd) return;
+    const sn = S.snap || [], ow = pip.outerWidth, oh = pip.outerHeight;
+    let x = pip.screenX, y = pip.screenY;
+    if (sn[0] === 'R') x = L + Wd - GAP - ow; else if (sn[0] === 'L') x = L + GAP;
+    if (sn[1] === 'B') y = T + Hd - GAP - oh; else if (sn[1] === 'T') y = T + GAP;
+    x = Math.round(clamp(x, L, L + Wd - ow)); y = Math.round(clamp(y, T, T + Hd - oh));
+    if (x !== pip.screenX || y !== pip.screenY) try { pip.moveTo(x, y); } catch (e) {}
+  }
   function keepOnScreen() {
     if (!pip) return;
+    snapPip();
     const [L, T, Wd, Hd] = scr(); if (!Wd) return;
     const x = clamp(pip.screenX, L, L + Wd - pip.outerWidth), y = clamp(pip.screenY, T, T + Hd - pip.outerHeight);
     if (x !== pip.screenX || y !== pip.screenY) try { pip.moveTo(x, y); } catch (e) {}
@@ -1378,7 +1383,8 @@
       save();
       if (S.form === 'L') ensureStations();
       await buildAndSwap(fromUser ? 'user' : true);
-      if (fromUser && pip) { root.style.transform = ''; const [w, h] = dims(); tryResize(w, h); }
+      // a second try only if the window isn't the right size yet: each resize uses up the click that allowed it
+      if (fromUser && pip) { root.style.transform = ''; const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 1 || Math.abs(pip.innerHeight - h) > 1) tryResize(w, h); else pendingFit = false; }
     } catch (e) { errors.push('look: ' + e.message); }
     looking = false;
     if (lookQueued) { const q = lookQueued; lookQueued = null; setLook(q); }
@@ -1389,7 +1395,7 @@
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)]; })();
     const dr = stage.drawerBox;
     if (S.drawer) {
-      stage.drawerEl.innerHTML = drawerHTML(); dr.style.display = 'block'; dr.style.height = drawerH() * stage.sc + 'px';
+      stage.drawerEl.innerHTML = drawerHTML(); dr.style.height = drawerH() * stage.sc + 'px';
       sound('switch');
       loadDevices(); cancel(DEV.timer); const tick = () => { if (!S.drawer || !visible) return; loadDevices(); DEV.timer = later(tick, 8000); }; DEV.timer = later(tick, 8000);
       ui.drawerFrom = pip ? [pip.screenX, pip.screenY] : null;
@@ -1405,7 +1411,8 @@
     } else {
       root.classList.remove('drawer-in'); sound('tick');
       later(() => resizeThen(w, h, () => {
-        dr.style.display = 'none'; root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
+        dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
+        root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
         const f = ui.drawerFrom; ui.drawerFrom = null;      // go back to where it was before the drawer opened
         if (pip && f && (pip.screenY !== f[1] || pip.screenX !== f[0])) try { pip.moveTo(f[0], f[1]); keepOnScreen(); } catch (e) {}
       }), calm() ? 0 : 250);

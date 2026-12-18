@@ -73,7 +73,21 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const esc = (s) => String(s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
-const FONT = `Jost,'IBM Plex Sans Arabic',sans-serif`;
+/* each player is lettered in its own typeface, as the real makers did; Arabic always falls back to IBM Plex Sans Arabic */
+const FACE = {
+  jost: `Jost,'IBM Plex Sans Arabic',sans-serif`,
+  silver: `Archivo,Jost,'IBM Plex Sans Arabic',sans-serif`,                   // a late-70s deck: wide grotesque capitals
+  black84: `'Barlow Condensed',Jost,'IBM Plex Sans Arabic',sans-serif`,       // the 80s: tight technical capitals
+  bauhaus: `'Hanken Grotesk',Jost,'IBM Plex Sans Arabic',sans-serif`,        // small lowercase grotesque
+};
+// text running in a display: Michroma is too wide for a song title, so the glass display reads in Archivo
+const TFACE = { jost: FACE.jost, silver: FACE.silver, black84: FACE.black84, bauhaus: FACE.bauhaus };
+// letter spacing as each face wants it (wide faces need less), and a size step for the narrow one
+const LSF = { jost: 1, silver: 1.1, black84: .85, bauhaus: 1 }, SZF = { jost: 1, silver: 1, black84: 1.06, bauhaus: 1 };
+const CFONT = FACE.jost;      // the cassette's own label is printed by the tape maker, not the deck maker
+let FONT = FACE.jost, TFONT = FACE.jost, FACEK = 'jost';
+const fz = (v) => r2(v * SZF[FACEK]);
+const useFace = (md) => { FACEK = FACE[md] ? md : 'jost'; FONT = FACE[FACEK]; TFONT = TFACE[FACEK]; };
 
 /* ------------------------------------------------------------------ shared defs */
 function defs(p, px) {
@@ -98,10 +112,10 @@ const grain = (p, x, y, w, h, a) => `<rect x="${x}" y="${y}" width="${w}" height
 
 /* text: engraved (light lower edge), etched (slight glow), or printed */
 function txt(p, m, x, y, s, o = {}) {
-  const size = o.size || 7, w = o.weight || 600, ls = o.ls == null ? 1.6 : o.ls, a = o.anchor || 'start';
+  const size = r2((o.size || 7) * SZF[FACEK]), w = o.weight || 600, ls = r2((o.ls == null ? 1.6 : o.ls) * LSF[FACEK]), a = o.anchor || 'start';
   const fill = o.fill || m.ink, op = o.op == null ? 1 : o.op;
   const rtl = ARABIC.test(s);
-  const base = `x="${x}" font-family="${FONT}" font-size="${size}" font-weight="${w}" letter-spacing="${rtl ? 0 : ls}" text-anchor="${a}"${rtl ? ' direction="rtl" unicode-bidi="plaintext"' : ''}`;
+  const base = `x="${x}" font-family="${FONT}" font-size="${fz(size)}" font-weight="${w}" letter-spacing="${rtl ? 0 : ls}" text-anchor="${a}"${rtl ? ' direction="rtl" unicode-bidi="plaintext"' : ''}`;
   let out = '';
   if (m.engraved && !o.flat) out += `<text data-fx="1" ${base} y="${r2(y + 0.55)}" fill="${m.hi}" opacity="${op}">${esc(s)}</text>`;
   if (m.under && !o.flat) out += `<text data-fx="1" ${base} y="${r2(y + 0.8)}" fill="#000" opacity="${.6 * op}">${esc(s)}</text>`;
@@ -224,6 +238,7 @@ function knobPointer(p, m, R) {
 
 /* ------------------------------------------------------------------ keys */
 const ICON = {
+  dot: "M12 8.6a3.4 3.4 0 1 0 .01 0Z",      // the small indicator window in a latching button
   rew: 'M11.5 6v12L3 12zM20.5 6v12L12 12z', ff: 'M3.5 6v12l8.5-6zM12.5 6v12L21 12z', stop: 'M6.5 6.5h11v11h-11z',
   play: 'M8 5.5v13l10.5-6.5z', eject: 'M12 4.5 3.5 14h17zM3.5 16.5h17V19h-17z', minus: 'M5 10.8h14v2.4H5z', plus: 'M10.8 5h2.4v5.8H19v2.4h-5.8V19h-2.4v-5.8H5v-2.4h5.8z', pause: 'M7 5.5h3.6v13H7zM13.4 5.5H17v13h-3.6z',
   heart: 'M12 20.3 10.6 19C5.4 14.4 2 11.3 2 7.6 2 4.6 4.4 2.3 7.3 2.3c1.7 0 3.3.8 4.7 2 1.4-1.2 3-2 4.7-2 2.9 0 5.3 2.3 5.3 5.3 0 3.7-3.4 6.8-8.6 11.4z',
@@ -364,7 +379,25 @@ function doorPanel(P, w, h, o) {
 }
 
 /* cut a line to a width, with an ellipsis */
-function fitCut(t, size, wt, w) { if (textW(t, size, wt) <= w) return t; let u = t; while (u.length > 3 && textW(u + '…', size, wt) > w) u = u.slice(0, -1); return u.trimEnd() + '…'; }
+function fitCut(t, size, wt, w, f = TFONT) { if (textW(t, size, wt, f) <= w) return t; let u = t; while (u.length > 3 && textW(u + '…', size, wt, f) > w) u = u.slice(0, -1); return u.trimEnd() + '…'; }
+
+/* ------------------------------------------------------------------ a true 5x7 dot-matrix line (Black '84's display)
+   Latin capitals, digits and common punctuation are drawn dot by dot; anything else (Arabic, symbols) keeps the
+   older text-seen-through-dots look. size: as a font size, the dots filling about the capital height */
+const G5 = {"A":".###.#...##...#######...##...##...#","B":"####.#...##...#####.#...##...#####.","C":".###.#...##....#....#....#...#.###.","D":"###..#..#.#...##...##...##..#.###..","E":"######....#....####.#....#....#####","F":"######....#....####.#....#....#....","G":".###.#...##....#.####...##...#.####","H":"#...##...##...#######...##...##...#","I":".###...#....#....#....#....#...###.","J":"..###...#....#....#....#.#..#..##..","K":"#...##..#.#.#..##...#.#..#..#.#...#","L":"#....#....#....#....#....#....#####","M":"#...###.###.#.##.#.##...##...##...#","N":"#...##...###..##.#.##..###...##...#","O":".###.#...##...##...##...##...#.###.","P":"####.#...##...#####.#....#....#....","Q":".###.#...##...##...##.#.##..#..##.#","R":"####.#...##...#####.#.#..#..#.#...#","S":".#####....#.....###.....#....#####.","T":"#####..#....#....#....#....#....#..","U":"#...##...##...##...##...##...#.###.","V":"#...##...##...##...##...#.#.#...#..","W":"#...##...##...##.#.##.#.##.#.#.#.#.","X":"#...##...#.#.#...#...#.#.#...##...#","Y":"#...##...#.#.#...#....#....#....#..","Z":"#####....#...#...#...#...#....#####","0":".###.#...##..###.#.###..##...#.###.","1":"..#...##....#....#....#....#...###.","2":".###.#...#....#...#...#...#...#####","3":"#####...#...#.....#.....##...#.###.","4":"...#...##..#.#.#..#.#####...#....#.","5":"######....####.....#....##...#.###.","6":"..##..#...#....####.#...##...#.###.","7":"#####....#...#...#...#....#....#...","8":".###.#...##...#.###.#...##...#.###.","9":".###.#...##...#.####....#...#..##..","-":"...............#####...............",".":"..........................##...##..",":":"......##...##........##...##.......","(":"...#...#...#....#....#.....#.....#.",")":".#.....#.....#....#....#...#...#...","&":".##..#..#.#.#...#...#.#.##..#..##.#","'":"..#....#...#.......................",",":".....................##....#...#...","/":".........#...#...#...#...#.........","·":".................#.................","!":"..#....#....#....#....#.........#..","?":".###.#...#....#...#...#.........#..","+":".......#....#..#####..#....#.......","\"":".#.#..#.#..........................","=":"..........#####.....#####..........","%":"##...##..#...#...#...#...#..##...##",";":"......##...##........##....#...#...","[":".###..#....#....#....#....#....###.","]":".###....#....#....#....#....#..###.","#":".#.#..#.#.#####.#.#.#####.#.#..#.#.","*":".....#.#.#.###.#####.###.#.#.#.....","_":"..............................#####","▮":"###################################","▯":"######...##...##...##...##...######"," ":"..................................."};
+const DASHES = /[\u2010-\u2015\u2212]/g;
+const dotStr = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(DASHES, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u2026/g, '...').replace(/\u2066|\u2067|\u2069/g, '').toUpperCase();
+const dotOK = (t) => !ARABIC.test(t) && [...dotStr(t)].every((c) => G5[c]);
+const dotP = (size) => size * .1;
+const dotW = (t, size) => { const n = [...dotStr(t)].length; return n ? n * 6 * dotP(size) - dotP(size) : 0; };
+function dotText(P, L, x, y, t, size, op = 1, anchor = 'start') {
+  const T = [...dotStr(t)], d = dotP(size), r = r2(d * .44), w = dotW(t, size);
+  let cx = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x, path = '';
+  for (const ch of T) { const g = G5[ch]; for (let i = 0; i < 35; i++) if (g[i] === '#') { const px = r2(cx + (i % 5) * d + d / 2 - r), py = r2(y - (7 - Math.floor(i / 5)) * d + d / 2); path += `M${px} ${py}a${r} ${r} 0 1 0 ${r2(2 * r)} 0a${r} ${r} 0 1 0 ${r2(-2 * r)} 0`; } cx += 6 * d; }
+  if (!path) return '';
+  const id = U(P);
+  return `<defs><path id="${id}" data-text="${esc(t)}" d="${path}"/></defs><use href="#${id}" fill="${rgba(L, 1)}" filter="url(#${P}b1)" opacity="${r2(.75 * op)}"/><use href="#${id}" fill="${rgba(tintW(L, .4), Math.min(1, op + .15))}"/>`;
+}
 
 /* ------------------------------------------------------------------ fluorescent bar meters (Black '84) */
 
@@ -440,7 +473,7 @@ function counterStatic(p, m, x, y, n) {
 /* one drum: digits 9,0..9,0 stacked; shift by digit; the curvature shading lives in the glass layer */
 function drum(p, dw, dh) {
   let s = `<rect width="${dw - 1.2}" height="${dh * 12}" fill="#232325"/>`;
-  [9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach((d, i) => { s += `<text x="${(dw - 1.2) / 2}" y="${r2(i * dh + dh * .74)}" font-family="${FONT}" font-size="12" font-weight="600" text-anchor="middle" fill="#eee8da">${d}</text>`; });
+  [9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach((d, i) => { s += `<text x="${(dw - 1.2) / 2}" y="${r2(i * dh + dh * .74)}" font-family="${FONT}" font-size="${fz(12)}" font-weight="600" text-anchor="middle" fill="#eee8da">${d}</text>`; });
   return s;
 }
 function drumShade(dw, dh) {
@@ -487,8 +520,8 @@ function smlBtn(p, m, L, f, on) {
   return `<g transform="translate(0 ${t})"><rect x="0" y="0" width="20" height="${13 - t}" rx="2" fill="${fill}"/>
    <rect x="0" y="0" width="20" height="${13 - t}" rx="2" fill="url(#${p}lightTL)" opacity=".35"/>
    <rect x="0" y="${13 - t - 2.5}" width="20" height="2.5" rx="1" fill="#000" opacity=".16"/>
-   ${k.iconHi ? `<text data-fx="1" x="9" y="9.35" font-family="${FONT}" font-size="8" font-weight="700" text-anchor="middle" fill="${k.iconHi}">${f}</text>` : ''}
-   <text x="9" y="8.8" font-family="${FONT}" font-size="8" font-weight="700" text-anchor="middle" fill="${ink}">${f}</text>
+   ${k.iconHi ? `<text data-fx="1" x="9" y="9.35" font-family="${FONT}" font-size="${fz(8)}" font-weight="700" text-anchor="middle" fill="${k.iconHi}">${f}</text>` : ''}
+   <text x="9" y="8.8" font-family="${FONT}" font-size="${fz(8)}" font-weight="700" text-anchor="middle" fill="${ink}">${f}</text>
    <circle cx="16.4" cy="3.4" r="1.85" fill="#141414" opacity=".75"/>
    <circle cx="16.4" cy="3.4" r="1.25" fill="${on ? rgba(L, 1) : '#3a3532'}"/>
    ${on ? `<circle cx="16.4" cy="3.4" r="2.6" fill="${rgba(L, .6)}" filter="url(#${p}b1)"/><circle cx="16.1" cy="3.1" r=".5" fill="#fff" opacity=".8"/>` : ''}</g>`;
@@ -497,7 +530,7 @@ function smlBtn(p, m, L, f, on) {
 
 /* S M L, the player button and the settings button, in one recess; then minimise and close. Shared by every form */
 const FB_W = 162;           // the whole row, both recesses
-const PLAYER_DOTS = [['silver', '#c9ced3'], ['black84', '#5eeed0'], ['glass', '#a8d4ff'], ['bauhaus', '#e8562a']];
+const PLAYER_DOTS = [['silver', '#c9ced3'], ['black84', '#5eeed0'], ['bauhaus', '#e8562a']];
 function playerBtn(p, m, cur) {
   const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc');
   let s = `<rect x="0" y="0" width="22" height="13" rx="2" fill="${fill}"/><rect x="0" y="0" width="22" height="13" rx="2" fill="url(#${p}lightTL)" opacity=".35"/><rect x="0" y="10.5" width="22" height="2.5" rx="1" fill="#000" opacity=".16"/>`;
@@ -531,7 +564,7 @@ function pushBtn(p, m, L, label, w, lit) {
   return `<g transform="translate(0 ${t})"><rect x="0" y="0" width="${w}" height="${13 - t}" rx="2" fill="${fill}"/>
    <rect x="0" y="0" width="${w}" height="${13 - t}" rx="2" fill="url(#${p}lightTL)" opacity=".35"/>
    <rect x="0" y="${10.5 - t}" width="${w}" height="2.5" rx="1" fill="#000" opacity=".16"/>
-   <text x="${w / 2 - 3.5}" y="9.2" font-family="${FONT}" font-size="7.6" font-weight="700" letter-spacing=".8" text-anchor="middle" fill="${ink}">${label}</text>
+   <text x="${w / 2 - 3.5}" y="9.2" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="middle" fill="${ink}">${label}</text>
    <circle cx="${w - 5.5}" cy="6" r="1.85" fill="#141414" opacity=".75"/><circle cx="${w - 5.5}" cy="6" r="1.25" fill="${lit ? rgba(L, 1) : '#3a3532'}"/>
    ${lit ? `<circle cx="${w - 5.5}" cy="6" r="2.6" fill="${rgba(L, .6)}" filter="url(#${p}b1)"/>` : ''}</g>`;
 }
@@ -593,7 +626,7 @@ function displayGlass(P, m, L, x, y, w, h) {
 }
 function litText(P, L, x, y, t, size, weight, op = 1, anchor = 'start') {
   const r = ARABIC.test(t), a = anchor;  // for right-to-left text the caller gives the right edge
-  const b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" text-anchor="${a}"${r ? ' direction="rtl"' : ''}`;
+  const b = `x="${x}" y="${y}" font-family="${TFONT}" font-size="${size}" font-weight="${weight}" text-anchor="${a}"${r ? ' direction="rtl"' : ''}`;
   return `<text ${b} fill="${rgba(L, .55 * op)}" filter="url(#${P}b2)">${esc(t)}</text><text ${b} fill="${rgba(mix(L, [255, 255, 255], .25), op)}">${esc(t)}</text>`;
 }
 /* what a display shows: title and artist (with song facts), or the current and next lyric line */
@@ -604,7 +637,9 @@ function lines(st) {
   return [st.title, st.facts && ARABIC.test((st.artist || '') + st.facts) ? iso(st.artist || '') + '  ·  ' + iso(st.facts) : (st.artist || '') + (st.facts ? '  ·  ' + st.facts : '')];
 }
 /* text width estimate in design units (the player measures exactly) */
-let textW = (t, size, weight = 500) => t.length * size * (ARABIC.test(t) ? .47 : .52) * (weight >= 600 ? 1.04 : 1);
+const FW = { [FACE.jost]: .52, [FACE.silver]: .58, [FACE.black84]: .42, [FACE.bauhaus]: .53 };
+let measureW = null;
+const textW = (t, size, weight = 500, family = FONT) => (measureW ? measureW(t, size, weight, family) : t.length * size * (ARABIC.test(t) ? .47 : FW[family] || .52) * (weight >= 600 ? 1.04 : 1));
 
 /* ================================================================== the Pocket (S) */
 function fmtT(sec, neg) {
@@ -633,8 +668,8 @@ function dialStrip(P, L, stations, vw, vh, tuned) {
     const x = i * STATION, on = i === tuned;
     const nm = name.length > 20 ? name.slice(0, 19) + '…' : name;
     s += `<line x1="${x}" y1="${i % 2 ? 33 : 25}" x2="${x}" y2="47" stroke="${rgba(glow, .35)}" stroke-width=".5"/>`;
-    s += `<text x="${x}" y="${i % 2 ? 30 : 22}" font-family="${FONT}" font-size="8" font-weight="${on ? 600 : 500}" text-anchor="middle" fill="${on ? rgba(mix(L, [255, 255, 255], .3), 1) : rgba(glow, .8)}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
-    s += `<text x="${x}" y="69" font-family="${FONT}" font-size="5.6" font-weight="500" text-anchor="middle" fill="${rgba(glow, .6)}">${i + 1}</text>`;
+    s += `<text x="${x}" y="${i % 2 ? 30 : 22}" font-family="${FONT}" font-size="${fz(8)}" font-weight="${on ? 600 : 500}" text-anchor="middle" fill="${on ? rgba(mix(L, [255, 255, 255], .3), 1) : rgba(glow, .8)}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
+    s += `<text x="${x}" y="69" font-family="${FONT}" font-size="${fz(5.6)}" font-weight="500" text-anchor="middle" fill="${rgba(glow, .6)}">${i + 1}</text>`;
   });
   return s + '</g>';
 }
@@ -642,6 +677,7 @@ function dialStrip(P, L, stations, vw, vh, tuned) {
 /* ================================================================== minimised: a slim strip */
 const SHADE = { w: 410, h: 34 };
 function shade(o) {
+  useFace('jost');
   const m = MATS[o.mat], L = LIGHTS[o.light].c, st = o.state, px = o.px || 2, P = o.prefix || 'z';
   const W = SHADE.w, H = SHADE.h, F = (x, y) => [x, y];
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
@@ -655,7 +691,7 @@ function shade(o) {
   s += well(P, m, at[0] - 3, at[1] - 2, 64, 18, 3, '#111');
   add('base', 'still', 0, 0, W, H, s);
   const title = st.lyrics && st.title ? lines(st)[0] : st.title ? st.title + (st.artist ? '  ·  ' + st.artist : '') : 'Nothing playing';
-  const tw = disp[2] - 52, strip = textW(title, 9, 600);
+  const tw = disp[2] - 52, strip = textW(title, 9, 600, TFONT);
   add('title', 'part', disp[0] + 7, disp[1] + 2, tw, 18, litText(P, L, ARABIC.test(title) ? tw : 0, 12.6, title, 9, 600), { clip: [0, 0, tw, 18], marquee: { textW: strip, viewW: tw, rtl: ARABIC.test(title) }, shiftX: 0, label: true });
   const tt = fmtT(st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, st.counterLeft);
   add('time', 'part', disp[0] + disp[2] - 44, disp[1] + 2, 38, 18, litText(P, L, 37, 12.6, tt, 9.5, 500, 1, 'end'), { act: 'counter', label: true });
@@ -685,8 +721,33 @@ function composeSVG(D) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${D.w} ${D.h}" width="${D.w}" height="${D.h}"><style>${FONTCSS}</style>${defs(D.prefix, D.px)}${body}</svg>`;
 }
 
+/* ------------------------------------------------------------------ the makers: each player carries an invented maker's
+   name in that maker's own logotype, small, as the real ones were */
+const MK = {
+  silver: { name: 'OZAKI', font: `'Krona One',Jost,sans-serif`, size: 10, w: 400, ls: .7, fw: .86 },              // printed in black, wide and firm
+  black84: { name: 'VECTONIC', font: `'Barlow Condensed',Jost,sans-serif`, size: 15, w: 700, ls: .5, fw: .47, italic: true, speed: true },  // slanted, with speed lines
+  bauhaus: { name: 'LOHR', font: `Jost,sans-serif`, size: 11.5, w: 700, ls: .7, fw: .64 },                      // plain and firm
+};
+const makerW = (md) => { const g = MK[md], n = g.name.length; return r2((measureW ? measureW(g.name, g.size, g.w, g.font) : n * g.size * g.fw) + g.ls * (n - 1) + (g.speed ? 15 : 0)); };
+function makerLogo(md, P, m, x, y, anchor = 'start') {
+  const g = MK[md], w = makerW(md), x0 = anchor === 'middle' ? x - w / 2 : x;
+  const t = (dy, fill, op, fx) => `<text${fx ? ' data-fx="1"' : ''} x="${r2(x0 + (g.speed ? 15 : 0))}" y="${r2(y + dy)}" font-family="${g.font}" font-size="${g.size}" font-weight="${g.w}"${g.italic ? ' font-style="italic"' : ''} letter-spacing="${g.ls}" fill="${fill}"${op < 1 ? ` opacity="${op}"` : ''}>${esc(g.name)}</text>`;
+  if (md === 'silver') return t(0, m.ink, 1);
+  if (md === 'black84') {
+    // raised lettering: a shadow under it and light on its upper edge
+    const lines = (dy, fill, op) => [0, 1, 2].map((i) => `<rect x="${r2(x0 + 9 - i * 3.2)}" y="${r2(y - 9.6 + i * 3.3 + dy)}" width="${r2(9 - i * 2)}" height="1.7" fill="${fill}"${op < 1 ? ` opacity="${op}"` : ''} transform="skewX(-12)" transform-origin="${r2(x0)} ${y}"/>`).join('');
+    return `<g data-fx="1">${lines(.8, '#000', .55)}${t(.8, '#000', .55, 1)}</g>` + lines(0, m.ink, 1) + t(0, m.ink, 1) + `<g data-fx="1" opacity=".22">${t(-.5, '#fff', 1, 1)}</g>`;
+  }
+  return t(0, '#2e2e2d', 1);
+}
+// the model line printed beside the maker's name
+function modelLine(md, P, m, x, y, text, o = {}) {
+  if (md === 'bauhaus') { const [a, ...b] = text.split('  '); return `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(9.5)}" font-weight="600" fill="#2e2e2d">${esc(a)}</text>` + (b.length ? `<text x="${r2(x + textW(a, 9.5, 600) + 6)}" y="${y}" font-family="${FONT}" font-size="${fz(9)}" font-weight="400" fill="#615f5a">${esc(b.join('  '))}</text>` : ''); }
+  return txt(P, m, x, y, text, { size: 7.6, weight: 600, ls: 1.4 });
+}
+
 /* ================================================================== the collection: four players, each its own product
-   Silver (a late-1970s silver deck), Black '84 (logic-control era), Black glass (glass-fronted, symmetric),
+   Silver (a late-1970s silver deck), Black '84 (logic-control era),
    Bauhaus (a white radio-cassette after Braun). They share only the cassette and the small helpers above. */
 
 /* ---------- the cassette, closer to the real thing: two shell halves, five screws, write-protect tabs,
@@ -726,17 +787,17 @@ function cas2Over(p, L, st, k = 1.9) {
   if (pc.art) s += `<clipPath id="${id}a"><rect x="${ax}" y="${ay}" width="${as}" height="${as}" rx=".5"/></clipPath><image href="${pc.art}" x="${ax}" y="${ay}" width="${as}" height="${as}" clip-path="url(#${id}a)" preserveAspectRatio="xMidYMid slice"/><rect x="${ax}" y="${ay}" width="${as}" height="${as}" rx=".5" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".2"/>`;
   else s += `<rect x="${ax}" y="${ay}" width="${as}" height="${as}" rx=".5" fill="rgb(${pc.band})" opacity=".5"/>`;
   const tx = ax + as + 2.2, maxW = lab[0] + lab[2] - tx - 8.2;
-  const fit = (t, size, wt) => (textW(t, size, wt) > maxW ? ` textLength="${r2(maxW)}" lengthAdjust="spacingAndGlyphs"` : '');
+  const fit = (t, size, wt) => (textW(t, size, wt, CFONT) > maxW ? ` textLength="${r2(maxW)}" lengthAdjust="spacingAndGlyphs"` : '');
   const rtl = (t) => (ARABIC.test(t) ? ' direction="rtl" unicode-bidi="plaintext"' : '');
   // a title that would have to be squeezed hard is cut instead
-  const cut = (t, size, wt) => { if (textW(t, size, wt) <= maxW * 1.25) return t; let u = t; while (u.length > 4 && textW(u + '…', size, wt) > maxW * 1.2) u = u.slice(0, -1); return u.trimEnd() + '…'; };
+  const cut = (t, size, wt) => { if (textW(t, size, wt, CFONT) <= maxW * 1.25) return t; let u = t; while (u.length > 4 && textW(u + '…', size, wt, CFONT) > maxW * 1.2) u = u.slice(0, -1); return u.trimEnd() + '…'; };
   const T = cut(title, ts, 600), A = cut(artist, ts, 500);
   const xs = (t) => (ARABIC.test(t) ? r2(tx + maxW) : tx);
-  if (small) s += `<g${deco}><text x="${xs(T)}" y="${r2(ay + ts * .8)}" font-family="${FONT}" font-size="${r2(ts)}" font-weight="600" fill="${ink}"${fit(T, ts, 600)}${rtl(T)}>${esc(T)}</text>
-  <text x="${xs(A)}" y="${r2(ay + ts * .8 + ts * 1.3)}" font-family="${FONT}" font-size="${r2(ts)}" font-weight="500" fill="${soft}"${fit(A, ts, 500)}${rtl(A)}>${esc(A)}</text></g>`;
-  s += `  <g data-deco="1"><circle cx="${lab[0] + lab[2] - 3.6}" cy="${ay + 3}" r="2.1" fill="none" stroke="${ink}" stroke-width=".3"/><text x="${lab[0] + lab[2] - 3.6}" y="${ay + 4.15}" font-family="${FONT}" font-size="3.1" font-weight="700" text-anchor="middle" fill="${ink}">A</text>
-  <text x="${lab[0] + 2.2}" y="${lab[1] + lab[3] - 1.4}" font-family="${FONT}" font-size="2.8" font-weight="600" letter-spacing=".4" fill="${lumOf(pc.band) > 150 ? ink : '#fff'}">${esc((st.facts || 'STEREO').toUpperCase())}</text>
-  <text x="${lab[0] + lab[2] - 2.2}" y="${lab[1] + lab[3] - 1.4}" font-family="${FONT}" font-size="2.8" font-weight="600" text-anchor="end" fill="${lumOf(pc.band) > 150 ? ink : '#fff'}">${esc(st.dur || '')}</text></g>
+  if (small) s += `<g${deco}><text x="${xs(T)}" y="${r2(ay + ts * .8)}" font-family="${CFONT}" font-size="${r2(ts)}" font-weight="600" fill="${ink}"${fit(T, ts, 600)}${rtl(T)}>${esc(T)}</text>
+  <text x="${xs(A)}" y="${r2(ay + ts * .8 + ts * 1.3)}" font-family="${CFONT}" font-size="${r2(ts)}" font-weight="500" fill="${soft}"${fit(A, ts, 500)}${rtl(A)}>${esc(A)}</text></g>`;
+  s += `  <g data-deco="1"><circle cx="${lab[0] + lab[2] - 3.6}" cy="${ay + 3}" r="2.1" fill="none" stroke="${ink}" stroke-width=".3"/><text x="${lab[0] + lab[2] - 3.6}" y="${ay + 4.15}" font-family="${CFONT}" font-size="3.1" font-weight="700" text-anchor="middle" fill="${ink}">A</text>
+  <text x="${lab[0] + 2.2}" y="${lab[1] + lab[3] - 1.4}" font-family="${CFONT}" font-size="2.8" font-weight="600" letter-spacing=".4" fill="${lumOf(pc.band) > 150 ? ink : '#fff'}">${esc((st.facts || 'STEREO').toUpperCase())}</text>
+  <text x="${lab[0] + lab[2] - 2.2}" y="${lab[1] + lab[3] - 1.4}" font-family="${CFONT}" font-size="2.8" font-weight="600" text-anchor="end" fill="${lumOf(pc.band) > 150 ? ink : '#fff'}">${esc(st.dur || '')}</text></g>
   <path d="${win}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width=".45"/>`;
   for (let i = 0; i <= 12; i++) { const x = wx + 8 + i * (ww - 16) / 12; s += `<line x1="${r2(x)}" y1="${wy + wh - .6}" x2="${r2(x)}" y2="${wy + wh - (i % 3 ? 1.5 : 2.6)}" stroke="#fff" stroke-opacity=".32" stroke-width=".2"/>`; }
   s += `<path d="M${wx} ${wy} H${wx + ww} V${wy + 4.5} L${wx} ${wy + 11}Z" fill="#fff" opacity=".07"/>`;
@@ -777,8 +838,8 @@ function addCassette(add0, P, L, st, x, y, k, light) {
     lines2.forEach(([name, t, wt, col, row]) => {
       if (!t) return;
       const rtl = ARABIC.test(t), w = ct.maxW * k, h = ct.ts * 1.42 * k, y0 = y + (ct.ty - .2 + row * ct.ts * 1.3) * k;
-      add(name, 'part', x + ct.tx * k, y0, w, h, `<g transform="scale(${k})"><text x="${rtl ? r2(ct.maxW) : 0}" y="${r2(.2 + ct.ts * .82)}" font-family="${FONT}" font-size="${r2(ct.ts)}" font-weight="${wt}" fill="${col}"${rtl ? ' direction="rtl"' : ''}>${esc(t)}</text></g>`,
-        { clip: [0, 0, w, h], label: true, marquee: { textW: textW(t, ct.ts, wt) * k, viewW: w, rtl } });
+      add(name, 'part', x + ct.tx * k, y0, w, h, `<g transform="scale(${k})"><text x="${rtl ? r2(ct.maxW) : 0}" y="${r2(.2 + ct.ts * .82)}" font-family="${CFONT}" font-size="${r2(ct.ts)}" font-weight="${wt}" fill="${col}"${rtl ? ' direction="rtl"' : ''}>${esc(t)}</text></g>`,
+        { clip: [0, 0, w, h], label: true, marquee: { textW: textW(t, ct.ts, wt, CFONT) * k, viewW: w, rtl } });
     });
   }
   if (light) add('casLight', 'still', x, y, cw, ch, `<radialGradient id="${P}cl" cx=".5" cy="-.1" r=".9"><stop offset="0" stop-color="${rgba(light, .32)}"/><stop offset="1" stop-color="${rgba(light, 0)}"/></radialGradient><rect width="${cw}" height="${ch}" rx="${2.6 * k}" fill="url(#${P}cl)"/>`);
@@ -796,20 +857,6 @@ function chamfer(P, x, y, w, h, r, t = 1.6) {
   return `<linearGradient id="${id}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".35"/><stop offset=".55" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>
   <rect x="${x - t / 2}" y="${y - t / 2}" width="${w + t}" height="${h + t}" rx="${r + t / 2}" fill="none" stroke="url(#${id})" stroke-width="${t}"/>`;
 }
-// a bat-handle toggle seen from the front: hex nut, chrome bushing, lever pointing up, level or down
-function toggle(P, pos) {
-  const dy = [-1, 0, 1][pos], id = U(P);
-  let s = `<polygon points="0,-7 6.06,-3.5 6.06,3.5 0,7 -6.06,3.5 -6.06,-3.5" fill="#6f747a"/><polygon points="0,-7 6.06,-3.5 6.06,3.5 0,7 -6.06,3.5 -6.06,-3.5" fill="url(#${P}lightTL)" opacity=".8"/>
-  <circle r="4.2" fill="#2b2d30"/><radialGradient id="${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b8bdc2"/><stop offset="1" stop-color="#5d6268"/></radialGradient><circle r="3.6" fill="url(#${id})"/>`;
-  if (dy === 0) s += `<ellipse rx="3" ry="3" fill="#e9ecef"/><circle r="1.4" fill="#9aa0a6"/>`;
-  else {
-    const len = 13, tip = dy * len;
-    s += `<path d="M-1.7 0 L-2.6 ${tip} A2.6 2.6 0 0 0 2.6 ${tip} L1.7 0Z" fill="#000" opacity=".35" filter="url(#${P}b1)" transform="translate(1.5 ${dy > 0 ? 2 : 2})"/>
-    <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d838a"/><stop offset=".35" stop-color="#ffffff"/><stop offset=".7" stop-color="#a6acb2"/><stop offset="1" stop-color="#5a5f65"/></linearGradient>
-    <path d="M-1.7 0 L-2.6 ${tip} A2.6 2.6 0 0 0 2.6 ${tip} L1.7 0Z" fill="url(#${id}b)"/><ellipse cx="0" cy="${tip}" rx="2.6" ry="1.4" fill="#f4f6f8"/>`;
-  }
-  return s;
-}
 // a dot-matrix look for fluorescent text: the text, seen through a mask of round dots
 function dotMask(P, w, h, pitch = 1.25, rf = .36) {
   const id = U(P);
@@ -821,27 +868,28 @@ function vfdWindow(P, m, x, y, w, h, tint) {
   [.22, .5, .78].forEach((f) => { inner += `<line x1="${x}" y1="${r2(y + h * f)}" x2="${x + w}" y2="${r2(y + h * f)}" stroke="#a9b8b3" stroke-opacity=".09" stroke-width=".35"/>`; });
   return well(P, m, x, y, w, h, 3, '#050908', inner);
 }
-function glowText(P, L, x, y, t, size, weight, op = 1, anchor = 'start', ls = 0) {
-  const b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" letter-spacing="${ls}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
+function glowText(P, L, x, y, t, size, weight, op = 1, anchor = 'start', ls = 0, font = FONT) {
+  const b = `x="${x}" y="${y}" font-family="${font}" font-size="${font === FONT ? fz(size) : size}" font-weight="${weight}" letter-spacing="${font === FONT ? r2(ls * LSF[FACEK]) : ls}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
   return `<text ${b} fill="${rgba(L, .5 * op)}" filter="url(#${P}b1)">${esc(t)}</text><text ${b} fill="${rgba(tintW(L, .25), op)}">${esc(t)}</text>`;
 }
 
 /* ================================================================== SILVER: a late-1970s silver deck, refined */
+const LATCH = [['SHUFFLE', 'shuffle', ['OFF', 'ON', 'SMART']], ['REPEAT', 'repeat', ['OFF', 'ALL', 'ONE']]], LW = 26, LH = 20, LG = 3;
 const SILVER = { w: 560, h: 250 };
 function silver(o) {
-  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  UID = 0; useFace('silver');      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const CWY = cwOf('silver', o.cw), m = mergeMat(MATS.alu, CWY.m), L = CWY.L || LIGHTS.amber.c, st = o.state, px = o.px || 2, P = o.prefix || 'si', W = SILVER.w, H = SILVER.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const door = [20, 40, 222, 152], met = [[256, 42, 94, 58], [360, 42, 94, 58]], cnt = [474, 44], info = [256, 108, 198, 18];
-  const tg = [[270, 170], [356, 170]], knob = [500, 164, 62], keys = [20, 203], seek = [362, 215, 116];
+  const tg = [[260, 152], [364, 152]], knob = [500, 164, 62], keys = [20, 203], seek = [362, 215, 116];
   const SKEYS = [['eject', 34], ['rew', 42], ['stop', 42], ['play', 58], ['pause', 42], ['ff', 42], ['heart', 32]];
   let s = face(P, m, L, 0, 0, W, H, px);
   // the panel's own diamond-cut edge, and a hairline groove under the name
   s += `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="2" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect x="0" y="0" width="${W}" height="${H}" rx="2.4" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>
   <rect x="18" y="31" width="${W - 36}" height=".7" fill="#000" opacity=".28"/><rect x="18" y="31.7" width="${W - 36}" height=".7" fill="#fff" opacity=".7"/>`;
   [[9, 9], [W - 9, 9], [9, H - 9], [W - 9, H - 9]].forEach(([x, y], i) => { s += screw(P, m, x, y, 2.6, [20, 65, 110, 35][i]); });
-  s += txt(P, m, 22, 24, 'RETRO PLAYER', { size: 10, weight: 600, ls: 3.2 }) + txt(P, m, 156, 24, 'CASSETTE DECK  SD-78', { size: 7.6, weight: 600, ls: 1.4 });
+  s += makerLogo('silver', P, m, 22, 24) + modelLine('silver', P, m, r2(22 + makerW('silver') + 16), 24, 'STEREO CASSETTE DECK  RS-780');
   s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // the cassette well and its door, framed by a bright chamfer
   s += well(P, m, ...door, 5, '#0a0a0b') + chamfer(P, ...door, 5);
@@ -854,14 +902,10 @@ function silver(o) {
   const C = counterStatic(P, m, cnt[0], cnt[1], 4);
   s += C.svg + chamfer(P, cnt[0], cnt[1], C.w, C.h, 2.5, 1.2) + txt(P, m, cnt[0], cnt[1] + 35, 'COUNTER', { size: 7.6, ls: 1.2 });
   s += txt(P, m, cnt[0] + 15, cnt[1] + 53, 'PLAY', { size: 7.6, ls: 1 }) + txt(P, m, cnt[0] + 15, cnt[1] + 69, 'REMAIN', { size: 7.6, ls: 1 });
-  // two bat-handle toggles in place of slide switches
-  [['SHUFFLE', ['SMART', 'ON', 'OFF']], ['REPEAT', ['ONE', 'ALL', 'OFF']]].forEach(([name, pos], i) => {
+  // shuffle and repeat: two rows of interlocking push buttons, like a deck's tape selector (press one, the others come up)
+  LATCH.forEach(([name], i) => {
     const [x, y] = tg[i];
-    s += txt(P, m, x - 8, y - 32, name, { size: 7.6, ls: 1.2 });
-    pos.forEach((t, j) => {
-      const ty = y - 15 + j * 15;
-      s += `<rect x="${x + 11}" y="${ty - .4}" width="5" height=".8" fill="${m.ink}" opacity=".8"/>`;
-    });
+    s += txt(P, m, x, y - 7, name, { size: 7.6, ls: 1.2 }) + well(P, m, x - 3, y - 3, LW * 3 + LG * 2 + 6, LH + 6, 2.5, '#0e0e0f');
   });
   s += knobStatic(P, m, knob[0], knob[1], knob[2], true) + txt(P, m, knob[0], knob[1] + knob[2] / 2 + 15, 'VOLUME', { size: 7.6, anchor: 'middle', ls: 1.2 });
   s += well(P, m, keys[0], keys[1], kbedW(SKEYS), 34, 2.5, '#0e0e0f');
@@ -875,7 +919,7 @@ function silver(o) {
   });
   {
     const [ix, iy, iw, ih] = info, t = displayLine(st, st.facts || (st.title ? `${st.title}  ·  ${st.artist || ''}` : 'Nothing playing'));
-    add('info', 'part', ix + 6, iy + 1, iw - 12, ih - 2, litText(P, L, 0, 12, t, 9, 600, 1), { clip: [0, 0, iw - 12, ih - 2], label: true, marquee: { textW: textW(t, 9, 600), viewW: iw - 12 } });
+    add('info', 'part', ix + 6, iy + 1, iw - 12, ih - 2, litText(P, L, 0, 12, t, 9, 600, 1), { clip: [0, 0, iw - 12, ih - 2], label: true, marquee: { textW: textW(t, 9, 600, TFONT), viewW: iw - 12 } });
     add('hitInfo', 'hit', ix, iy, iw, ih, '', { act: 'info' });
     add('infoGlass', 'still', ix, iy, iw, ih, displayGlassOver(P, iw, ih, 4));
   }
@@ -889,12 +933,17 @@ function silver(o) {
   add('hitCounter', 'hit', cnt[0] - 4, cnt[1] - 4, C.w + 8, 78, '', { act: 'counter' });
   add('lampPlay', 'part', cnt[0], cnt[1] + 44, 12, 12, lamp(P, L, !!st.playing));
   add('lampLeft', 'part', cnt[0], cnt[1] + 60, 12, 12, lamp(P, L, !!st.counterLeft));
-  [[0, st.shuffle || 0, ['SMART', 'ON', 'OFF']], [1, st.repeat || 0, ['ONE', 'ALL', 'OFF']]].forEach(([i, v, names]) => {
-    const [x, y] = tg[i], act = i ? 'switch:repeat' : 'switch:shuffle';
-    add('toggle' + i, 'part', x - 13, y - 26, 26, 52, `<g transform="translate(13 26) scale(1.3)">${toggle(P, 2 - v)}</g>`, { act, swV: [y - 22.5, 45] });
-    add('toggleNames' + i, 'part', x + 19, y - 24, 46, 48, names.map((t, j) => txt(P, m, 0, 24 - 15 + j * 15 + 2.7, t, { size: 7.6, ls: .8, weight: 2 - j === v ? 700 : 600, op: 2 - j === v ? 1 : .88 })).join(''), { act, swV: [y - 22.5, 45] });
-    // the whole column answers: the lever, the position names and the space between
-    add('hitToggle' + i, 'hit', x - 16, y - 23, 82, 46, '', { act, swV: [y - 22.5, 45] });
+  LATCH.forEach(([, which, names], i) => {
+    const [x, y] = tg[i], v = st[which] || 0, locked = st.locked && st.locked.includes(which);
+    let nm = '', row = '';
+    names.forEach((t, j) => {
+      const bx = j * (LW + LG), on = v === j;
+      row += `<g transform="translate(${bx} 0)">${key(P, m, L, LW, LH, 'dot', locked ? 'locked' : on ? 'down' : 'up', on)}</g>`;
+      nm += txt(P, m, bx + LW / 2 + 4, 8.6, t, { size: 7.6, ls: .6, anchor: 'middle', weight: on ? 700 : 600, op: on ? 1 : .9 });
+      add(`hitLatch_${which}${j}`, 'hit', x + bx, y, LW, LH + 15, '', { act: `switch:${which}:${j}` });      // the button and its printed name
+    });
+    add('latch_' + which, 'part', x, y, LW * 3 + LG * 2, LH, row);
+    add('latchNames_' + which, 'part', x - 4, y + LH + 3, LW * 3 + LG * 2 + 8, 11, nm, { label: true });
   });
   const R = knob[2] / 2, ang = -135 + 270 * (st.vol == null ? .6 : st.vol);
   add('knobSkirt', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobSkirt(P, m, R), { origin: [R, R], rotate: ang });
@@ -930,7 +979,7 @@ function b84Bars(P, lv, pk, Lc = B84L) {
 }
 const B84 = { w: 584, h: 236 };
 function black84(o) {
-  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  UID = 0; useFace('black84');      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const CWY = cwOf('black84', o.cw), m = mergeMat(MATS.anod, CWY.m), L = CWY.L || [94, 238, 208], HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
@@ -939,8 +988,9 @@ function black84(o) {
   // hairline silver rules, the way these decks were finished
   [32, 196].forEach((y) => { s += `<rect x="0" y="${y}" width="${W}" height=".6" fill="#000" opacity=".6"/><rect x="0" y="${y + .6}" width="${W}" height=".5" fill="#d9dde1" opacity=".38"/>`; });
   s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
-  s += txt(P, m, 20, 22, 'RETRO PLAYER', { size: 9.5, weight: 600, ls: 3 }) + txt(P, m, 146, 22, 'DX-84', { size: 9.5, weight: 400, ls: 1.4 });
-  s += txt(P, m, 196, 22, 'LOGIC CONTROL', { size: 7.6, weight: 600, ls: 1.2, op: .85 });
+  const mx = r2(20 + makerW('black84') + 14), gold = m.metal ? m.ink : '#d1ab55';
+  s += makerLogo('black84', P, m, 20, 26) + txt(P, m, mx, 25.5, 'TC-K84', { size: 9.5, weight: 600, ls: 1.2 });
+  s += txt(P, m, r2(mx + textW('TC-K84', 9.5 * SZF[FACEK], 600) + 9 * LSF[FACEK] + 12), 25.5, 'LOGIC CONTROL', { size: 7.6, weight: 700, ls: 1.4, fill: gold, flat: true });
   s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // a lit cassette compartment behind a smoked door with a thin silver trim
   s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
@@ -950,10 +1000,10 @@ function black84(o) {
   s += vfdWindow(P, m, ...vfd);
   const [vx, vy, vw, vh] = vfd, bx0 = vx + 22, bw = 196, nseg = 30, sw = bw / nseg;
   [0, 1].forEach((r) => {
-    s += `<text x="${vx + 8}" y="${vy + 59.4 + r * 11}" font-family="${FONT}" font-size="7.6" font-weight="700" fill="${rgba(L, .62)}">${r ? 'R' : 'L'}</text>`;
+    s += `<text x="${vx + 8}" y="${vy + 59.4 + r * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" fill="${rgba(L, .62)}">${r ? 'R' : 'L'}</text>`;
     for (let i = 0; i < nseg; i++) s += `<rect x="${r2(bx0 + i * sw)}" y="${vy + 52.6 + r * 11}" width="${r2(sw - 1.3)}" height="6" fill="${rgba(i >= 25 ? HOT : L, .07)}"/>`;
   });
-  [['-30', 2], ['-20', 8], ['-10', 15], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text data-scale="1" x="${r2(bx0 + i * sw - .65)}" y="${vy + 81.5}" font-family="${FONT}" font-size="6.4" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? HOT : L, .62)}">${t}</text>`; });
+  [['-30', 2], ['-20', 8], ['-10', 15], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text data-scale="1" x="${r2(bx0 + i * sw - .65)}" y="${vy + 81.5}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? HOT : L, .62)}">${t}</text>`; });
   s += `<rect x="${vx + 236}" y="${vy + 50}" width=".5" height="34" fill="${rgba(L, .12)}"/>`;
   // soft-touch transport: a lamp above each key
   const TK = [['rew', 42], ['play', 60], ['pause', 42], ['stop', 42], ['ff', 42]];
@@ -973,11 +1023,12 @@ function black84(o) {
   // display contents
   const dm = dotMask(P, vw, 22);
   const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
-  add('vfdTitle', 'part', vx + 8, vy + 22, vw - 16, 22, `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="15.5" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .2), 1)}">${esc(title.toUpperCase())}</text></g><g filter="url(#${P}b1)" opacity=".5" mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="15.5" font-weight="700" letter-spacing=".6" fill="${rgba(L, 1)}">${esc(title.toUpperCase())}</text></g>`, { clip: [0, 0, vw - 16, 22], label: true, marquee: { textW: textW(title, 15.5, 700) * 1.08, viewW: vw - 16 } });
+  const vfdT = dotOK(title) ? dotText(P, L, 0, 16, title, 15.5) : `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="${fz(15.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .2), 1)}">${esc(title.toUpperCase())}</text></g><g filter="url(#${P}b1)" opacity=".5" mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="${fz(15.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(L, 1)}">${esc(title.toUpperCase())}</text></g>`;
+  add('vfdTitle', 'part', vx + 8, vy + 22, vw - 16, 22, vfdT, { clip: [0, 0, vw - 16, 22], label: true, marquee: { textW: dotOK(title) ? dotW(title, 15.5) : textW(title, 15.5, 700) * 1.08, viewW: vw - 16 } });
   const legends = [['PLAY', !!st.playing], ['PAUSE', !st.playing && st.posS > 0], ['SHUFFLE', !!st.shuffle], ['SMART', st.shuffle === 2], ['REPEAT', !!st.repeat], ['ONE', st.repeat === 2]];
   let lx = 8, ls = '', glow = '';
   legends.forEach(([t, on]) => {
-    const tt = `<text x="${lx}" y="9" font-family="${FONT}" font-size="7.6" font-weight="700" letter-spacing=".8" fill="${rgba(on ? tintW(L, .15) : L, on ? 1 : .2)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`;
+    const tt = `<text x="${lx}" y="9" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${rgba(on ? tintW(L, .15) : L, on ? 1 : .2)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`;
     ls += tt; if (on) glow += tt; lx += textW(t, 7.6, 700) + t.length * .8 + 12;
   });
   add('vfdLegends', 'part', vx, vy + 5, vw, 12, `<g filter="url(#${P}b1)" opacity=".45">${glow}</g>${ls}`, { label: true });
@@ -1000,98 +1051,16 @@ function black84(o) {
   FK.forEach(([t, act, on], i) => {
     const x = vx + i * 64;
     add('fled' + i, 'part', x, fnY + 5.8, 7, 2.4, softLed(P, L, on));
-    add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="7.6" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
+    add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
   });
   formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'black84' }));
   return recolor({ form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px }, CWY.map);
 }
 
-/* ================================================================== BLACK GLASS: symmetric, glass-fronted, aluminium ends */
-const GLASS = { w: 640, h: 252 };
-function glass(o) {
-  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
-  const CWY = cwOf('glass', o.cw), m = mergeMat(MATS.glass, CWY.m), L = CWY.L || [168, 212, 255], BLUE = CWY.meter || [70, 150, 255], st = o.state, px = o.px || 2, P = o.prefix || 'gl', W = GLASS.w, H = GLASS.h, E = 20;
-  const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
-  well.n = 0;
-  const cx0 = W / 2, met = [[cx0 - 122, 46, 116, 66], [cx0 + 6, 46, 116, 66]], win = [E + 22, 46, 152, 90], strip = [cx0 - 122, 122, 244, 22];
-  const right = [W - E - 174, 46, 152, 100], btnY = 168, mode = [E + 92, 192, 46], vol = [W - E - 70, 186, 58];
-  let s = face(P, m, L, E, 0, W - 2 * E, H, px);
-  // polished aluminium end caps, with a top and bottom trim
-  const capG = U(P);
-  s += `<linearGradient id="${capG}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5c6167"/><stop offset=".25" stop-color="#e9ecef"/><stop offset=".5" stop-color="#a7adb3"/><stop offset=".8" stop-color="#f6f8f9"/><stop offset="1" stop-color="#6b7076"/></linearGradient>`;
-  [[0, E], [W - E, E]].forEach(([x, w]) => { s += `<rect x="${x}" y="0" width="${w}" height="${H}" fill="url(#${capG})"/>` + grain(P, x, 0, w, H, .35) + `<rect x="${x}" y="0" width="${w}" height="${H}" fill="url(#${P}lightTL)" opacity=".25"/>`; });
-  s += `<rect x="${E}" y="0" width="${W - 2 * E}" height="2.2" fill="url(#${capG})" opacity=".9"/><rect x="${E}" y="${H - 2.2}" width="${W - 2 * E}" height="2.2" fill="url(#${capG})" opacity=".9"/>`;
-  // lettering is printed on the back of the glass: green, and only visible because it is lit
-  s += glowText(P, tintW(L, .55), cx0, 28, 'RETRO PLAYER', 12, 600, 1, 'middle', 4);
-  s += glowText(P, L, cx0, 40, 'G-1  CASSETTE DECK', 7.6, 600, .9, 'middle', 1.6);
-  // the tape window on the left and the time on the right, balanced about the meters
-  s += well(P, m, ...win, 4, '#030812');
-  const k = 1.3, cw = CAS.W * k, ch = CAS.H * k, ccx = win[0] + (win[2] - cw) / 2, ccy = win[1] + (win[3] - ch) / 2;
-  s += addCassette(add, P, L, st, ccx, ccy, k, [180, 210, 255]);
-  s += well(P, m, right[0], right[1], right[2], 40, 4, '#02060e');
-  s += glowText(P, L, right[0] + right[2] / 2, right[1] + 51, 'TIME', 7.6, 600, .9, 'middle', 1.6);
-  // blue meters flush behind the glass
-  met.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, BLUE, x, y, w, h, i ? 'R' : 'L', .9); });
-  s += well(P, m, ...strip, 3, '#02060e');
-  // the transport: six glass push-buttons whose legends light
-  const BT = [['rew', 'REW'], ['play', 'PLAY'], ['pause', 'PAUSE'], ['stop', 'STOP'], ['ff', 'FF'], ['heart', 'LIKE']], bw = 36, gap = 6;
-  const bx0 = cx0 - (BT.length * bw + (BT.length - 1) * gap) / 2;
-  // mode selector and volume: large knobs with chrome rings
-  s += knobStatic(P, m, mode[0], mode[1], mode[2], false) + knobStatic(P, m, vol[0], vol[1], vol[2], false);
-  const MODES = ['NORMAL', 'SHUFFLE', 'SMART', 'REPEAT', 'REPEAT 1'], mAng = (i) => -100 + i * 50;
-  const mi = st.repeat ? (st.repeat === 2 ? 4 : 3) : st.shuffle ? (st.shuffle === 2 ? 2 : 1) : 0;
-  s += glowText(P, L, mode[0], mode[1] + mode[2] / 2 + 17, 'MODE', 7.6, 600, .9, 'middle', 1.6) + glowText(P, L, vol[0], vol[1] + vol[2] / 2 + 17, 'VOLUME', 7.6, 600, .9, 'middle', 1.6);
-  for (let i = 0; i <= 10; i++) { const a = (-225 + 27 * i) * Math.PI / 180, r0 = vol[2] / 2 + 5, r1 = r0 + (i % 5 ? 3 : 5); s += `<line x1="${r2(vol[0] + r0 * Math.cos(a))}" y1="${r2(vol[1] + r0 * Math.sin(a))}" x2="${r2(vol[0] + r1 * Math.cos(a))}" y2="${r2(vol[1] + r1 * Math.sin(a))}" stroke="${rgba(L, .75)}" stroke-width="${i % 5 ? .7 : 1.1}"/>`; }
-  add('base', 'still', 0, 0, W, H, s);
-  addCassette.pending();
-  // polished handles standing proud of the end caps
-  [E / 2, W - E / 2].forEach((hx, i) => {
-    add('handle' + i, 'still', hx - 7, 14, 14, H - 28, `<g data-edge="1"><rect x="2" y="2" width="12" height="${H - 28}" rx="5" fill="#000" opacity=".45" filter="url(#${P}b2)"/>
-    <linearGradient id="${P}hg${i}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4c5157"/><stop offset=".3" stop-color="#ffffff"/><stop offset=".55" stop-color="#9aa0a6"/><stop offset=".85" stop-color="#e3e6e9"/><stop offset="1" stop-color="#555a60"/></linearGradient>
-    <rect x="1" y="0" width="10" height="${H - 30}" rx="5" fill="url(#${P}hg${i})"/>${[6, H - 36].map((y) => `<rect x="1" y="${y - 2}" width="10" height="1" fill="#000" opacity=".25"/>`).join('')}</g>`);
-  });
-  add('door', 'still', ...win, doorPanel(P, win[2], win[3], { frame: 5, r: 4, frameStops: '<stop offset="0" stop-color="#16243c"/><stop offset="1" stop-color="#08101e"/>', edgeHi: .22, tint: '#0a1424', tintOp: .28, pin: '#8d9298' }) + `<rect x="${win[2] * .3}" y=".6" width="${win[2] * .4}" height="2.4" rx="1.2" fill="#d6dadf"/><rect x="${win[2] * .3}" y=".6" width="${win[2] * .4}" height=".8" rx=".4" fill="#fff"/>`, { door: true });
-  add('time', 'part', right[0], right[1], right[2], 40, segTime(P, L, 22, 8, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 24), { label: true });
-  const leg = [['PLAY', !!st.playing], ['PAUSE', !st.playing && st.posS > 0], ['REMAIN', !!st.counterLeft]];
-  add('legends', 'part', right[0], right[1] + 58, right[2], 36, leg.map(([t, on], i) => `<g${on ? '' : ' data-unlit="1"'}>` + glowText(P, L, right[2] / 2 + (i - 1) * 52, 11, t, 7.6, 700, on ? 1 : .22, 'middle', 1) + '</g>').join('') + glowText(P, L, right[2] / 2, 30, fitCut(st.facts || '', 9, 500, right[2] - 12), 9, 500, .9, 'middle', .3), { label: true });
-  met.forEach(([x, y, w, h], i) => {
-    add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h] });
-    add('vuglass' + i, 'still', x, y, w, h, `<rect width="${w}" height="${h}" fill="#000" opacity=".12"/>`);
-  });
-  {
-    const [sx, sy, sw2, sh] = strip, t = displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE'), tw = textW(t, 9.5, 600), fits = tw < sw2 - 20;
-    add('stripText', 'part', sx + 8, sy + 1, sw2 - 16, 15, glowText(P, L, fits ? (sw2 - 16) / 2 : 0, 11.5, t, 9.5, 600, 1, fits ? 'middle' : 'start', .2), { clip: [0, 0, sw2 - 16, 15], label: true, marquee: { textW: tw, viewW: sw2 - 16 } });
-    add('hitInfo', 'hit', sx, sy, sw2, sh - 8, '', { act: 'info' });
-    const pw = sw2 - 16, pf = r2(pw * (st.prog || 0));
-    add('stripSeek', 'part', sx + 8, sy + sh - 5, pw, 3, `<rect width="${pw}" height="1.2" y=".9" fill="${rgba(L, .12)}"/><rect width="${pf}" height="1.2" y=".9" fill="${rgba(L, .9)}"/><circle cx="${pf}" cy="1.5" r="1.5" fill="${rgba(tintW(L, .5), 1)}"/>`);
-    add('hitSeek', 'hit', sx, sy + sh - 10, sw2, 12, '', { act: 'seek', seek: { x0: sx + 8, w: pw } });
-  }
-  BT.forEach(([n, t], i) => {
-    const x = bx0 + i * (bw + gap), on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) || (n === 'heart' && st.liked);
-    add('key_' + n, 'part', x, btnY, bw, 22, `<rect x="1" y="2" width="${bw - 2}" height="22" rx="2" fill="#000" opacity=".6" filter="url(#${P}b1)"/>
-    <linearGradient id="${P}bt${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2a42"/><stop offset="1" stop-color="#080f1c"/></linearGradient>
-    <rect x="0" y="0" width="${bw}" height="20" rx="2" fill="url(#${P}bt${i})"/><rect x=".5" y=".5" width="${bw - 1}" height="19" rx="1.6" fill="none" stroke="#fff" stroke-opacity=".14"/>
-    <rect x="1" y="1" width="${bw - 2}" height="7" rx="1.4" fill="#fff" opacity=".06"/><g opacity="${st.locked && st.locked.includes(n) ? .5 : 1}"${st.locked && st.locked.includes(n) ? ' data-unlit="1"' : ''}>` + glowText(P, L, bw / 2, 13.4, t, 7.6, 700, on ? 1 : .62, 'middle', .6) + '</g>', { act: 'key:' + n });
-  });
-  // mode selector: a pointer on a black knob, its legends lit only at the chosen position
-  let ml = '';
-  MODES.forEach((t, i) => { const a = (mAng(i) - 90) * Math.PI / 180, r = mode[2] / 2 + 11.5; ml += glowText(P, L, r2(mode[2] / 2 + 60 + r * Math.cos(a)), r2(mode[2] / 2 + 40 + r * Math.sin(a) + 2.7), t, 7.6, 700, i === mi ? 1 : .55, Math.cos(a) > .3 ? 'start' : Math.cos(a) < -.3 ? 'end' : 'middle', .4); });
-  add('modeLegends', 'part', mode[0] - mode[2] / 2 - 60, mode[1] - mode[2] / 2 - 40, mode[2] + 120, mode[2] + 60, ml, { label: true, act: 'knob:mode' });
-  [[mode, mAng(mi)], [vol, -135 + 270 * (st.vol == null ? .6 : st.vol)]].forEach(([[x, y, d], ang], i) => {
-    const R = d / 2;
-    const n = i ? 'knob' : 'mode';
-    add(n + 'Skirt', 'part', x - R, y - R, d, d, knobSkirt(P, m, R), { origin: [R, R], rotate: ang });
-    add(n + 'Face', 'still', x - R, y - R, d, d, knobFace(P, m, R, L));
-    add(n + 'Pointer', 'part', x - R, y - R, d, d, knobPointer(P, m, R), { origin: [R, R], rotate: ang, act: i ? 'knob:vol' : 'knob:mode' });
-  });
-  formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'glass' }));
-  return recolor({ form: 'M', model: 'glass', w: W, h: H, layers, mat: m, light: L, prefix: P, px }, CWY.map);
-}
-
 /* ================================================================== BAUHAUS: a white radio-cassette, after Braun */
 const BAU = { w: 470, h: 250 };
 function bauhaus(o) {
-  UID = 0;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  UID = 0; useFace('bauhaus');      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const m = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
   const CWY = cwOf('bauhaus', o.cw), L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
@@ -1109,7 +1078,7 @@ function bauhaus(o) {
     const n = r === 0 ? 1 : Math.round(2 * Math.PI * r / 6.6);
     for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="#3a3936"/>`; }
   }
-  s += `<text x="24" y="30" font-family="${FONT}" font-size="11" font-weight="600" fill="#2e2e2d">retro player</text><text x="106" y="30" font-family="${FONT}" font-size="8.8" font-weight="400" fill="#615f5a">tc 1  cassette player</text>`;
+  s += makerLogo('bauhaus', P, m, 24, 30) + modelLine('bauhaus', P, m, r2(24 + makerW('bauhaus') + 12), 30, 'tc 600  cassette player');
   s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // the tape, seen through a window with a narrow grey frame
   s += `<rect x="${win[0] - 3}" y="${win[1] - 3}" width="${win[2] + 6}" height="${win[3] + 6}" rx="6" fill="#bdbbb5"/>` + well(P, m, ...win, 4, '#1e1e1f');
@@ -1118,20 +1087,20 @@ function bauhaus(o) {
   // a small level scale with a moving pointer; elapsed time in a white window
   s += `<rect x="${lvl[0]}" y="${lvl[1]}" width="${lvl[2]}" height="${lvl[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/>`;
   for (let i = 0; i <= 12; i++) { const x = lvl[0] + 8 + i * (lvl[2] - 16) / 12; s += `<rect x="${r2(x - .3)}" y="${lvl[1] + 3}" width=".6" height="${i % 3 ? 3 : 5}" fill="${i >= 10 ? `rgb(${ORANGE})` : '#2a2a29'}"/>`; }
-  s += `<text x="${lvl[0]}" y="${lvl[1] + 26}" font-family="${FONT}" font-size="8.8" font-weight="500" fill="#5f5d58">level</text>`;
-  s += `<rect x="${tm[0]}" y="${tm[1]}" width="${tm[2]}" height="${tm[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/><text x="${tm[0]}" y="${tm[1] + 28}" font-family="${FONT}" font-size="8.8" font-weight="500" fill="#5f5d58">time</text>`;
+  s += `<text x="${lvl[0]}" y="${lvl[1] + 26}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">level</text>`;
+  s += `<rect x="${tm[0]}" y="${tm[1]}" width="${tm[2]}" height="${tm[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/><text x="${tm[0]}" y="${tm[1] + 28}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">time</text>`;
   // volume: a flat ribbed disc set into the body
   const [dx, dy, dr] = disc;
   s += `<circle cx="${dx}" cy="${dy}" r="${dr + 3}" fill="#c9c7c1"/><circle cx="${dx}" cy="${dy + .8}" r="${dr + 1}" fill="#000" opacity=".25" filter="url(#${P}b1)"/>`;
-  s += `<text x="${dx}" y="${dy + dr + 17}" font-family="${FONT}" font-size="8.8" font-weight="500" text-anchor="middle" fill="#5f5d58">volume</text>`;
-  [['shuffle', 150], ['repeat', 196]].forEach(([t, y]) => { s += `<rect x="396" y="${y}" width="52" height="8" rx="4" fill="#c9c7c1"/><rect x="397" y="${y + 1}" width="50" height="6" rx="3" fill="#8f8d87"/><text x="396" y="${y + 21}" font-family="${FONT}" font-size="8.8" font-weight="500" fill="#5f5d58">${t}</text>`; });
+  s += `<text x="${dx}" y="${dy + dr + 17}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" text-anchor="middle" fill="#5f5d58">volume</text>`;
+  [['shuffle', 150], ['repeat', 196]].forEach(([t, y]) => { s += `<rect x="396" y="${y}" width="52" height="8" rx="4" fill="#c9c7c1"/><rect x="397" y="${y + 1}" width="50" height="6" rx="3" fill="#8f8d87"/><text x="396" y="${y + 21}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">${t}</text>`; });
   add('base', 'still', 0, 0, W, H, s);
   addCassette.pending();
   add('door', 'still', ...win, doorPanel(P, win[2], win[3], { frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#f6f5f1"/><stop offset="1" stop-color="#dddbd5"/>', edgeHi: .9, tint: '#e9eef2', tintOp: .05, pin: '#b5b3ad' }), { door: true });
   const lv = Math.max(...(st.levels || [-8, -9])), span = lvl[2] - 16;
   add('levelPointer', 'part', lvl[0] + 8 - 1, lvl[1] + 1, 2, lvl[3] - 2, `<rect x=".4" y="0" width="1.2" height="${lvl[3] - 2}" fill="rgb(${ORANGE})"/>`, { shiftX: Math.max(0, Math.min(1, (lv + 30) / 33)) * span, pointer: { span } });
   const t = Math.max(0, Math.floor(st.posS || 0));
-  add('time', 'part', tm[0], tm[1], tm[2], tm[3], `<text x="${tm[2] / 2}" y="13" font-family="${FONT}" font-size="11" font-weight="500" text-anchor="middle" fill="#2a2a29">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</text>`, { act: 'counter', label: true });
+  add('time', 'part', tm[0], tm[1], tm[2], tm[3], `<text x="${tm[2] / 2}" y="13" font-family="${FONT}" font-size="${fz(11)}" font-weight="500" text-anchor="middle" fill="#2a2a29">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</text>`, { act: 'counter', label: true });
   // keys: square, level with the body, one in colour
   const BK = ['rew', 'play', 'pause', 'stop', 'ff', 'heart'];
   BK.forEach((n, i) => {
@@ -1147,7 +1116,7 @@ function bauhaus(o) {
   add('disc', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, ribs, { origin: [dr, dr], rotate: ang, act: 'knob:vol' });
   [[st.shuffle || 0, 150], [st.repeat || 0, 196]].forEach(([v, y], i) => {
     add('slider' + i, 'part', 397, y - 2, 18, 12, `<rect x="0" y="0" width="18" height="12" rx="3" fill="#f4f3ef" stroke="#a9a7a1" stroke-width=".6"/><rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : '#b9b7b1'}"/>`, { shiftX: v * 16 });
-    add('swName' + i, 'part', 420, y + 12, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="8.8" font-weight="600" text-anchor="end" fill="${v ? `rgb(${CWY.dark ? tintW(GREEN, .45) : darken(GREEN, .58)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
+    add('swName' + i, 'part', 420, y + 12, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="600" text-anchor="end" fill="${v ? `rgb(${CWY.dark ? tintW(GREEN, .45) : darken(GREEN, .58)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
     add('hitSw' + i, 'hit', 393, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [397, 50] });
   });
   formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
@@ -1156,12 +1125,23 @@ function bauhaus(o) {
 
 /* Fonts inside SVG images load on their own schedule; draw a sample until every face shows,
    so the first real bake never falls back to a system font. */
-async function warmFonts(timeout = 2500) {
-  const faces = [['Jost', 400], ['Jost', 500], ['Jost', 600], ['Jost', 700], ["'IBM Plex Sans Arabic'", 500], ["'IBM Plex Sans Arabic'", 600]];
+async function warmFonts(timeout = 4000) {
+  // every face named in the font rules, at a weight inside its range
+  const faces = [], re = /font-family:'([^']+)';font-weight:(\d+)(?: (\d+))?;font-style:(\w+)/g; let mm;
+  while ((mm = re.exec(FONTCSS))) faces.push([mm[1], mm[3] ? Math.round((+mm[2] + +mm[3]) / 2) : +mm[2], mm[4]]);
+  if (typeof document !== 'undefined' && document.fonts) {
+    // the page itself needs the faces too, to measure text exactly (the running player does this itself)
+    if (!measureW) {
+      if (!document.getElementById('rpe-fonts')) { const st = document.createElement('style'); st.id = 'rpe-fonts'; st.textContent = FONTCSS; document.head.append(st); }
+      await Promise.all(faces.map(([f, w, it]) => document.fonts.load(`${it === 'italic' ? 'italic ' : ''}${w} 20px '${f}'`, f.includes('Arabic') ? 'نور' : 'Ab').catch(() => {})));
+      const ctx = document.createElement('canvas').getContext('2d');
+      measureW = (t, size, weight = 500, family = FACE.jost) => { ctx.font = `${weight} ${size * 10}px ${family}`; return ctx.measureText(t).width / 10; };
+    }
+  }
   const t0 = performance.now();
-  for (const [fam, w] of faces) {
+  for (const [fam, w, it] of faces) {
     const sample = fam.includes('Arabic') ? 'نور العين' : 'Retro 0123';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><style>${FONTCSS}</style><text x="4" y="28" font-family="${fam},monospace" font-weight="${w}" font-size="24">${sample}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><style>${FONTCSS}</style><text x="4" y="28" font-family="'${fam}',monospace" font-weight="${w}" font-style="${it}" font-size="24">${sample}</text></svg>`;
     const ref = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text x="4" y="28" font-family="monospace" font-size="24">${sample}</text></svg>`;
     const sig = async (src) => {
       const url = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));
@@ -1201,15 +1181,6 @@ const CW = {
       m: { face: { tex: 'anod_wine' }, key: { tex: 'anod_wine', icon: '#f0dcd2' }, slider: { tex: 'anod_wine' }, ink: '#ecd4c8', knob: { skirtC: ['#1e0a0e', '#6e3440'], face: 'spun_dark', pointer: '#f4e6de' } },
       map: { '#34363a': '#4c1d26', '#1c1d20': '#2a0d13', '#55585d': '#7a4650' } },
   ],
-  glass: [
-    { id: 'midnight', name: 'Midnight', bg: '#070d19' },
-    { id: 'smoke', name: 'Smoke', bg: '#0b0b0c', L: [238, 226, 204], meter: [236, 214, 170], dial: [240, 228, 206],
-      m: { ink: '#eee2cc', legendGlow: [238, 226, 204], key: { icon: '#f0e6d4' }, knob: { capC: ['#3a3a3e', '#0c0c0d'] } },
-      map: { '#050b16': '#0a0a0b', '#1b2c4a': '#2c2d31', '#0a1528': '#131315', '#040913': '#060607', '#02060e': '#040405', '#030812': '#050506', '#1c2a42': '#2b2c30', '#080f1c': '#0d0d0f', '#16243c': '#242528', '#08101e': '#0d0d0f', '#0a1424': '#111113', '#06101c': '#0e0d0b', '#2c3a52': '#3a3a3e', '#070d18': '#0c0c0d' } },
-    { id: 'bronze', name: 'Bronze', bg: '#120c07', L: [255, 196, 122], meter: [255, 164, 76], dial: [255, 214, 160],
-      m: { ink: '#ffd8a8', legendGlow: [255, 196, 122], key: { icon: '#ffd9ae' }, knob: { capC: ['#4a3622', '#0f0905'] } },
-      map: { '#050b16': '#0e0905', '#1b2c4a': '#3d2b1a', '#0a1528': '#1d140b', '#040913': '#080503', '#02060e': '#050302', '#030812': '#060402', '#1c2a42': '#3a2a1a', '#080f1c': '#130d07', '#16243c': '#2f2216', '#08101e': '#120c06', '#0a1424': '#181009', '#06101c': '#140d06', '#2c3a52': '#4a3622', '#070d18': '#0f0905' } },
-  ],
   bauhaus: [
     { id: 'stone', name: 'Stone', bg: '#d5d1c7',
       map: { '#ecebe6': '#d7d3c9', '#f7f6f2': '#e8e5dd', '#f6f5f1': '#e1ddd3', '#dddbd5': '#c9c5ba', '#cfcdc7': '#bdb9ae', '#c9c7c1': '#b9b5aa', '#f1f0ec': '#e4e1d9', '#dcdad4': '#cbc7bd', '#d9d7d1': '#c8c4b9', '#bdbab3': '#aca89d', '#c4c2bc': '#aeaa9f', '#d8d6d0': '#c7c3b8', '#ffffff': '#f3f1ec', '#e9e3d6': '#e3ded3', '#5f5d58': '#4a4843', '#615f5a': '#4a4843' } },
@@ -1238,10 +1209,9 @@ function skinOf(md, i) {
    Lettering follows one rule everywhere: labels at least 7.6 units, text you read at least 9 (at the default size 1.2). */
 const BAUM = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
 const SKIN = {
-  silver: { id: 'silver', m: MATS.alu, L: LIGHTS.amber.c, name: 'SD-78', tuner: 'STEREO TUNER  ST-78', disp: 'amber', keys: 'piano', knob: 'metal', meters: 'vu', tint: .2, upper: true },
-  black84: { id: 'black84', m: MATS.anod, L: [94, 238, 208], name: 'DX-84', tuner: 'SYNTHESIZER TUNER  DT-84', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
-  glass: { id: 'glass', m: MATS.glass, L: [168, 212, 255], name: 'G-1', tuner: 'G-1  STEREO TUNER', disp: 'glow', keys: 'legend', knob: 'metal', meters: 'vu', tint: .9, upper: true, caps: 16 },
-  bauhaus: { id: 'bauhaus', m: BAUM, L: [244, 238, 226], name: 'tc 1', tuner: 'rt 1  radio tuner', disp: 'lcd', keys: 'flush', knob: 'disc', meters: 'pointer', upper: false },
+  silver: { id: 'silver', m: MATS.alu, L: LIGHTS.amber.c, name: 'RS-780', pocket: 'PORTABLE STEREO  RQ-78', tuner: 'STEREO TUNER  ST-780', disp: 'amber', keys: 'piano', knob: 'metal', meters: 'vu', tint: .2, upper: true },
+  black84: { id: 'black84', m: MATS.anod, L: [94, 238, 208], name: 'TC-K84', pocket: 'PERSONAL STEREO  PX-84', tuner: 'QUARTZ SYNTHESIZER TUNER  ST-S84', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
+  bauhaus: { id: 'bauhaus', m: BAUM, L: [244, 238, 226], name: 'tc 600', pocket: 't 6  pocket radio', tuner: 'rt 600  radio tuner', disp: 'lcd', keys: 'flush', knob: 'disc', meters: 'pointer', upper: false },
 };
 const ORANGE = [232, 86, 40], BGREEN = [52, 168, 96], B84HOT2 = [255, 128, 64];
 
@@ -1255,14 +1225,6 @@ function skinBody(sk, P, W, H, px) {
     <rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="url(#${bg})"/><g clip-path="url(#${bg}c)">${grain(P, 0, 0, W, H, .22)}</g><clipPath id="${bg}c"><rect width="${W}" height="${H}" rx="14"/></clipPath>
     <rect x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="13.4" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
   }
-  if (sk.id === 'glass') {
-    const E = sk.caps, g = U(P);
-    let s = face(P, m, L, E, 0, W - 2 * E, H, px);
-    s += `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5c6167"/><stop offset=".25" stop-color="#e9ecef"/><stop offset=".5" stop-color="#a7adb3"/><stop offset=".8" stop-color="#f6f8f9"/><stop offset="1" stop-color="#6b7076"/></linearGradient>`;
-    [[0, E], [W - E, E]].forEach(([x, w]) => { s += `<rect x="${x}" y="0" width="${w}" height="${H}" fill="url(#${g})"/>` + grain(P, x, 0, w, H, .35) + `<rect x="${x}" y="0" width="${w}" height="${H}" fill="url(#${P}lightTL)" opacity=".25"/><rect x="${x + (x ? 0 : w - 1)}" y="0" width="1" height="${H}" fill="#000" opacity=".5"/>`; });
-    s += `<rect x="${E}" y="0" width="${W - 2 * E}" height="2" fill="url(#${g})" opacity=".9"/><rect x="${E}" y="${H - 2}" width="${W - 2 * E}" height="2" fill="url(#${g})" opacity=".9"/>`;
-    return s;
-  }
   let s = face(P, m, L, 0, 0, W, H, px);
   if (sk.id === 'silver') {
     s += `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="2" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect x="0" y="0" width="${W}" height="${H}" rx="2.4" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
@@ -1273,14 +1235,11 @@ function skinBody(sk, P, W, H, px) {
 // lettering printed on the panel
 function skinLabel(sk, P, x, y, t, o = {}) {
   const size = o.size || (sk.upper ? 7.6 : 8.8), anchor = o.anchor || 'start';
-  if (sk.id === 'glass') return glowText(P, o.on === false ? sk.L : sk.L, x, y, t, size, o.weight || 600, o.op == null ? .9 : o.op, anchor, o.ls == null ? 1.2 : o.ls);
-  if (sk.id === 'bauhaus') return `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${size}" font-weight="${o.weight || 500}" text-anchor="${anchor}" fill="${o.fill || '#5f5d58'}"${o.op != null ? ` opacity="${o.op}"` : ''}>${esc(t)}</text>`;
+  if (sk.id === 'bauhaus') return `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(size)}" font-weight="${o.weight || 500}" text-anchor="${anchor}" fill="${o.fill || '#5f5d58'}"${o.op != null ? ` opacity="${o.op}"` : ''}>${esc(t)}</text>`;
   return txt(P, sk.m, x, y, t, { size, anchor, ls: o.ls == null ? 1.2 : o.ls, weight: o.weight || 600, op: o.op });
 }
 function skinBrand(sk, P, x, y, sub) {
-  if (sk.id === 'bauhaus') return `<text x="${x}" y="${y}" font-family="${FONT}" font-size="11" font-weight="600" fill="#2e2e2d">retro player</text>` + (sub ? `<text x="${x + 82}" y="${y}" font-family="${FONT}" font-size="8.8" fill="#615f5a">${esc(sub)}</text>` : '');
-  if (sk.id === 'glass') return glowText(P, tintW(sk.L, .55), x, y, 'RETRO PLAYER', 10.5, 600, 1, 'start', 3.4) + (sub ? glowText(P, sk.L, x + 136, y, sub, 7.6, 600, .9, 'start', 1.4) : '');
-  return txt(P, sk.m, x, y, 'RETRO PLAYER', { size: 10, weight: 600, ls: 3.2 }) + (sub ? txt(P, sk.m, x + 128, y, sub, { size: 7.6, weight: 600, ls: 1.4, op: .9 }) : '');
+  return makerLogo(sk.id, P, sk.m, x, y) + (sub ? modelLine(sk.id, P, sk.m, r2(x + makerW(sk.id) + 12), y, sub) : '');
 }
 // the display window and what it shows
 function skinWindow(sk, P, x, y, w, h) {
@@ -1297,14 +1256,18 @@ function skinWindowOver(sk, P, w, h) {
   return '';
 }
 // one line of display text, in the display's own light; w and h: the part's box (for the dot mask)
+// how wide a display line will be drawn
+const skinW = (sk, t, size, weight) => (sk.disp === 'vfd' ? (size >= 10.5 && dotOK(t) ? dotW(t, size) : textW(t.toUpperCase(), size, 700) + (ARABIC.test(t) ? 0 : .5 * t.length)) : textW(t, size, weight, TFONT));
+const skinCut = (sk, t, size, weight, w) => { if (skinW(sk, t, size, weight) <= w) return t; let u = t; while (u.length > 3 && skinW(sk, u + '…', size, weight) > w) u = u.slice(0, -1); return u.trimEnd() + '…'; };
 function skinText(sk, P, x, y, t, size, weight, op = 1, anchor = 'start', w = 200, h = 20) {
   const L = sk.L;
   if (sk.disp === 'amber') return litText(P, L, x, y, t, size, weight, op, anchor);
-  if (sk.disp === 'glow') return glowText(P, L, x, y, t, size, weight, op, anchor, .2);
-  if (sk.disp === 'lcd') return `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${op < .9 ? '#55534e' : '#2a2a29'}"${ARABIC.test(t) ? ' direction="rtl"' : ''}>${esc(t)}</text>`;
-  // fluorescent: capitals seen through a dot mask, with a soft glow
+  if (sk.disp === 'glow') return glowText(P, L, x, y, t, size, weight, op, anchor, .2, TFONT);
+  if (sk.disp === 'lcd') return `<text x="${x}" y="${y}" font-family="${TFONT}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${op < .9 ? '#55534e' : '#2a2a29'}"${ARABIC.test(t) ? ' direction="rtl"' : ''}>${esc(t)}</text>`;
+  // fluorescent: the main line in true dot-matrix characters; smaller lines and anything else as capitals seen through a dot mask
+  if (size >= 10.5 && dotOK(t)) return dotText(P, L, x, y, t, size, op, anchor);
   // small text gets fatter dots, so it stays as bright as large text
-  const dm = dotMask(P, w, h, 1.1, .47), T = esc(t.toUpperCase()), b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${size}" font-weight="700" letter-spacing="${ARABIC.test(t) ? 0 : .5}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
+  const dm = dotMask(P, w, h, 1.1, .47), T = esc(t.toUpperCase()), b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(size)}" font-weight="700" letter-spacing="${ARABIC.test(t) ? 0 : .5}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
   return `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text ${b} fill="${rgba(tintW(L, .35), Math.min(1, op + .15))}">${T}</text></g><g filter="url(#${P}b1)" opacity=".45" mask="url(#${dm.id})"><text ${b} fill="${rgba(L, 1)}">${T}</text></g>`;
 }
 function skinTime(sk, P, w, sec, neg, size) {
@@ -1325,12 +1288,7 @@ function skinKey(sk, P, n, w, h, st) {
   if (sk.keys === 'piano') return key(P, sk.m, sk.L, w, h, icon, state, lit);
   if (sk.keys === 'soft') return softKey(P, sk.m, sk.L, w, h, icon, state, lit);
   if (sk.keys === 'flush') return flushKey(P, sk.m, w, h, icon, state, (n === 'play' || n === 'playpause') ? `rgb(${ORANGE})` : null, Math.min(9, h * .34));
-  // black glass: a lit legend behind the glass key
-  const word = n === 'playpause' ? (st.playing ? 'PAUSE' : 'PLAY') : KEY_WORD[n], on = state === 'down' || lit || (n === 'playpause' && st.playing), id = U(P);
-  return `<rect x="1" y="2" width="${w - 2}" height="${h}" rx="2" fill="#000" opacity=".6" filter="url(#${P}b1)"/>
-    <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2a42"/><stop offset="1" stop-color="#080f1c"/></linearGradient>
-    <rect x="0" y="0" width="${w}" height="${h - 2}" rx="2" fill="url(#${id})"/><rect x=".5" y=".5" width="${w - 1}" height="${h - 3}" rx="1.6" fill="none" stroke="#fff" stroke-opacity=".14"/>
-    <rect x="1" y="1" width="${w - 2}" height="${(h - 2) * .35}" rx="1.4" fill="#fff" opacity=".06"/><g opacity="${state === 'locked' ? .5 : 1}"${state === 'locked' ? ' data-unlit="1"' : ''}>${glowText(P, sk.L, w / 2, (h - 2) / 2 + 2.8, word, 7.6, 700, on ? 1 : .62, 'middle', .6)}</g>`;
+  return flushKey(P, sk.m, w, h, icon, state, null, Math.min(9, h * .34));
 }
 // a row of keys (with the lamps Black '84 puts above its keys), in a recess where the style has one
 function skinKeys(sk, add, P, x, y, keys, st, h) {
@@ -1369,7 +1327,7 @@ function skinKnob(sk, add, P, name, cx, cy, d, ang, act, ticks) {
   add('hit_' + name, 'hit', cx - R - 6, cy - R - 6, d + 12, d + 12, '', { act });
   let s = knobStatic(P, sk.m, cx, cy, d, false);
   if (ticks) for (let i = 0; i <= 10; i++) {
-    const a = (-225 + 27 * i) * Math.PI / 180, r0 = R + 4, r1 = R + (i % 5 ? 7 : 9.5), c = sk.id === 'glass' ? rgba(sk.L, .75) : sk.m.ink;
+    const a = (-225 + 27 * i) * Math.PI / 180, r0 = R + 4, r1 = R + (i % 5 ? 7 : 9.5), c = sk.m.ink;
     s += `<line x1="${r2(cx + r0 * Math.cos(a))}" y1="${r2(cy + r0 * Math.sin(a))}" x2="${r2(cx + r1 * Math.cos(a))}" y2="${r2(cy + r1 * Math.sin(a))}" stroke="${c}" stroke-width="${i % 5 ? .7 : 1.1}" stroke-linecap="round"/>`;
   }
   return s;
@@ -1379,7 +1337,7 @@ function skinKnob(sk, add, P, name, cx, cy, d, ang, act, ticks) {
 const PKT = { w: 452, h: 106 };
 function pocketOf(md) {
   return function (o) {
-    UID = 0;
+    UID = 0; useFace(md);
     const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'ps', W = PKT.w, H = PKT.h;
     const layers = [], pend = [];
     // parts made while the body is still being drawn go on top of it
@@ -1388,8 +1346,8 @@ function pocketOf(md) {
     const E = sk.caps ? sk.caps : 0, x0 = 14 + E, disp = [x0, 38, 236 - E, 54], kx = disp[0] + disp[2] + 12, ky = 49, KS = [['rew', 34], ['playpause', 44], ['ff', 34]];
     const fb = [W - 32 - FB_W, 14];
     let s = skinBody(sk, P, W, H, px);
-    s += skinBrand(sk, P, x0 + 2, 26, md === 'bauhaus' ? sk.name + '  pocket' : null);
-    if (md !== 'glass') s += buttonWells(P, m, fb);
+    s += skinBrand(sk, P, x0 + 2, 26, sk.pocket);
+    s += buttonWells(P, m, fb);
     s += skinWindow(sk, P, ...disp);
     s += skinKeys(sk, add, P, kx, ky, KS, st, 32);
     const kw = KS.reduce((a, [, w]) => a + w, 0) + (sk.keys === 'piano' ? 3 : 5) * 2;
@@ -1405,8 +1363,8 @@ function pocketOf(md) {
     const [title, artist] = lines(st);
     const tx = disp[0] + 9, tw = disp[2] - 74, big = sk.disp === 'vfd' ? 11 : 10.5;
     const tt = st.volShow && md === 'black84' ? `VOL ${Math.round((st.vol || 0) * 100)}` : title;
-    add('title', 'part', tx, disp[1] + 4, tw, 18, skinText(sk, P, ARABIC.test(tt) ? tw : 0, 13.5, tt, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: textW(tt, big, 600) * (sk.disp === 'vfd' ? 1.12 : 1), viewW: tw, rtl: ARABIC.test(tt) }, label: true });
-    const ar = fitCut(artist, 9, 500, tw / (sk.disp === 'vfd' ? 1.12 : 1) - 2);
+    add('title', 'part', tx, disp[1] + 4, tw, 18, skinText(sk, P, ARABIC.test(tt) ? tw : 0, 13.5, tt, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, tt, big, 600), viewW: tw, rtl: ARABIC.test(tt) }, label: true });
+    const ar = skinCut(sk, artist, 9, 500, tw - 2);
     add('artist', 'part', tx, disp[1] + 22, tw, 15, skinText(sk, P, ARABIC.test(ar) ? tw : 0, 11.5, ar, 9, 500, .8, 'start', tw, 15), { clip: [0, 0, tw, 15], label: true });
     const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0;
     add('time', 'part', disp[0] + disp[2] - 64, disp[1] + 5, 56, 24, skinTime(sk, P, 56, sec, st.counterLeft, sk.disp === 'vfd' || sk.disp === 'glow' ? 15 : 11.5), { act: 'counter', label: true });
@@ -1416,7 +1374,7 @@ function pocketOf(md) {
     add('hitSeek', 'hit', sx - 4, sy - 7, sw + 8, 12, '', { act: 'seek', seek: { x0: sx, w: sw } });
     add('dispGlass', 'still', ...disp, skinWindowOver(sk, P, disp[2], disp[3]));
     add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 66, disp[3] - 10, '', { act: 'info' });
-    if (md === 'black84' && st.playing) add('vfdPlay', 'part', disp[0] + disp[2] - 64, disp[1] + 33, 56, 10, `<text x="56" y="8" font-family="${FONT}" font-size="7.6" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${rgba(tintW(L, .15), 1)}">PLAY</text>`, { label: true });
+    if (md === 'black84' && st.playing) add('vfdPlay', 'part', disp[0] + disp[2] - 64, disp[1] + 33, 56, 10, `<text x="56" y="8" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${rgba(tintW(L, .15), 1)}">PLAY</text>`, { label: true });
     formButtons(add, P, md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m, L, fb, Object.assign({}, st, { form: 'S', model: md }));
     return recolor({ form: 'S', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px }, sk.cw.map);
   };
@@ -1427,10 +1385,10 @@ const TUN = { w: 664, h: 252 };
 // the station scale behind the dial window, in the player's own light; x=0 is the first station, the player slides it
 function dialStripOf(sk, P, stations, vw, vh, tuned) {
   const L = sk.L, n = Math.max(1, stations.length), lcd = sk.disp === 'lcd', vfd = sk.disp === 'vfd';
-  const glow = lcd ? [46, 46, 45] : sk.id === 'glass' ? (sk.dialText || [200, 226, 255]) : mix(L, [255, 244, 220], .35);
+  const glow = lcd ? [46, 46, 45] : mix(L, [255, 244, 220], .35);
   if (!stations.length) {
     const t = vfd ? 'TUNING IN' : lcd ? 'finding your stations…' : 'Finding your stations…';
-    return `<text x="${vw / 2}" y="${vh / 2 - 4}" font-family="${FONT}" font-size="10.5" font-weight="600" letter-spacing="${vfd ? 1 : 0}" text-anchor="middle" fill="${rgba(lcd ? [46, 46, 45] : vfd ? tintW(L, .2) : glow, .85)}">${t}</text>`;
+    return `<text x="${vw / 2}" y="${vh / 2 - 4}" font-family="${TFONT}" font-size="10.5" font-weight="600" letter-spacing="${vfd ? 1 : 0}" text-anchor="middle" fill="${rgba(lcd ? [46, 46, 45] : vfd ? tintW(L, .2) : glow, .85)}">${t}</text>`;
   }
   const tickY = vh - 26, numY = vh - 7;
   let s = `<g transform="translate(${vw / 2} 0)">`;
@@ -1443,14 +1401,14 @@ function dialStripOf(sk, P, stations, vw, vh, tuned) {
     const x = i * STATION, on = i === tuned, nm0 = name.length > 18 ? name.slice(0, 17) + '…' : name, nm = vfd ? nm0.toUpperCase() : lcd ? nm0.toLowerCase() : nm0;
     const y = i % 2 ? 40 : 27, col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
     if (!vfd) s += `<line x1="${x}" y1="${y + 4}" x2="${x}" y2="${tickY - 2}" stroke="${rgba(glow, .3)}" stroke-width=".5"/>`;
-    s += `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${vfd ? 10 : 10.5}" font-weight="${on ? 700 : 500}" letter-spacing="${vfd ? .6 : 0}" text-anchor="middle" fill="${col}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
-    s += `<text data-scale="1" x="${x}" y="${numY}" font-family="${FONT}" font-size="7.6" font-weight="600" text-anchor="middle" fill="${rgba(glow, lcd ? .8 : .7)}">${i + 1}</text>`;
+    s += `<text x="${x}" y="${y}" font-family="${TFONT}" font-size="${vfd ? 10 : 10.5}" font-weight="${on ? 700 : 500}" letter-spacing="${vfd ? .6 : 0}" text-anchor="middle" fill="${col}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
+    s += `<text data-scale="1" x="${x}" y="${numY}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" text-anchor="middle" fill="${rgba(glow, lcd ? .8 : .7)}">${i + 1}</text>`;
   });
   return s + '</g>';
 }
 function tunerOf(md) {
   return function (o) {
-    UID = 0;
+    UID = 0; useFace(md);
     const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'tl', W = TUN.w, H = TUN.h;
     const layers = [], pend = [];
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
@@ -1462,26 +1420,26 @@ function tunerOf(md) {
     const fb = [W - 32 - FB_W, 14], tb = [fb[0] - 156, 14];
     let s = skinBody(sk, P, W, H, px);
     s += skinBrand(sk, P, X0 + 2, 27, sk.tuner);
-    if (md !== 'glass') s += buttonWells(P, m, fb) + well(P, m, tb[0] - 3, tb[1] - 2, 150, 18, 3, '#111');
+    s += buttonWells(P, m, fb) + well(P, m, tb[0] - 3, tb[1] - 2, 150, 18, 3, '#111');
     // the dial: lit glass; the scale slides behind a fixed pointer
-    const dialFloor = md === 'bauhaus' ? '#f7f6f2' : md === 'black84' ? '#050908' : md === 'glass' ? '#06101c' : '#120f0b';
+    const dialFloor = md === 'bauhaus' ? '#f7f6f2' : md === 'black84' ? '#050908' : '#120f0b';
     if (md === 'bauhaus') s += `<rect x="${dial[0] - 3}" y="${dial[1] - 3}" width="${dial[2] + 6}" height="${dial[3] + 6}" rx="6" fill="#cfcdc7"/><rect x="${dial[0]}" y="${dial[1]}" width="${dial[2]}" height="${dial[3]}" rx="4" fill="#f7f6f2"/>`;
     else if (md === 'black84') s += vfdWindow(P, m, ...dial);
     else {
-      const glow = md === 'glass' ? (sk.meter || [70, 150, 255]) : mix(L, [255, 244, 220], .35);
-      s += well(P, m, ...dial, 4, dialFloor, `<radialGradient id="${P}dl" cx=".5" cy="1.25" r="1.1"><stop offset="0" stop-color="${rgba(glow, md === 'glass' ? .6 : .55)}"/><stop offset=".55" stop-color="${rgba(md === 'glass' ? glow : L, .18)}"/><stop offset="1" stop-color="${rgba(md === 'glass' ? glow : L, .04)}"/></radialGradient><rect x="${dial[0]}" y="${dial[1]}" width="${dial[2]}" height="${dial[3]}" fill="url(#${P}dl)"/>`);
+      const glow = mix(L, [255, 244, 220], .35);
+      s += well(P, m, ...dial, 4, dialFloor, `<radialGradient id="${P}dl" cx=".5" cy="1.25" r="1.1"><stop offset="0" stop-color="${rgba(glow, .55)}"/><stop offset=".55" stop-color="${rgba(L, .18)}"/><stop offset="1" stop-color="${rgba(L, .04)}"/></radialGradient><rect x="${dial[0]}" y="${dial[1]}" width="${dial[2]}" height="${dial[3]}" fill="url(#${P}dl)"/>`);
     }
     if (md === 'silver') s += chamfer(P, ...dial, 4, 1.6);
     // level meters
-    if (sk.meters === 'vu') met.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, md === 'glass' ? (sk.meter || [70, 150, 255]) : L, x, y, w, h, i ? 'R' : 'L', sk.tint) + (md === 'silver' ? chamfer(P, x, y, w, h, 3, 1.6) : ''); });
+    if (sk.meters === 'vu') met.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, L, x, y, w, h, i ? 'R' : 'L', sk.tint) + (md === 'silver' ? chamfer(P, x, y, w, h, 3, 1.6) : ''); });
     const mb = [X0, 134, 222, 56];
     if (sk.meters === 'bars') {
       s += vfdWindow(P, m, ...mb);
       [0, 1].forEach((r) => {
-        s += `<text x="${mb[0] + 8}" y="${mb[1] + 21.4 + r * 11}" font-family="${FONT}" font-size="7.6" font-weight="700" fill="${rgba(L, .62)}">${r ? 'R' : 'L'}</text>`;
+        s += `<text x="${mb[0] + 8}" y="${mb[1] + 21.4 + r * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" fill="${rgba(L, .62)}">${r ? 'R' : 'L'}</text>`;
         for (let i = 0; i < 30; i++) s += `<rect x="${r2(mb[0] + 20 + i * B84SW)}" y="${mb[1] + 14.6 + r * 11}" width="${r2(B84SW - 1.3)}" height="6" fill="${rgba(i >= 25 ? B84HOT2 : L, .07)}"/>`;
       });
-      [['-30', 2], ['-20', 8], ['-10', 15], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text data-scale="1" x="${r2(mb[0] + 20 + i * B84SW - .65)}" y="${mb[1] + 47}" font-family="${FONT}" font-size="6.4" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? B84HOT2 : L, .62)}">${t}</text>`; });
+      [['-30', 2], ['-20', 8], ['-10', 15], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text data-scale="1" x="${r2(mb[0] + 20 + i * B84SW - .65)}" y="${mb[1] + 47}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? B84HOT2 : L, .62)}">${t}</text>`; });
     }
     const lvl = [X0, 144, 222, 20];
     if (sk.meters === 'pointer') {
@@ -1512,11 +1470,11 @@ function tunerOf(md) {
      <rect width="${dial[2]}" height="${dial[3]}" rx="4" fill="url(#${P}dfade)"/>` + (md === 'bauhaus' ? '' : md === 'black84' ? `<rect width="${dial[2]}" height="${dial[3]}" rx="3" fill="#0d2a26" opacity=".14"/>` + glassOver(P, dial[2], dial[3], 3) : glassOver(P, dial[2], dial[3], 4)));
     // the dial names the source on its left
     const srcName = ['YOUR PLAYLISTS', 'YOUR ALBUMS', 'LIKED SONGS', 'RADIO'][st.source || 0];
-    add('dialSource', 'part', dial[0] + 10, dial[1] + 3, 160, 12, md === 'bauhaus' ? `<text x="0" y="9" font-family="${FONT}" font-size="8.8" font-weight="600" fill="#55534e">${srcName.toLowerCase()}</text>`
-      : `<text x="0" y="9" font-family="${FONT}" font-size="7.6" font-weight="700" letter-spacing="1.2" fill="${rgba(md === 'glass' ? (sk.dialText || [200, 226, 255]) : md === 'black84' ? tintW(L, .1) : mix(L, [255, 244, 220], .35), .8)}">${srcName}</text>`, { label: true });
+    add('dialSource', 'part', dial[0] + 10, dial[1] + 3, 160, 12, md === 'bauhaus' ? `<text x="0" y="9" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="600" fill="#55534e">${srcName.toLowerCase()}</text>`
+      : `<text x="0" y="9" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing="1.2" fill="${rgba(md === 'black84' ? tintW(L, .1) : mix(L, [255, 244, 220], .35), .8)}">${srcName}</text>`, { label: true });
     if (sk.meters === 'vu') met.forEach(([x, y, w, h], i) => {
       add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h] });
-      add('vuglass' + i, 'still', x, y, w, h, md === 'glass' ? `<rect width="${w}" height="${h}" fill="#000" opacity=".12"/>` : glassOver(P, w, h));
+      add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
     });
     if (sk.meters === 'bars') {
       const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3];
@@ -1532,8 +1490,8 @@ function tunerOf(md) {
     const ax = np[0] + 6, ay = np[1] + 6, as = np[3] - 12, tw = np[2] - as - 20;
     add('art', 'part', ax, ay, as, as, st.art ? `<image href="${esc(st.art)}" width="${as}" height="${as}" preserveAspectRatio="xMidYMid slice"/>` : `<rect width="${as}" height="${as}" rx="2" fill="${rgba(sk.disp === 'lcd' ? [120, 118, 112] : L, .14)}"/><circle cx="${as / 2}" cy="${as / 2}" r="${as * .3}" fill="none" stroke="${rgba(sk.disp === 'lcd' ? [90, 88, 84] : L, .45)}" stroke-width=".8"/><circle cx="${as / 2}" cy="${as / 2}" r="2" fill="${rgba(sk.disp === 'lcd' ? [90, 88, 84] : L, .45)}"/>`, { label: true });
     const T = sk.disp === 'vfd' ? title.toUpperCase() : title, tsz = sk.disp === 'vfd' ? 10 : 10.5;
-    add('title', 'part', ax + as + 8, np[1] + 4, tw, 17, skinText(sk, P, ARABIC.test(T) ? tw : 0, 13, T, tsz, 600, 1, 'start', tw, 17), { clip: [0, 0, tw, 17], marquee: { textW: textW(T, tsz, 600) * (sk.disp === 'vfd' ? 1.12 : 1), viewW: tw, rtl: ARABIC.test(T) }, label: true });
-    const ar = fitCut(artist, 9, 500, tw / (sk.disp === 'vfd' ? 1.12 : 1) - 2);
+    add('title', 'part', ax + as + 8, np[1] + 4, tw, 17, skinText(sk, P, ARABIC.test(T) ? tw : 0, 13, T, tsz, 600, 1, 'start', tw, 17), { clip: [0, 0, tw, 17], marquee: { textW: skinW(sk, T, tsz, 600), viewW: tw, rtl: ARABIC.test(T) }, label: true });
+    const ar = skinCut(sk, artist, 9, 500, tw - 2);
     add('artist', 'part', ax + as + 8, np[1] + 21, tw, 15, skinText(sk, P, ARABIC.test(ar) ? tw : 0, 11.5, ar, 9, 500, .8, 'start', tw, 15), { clip: [0, 0, tw, 15], label: true });
     const tt = fmtT(st.posS || 0) + ' / ' + fmtT(st.durS || 0);
     add('hitInfo', 'hit', ax + as + 8, np[1] + 4, tw, 30, '', { act: 'info' });
@@ -1545,7 +1503,7 @@ function tunerOf(md) {
       if (t0 === 'RADIO' && st.noRadio) return;
       const on = (st.source || 0) === i, y = 13 + i * 14, t = sk.upper ? t0 : t0.toLowerCase();
       if (md === 'bauhaus') leg += `<circle cx="4" cy="${y - 3}" r="2.8" fill="${on ? `rgb(${BGREEN})` : '#c4c2bc'}"/>` + skinLabel(sk, P, 13, y, t, { weight: on ? 700 : 500, fill: on ? '#2e2e2d' : '#5f5d58' });
-      else if (md === 'glass' || md === 'black84' && !sk.m.engraved) leg += `<g${on ? '' : ' data-unlit="1"'}>` + glowText(P, L, 0, y, t, 7.6, 700, on ? 1 : .45, 'start', 1) + '</g>';
+      else if (md === 'black84' && !sk.m.engraved) leg += `<g${on ? '' : ' data-unlit="1"'}>` + glowText(P, L, 0, y, t, 7.6, 700, on ? 1 : .45, 'start', 1) + '</g>';
       else leg += `<g transform="translate(-5 ${y - 9.5})">${lamp(P, L, on)}</g>` + skinLabel(sk, P, 11, y, t, { weight: on ? 700 : 600, op: on ? 1 : .9 });
     });
     add('srcLegend', 'part', srcX, 146, 74, 60, leg, { act: 'knob:source' });
@@ -1564,15 +1522,15 @@ function tunerOf(md) {
     return recolor({ form: 'L', model: md, w: W, h: H, layers, mat: m, light: L, prefix: P, px, dial: { x: dial[0], w: dial[2], step: STATION } }, sk.cw.map);
   };
 }
-const silverS = pocketOf('silver'), black84S = pocketOf('black84'), glassS = pocketOf('glass'), bauhausS = pocketOf('bauhaus');
-const silverL = tunerOf('silver'), black84L = tunerOf('black84'), glassL = tunerOf('glass'), bauhausL = tunerOf('bauhaus');
+const silverS = pocketOf('silver'), black84S = pocketOf('black84'), bauhausS = pocketOf('bauhaus');
+const silverL = tunerOf('silver'), black84L = tunerOf('black84'), bauhausL = tunerOf('bauhaus');
 
 /* every player and form at its default size, for the legibility check */
-const LEGIB_MODELS = [['silver', 'alu', 'amber'], ['black84', 'anod', 'mint'], ['glass', 'acrylic', 'ice'], ['bauhaus', 'enamel', 'pearl']];
+const LEGIB_MODELS = [['silver', 'alu', 'amber'], ['black84', 'anod', 'mint'], ['bauhaus', 'enamel', 'pearl']];
 function legibilityList() {
   const out = [];
   LEGIB_MODELS.forEach(([md, mat, light]) => {
-    const cap = md === 'glass' ? [20, 0, 20, 0] : [0, 0, 0, 0], cap2 = md === 'glass' ? [16, 0, 16, 0] : [0, 0, 0, 0];
+    const cap = [0, 0, 0, 0], cap2 = [0, 0, 0, 0];
     out.push({ id: md + '-M', fn: md, form: 'M', scale: 1.2, opts: { mat, light }, inset: cap });
     out.push({ id: md + '-S', fn: md + 'S', form: 'S', scale: 1.2, opts: { mat, light }, inset: cap2 });
     out.push({ id: md + '-L', fn: md + 'L', form: 'L', scale: 1.2, opts: { mat, light }, inset: cap2 });
@@ -1580,5 +1538,5 @@ function legibilityList() {
   });
   return out;
 }
-G.RPE = { CW, legibilityList, silverS, black84S, glassS, bauhausS, silverL, black84L, glassL, bauhausL, PKT, TUN, b84Bars, silver, black84, glass, bauhaus, SILVER, B84, GLASS, BAU, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { textW = f; }, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, bauhausL, PKT, TUN, b84Bars, silver, black84, bauhaus, SILVER, B84, BAU, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);

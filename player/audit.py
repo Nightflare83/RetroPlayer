@@ -104,18 +104,17 @@ async def inside_deck(b):
     await p.click("counter", 300)
     rep("Counter click: time left (lamp lit)", await p.ev("__retro.settings.counterLeft") and "#fff" in await p.ev("__retro._internals.stage.parts.lampLeft.svg"))
     await p.click("counter", 300)
-    w = await p.where("switch:shuffle")
-    await pg.mouse.click(w[0], w[1]); await pg.wait_for_timeout(400)
-    rep("Shuffle toggle to ON (middle)", await p.ev("Spicetify.Player.data.shuffle") and not await p.ev("Spicetify.Player.data.smartShuffle"))
-    await pg.mouse.click(w[0], w[1] - w[3] * 0.36); await pg.wait_for_timeout(2000)
-    rep("Shuffle toggle to SMART (up)", await p.ev("Spicetify.Player.data.smartShuffle"))
-    await pg.mouse.click(w[0], w[1] + w[3] * 0.36); await pg.wait_for_timeout(500)
-    rep("Shuffle toggle back to OFF (down)", not await p.ev("Spicetify.Player.data.shuffle"))
-    w = await p.where("switch:repeat")
-    await pg.mouse.click(w[0], w[1] - w[3] * 0.36); await pg.wait_for_timeout(400)
-    rep("Repeat toggle to ONE (up)", await p.ev("Spicetify.Player.data.repeat") == 2)
-    await pg.mouse.click(w[0], w[1]); await pg.wait_for_timeout(400)
-    rep("Repeat toggle to ALL (middle)", await p.ev("Spicetify.Player.data.repeat") == 1)
+    await p.click("switch:shuffle:1", 400)
+    rep("Shuffle button ON", await p.ev("Spicetify.Player.data.shuffle") and not await p.ev("Spicetify.Player.data.smartShuffle"))
+    rep("...it stays down and the other buttons come up", (await p.ev("__retro._internals.stage.parts.latch_shuffle.svg")).count("translate(0 2.2)") == 1)
+    await p.click("switch:shuffle:2", 2000)
+    rep("Shuffle button SMART", await p.ev("Spicetify.Player.data.smartShuffle"))
+    await p.click("switch:shuffle:0", 500)
+    rep("Shuffle button OFF", not await p.ev("Spicetify.Player.data.shuffle"))
+    await p.click("switch:repeat:2", 400)
+    rep("Repeat button ONE", await p.ev("Spicetify.Player.data.repeat") == 2)
+    await p.click("switch:repeat:1", 400)
+    rep("Repeat button ALL", await p.ev("Spicetify.Player.data.repeat") == 1)
     v0 = await p.ev("Spicetify.Player.getVolume()")
     await p.drag("knob:vol", 0, -60)
     v1 = await p.ev("Spicetify.Player.getVolume()")
@@ -143,11 +142,11 @@ async def inside_deck(b):
     await p.click("drawer", 500)
     rep("Settings drawer opens below the player", await p.ev("document.querySelector('.rp-root').classList.contains('drawer-in')"))
     rect = await p.ev("(()=>{const r=document.querySelector('.rp-root');return [r.offsetWidth,r.offsetHeight]})()")
-    for m in ["black84", "glass", "bauhaus", "silver"]:
+    for m in ["black84", "bauhaus", "silver"]:
         await p.click("model:" + m, 1100)
     rep("Every player can be chosen", await p.ev("__retro.settings.model") == "silver" and not [e for e in errs])
-    await p.click("model:glass", 1100)
-    rep("Each player brings its own light", await p.ev("__retro.settings.light") == "ice")
+    await p.click("model:black84", 1100)
+    rep("Each player brings its own light", await p.ev("__retro.settings.light") == "mint")
     await p.click("model:silver", 1100)
     rep("Drawer stays open while choosing", await p.ev("document.querySelector('.rp-root').classList.contains('drawer-in')"))
     await p.click("size:+", 900)
@@ -241,8 +240,7 @@ async def fallbacks(b):
     await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(400)
     await p.click("key:play", 1500)
     rep("Without song analysis the needles still move", await p.ev("__retro.caps.analysis") is False and "rotate" in await p.ev("__retro._internals.stage.parts.needle0.el.style.transform"))
-    w = await p.where("switch:shuffle")
-    await pg.mouse.click(w[0], w[1] - w[3] * 0.36); await pg.wait_for_timeout(2200)
+    await p.click("switch:shuffle:2", 2200)
     rep("If smart shuffle isn't available the switch settles on ON", await p.ev("Spicetify.Player.data.shuffle") and await p.ev("__retro._internals.view('shuffle')") == 1)
     rep("No script errors (fallbacks)", not errs, str(errs[:3]))
     await ctx.close()
@@ -276,8 +274,9 @@ async def floating(b):
       Object.defineProperty(w,'innerWidth',{configurable:true,get:()=>IW}); Object.defineProperty(w,'innerHeight',{configurable:true,get:()=>IH});
       Object.defineProperty(w,'outerWidth',{configurable:true,get:()=>IW}); Object.defineProperty(w,'outerHeight',{configurable:true,get:()=>IH+28});
       Object.defineProperty(w,'screen',{configurable:true,get:()=>({availLeft:0,availTop:25,availWidth:1710,availHeight:1000})});
-      w.moveTo=(x,y)=>{X=x;Y=y;window._mv.push([x,y]);};
-      w.resizeTo=(a,b)=>{ if(!w.navigator.userActivation.isActive) throw new DOMException("resizeTo() requires user activation in document picture-in-picture","NotAllowedError"); window._rs.push([a,b]); setTimeout(()=>{IW=a;IH=b-28;w.dispatchEvent(new Event('resize'));},30);};
+      w.moveTo=(x,y)=>{window._mv.push([x,y]); setTimeout(()=>{X=Math.max(0,Math.min(x,1710-IW));Y=Math.max(25,Math.min(y,1025-IH-28));},15);};      // like a real system: a little later, and never off the screen at the size it has then
+      let fresh=true; w.addEventListener('pointerdown',()=>{fresh=true;},true); w.addEventListener('keydown',()=>{fresh=true;},true);      // like Chrome: each resize uses up the click that allowed it
+      w.resizeTo=(a,b)=>{ if(!w.navigator.userActivation.isActive||!fresh) throw new DOMException("resizeTo() requires user activation in document picture-in-picture","NotAllowedError"); fresh=false; window._rs.push([a,b]); setTimeout(()=>{IW=a;IH=b-28;w.dispatchEvent(new Event('resize'));},30);};
       setInterval(()=>{const r=w.document.querySelector('.rp-root'); if(!r) return; const rw=r.offsetWidth, rh=r.offsetHeight; if(IW-rw>3||IH-rh>3){window._bad++; window._badd.push([IW,IH,rw,rh]);}},4);
     })()""")
 
@@ -315,6 +314,11 @@ async def floating(b):
     rep("No gap or empty strip while switching forms", bad == 0, f"{bad} moments; {(await ev('window._badd'))[:3]}")
     r = await ev("[__retro.pipWindow().screenX + __retro.pipWindow().outerWidth, __retro.pipWindow().screenY + __retro.pipWindow().outerHeight]")
     rep("Stays snapped in the corner as it changes size", r == [1710 - 8, 1025 - 8], str(r))
+    seen = []
+    for i in range(4):
+        await pclick("player:next", 1400)
+        seen.append(await ev("[__retro.pipWindow().screenX + __retro.pipWindow().outerWidth, __retro.pipWindow().screenY + __retro.pipWindow().outerHeight]"))
+    rep("Stays in the corner through players of different shapes (wide and short, then squarer)", all(x == [1710 - 8, 1025 - 8] for x in seen), str(seen))
     await ev("window._bad=0")
     await pclick("drawer", 600)
     await pclick("size:+", 1200); await pclick("size:+", 1200); await pclick("size:-", 1200)
@@ -414,7 +418,7 @@ async def new_features(b):
     await pg.mouse.click(w[0] - w[2] / 2 + 4 + 6 + (w[2] - 20) * 0.5, w[1]); await pg.wait_for_timeout(500)
     pos = await p.ev("Spicetify.Player.data.positionAsOfTimestamp / 367000")
     rep("Tuner: the position fader seeks", 0.45 < pos < 0.55, f"{pos:.2f}")
-    missing = await p.ev("""(async()=>{const out=[];for(const f of ['M','S','L','Z']){for(const m of ['silver','black84','glass','bauhaus']){
+    missing = await p.ev("""(async()=>{const out=[];for(const f of ['M','S','L','Z']){for(const m of ['silver','black84','bauhaus']){
         const pr=__retro.setLook({form:f, model:m});
         for(let k=0;k<6;k++){ await new Promise(r=>setTimeout(r,25)); __retro._internals.refresh(true);
           const root=document.querySelector('.rp-root'); for(const s of root.querySelectorAll('.rp-l>svg')){ for(const mm of s.innerHTML.matchAll(/url\\(#([^)]+)\\)/g)){ if(!root.querySelector('[id="'+mm[1]+'"]')) out.push(f+m+':'+mm[1]); } } }
@@ -497,22 +501,17 @@ async def fixes3(b):
     ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80], "size": {"S": 1.2, "M": 1.2, "L": 1, "Z": 1.2}})
     p = P(pg)
     await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(600)
-    w = await p.where("switch:shuffle")
+    w = await p.where("switch:shuffle:1")
     await pg.mouse.dblclick(w[0], w[1]); await pg.wait_for_timeout(1200)
-    rep("A quick double-click on a switch never minimises the player", await p.ev("document.querySelector('.rp-root').dataset.form") == "M")
-    rep("...and the switch still moved", await p.ev("Spicetify.Player.data.shuffle") or await p.ev("Spicetify.Player.data.smartShuffle"))
+    rep("A quick double-click on a button never minimises the player", await p.ev("document.querySelector('.rp-root').dataset.form") == "M")
+    rep("...and the button still pressed", await p.ev("Spicetify.Player.data.shuffle"))
     await p.ev("Spicetify.Player.setShuffle(false)"); await pg.wait_for_timeout(2800)
-    await pg.mouse.click(w[0], w[1] + w[3] * 0.36); await pg.wait_for_timeout(2900)      # down to OFF
-    cur = await p.ev("__retro._internals.view('shuffle')")
-    await pg.mouse.click(w[0], w[1] - (cur - 1) * w[3] * 0.36); await pg.wait_for_timeout(2400)
-    nxt = await p.ev("__retro._internals.view('shuffle')")
-    rep("Clicking the toggle where it sits moves it to the next position", nxt == (cur + 1) % 3, f"{cur} -> {nxt}")
-    w1 = await p.where("switch:repeat")
-    await p.ev("Spicetify.Player.setRepeat(0)"); await pg.wait_for_timeout(2800)
-    await p.drag(None, 0, -w1[3] * 0.62, at=[w1[0], w1[1] + w1[3] * 0.36]); await pg.wait_for_timeout(500)
-    rep("Pushing the repeat toggle all the way up sets ONE", await p.ev("Spicetify.Player.data.repeat") == 2)
+    w2 = await p.where("switch:shuffle:2")
+    await pg.mouse.click(w2[0], w2[1] + w2[3] / 2 - 6); await pg.wait_for_timeout(2400)      # on the printed name, under the button
+    rep("Clicking a printed name presses its button", await p.ev("__retro._internals.view('shuffle')") == 2)
     for f in range(6):
-        await pg.mouse.click(w[0], w[1] + (f % 3 - 1) * w[3] * 0.36); await pg.wait_for_timeout(140)
+        ww = await p.where(f"switch:{'shuffle' if f % 2 else 'repeat'}:{f % 3}")
+        await pg.mouse.click(ww[0], ww[1]); await pg.wait_for_timeout(140)
     rep("Fast clicking the switches never minimises either", await p.ev("document.querySelector('.rp-root').dataset.form") == "M")
     await p.drag("knob:vol", 0, 0)
     b0 = await p.ev("__retro._internals.part('base')")
