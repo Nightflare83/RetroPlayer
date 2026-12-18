@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.7.1';
+  const VERSION = '3.8';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -362,43 +362,127 @@
     return false;
   }
 
-  /* ------------------------------------------------------------------ key sounds: quiet mechanical clicks, made on the spot */
-  const SND = { ctx: null, win: null, noise: null };
-  function sound(kind) {
-    if (!S.sound) return;
-    try {
-      const w = (doc && doc.defaultView) || window;
-      if (!SND.ctx || SND.win !== w || SND.ctx.state === 'closed') {
-        const AC = w.AudioContext || w.webkitAudioContext; if (!AC) return;
-        if (SND.ctx && SND.ctx.state !== 'closed') SND.ctx.close().catch(() => {});
-        SND.ctx = new AC({ latencyHint: 'interactive' }); SND.win = w;
-        const n = SND.ctx.createBuffer(1, SND.ctx.sampleRate * 0.08, SND.ctx.sampleRate), d = n.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        SND.noise = n;
-        SND.out = SND.ctx.createGain(); SND.out.connect(SND.ctx.destination);
+  /* ------------------------------------------------------------------ sounds: each control's own mechanism, material and size
+     Every sound is built from what makes it: contact (filtered noise: the surfaces meeting), resonances (damped sine
+     modes: the part that rings, high and long for spring steel, short and hollow for plastic, low for the chassis) and,
+     for some, friction (a shaped scrape) or a second event (a latch letting go, a solenoid pulling in). They are rendered
+     once into sample buffers and played with a little natural variation. Quiet is the same mechanism heard from further
+     away: lower and darker, not a different sound. */
+  const SFX = { ctx: null, win: null, out: null, lp: null, buf: new Map() };
+  // [time s, kind, ...]  'n' noise: band Hz, Q, decay s (to -60 dB), amp, [attack s]   'm' mode: Hz, decay s, amp   's' scrape: band Hz, Q, length s, amp, attack s
+  const R = {
+    // a small tactile switch: the window and drawer buttons
+    small: [[0, 'n', 4600, 2, .006, .3], [0, 'm', 6100, .01, .06], [0, 'm', 2900, .008, .05], [.004, 'm', 380, .012, .05]],
+    // Vectonic: a rubber-domed soft-touch key over a micro switch; released, the dome lifts it back
+    softDown: [[0, 'n', 1400, .8, .01, .08, .003], [.008, 'n', 3900, 1.6, .004, .24], [.008, 'm', 5200, .006, .06], [.01, 'm', 210, .022, .13]],
+    softUp: [[0, 'n', 4300, 1.6, .003, .12], [0, 'm', 5500, .005, .035], [.004, 'm', 260, .012, .04]],
+    // Vectonic: the logic-control mechanism answers a moment later: a solenoid pulls in, the head block slides up
+    solenoid: [[0, 'm', 92, .07, .22], [0, 'n', 1150, .8, .03, .2], [0, 'm', 1850, .03, .06], [.034, 'n', 2400, 1.2, .012, .13], [.034, 'm', 640, .025, .05]],
+    // Ozaki: a metal-capped piano key; the cap is touched, the latch catches on spring steel, the key bottoms on the chassis
+    pianoDown: [[0, 'n', 2200, 1, .006, .1], [.012, 'n', 3600, 3, .008, .3], [.012, 'm', 3150, .05, .045], [.012, 'm', 4770, .03, .03], [.018, 'm', 145, .05, .28], [.018, 'm', 430, .03, .11], [.018, 'n', 720, .7, .02, .14]],
+    // ...the big PLAY key also drags the pinch roller and capstan into the tape
+    pianoPlay: [[0, 'n', 2000, 1, .007, .11], [.014, 'n', 3300, 3, .009, .32], [.014, 'm', 2950, .06, .05], [.014, 'm', 4400, .035, .03], [.02, 'm', 118, .06, .36], [.02, 'm', 380, .035, .13], [.02, 'n', 640, .7, .025, .16], [.045, 's', 520, .6, .08, .1, .02], [.05, 'm', 236, .08, .08]],
+    // a piano key springing back up and stopping against its top rail
+    pianoUp: [[0, 'n', 3000, 2, .005, .17], [0, 'm', 2650, .03, .045], [.009, 'm', 165, .022, .11], [.009, 'n', 900, .8, .008, .06]],
+    // Ozaki: the interlocking button bank; the bar shifts, the button that was down pops up, the new one latches
+    latch: [[0, 'n', 3300, 2.5, .005, .17], [0, 'm', 2600, .05, .035], [.016, 'n', 3900, 3, .006, .3], [.016, 'm', 4100, .06, .04], [.02, 'm', 260, .025, .12]],
+    // Lohr: a plastic key flush with the body: a hollow tock, short and dry
+    flushDown: [[0, 'n', 1600, 1.2, .008, .25], [0, 'm', 1250, .016, .12], [.003, 'm', 340, .02, .1]],
+    flushUp: [[0, 'n', 2000, 1.2, .005, .1], [0, 'm', 1420, .01, .05]],
+    // Lohr: a plastic slide switch: the slider scrapes along its slot and drops into the detent
+    slide: [[0, 's', 2600, .8, .05, .1, .02], [.05, 'n', 3500, 2, .004, .18], [.05, 'm', 900, .012, .06]],
+    // Ozaki: a ball detent in the volume knob's shaft, one per step
+    detent: [[0, 'n', 5200, 3, .002, .1], [0, 'm', 3800, .006, .03]],
+    // Lohr: the ribbed disc turns smoothly; only a faint ridge under the thumb
+    disc: [[0, 'n', 2200, 1, .003, .045]],
+    // the tuner pointer passing a station
+    dial: [[0, 'n', 2800, 2, .003, .07], [0, 'm', 1900, .006, .02]],
+    // cassette doors: Ozaki springs open and stops; Vectonic glides on a damper; Lohr's plastic lid pops
+    doorOpen_silver: [[0, 'n', 3000, 2, .006, .25], [.01, 'm', 600, .08, .05], [.01, 's', 900, .6, .12, .08, .02], [.14, 'm', 180, .04, .2], [.14, 'n', 1400, 1, .01, .1]],
+    doorOpen_black84: [[0, 'n', 2600, 2, .005, .16], [.02, 's', 700, .5, .26, .06, .06], [.3, 'm', 150, .05, .1]],
+    doorOpen_bauhaus: [[0, 'n', 1800, 1, .01, .25], [0, 'm', 520, .03, .12], [.06, 'n', 2400, 2, .006, .08]],
+    doorClose_silver: [[0, 'm', 160, .05, .28], [0, 'n', 1100, .9, .015, .2], [.008, 'n', 3400, 3, .006, .22], [.008, 'm', 3000, .04, .04]],
+    doorClose_black84: [[0, 's', 700, .5, .18, .05, .05], [.18, 'm', 140, .05, .14], [.18, 'n', 2800, 2.5, .005, .14]],
+    doorClose_bauhaus: [[0, 'n', 1500, 1, .012, .28], [0, 'm', 480, .03, .14], [.004, 'm', 1300, .015, .06]],
+    // the settings drawer: runners slide, then it meets its stop
+    drawerOpen: [[0, 's', 520, .6, .28, .07, .1], [.3, 'm', 120, .05, .17], [.3, 'n', 1200, 1, .01, .06]],
+    drawerClose: [[0, 's', 560, .6, .2, .07, .06], [.2, 'm', 130, .05, .2], [.2, 'n', 1500, 1, .012, .08]],
+  };
+  // level of each sound against the others, as they would be heard at arm's length
+  const LEVEL = { detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 1.7, doorOpen_black84: 1.7, small: .9 };
+  function renderSfx(c, id) {
+    const parts = R[id], sr = c.sampleRate;
+    let len = 0; for (const p of parts) len = Math.max(len, p[0] + (p[1] === 's' ? p[4] + .02 : p[1] === 'n' ? p[4] * 1.2 + (p[7] || 0) : p[3] * 1.1));
+    const n = Math.ceil((len + .01) * sr), d = new Float32Array(n);
+    let seed = id.length * 9301 + 49297;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 * 2 - 1; };
+    for (const p of parts) {
+      const s0 = Math.floor(p[0] * sr);
+      if (p[1] === 'm') {
+        const [, , f, dec, amp] = p, w = 2 * Math.PI * f / sr, k = Math.exp(-6.9 / (dec * sr)), att = Math.max(1, Math.floor(.0004 * sr));
+        let a = amp;
+        for (let i = 0; s0 + i < n && a > 1e-5; i++) { d[s0 + i] += (i < att ? i / att : 1) * a * Math.sin(w * i); a *= k; }
+      } else {
+        // band-passed noise (biquad), with an exponential decay or a rise-and-fall scrape
+        const scrape = p[1] === 's', f = p[2], q = p[3], amp = scrape ? p[5] : p[5], dur = scrape ? p[4] : p[4] * 1.2 + (p[6] || 0), att = Math.max(1, Math.floor((scrape ? p[6] : p[6] || .0005) * sr));
+        const w0 = 2 * Math.PI * f / sr, al = Math.sin(w0) / (2 * q), a0 = 1 + al, b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w0) / a0, a2 = (1 - al) / a0;
+        let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        const N = Math.floor(dur * sr), k = scrape ? 0 : Math.exp(-6.9 / (p[4] * sr));
+        let e = 1;
+        for (let i = 0; i < N && s0 + i < n; i++) {
+          const x = rnd(), y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
+          let env;
+          if (scrape) { const t = i / N; env = (i < att ? i / att : 1) * Math.pow(1 - t, 1.6) * (.75 + .25 * Math.sin(i / sr * 2 * Math.PI * 23)); }      // the runner's texture: a slow wobble
+          else { env = (i < att ? i / att : 1) * e; e *= k; }
+          d[s0 + i] += y * env * amp * 2.2;
+        }
       }
-      SND.out.gain.value = S.soundVol == null ? 1 : S.soundVol;
-      const c = SND.ctx; if (c.state === 'suspended') c.resume().catch(() => {});
-      cancel(SND.sleep); SND.sleep = later(() => { if (SND.ctx && SND.ctx.state === 'running') SND.ctx.suspend().catch(() => {}); }, 2500);
-      const t0 = c.currentTime + 0.005;
-      const burst = (at, len, type, f, q, g) => {
-        const s = c.createBufferSource(); s.buffer = SND.noise;
-        const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
-        const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
-        s.connect(fl).connect(ga).connect(SND.out); s.start(at); s.stop(at + len + 0.02);
-      };
-      const thump = (at, f, len, g) => {
-        const o = c.createOscillator(); o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 0.6, at + len);
-        const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
-        o.connect(ga).connect(SND.out); o.start(at); o.stop(at + len + 0.02);
-      };
-      const md = S.form === 'M' ? MODELS[S.model] : MODELS.silver, gv = md.snd;
-      if (kind === 'down' && md.soft) { burst(t0, 0.012, 'bandpass', 2800, 1.1, 0.06 * gv); thump(t0, 180, 0.02, 0.04 * gv); }
-      else if (kind === 'down') { burst(t0, 0.03, 'bandpass', 1500, 0.9, 0.07); thump(t0, 110, 0.05, 0.09); }
-      else if (kind === 'up') burst(t0, 0.014, 'highpass', 2600, 0.7, 0.035 * (md.soft ? .5 : 1));
-      else if (kind === 'switch') { burst(t0, 0.012, 'bandpass', 3200, 1.2, 0.06); burst(t0 + 0.02, 0.01, 'bandpass', 2400, 1.2, 0.035); }
-      else if (kind === 'tick') burst(t0, 0.005, 'highpass', 4200, 0.7, 0.022);
-      else if (kind === 'clunk') { burst(t0, 0.04, 'bandpass', 900, 0.8, 0.08); thump(t0, 75, 0.08, 0.12); }
+    }
+    const lv = LEVEL[id] || 1; for (let i = 0; i < n; i++) d[i] *= lv;
+    const b = c.createBuffer(1, n, sr); b.getChannelData(0).set(d); return b;
+  }
+  function sfx(id, at = 0, gain = 1) {
+    if (!R[id]) return;
+    const c = SFX.ctx;
+    let b = SFX.buf.get(id); if (!b) { b = renderSfx(c, id); SFX.buf.set(id, b); }
+    const src = c.createBufferSource(); src.buffer = b;
+    src.playbackRate.value = 1 + (Math.random() - .5) * .05;            // no two presses quite alike
+    const g = c.createGain(); g.gain.value = gain * (.9 + Math.random() * .2);
+    src.connect(g).connect(SFX.lp); src.start(c.currentTime + .004 + at);
+  }
+  function soundReady() {
+    if (!S.sound || !(S.soundVol > 0)) return false;
+    const w = (doc && doc.defaultView) || window;
+    if (!SFX.ctx || SFX.win !== w || SFX.ctx.state === 'closed') {
+      const AC = w.AudioContext || w.webkitAudioContext; if (!AC) return false;
+      if (SFX.ctx && SFX.ctx.state !== 'closed') SFX.ctx.close().catch(() => {});
+      SFX.ctx = new AC({ latencyHint: 'interactive' }); SFX.win = w; SFX.buf.clear();
+      SFX.lp = SFX.ctx.createBiquadFilter(); SFX.lp.type = 'lowpass'; SFX.out = SFX.ctx.createGain();
+      SFX.lp.connect(SFX.out).connect(SFX.ctx.destination);
+    }
+    const quiet = S.soundVol < .8;
+    SFX.out.gain.value = quiet ? .38 : .9; SFX.lp.frequency.value = quiet ? 3200 : 16000; SFX.lp.Q.value = .5;      // further away: lower and darker
+    if (SFX.ctx.state === 'suspended') SFX.ctx.resume().catch(() => {});
+    cancel(SFX.sleep); SFX.sleep = later(() => { if (SFX.ctx && SFX.ctx.state === 'running') SFX.ctx.suspend().catch(() => {}); }, 4000);
+    return true;
+  }
+  /* what each control is made of, player by player */
+  const TRANSPORT = /^(play|playpause|pause|stop|rew|ff|eject|heart)$/;
+  function sound(kind, what) {
+    try {
+      if (!soundReady()) return;
+      const md = S.model;
+      if (kind === 'press') {
+        if (md === 'silver') sfx(what === 'play' || what === 'playpause' ? 'pianoPlay' : 'pianoDown');
+        else if (md === 'black84') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart') sfx('solenoid', .075, what === 'play' ? 1 : .8); }
+        else sfx('flushDown');
+      } else if (kind === 'release') sfx(md === 'silver' ? 'pianoUp' : md === 'black84' ? 'softUp' : 'flushUp');
+      else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : md === 'black84' ? 'softDown' : 'latch');
+      else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'softDown', 0, md === 'black84' ? .6 : 1);
+      else if (kind === 'door') sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver'));
+      else if (kind === 'drawer') sfx(what === 'close' ? 'drawerClose' : 'drawerOpen');
+      else if (kind === 'dial') sfx('dial');
+      else sfx('small');
     } catch (e) {}
   }
 
@@ -543,6 +627,19 @@
   .rp-root[data-tone="light"] .rp-btn.on{text-shadow:none}
   .rp-root[data-tone="light"] .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,#e0771f);box-shadow:0 0 .35em var(--accent,#e0771f)}
   .rp-root[data-tone="light"] .rp-drawer::before{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
+  .rp-show{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgba(8,8,10,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .18s ease;pointer-events:auto;cursor:default;font-family:var(--dr-font)}
+  .rp-show.in{opacity:1}
+  .rp-root.calm .rp-show{transition:none}
+  .rp-show-row{display:flex;gap:1.1em;padding:0 1.2em;transform:translateY(.5em);transition:transform .22s cubic-bezier(.2,.9,.3,1)}
+  .rp-show.in .rp-show-row{transform:none}
+  .rp-card{width:13.4em;pointer-events:auto;cursor:pointer;text-align:center;color:#e8e3d8}
+  .rp-card img{display:block;width:100%;border-radius:.3em;box-shadow:0 .5em 1.2em rgba(0,0,0,.6),0 0 0 .06em rgba(255,255,255,.12);transition:transform .16s ease}
+  .rp-card:hover img{transform:translateY(-.15em)}
+  .rp-card.on img{box-shadow:0 .5em 1.2em rgba(0,0,0,.6),0 0 0 .14em var(--lit)}
+  .rp-card-name{margin-top:.55em;font-size:.9em;font-weight:600;letter-spacing:.08em}
+  .rp-card-cw{display:flex;justify-content:center;gap:.45em;margin-top:.45em}
+  .rp-sw{width:1.2em;height:1.2em;border-radius:50%;pointer-events:auto;cursor:pointer;box-shadow:0 0 0 .12em #0b0b0c,inset 0 .08em .12em rgba(255,255,255,.35)}
+  .rp-sw.on{outline:.12em solid var(--lit);outline-offset:.14em}
   .rp-diag{position:absolute;left:4px;top:4px;z-index:9;max-width:96%;padding:6px 8px;border-radius:4px;background:rgba(0,0,0,.82);color:#9fe6b0;font:10px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}
   `;
   function injectCSS(d) {
@@ -563,9 +660,9 @@
   const PIP_CORNER = 13;
   function describe(look) {
     const st = viewState(); st.form = look.form;
-    // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and nothing can square them:
-    // there the body's own edge, bevel and outline follow the window's curve, so the corner reads as the device's own
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null });
+    // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and draws its own border: there the
+    // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null, bleed: !!pip });
   }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
@@ -651,6 +748,7 @@
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
       'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
       'cw:next': 'Next colour (key C)',
+      showroom: 'Choose a player and its colour (keys 1 to 3, T, C)',
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
       'knob:vol': 'Volume (drag or scroll)', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
@@ -684,14 +782,14 @@
     if (!stage) return;
     const D = describe(stage.look), P = stage.look.P;
     for (const l of D.layers) {
-      const p = stage.parts[l.name]; if (!p) continue;
+      const p = stage.parts[l.name]; if (!p || p.cv) continue;      // a meter drawn live keeps its own canvas
       if (l.svg !== p.svg) {
         p.svg = l.svg;
         if (p.el.tagName.toLowerCase() === 'canvas') bakeInto(p.el, l, stage.sc, stage.dpr, P, stage.sc * stage.dpr).catch((e) => errors.push('bake ' + l.name + ': ' + e.message));
         else {
           p.el.innerHTML = l.svg; p.mq = null;
           // a lever or a lit key that changes position snaps there, the way metal does
-          if (!calm() && /^(toggle\d|btnPlayer|fkey\d|swName\d)$/.test(l.name)) p.el.animate([{ transform: 'scale(1.07)', filter: 'brightness(1.25)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' });
+          if (!calm() && /^(fkey\d|swName\d)$/.test(l.name)) p.el.animate([{ transform: 'scale(1.07)', filter: 'brightness(1.25)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' });
         }
       }
       p.l = l;
@@ -801,7 +899,7 @@
 
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
-  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5)) || ST.mode !== 'rest' || !!ui.wind); }
+  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5) || !!(VIS.dl && VIS.dl.some((v) => v > -32))) || ST.mode !== 'rest' || !!ui.wind); }
   /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
      it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
   let loopWin = null, loopId = 0, lastTick = 0;
@@ -826,21 +924,29 @@
     };
     w.requestAnimationFrame(tick);
   }
+  /* the meters, as the real ones move:
+     - a VU needle is a small mass on a spring, damped: it reaches 99 % of a step in about 300 ms and overshoots by
+       about 1 % (the VU standard), and it rests against its stop pin below -20;
+     - the fluorescent bar meter is electronic: it rises at once, falls back at about 24 dB a second, holds each peak for
+       1.2 s, and each segment's phosphor fades out over a few tens of milliseconds instead of switching off */
+  const VU_W = 2 * Math.PI * 2.05, VU_Z = .82;
   function frameMeters(now, dt) {
-    if (!stage || S.form === 'S') return;
+    if (!stage || S.form === 'S' || S.form === 'Z') return;
     const tg = meterTargets(now);
     const bars = stage.parts.bars, ptr = stage.parts.levelPointer;
+    VIS.v = VIS.v || [0, 0]; VIS.pk = VIS.pk || [-40, -40]; VIS.pkT = VIS.pkT || [0, 0]; VIS.dl = VIS.dl || [-40, -40];
     for (let i = 0; i < 2; i++) {
-      const fast = !!bars, up = tg[i] > VIS.lv[i], tau = fast ? (up ? 0.02 : 0.18) : up ? 0.075 : 0.32;      // VU ballistics: quick up, slow fall; peak meters faster
-      VIS.lv[i] += (tg[i] - VIS.lv[i]) * (1 - Math.exp(-dt / tau));
-      // peaks hold for 1.2 s, then sink
-      VIS.pk = VIS.pk || [-40, -40]; VIS.pkT = VIS.pkT || [0, 0];
-      if (VIS.lv[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.lv[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
+      // the needle: integrate in small steps so a slow frame does not make it jump
+      let x = VIS.lv[i], v = VIS.v[i];
+      const n = Math.max(1, Math.ceil(dt / .004)), h = dt / n;
+      for (let k = 0; k < n; k++) { const a = VU_W * VU_W * (tg[i] - x) - 2 * VU_Z * VU_W * v; v += a * h; x += v * h; if (x < -21.5) { x = -21.5; v = Math.abs(v) * .25; } if (x > 4) { x = 4; v = -Math.abs(v) * .3; } }
+      VIS.lv[i] = x; VIS.v[i] = v;
+      // the bar meter's own reading: instant rise, steady fall
+      const tb = view('playing') || now - VIS.powerOn < 520 ? tg[i] : -40;      // silence lights nothing
+      VIS.dl[i] = tb > VIS.dl[i] ? tb : Math.max(tb, VIS.dl[i] - 24 * dt);
+      if (VIS.dl[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.dl[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
     }
-    if (bars) {
-      const key = VIS.lv.concat(VIS.pk).map((v) => Math.round((v + 33) / 39 * 30)).join();
-      if (bars.key !== key) { bars.key = key; bars.el.innerHTML = RPE.b84Bars(stage.look.P, VIS.lv, VIS.pk, Array.isArray(bars.l.bars) ? bars.l.bars : undefined); }
-    }
+    if (bars) drawBars(bars, dt);
     if (ptr && ptr.l.pointer) {
       const f = clamp((Math.max(VIS.lv[0], VIS.lv[1]) + 30) / 33, 0, 1), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
       if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
@@ -848,12 +954,40 @@
     for (let i = 0; i < 2; i++) {
       const p = stage.parts['needle' + i]; if (!p) continue;
       const ang = 90 - 120 + 60 * Math.pow(clamp(VIS.lv[i] + 20, 0, 23.5) / 23, 1.55);
-      if (p.ang == null || Math.abs(p.ang - ang) > 0.15) {
+      if (p.ang == null || Math.abs(p.ang - ang) > 0.08) {
         p.ang = ang;
         if (!p.orig) { p.el.style.transformOrigin = `${p.l.origin[0] * stage.sc}px ${p.l.origin[1] * stage.sc}px`; p.orig = 1; }
         p.el.style.transform = `rotate(${ang.toFixed(2)}deg)`;
       }
     }
+  }
+  // the bar meter drawn segment by segment on its own canvas; the unlit segments are part of the panel underneath
+  const BAR_N = 30, BAR_HOT = 25;
+  const barSeg = (db) => Math.max(0, Math.min(BAR_N, Math.round((db + 33) / 39 * BAR_N)));
+  function drawBars(p, dt) {
+    const l = p.l, sc = stage.sc, dpr = stage.dpr;
+    if (!p.cv) {
+      p.cv = doc.createElement('canvas'); p.cv.width = Math.round(l.w * sc * dpr); p.cv.height = Math.round(l.h * sc * dpr);
+      Object.assign(p.cv.style, { position: 'absolute', left: '0', top: '0', width: l.w * sc + 'px', height: l.h * sc + 'px' });
+      p.el.replaceWith(p.cv); p.el = p.cv; p.lum = [new Float32Array(BAR_N), new Float32Array(BAR_N)];
+    }
+    const g = p.cv.getContext('2d'), k = sc * dpr, sw = l.w / BAR_N, Lc = Array.isArray(l.bars) ? l.bars : [94, 238, 208], HOT = [255, 128, 64];
+    const fade = Math.exp(-dt / .035);      // the phosphor's afterglow
+    g.clearRect(0, 0, p.cv.width, p.cv.height);
+    for (let r = 0; r < 2; r++) {
+      const on = barSeg(VIS.dl[r]), pk = barSeg(VIS.pk[r]), lum = p.lum[r];
+      for (let i = 0; i < BAR_N; i++) {
+        const want = i < on || (i === pk - 1 && pk > on) ? 1 : 0;
+        lum[i] = want ? 1 : lum[i] * fade;
+        if (lum[i] < .02) continue;
+        const c = i >= BAR_HOT ? HOT : Lc, a = lum[i];
+        const x = i * sw * k, y = r * 11 * k, w = (sw - 1.3) * k, h = 6 * k;
+        g.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${(.8 * a).toFixed(2)})`; g.shadowBlur = 3.2 * k * a;
+        g.fillStyle = `rgba(${Math.min(255, c[0] + 40)},${Math.min(255, c[1] + 20)},${Math.min(255, c[2] + 20)},${a.toFixed(2)})`;
+        g.fillRect(x, y, w, h);
+      }
+    }
+    g.shadowBlur = 0;
   }
 
   /* ------------------------------------------------------------------ the Tuner: drag, fling, settle, play */
@@ -869,7 +1003,7 @@
       const d = ST.target - ST.x; ST.x += d * (1 - Math.exp(-dt / 0.09));
       if (Math.abs(d) < 0.3) { ST.x = ST.target; ST.mode = 'rest'; ST.settleAt = now; scheduleTune(); }
     }
-    const n = nearest(); if (n !== ST.lastNearest) { ST.lastNearest = n; sync(); sound('tick'); }
+    const n = nearest(); if (n !== ST.lastNearest) { ST.lastNearest = n; sync(); sound('dial'); }
     updateDial();
   }
   let tuneTimer = null;
@@ -919,17 +1053,19 @@
         else if (what === 'counter') { S.counterLeft = val === 'left'; refresh(true); }
         else if (what === 'sound') { S.soundVol = +val; S.sound = S.soundVol > 0; }
         else if (what === 'motion') { S.motion = val; if (root) root.classList.toggle('calm', calm()); }
-        save(); sound('switch');
+        save(); sound('small');
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
         return;
       }
       case 'switch': { const pv = a.split(':')[2]; return switchAct(v, ev, pv != null ? +pv : null); }      // a latching button names its position
       case 'mat': return setLook({ mat: v });
-      case 'model': if (!MODELS[v] || v === S.model) return; return setLook({ model: v }, true);
-      case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % 3 : +v; if (n === (S.cw[S.model] || 0)) return; sound('tick'); return setLook({ cw: n }, true); }
-      case 'player': { const n = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]; sound('tick'); return setLook({ model: n }, true); }
+      case 'model': if (!MODELS[v] || v === S.model) { closeShowroom(); return; } return setLook({ model: v }, true);
+      case 'look': { const [, md, i] = a.split(':'); if (!MODELS[md]) return; if (md === S.model && +i === (S.cw[md] || 0)) { closeShowroom(); return; } return setLook({ model: md, cw: +i }, true); }
+      case 'showroom': return S.form === 'M' || S.form === 'L' ? toggleShowroom() : toggleDrawer();
+      case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % 3 : +v; if (n === (S.cw[S.model] || 0)) return; sound('small'); return setLook({ cw: n }, true); }
+      case 'player': { const n = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]; sound('small'); return setLook({ model: n }, true); }
       case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
-      case 'tape': { const st = stations()[+v]; if (!st) return; sound('clunk'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
+      case 'tape': { const st = stations()[+v]; if (!st) return; sound('door', 'close'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
       case 'light': return setLook({ light: v });
       case 'size': {
         const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1), cap = (S.maxSize || {})[S.form];
@@ -942,7 +1078,7 @@
       case 'knob': if (v === 'source') return nextSource(); return;
       case 'dial': return dialClick(ev);
       case 'info': case 'lyrics': S.lyrics = !S.lyrics; save(); if (S.lyrics) loadLyrics(live.track.uri); if (S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); return refresh(true);
-      case 'sound': S.sound = !S.sound; save(); if (stage) stage.drawerEl.innerHTML = drawerHTML(); sound('switch'); return;
+      case 'sound': S.sound = !S.sound; save(); if (stage) stage.drawerEl.innerHTML = drawerHTML(); sound('small'); return;
       case 'now': return nowAct();
       case 'tune': return glideTo(nearest() + (v === '+' ? 1 : -1));
       case 'radio': return radioAct();
@@ -960,7 +1096,7 @@
       case 'rew': sp.back(); break;
       case 'ff': sp.next(); break;
       case 'eject': {      // Eject: the tapes you can load (your playlists) come up in the drawer
-        sound('clunk'); ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
+        sound('door', 'open'); ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
         if (S.drawer && ui.library) { toggleDrawer(); return; }
         ui.library = true; doorAnim(true); if (S.drawer) { stage.drawerEl.innerHTML = drawerHTML(); } else toggleDrawer(); return;
       }
@@ -1070,7 +1206,7 @@
     Object.assign(drag, { active: true, id: ev.pointerId, sx: ev.screenX, sy: ev.screenY, cx: ev.clientX, cy: ev.clientY, moved: false, kind: null, act: a, el, t0: performance.now() });
     if (!a) { drag.kind = 'window'; WIN.dragStart(); return; }
     const [k, v] = a.split(':');
-    if (k === 'switch') { drag.kind = 'switch'; drag.sw = v; drag.swPos = a.split(':')[2]; sound(drag.swPos != null ? 'down' : 'switch'); return; }      // a latching button, or a lever
+    if (k === 'switch') { drag.kind = 'switch'; drag.sw = v; drag.swPos = a.split(':')[2]; sound('switch', drag.swPos != null ? 'latch' : null); return; }      // a latching button, or a lever
     if (k === 'seek') {
       if (!live.canSeek || !live.durMs) { drag.kind = null; return; }
       drag.kind = 'seek'; drag.seek = (stage.D.layers.find((l) => l.act === 'seek') || {}).seek; seekPreview(ev); return;
@@ -1081,18 +1217,18 @@
       if (k === 'knob') { const p = stage.parts.flySkirt.l; drag.c = [p.x + p.w / 2, p.y + p.h / 2]; drag.a0 = Math.atan2(localY(ev) - drag.c[1], localX(ev) - drag.c[0]); drag.fly = true; }
       kick(); return;
     }
-    if (k === 'model' || k === 'tape' || k === 'player' || k === 'cw') { drag.kind = 'button'; sound('tick'); return; }
+    if (k === 'model' || k === 'tape' || k === 'player' || k === 'cw' || k === 'look' || k === 'showroom') { drag.kind = 'button'; sound('small'); return; }
     if (k === 'key' && (v === 'rew' || v === 'ff')) {
       if (live.locked.includes(v)) return;
-      drag.kind = 'key'; ui.pressed = v; sync(); sound('down');
+      drag.kind = 'key'; ui.pressed = v; sync(); sound('press', v);
       drag.holdTimer = later(() => {
         if (!drag.active || !live.canSeek) return;
         ui.wind = { dir: v === 'ff' ? 1 : -1, pos: posNow(), lastSync: 0 }; drag.wound = true; kick();
       }, 380);
       return;
     }
-    if (k === 'key') { if (live.locked.includes(v)) return; drag.kind = 'key'; ui.pressed = v; sync(); sound('down'); return; }
-    drag.kind = 'button'; sound(/^(mat|light|dev|size|sound|lyrics)$/.test(k) ? 'tick' : k === 'switch' || k === 'knob' ? 'switch' : 'down');
+    if (k === 'key') { if (live.locked.includes(v)) return; drag.kind = 'key'; ui.pressed = v; sync(); sound('press', v); return; }
+    drag.kind = 'button'; sound(k === 'vol' && S.model === 'black84' ? 'press' : 'small', v);      // the window and drawer buttons are small tactile switches; Vectonic's volume keys are soft keys
   }
   function onMove(ev) {
     if (!drag.active || ev.pointerId !== drag.id) return;
@@ -1152,7 +1288,7 @@
     if (k === 'key') {
       cancel(drag.holdTimer);
       const n = drag.act.split(':')[1];
-      ui.pressed = null; sound('up');
+      ui.pressed = null; sound('release', n);
       if (drag.wound && ui.wind) { const pos = ui.wind.pos; ui.wind = null; opt.posMs = { v: pos, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(pos); drag.wound = false; return refresh(true); }
       if (drag.el.contains(hitTest(ev))) keyAct(n); else sync();
       return;
@@ -1175,7 +1311,7 @@
   }
   let volT = 0, volPending = null;
   function setVolumeThrottled(v) {
-    if (Math.round(v * 20) !== Math.round(view('vol') * 20) && Math.round(v * 20) !== ui.lastTick) { ui.lastTick = Math.round(v * 20); sound('tick'); }
+    if (Math.round(v * 20) !== Math.round(view('vol') * 20) && Math.round(v * 20) !== ui.lastTick) { ui.lastTick = Math.round(v * 20); sound('detent'); }
     if (ui.knob) ui.knob.v = v;
     volPending = v; sync();
     const now = performance.now(); if (now - volT > 50) { volT = now; sp.setVolume(v); volPending = null; }
@@ -1183,6 +1319,7 @@
   function flushVolume() { if (volPending != null) { sp.setVolume(volPending); volPending = null; } }
   function onKey(e) {
     if (e.key === 'D' && e.shiftKey) { ui.diag = !ui.diag; if (stage) stage.diagEl.style.display = ui.diag ? 'block' : 'none'; return; }
+    if (e.key === 'Escape' && ui.showroom) { closeShowroom(); return; }
     if (e.key === 'Escape' && S.drawer) { toggleDrawer(); return; }
     if (e.key === ' ') { e.preventDefault(); keyAct('playpause'); }
     else if (e.key === 't' || e.key === 'T') act('player:next');
@@ -1368,7 +1505,7 @@
     const [nw, nh] = dims(ns);
     const doSwap = () => {
       const old = root, hadFocus = !!(old && old.contains(doc.activeElement));
-      root = ns.root; stage = ns; attach(root);
+      root = ns.root; stage = ns; attach(root); ui.showroom = null;      // a new look closes the showroom
       if (pip) paintBody();
       const fade = !calm() && old && old.parentNode && ui.fadeNext;
       ui.fadeNext = false;
@@ -1390,9 +1527,13 @@
     if (pip && resize !== false) { await new Promise((res) => resizeThen(nw, nh, () => { doSwap(); res(); })); later(keepOnScreen, 120); }
     else doSwap();
   }
+  /* the floating window's own background is the player's material, so any space the system adds reads as the same panel */
   function paintBody() {
     if (!pip) return;
-    pip.document.body.style.background = cwNow().bg;
+    const b = pip.document.body, bg = cwNow().bg, n = parseInt(bg.slice(1), 16), light = .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255) > 140;
+    const tex = S.model === 'bauhaus' ? null : light ? A.tex.alu : A.tex.anod, sc = scale();
+    Object.assign(b.style, { margin: '0', height: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', backgroundColor: bg,
+      backgroundImage: tex ? `url(${tex})` : 'none', backgroundSize: `${720 * sc}px ${250 * sc}px`, backgroundBlendMode: tex ? (light ? 'multiply' : 'luminosity') : 'normal' });
   }
   function cleanup(st) {
     for (const p of Object.values(st.parts)) { if (p.anim) p.anim.cancel(); if (p.el.tagName.toLowerCase() === 'canvas') { p.el.width = p.el.height = 0; } }
@@ -1423,14 +1564,47 @@
     looking = false;
     if (lookQueued) { const q = lookQueued; lookQueued = null; setLook(q); }
   }
+  /* ------------------------------------------------------------------ the showroom: the maker's name opens the three players,
+     each drawn as it is now (same song, same size form) in its own colours; one click swaps */
+  const THUMB = new Map();
+  function thumbFor(md, cw) {
+    const key = md + cw + (live.track.uri || '');
+    if (THUMB.has(key)) return THUMB.get(key);
+    const st = viewState(); st.form = 'M';
+    const D = RPE[md]({ mat: MODELS[md].mat, light: MODELS[md].light, cw, state: st, px: 1, prefix: 'sr' + md + cw });
+    const url = URL.createObjectURL(new Blob([RPE.composeSVG(D)], { type: 'image/svg+xml' }));
+    if (THUMB.size > 12) { const [k0, u0] = THUMB.entries().next().value; URL.revokeObjectURL(u0); THUMB.delete(k0); }
+    THUMB.set(key, url); return url;
+  }
+  function toggleShowroom() { if (ui.showroom) closeShowroom(); else openShowroom(); }
+  function openShowroom() {
+    if (!stage || ui.showroom) return;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
+    const el = doc.createElement('div'); el.className = 'rp-show'; el.dataset.act = 'showroom'; el.style.fontSize = (12 * stage.sc).toFixed(1) + 'px';
+    el.innerHTML = `<div class="rp-show-row">${MODEL_ORDER.map((md) => {
+      const cur = S.cw[md] || 0;
+      return `<div class="rp-card${md === S.model ? ' on' : ''}" data-act="look:${md}:${cur}" title="${esc(MODELS[md].name)}">
+        <img alt="" src="${thumbFor(md, cur)}" draggable="false">
+        <div class="rp-card-name">${esc(MODELS[md].name)}</div>
+        <div class="rp-card-cw">${RPE.CW[md].map((c, i) => `<div class="rp-sw${md === S.model && i === (S.cw[md] || 0) ? ' on' : ''}" data-act="look:${md}:${i}" title="${esc(MODELS[md].name + ', ' + c.name)}" style="background:${c.bg}"></div>`).join('')}</div>
+      </div>`; }).join('')}</div>`;
+    root.appendChild(el); ui.showroom = el;
+    // a colour chosen on hover shows on that card before it is clicked
+    el.addEventListener('pointerover', (ev) => { const sw = ev.target.closest && ev.target.closest('.rp-sw'); if (!sw) return; const [, md, i] = sw.dataset.act.split(':'); const img = sw.closest('.rp-card').querySelector('img'); safe('thumb', () => { img.src = thumbFor(md, +i); }); });
+    (doc.defaultView || window).requestAnimationFrame(() => el.classList.add('in'));
+  }
+  function closeShowroom() {
+    const el = ui.showroom; if (!el) return; ui.showroom = null;
+    el.classList.remove('in'); later(() => el.remove(), calm() ? 0 : 180);
+  }
   async function toggleDrawer() {
     S.drawer = !S.drawer;
-    if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('clunk'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
+    if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('door', 'close'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)]; })();
     const dr = stage.drawerBox;
     if (S.drawer) {
       stage.drawerEl.innerHTML = drawerHTML(); dr.style.height = drawerH() * stage.sc + 'px';
-      sound('switch');
+      sound('drawer', 'open');
       loadDevices(); cancel(DEV.timer); const tick = () => { if (!S.drawer || !visible) return; loadDevices(); DEV.timer = later(tick, 8000); }; DEV.timer = later(tick, 8000);
       ui.drawerFrom = pip ? [pip.screenX, pip.screenY] : null;
       dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
@@ -1443,7 +1617,7 @@
         (doc.defaultView || window).requestAnimationFrame(() => (doc.defaultView || window).requestAnimationFrame(() => root.classList.add('drawer-in')));
       });
     } else {
-      root.classList.remove('drawer-in'); sound('tick');
+      root.classList.remove('drawer-in'); sound('drawer', 'close');
       later(() => resizeThen(w, h, () => {
         dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
         root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
@@ -1521,7 +1695,7 @@
   }
   function hide() {
     if (!visible) return;
-    if (SND.ctx) { if (SND.ctx.state !== 'closed') SND.ctx.close().catch(() => {}); SND.ctx = null; }
+    if (SFX.ctx) { if (SFX.ctx.state !== 'closed') SFX.ctx.close().catch(() => {}); SFX.ctx = null; }
     visible = false; S.drawer = false;
     if (pip) { const pw = pip; try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {} pip = null; if (stage) cleanup(stage); stage = null; root = null; try { pw.close(); } catch (e) {} }
     if (host) { if (stage) cleanup(stage); stage = null; root = null; host.remove(); host = null; document.removeEventListener('keydown', insideKeys, true); }
@@ -1593,7 +1767,7 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
       toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) toggle(); },
       isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
       setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
-      _internals: { soundState: () => (SND.ctx ? SND.ctx.state : 'none'), live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
+      _internals: { soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
         where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },
     };

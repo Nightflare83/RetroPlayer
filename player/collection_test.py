@@ -67,7 +67,7 @@ async def main():
             # meters move
             await pg.wait_for_timeout(600)
             moved = await pg.evaluate("""(() => { const p = __retro._internals.stage.parts;
-              if (p.bars) return p.bars.el.innerHTML.length > 200;
+              if (p.bars) { const c = p.bars.cv; if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 100) lit++; return lit > 50; }
               if (p.levelPointer) return /translateX\\((?!0px)/.test(p.levelPointer.el.style.transform);
               return /rotate/.test(p.needle0.el.style.transform); })()""")
             check(f'{k}: meters follow the music', moved)
@@ -82,12 +82,23 @@ async def main():
             await pg.wait_for_timeout(1200)
             log = await pg.evaluate("LOG.slice(-4)")
             check('choosing a tape plays it', any('playUri' in l for l in log), log[-2:])
-        # the player button steps through the three players; keys 1 to 4 pick one; the old look fades out and is gone
+        # the maker's name opens the showroom; a card or a colour in it picks the player; keys pick one too; the old look fades out and is gone
         await model('silver')
         seq = []
-        for i in range(3):
-            await click('player:next'); await pg.wait_for_timeout(700); seq.append(await pg.evaluate("__retro.settings.model"))
-        check('The player button steps through all three players', seq == ['black84', 'bauhaus', 'silver'], seq)
+        for k in ['black84', 'bauhaus', 'silver']:
+            await click('showroom'); await pg.wait_for_timeout(500)
+            shown = await pg.evaluate("document.querySelectorAll('.rp-show .rp-card').length")
+            card = await pg.evaluate(f"(()=>{{const e=document.querySelector('.rp-card[data-act^=\"look:{k}:\"] img');const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()")
+            await pg.mouse.click(card[0], card[1]); await pg.wait_for_timeout(900); seq.append((shown, await pg.evaluate("__retro.settings.model")))
+        check("The maker's name opens the showroom, and a card picks the player", seq == [(3, 'black84'), (3, 'bauhaus'), (3, 'silver')], seq)
+        await click('showroom'); await pg.wait_for_timeout(500)
+        sw = await pg.evaluate("(()=>{const e=document.querySelector('.rp-sw[data-act=\"look:bauhaus:2\"]');const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()")
+        await pg.mouse.click(sw[0], sw[1]); await pg.wait_for_timeout(900)
+        check('...and a colour under a card picks that player in that colour', await pg.evaluate("[__retro.settings.model, __retro.settings.cw.bauhaus]") == ['bauhaus', 2])
+        await pg.evaluate("__retro._internals.act('cw:0')"); await pg.wait_for_timeout(700)
+        await click('showroom'); await pg.wait_for_timeout(400); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(400)
+        check('Escape closes the showroom', await pg.evaluate("!document.querySelector('.rp-show')"))
+        await model('silver')
         check('...and the old look is removed after its fade', await pg.evaluate("document.querySelectorAll('.rp-root').length") == 1)
         await pg.evaluate("document.querySelector('.rp-root').focus()")
         await pg.keyboard.press('2'); await pg.wait_for_timeout(800)
@@ -98,21 +109,21 @@ async def main():
         check('A player seen before comes back at once', t2 < 40, f"{t2:.0f} ms")
         # snapped to the top-right corner, the player stays there through every change of player and size; the player button doesn't move
         host = await pg.evaluate("(() => { const h = document.getElementById('retro-host'); return [h.offsetLeft, h.offsetTop, h.offsetWidth]; })()")
-        hb = await pg.evaluate("(() => { const r = document.getElementById('retro-host').getBoundingClientRect(); return [r.left + 46, r.top + 34]; })()")
+        hb = await pg.evaluate("(() => { const r = document.getElementById('retro-host').getBoundingClientRect(); return [r.left + 10, r.top + 70]; })()")      # plain panel, clear of the maker's name
         await pg.mouse.move(hb[0], hb[1]); await pg.mouse.down(); await pg.mouse.move(hb[0] + 2000, hb[1] - 2000, steps=8); await pg.mouse.up(); await pg.wait_for_timeout(400)
         snap = await pg.evaluate("__retro.settings.snap")
         check('Dragging to the top-right corner snaps there', snap == ['R', 'T'], snap)
         spots = []
         for k in ['black84', 'bauhaus', 'silver']:
-            await click('player:next'); await pg.wait_for_timeout(900)
+            await pg.evaluate(f"__retro._internals.act('model:{k}')"); await pg.wait_for_timeout(900)
             r = await pg.evaluate("(() => { const h = document.getElementById('retro-host'); return [innerWidth - (h.offsetLeft + h.offsetWidth), h.offsetTop]; })()")
-            bp = await where('player:next'); spots.append((r[0], r[1], round(bp[0]), round(bp[1])))
+            bp = await where('drawer'); spots.append((r[0], r[1], round(bp[0]), round(bp[1])))
         for f in ['S', 'L', 'M']:
             await pg.evaluate(f"__retro._internals.act('form:{f}')"); await pg.wait_for_timeout(1300)
             r = await pg.evaluate("(() => { const h = document.getElementById('retro-host'); return [innerWidth - (h.offsetLeft + h.offsetWidth), h.offsetTop]; })()")
-            bp = await where('player:next'); spots.append((r[0], r[1], round(bp[0]), round(bp[1])))
+            bp = await where('drawer'); spots.append((r[0], r[1], round(bp[0]), round(bp[1])))
         check('...it stays in the corner for every player and size', len({(a, b) for a, b, _, _ in spots}) == 1, spots)
-        check('...and the player button stays on the same spot', len({(c, d) for _, _, c, d in spots}) == 1, spots)
+        check('...and the window buttons stay on the same spot', len({(c, d) for _, _, c, d in spots}) == 1, spots)
         await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
         r = await pg.evaluate("(() => { const h = document.getElementById('retro-host'); return [innerWidth - (h.offsetLeft + h.offsetWidth), h.offsetTop]; })()")
         check('...also with the drawer open', (r[0], r[1]) == spots[0][:2], r)

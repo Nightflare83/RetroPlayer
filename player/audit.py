@@ -320,7 +320,7 @@ async def floating(b):
     rep("Stays snapped in the corner as it changes size", r == [1710 - 8, 1025 - 8], str(r))
     seen = []
     for i in range(4):
-        await pclick("player:next", 1400)
+        await pp.keyboard.press("t"); await pp.wait_for_timeout(1400)
         seen.append(await ev("[__retro.pipWindow().screenX + __retro.pipWindow().outerWidth, __retro.pipWindow().screenY + __retro.pipWindow().outerHeight]"))
     rep("Stays in the corner through players of different shapes (wide and short, then squarer)", all(x == [1710 - 8, 1025 - 8] for x in seen), str(seen))
     await ev("window._bad=0")

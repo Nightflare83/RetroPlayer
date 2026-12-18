@@ -89,8 +89,8 @@ const CFONT = FACE.jost;      // the cassette's own label is printed by the tape
 let FONT = FACE.jost, TFONT = FACE.jost, FACEK = 'jost';
 const fz = (v) => r2(v * SZF[FACEK]);
 // a body's corner: its own, or the floating window's when the system rounds the window
-let BODY_R = null;
-const br = (def) => (BODY_R != null ? BODY_R : def);
+let BODY_R = null, BLEED = false;      // BLEED: in a floating window the body runs to the window's edge and the system draws the corner and border
+const br = (def) => (BLEED ? 0 : BODY_R != null ? BODY_R : def);
 const useFace = (md) => { FACEK = FACE[md] ? md : 'jost'; FONT = FACE[FACEK]; TFONT = TFACE[FACEK]; };
 
 /* ------------------------------------------------------------------ shared defs */
@@ -407,23 +407,36 @@ function dotText(P, L, x, y, t, size, op = 1, anchor = 'start') {
 
 /* ------------------------------------------------------------------ segment digits, as on a fluorescent display */
 const SEG7 = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
-function segDigit(L, x, y, d, sz, on = 1) {
-  const w = sz * .55, h = sz, t = sz * .12, segs = {
-    a: [t, 0, w - 2 * t, t], d: [t, h - t, w - 2 * t, t], g: [t, h / 2 - t / 2, w - 2 * t, t],
-    f: [0, t, t, h / 2 - 1.5 * t], b: [w - t, t, t, h / 2 - 1.5 * t], e: [0, h / 2 + t / 2, t, h / 2 - 1.5 * t], c: [w - t, h / 2 + t / 2, t, h / 2 - 1.5 * t] };
-  let s = `<g transform="translate(${r2(x)} ${r2(y)}) skewX(-7)">`;
-  for (const [k, r] of Object.entries(segs)) {
-    const lit = on && SEG7[d] && SEG7[d].includes(k);
-    s += `<rect x="${r2(r[0])}" y="${r2(r[1])}" width="${r2(r[2])}" height="${r2(r[3])}" rx="${r2(t / 2)}" fill="${lit ? rgba(mix(L, [255, 255, 255], .2), 1) : rgba(L, .07)}"/>`;
+function segDigit(L, x, y, d, sz, on = 1, part = 'all') {
+  // fluorescent segments as they are made: pointed ends with a hair of gap between them; unlit ones still faintly visible
+  const w = sz * .55, h = sz, t = sz * .13, g = t * .28, segs = {
+    a: ['h', 0, 0, w], d: ['h', 0, h - t, w], g: ['h', 0, h / 2 - t / 2, w],
+    f: ['v', 0, 0, h / 2 + t / 2], b: ['v', w - t, 0, h / 2 + t / 2], e: ['v', 0, h / 2 - t / 2, h / 2 + t / 2], c: ['v', w - t, h / 2 - t / 2, h / 2 + t / 2] };
+  const poly = ([o, x0, y0, len]) => {
+    const p = o === 'h' ? [[x0 + g, y0 + t / 2], [x0 + g + t / 2, y0], [x0 + len - g - t / 2, y0], [x0 + len - g, y0 + t / 2], [x0 + len - g - t / 2, y0 + t], [x0 + g + t / 2, y0 + t]]
+      : [[x0 + t / 2, y0 + g], [x0 + t, y0 + g + t / 2], [x0 + t, y0 + len - g - t / 2], [x0 + t / 2, y0 + len - g], [x0, y0 + len - g - t / 2], [x0, y0 + g + t / 2]];
+    return p.map(([a, b]) => `${r2(a)},${r2(b)}`).join(' ');
+  };
+  let lit = '', dim = '';
+  for (const [k, sg] of Object.entries(segs)) {
+    if (on && SEG7[d] && SEG7[d].includes(k)) lit += `<polygon points="${poly(sg)}"/>`; else dim += `<polygon points="${poly(sg)}"/>`;
   }
-  return s + '</g>';
+  const tf = `transform="translate(${r2(x)} ${r2(y)}) skewX(-7)"`;
+  if (part === 'lit') return lit ? `<g ${tf}>${lit}</g>` : '';
+  if (part === 'dim') return dim ? `<g ${tf}>${dim}</g>` : '';
+  return `<g ${tf}><g fill="${rgba(L, .08)}">${dim}</g><g fill="${rgba(mix(L, [255, 255, 255], .25), 1)}">${lit}</g></g>`;
 }
+const SEGT_W = (sz) => sz * (.68 * 3 + .55 + .22);      // four digits and the colon's own space
 function segTime(P, L, x, y, sec, sz) {
   sec = Math.max(0, Math.floor(sec || 0));
   const dg = [Math.floor(sec / 600) % 10, Math.floor(sec / 60) % 10, Math.floor(sec % 60 / 10), sec % 10];
-  let s = '', cx = x;
-  dg.forEach((d, i) => { s += segDigit(L, cx, y, d, sz); cx += sz * .72; if (i === 1) { s += `<rect x="${r2(cx + sz * .02)}" y="${r2(y + sz * .28)}" width="${r2(sz * .12)}" height="${r2(sz * .12)}" fill="${rgba(L, 1)}"/><rect x="${r2(cx - sz * .02)}" y="${r2(y + sz * .62)}" width="${r2(sz * .12)}" height="${r2(sz * .12)}" fill="${rgba(L, 1)}"/>`; cx += sz * .3; } });
-  return `<g filter="url(#${P}b1)" opacity=".55">${s}</g>${s}`;
+  let lit = '', dim = '';
+  dg.forEach((d, i) => { const cx = x + i * sz * .68 + (i >= 2 ? sz * .22 : 0); lit += segDigit(L, cx, y, d, sz, 1, 'lit'); dim += segDigit(L, cx, y, d, sz, 1, 'dim'); });
+  // the colon: two dots in a space of their own between minutes and seconds (leaning with the digits)
+  const c = x + sz * 1.35, dt = sz * .11;
+  lit += `<rect x="${r2(c + sz * .03)}" y="${r2(y + sz * .27)}" width="${r2(dt)}" height="${r2(dt)}" rx="${r2(sz * .03)}"/><rect x="${r2(c - sz * .03)}" y="${r2(y + sz * .63)}" width="${r2(dt)}" height="${r2(dt)}" rx="${r2(sz * .03)}"/>`;
+  // the unlit segments, then the lit ones with the glow they throw on the glass
+  return `<g fill="${rgba(L, .08)}">${dim}</g><g filter="url(#${P}b1)" opacity=".6" fill="${rgba(L, 1)}">${lit}</g><g fill="${rgba(mix(L, [255, 255, 255], .25), 1)}">${lit}</g>`;
 }
 
 /* ------------------------------------------------------------------ soft-touch keys (Black '84): flat, quiet, a small lamp above each */
@@ -533,29 +546,17 @@ function smlBtn(p, m, L, f, on) {
 
 
 /* S M L, the player button and the settings button, in one recess; then minimise and close. Shared by every form */
-const FB_W = 162;           // the whole row, both recesses
-const PLAYER_DOTS = [['silver', '#c9ced3'], ['black84', '#5eeed0'], ['bauhaus', '#e8562a']];
-function playerBtn(p, m, cur) {
-  const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc');
-  let s = `<rect x="0" y="0" width="22" height="13" rx="2" fill="${fill}"/><rect x="0" y="0" width="22" height="13" rx="2" fill="url(#${p}lightTL)" opacity=".35"/><rect x="0" y="10.5" width="22" height="2.5" rx="1" fill="#000" opacity=".16"/>`;
-  PLAYER_DOTS.forEach(([id, c], i) => {
-    const x = 4.4 + i * 4.4, on = id === cur;
-    s += `<circle cx="${x}" cy="6" r="${on ? 1.9 : 1.45}" fill="${c}" stroke="#000" stroke-opacity=".45" stroke-width=".4"/>`;
-    if (on) s += `<circle cx="${x}" cy="6" r="2.9" fill="none" stroke="${k.icon || m.ink}" stroke-width=".55"/>`;
-  });
-  return s;
-}
+const FB_W = 140;           // the whole row, both recesses
 function formButtons(add, P, m, L, at, st) {
   ['S', 'M', 'L'].forEach((f, i) => {
     add('btn' + f, 'part', at[0] + i * 22, at[1], 20, 14, smlBtn(P, m, L, f, (st.form || 'M') === f), { act: 'form:' + f });
   });
-  add('btnPlayer', 'part', at[0] + 68, at[1], 22, 14, playerBtn(P, m, st.model || 'silver'), { act: 'player:next' });
-  add('btnSet', 'part', at[0] + 93, at[1], 18, 14, setBtn(P, m, !!st.drawer), { act: 'drawer' });
-  add('btnShade', 'part', at[0] + 121, at[1], 18, 14, winBtn(P, m, 'shade'), { act: 'shade' });
-  add('btnClose', 'part', at[0] + 141, at[1], 18, 14, winBtn(P, m, 'close'), { act: 'close' });
+  add('btnSet', 'part', at[0] + 68, at[1], 18, 14, setBtn(P, m, !!st.drawer), { act: 'drawer' });
+  add('btnShade', 'part', at[0] + 99, at[1], 18, 14, winBtn(P, m, 'shade'), { act: 'shade' });
+  add('btnClose', 'part', at[0] + 119, at[1], 18, 14, winBtn(P, m, 'close'), { act: 'close' });
 }
-/* the two recesses: S M L, player and settings, then minimise and close */
-const buttonWells = (P, m, at) => well(P, m, at[0] - 3, at[1] - 2, 117, 18, 3, '#111') + well(P, m, at[0] + 118, at[1] - 2, 44, 18, 3, '#111');
+/* the two recesses: S M L and settings, then minimise and close (the player is chosen from its maker's name) */
+const buttonWells = (P, m, at) => well(P, m, at[0] - 3, at[1] - 2, 92, 18, 3, '#111') + well(P, m, at[0] + 96, at[1] - 2, 44, 18, 3, '#111');
 const WIN_ICON = {
   shade: '<rect x="5" y="8.2" width="8" height="1.5" rx=".5"/>',
   restore: '<rect x="5.2" y="3" width="7.6" height="6" rx=".8" fill="none" stroke-width="1.3"/>',
@@ -679,7 +680,7 @@ function dialStrip(P, L, stations, vw, vh, tuned) {
 }
 
 /* ================================================================== minimised: a slim strip */
-const SHADE = { w: 410, h: 34 };
+const SHADE = { w: 410, h: 44 };      // no slimmer than a floating window can be made
 function shade(o) {
   useFace('jost');
   const m = MATS[o.mat], L = LIGHTS[o.light].c, st = o.state, px = o.px || 2, P = o.prefix || 'z';
@@ -714,20 +715,20 @@ const RADIUS = { silver: 2.4, black84: 2.4, bauhaus: { M: 16, S: 14, L: 14, Z: 9
 const radiusOf = (md, form) => (typeof RADIUS[md] === 'object' ? RADIUS[md][form] : RADIUS[md]) || 0;
 function stripOf(md) {
   return function (o) {
-    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null;
+    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;
     const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'zs', W = SHADE.w, H = SHADE.h;
     const layers = [], pend = [];
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
     well.n = 0;
-    const R = o.corner != null ? o.corner : radiusOf(md, 'Z'), disp = [9, 6, 248, 22], kx = 270, ky = md === 'black84' ? 12 : 8, at = [336, 10];
+    const R = BLEED ? 0 : o.corner != null ? o.corner : radiusOf(md, 'Z'), disp = [9, (H - 24) / 2, 248, 24], kx = 270, ky = H / 2 - 9 + (md === 'black84' ? 3 : 0), at = [336, H / 2 - 7];
     let s;
     if (md === 'bauhaus') {
       const bg = U(P);
       s = `<rect width="${W}" height="${H}" rx="${R}" fill="#ecebe6"/><linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient><rect width="${W}" height="${H}" rx="${R}" fill="url(#${bg})"/>`
-        + `<rect x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-width="1.2"/><rect width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
+        + `<rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
     } else {
       s = face(P, m, L, 0, 0, W, H, px);
-      if (md === 'silver') s += `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
+      if (md === 'silver') s += `<rect data-edge="1" x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect data-edge="1" width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
       else s += `<rect width="${W}" height="1" fill="#fff" opacity=".22"/><rect y="${H - .8}" width="${W}" height=".8" fill="#000" opacity=".5"/>`;
     }
     s += skinWindow(sk, P, ...disp);
@@ -738,9 +739,9 @@ function stripOf(md) {
     // the display: what is playing, and the time
     const title = st.lyrics && st.title ? lines(st)[0] : st.title ? st.title + (st.artist ? '  ·  ' + st.artist : '') : 'Nothing playing';
     const T = sk.disp === 'vfd' ? title.toUpperCase() : title, big = sk.disp === 'vfd' ? 10.5 : 9, tw = disp[2] - 60;
-    add('title', 'part', disp[0] + 7, disp[1] + 2, tw, 18, skinText(sk, P, ARABIC.test(T) ? tw : 0, 13, T, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, T, big, 600), viewW: tw, rtl: ARABIC.test(T) }, label: true });
+    add('title', 'part', disp[0] + 7, disp[1] + 3, tw, 18, skinText(sk, P, ARABIC.test(T) ? tw : 0, 13, T, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, T, big, 600), viewW: tw, rtl: ARABIC.test(T) }, label: true });
     const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0;
-    add('time', 'part', disp[0] + disp[2] - 52, disp[1] + 1, 46, 20, skinTime(sk, P, 46, sec, st.counterLeft, sk.disp === 'vfd' ? 11 : 9.5), { act: 'counter', label: true });
+    add('time', 'part', disp[0] + disp[2] - 52, disp[1] + (sk.disp === 'vfd' ? 2 : 4.5), 46, 20, skinTime(sk, P, 46, sec, st.counterLeft, sk.disp === 'vfd' ? 11 : 9.5), { act: 'counter', label: true });
     add('dispGlass', 'still', ...disp, skinWindowOver(sk, P, disp[2], disp[3]));
     add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 56, disp[3], '', { act: 'info' });
     layers.find((l) => l.name === 'base').svg += skinKeys(sk, add, P, kx, ky, [['playpause', 32], ['ff', 22]], st, md === 'black84' ? 16 : 18);
@@ -773,19 +774,21 @@ function composeSVG(D) {
    name in that maker's own logotype, small, as the real ones were */
 const MK = {
   silver: { name: 'OZAKI', font: `'Krona One',Jost,sans-serif`, size: 10, w: 400, ls: .7, fw: .86 },              // printed in black, wide and firm
-  black84: { name: 'VECTONIC', font: `'Barlow Condensed',Jost,sans-serif`, size: 15, w: 700, ls: .5, fw: .47, italic: true, speed: true },  // slanted, with speed lines
+  black84: { name: 'VECTONIC', font: `'Barlow Condensed',Jost,sans-serif`, size: 15, w: 700, ls: 1.1, fw: .47, italic: true },  // a plain slanted wordmark, raised from the door metal
   bauhaus: { name: 'LOHR', font: `Jost,sans-serif`, size: 11.5, w: 700, ls: .7, fw: .64 },                      // plain and firm
 };
 const makerW = (md) => { const g = MK[md], n = g.name.length; return r2((measureW ? measureW(g.name, g.size, g.w, g.font) : n * g.size * g.fw) + g.ls * (n - 1) + (g.speed ? 15 : 0)); };
+// the maker's name is also the way to the other players: a hit area over it
+const makerHit = (add, md, x, y) => add('hitMaker', 'hit', r2(x - 5), r2(y - MK[md].size - 3), r2(makerW(md) + 10), r2(MK[md].size + 9), '', { act: 'showroom' });
 function makerLogo(md, P, m, x, y, anchor = 'start') {
   const g = MK[md], w = makerW(md), x0 = anchor === 'middle' ? x - w / 2 : x;
   const t = (dy, fill, op, fx) => `<text${fx ? ' data-fx="1"' : ''} x="${r2(x0 + (g.speed ? 15 : 0))}" y="${r2(y + dy)}" font-family="${g.font}" font-size="${g.size}" font-weight="${g.w}"${g.italic ? ' font-style="italic"' : ''} letter-spacing="${g.ls}" fill="${fill}"${op < 1 ? ` opacity="${op}"` : ''}>${esc(g.name)}</text>`;
   if (md === 'silver') return t(0, m.ink, 1);
   if (md === 'black84') {
     // raised lettering: a shadow under it and light on its upper edge
-    const lines = (dy, fill, op) => [0, 1, 2].map((i) => `<rect x="${r2(x0 + 9 - i * 3.2)}" y="${r2(y - 9.6 + i * 3.3 + dy)}" width="${r2(9 - i * 2)}" height="1.7" fill="${fill}"${op < 1 ? ` opacity="${op}"` : ''} transform="skewX(-12)" transform-origin="${r2(x0)} ${y}"/>`).join('');
-    return `<g data-fx="1">${lines(.8, '#000', .55)}${t(.8, '#000', .55, 1)}</g>` + lines(0, m.ink, 1) + t(0, m.ink, 1) + `<g data-fx="1" opacity=".22">${t(-.5, '#fff', 1, 1)}</g>`;
+    return `<g data-fx="1">${t(.8, '#000', .55, 1)}</g>` + t(0, m.ink, 1) + `<g data-fx="1" opacity=".22">${t(-.5, '#fff', 1, 1)}</g>`;
   }
+
   return t(0, '#2e2e2d', 1);
 }
 // the model line printed beside the maker's name
@@ -925,7 +928,7 @@ function glowText(P, L, x, y, t, size, weight, op = 1, anchor = 'start', ls = 0,
 const LATCH = [['SHUFFLE', 'shuffle', ['OFF', 'ON', 'SMART']], ['REPEAT', 'repeat', ['OFF', 'ALL', 'ONE']]], LW = 26, LH = 20, LG = 3;
 const SILVER = { w: 560, h: 250 };
 function silver(o) {
-  UID = 0; useFace('silver'); BODY_R = o.corner != null ? o.corner : null;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  UID = 0; useFace('silver'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const CWY = cwOf('silver', o.cw), m = mergeMat(MATS.alu, CWY.m), L = CWY.L || LIGHTS.amber.c, st = o.state, px = o.px || 2, P = o.prefix || 'si', W = SILVER.w, H = SILVER.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
@@ -934,10 +937,11 @@ function silver(o) {
   const SKEYS = [['eject', 34], ['rew', 42], ['stop', 42], ['play', 58], ['pause', 42], ['ff', 42], ['heart', 32]];
   let s = face(P, m, L, 0, 0, W, H, px);
   // the panel's own diamond-cut edge, and a hairline groove under the name
-  s += `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${br(2.4) - .4}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect x="0" y="0" width="${W}" height="${H}" rx="${br(2.4)}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>
+  s += `<rect data-edge="1" x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${br(2.4) - .4}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(2.4)}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>
   <rect x="18" y="31" width="${W - 36}" height=".7" fill="#000" opacity=".28"/><rect x="18" y="31.7" width="${W - 36}" height=".7" fill="#fff" opacity=".7"/>`;
   { const q = BODY_R != null ? Math.max(9, r2(BODY_R * .45 + 7.8)) : 9;      // clear of a rounder corner
   [[q, q], [W - q, q], [q, H - q], [W - q, H - q]].forEach(([x, y], i) => { s += screw(P, m, x, y, 2.6, [20, 65, 110, 35][i]); }); }
+  makerHit(add, 'silver', 22, 24);
   s += makerLogo('silver', P, m, 22, 24) + modelLine('silver', P, m, r2(22 + makerW('silver') + 16), 24, 'STEREO CASSETTE DECK  RS-780');
   s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // the cassette well and its door, framed by a bright chamfer
@@ -1026,18 +1030,19 @@ function b84Bars(P, lv, pk, Lc = B84L) {
   });
   return `<g filter="url(#${P}b1)" opacity=".55">${bars}</g>${bars}`;
 }
-const B84 = { w: 584, h: 236 };
+const B84 = { w: 560, h: 250 };
 function black84(o) {
-  UID = 0; useFace('black84'); BODY_R = o.corner != null ? o.corner : null;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  UID = 0; useFace('black84'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const CWY = cwOf('black84', o.cw), m = mergeMat(MATS.anod, CWY.m), L = CWY.L || [94, 238, 208], HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
-  const door = [18, 42, 214, 136], vfd = [246, 42, 320, 92], keysY = 160, fnY = 206;
+  const door = [18, 42, 204, 150], vfd = [236, 42, 306, 92], keysY = 166, fnY = 216;      // the same 560 x 250 as the other two
   let s = face(P, m, L, 0, 0, W, H, px);
   // hairline silver rules, the way these decks were finished
-  [32, 196].forEach((y) => { s += `<rect x="0" y="${y}" width="${W}" height=".6" fill="#000" opacity=".6"/><rect x="0" y="${y + .6}" width="${W}" height=".5" fill="#d9dde1" opacity=".38"/>`; });
+  [32, 204].forEach((y) => { s += `<rect x="0" y="${y}" width="${W}" height=".6" fill="#000" opacity=".6"/><rect x="0" y="${y + .6}" width="${W}" height=".5" fill="#d9dde1" opacity=".38"/>`; });
   s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
   const mx = r2(20 + makerW('black84') + 14), gold = m.metal ? m.ink : '#d1ab55';
+  makerHit(add, 'black84', 20, 26);
   s += makerLogo('black84', P, m, 20, 26) + txt(P, m, mx, 25.5, 'TC-K84', { size: 9.5, weight: 600, ls: 1.2 });
   s += txt(P, m, r2(mx + textW('TC-K84', 9.5 * SZF[FACEK], 600) + 9 * LSF[FACEK] + 12), 25.5, 'LOGIC CONTROL', { size: 7.6, weight: 700, ls: 1.4, fill: gold, flat: true });
   s += buttonWells(P, m, [W - 32 - FB_W, 14]);
@@ -1053,14 +1058,14 @@ function black84(o) {
     for (let i = 0; i < nseg; i++) s += `<rect x="${r2(bx0 + i * sw)}" y="${vy + 52.6 + r * 11}" width="${r2(sw - 1.3)}" height="6" fill="${rgba(i >= 25 ? HOT : L, .07)}"/>`;
   });
   [['-30', 2], ['-20', 8], ['-10', 15], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text data-scale="1" x="${r2(bx0 + i * sw - .65)}" y="${vy + 81.5}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? HOT : L, .62)}">${t}</text>`; });
-  s += `<rect x="${vx + 236}" y="${vy + 50}" width=".5" height="34" fill="${rgba(L, .12)}"/>`;
+  s += `<rect x="${vx + 224}" y="${vy + 50}" width=".5" height="34" fill="${rgba(L, .12)}"/>`;
   // soft-touch transport: a lamp above each key
-  const TK = [['rew', 42], ['play', 60], ['pause', 42], ['stop', 42], ['ff', 42]];
+  const TK = [['rew', 38], ['play', 54], ['pause', 38], ['stop', 38], ['ff', 38]];
   let kx = vx;
   const kxs = TK.map(([, w]) => { const x0 = kx; kx += w + 7; return x0; });
   s += well(P, m, vx - 4, keysY - 10, kx - vx + 1, 36, 3, '#0b0c0d');
   // volume: two keys, the level shown on the display
-  const vk = [vx + 270, keysY];
+  const vk = [vx + 248, keysY];
   s += well(P, m, vk[0] - 4, keysY - 10, 60, 36, 3, '#0b0c0d') + txt(P, m, vk[0] + 26, keysY - 15, 'VOLUME', { size: 7.6, anchor: 'middle', ls: 1.2 });
   // the function keys, each with its own small lamp
   const FK = [['SHUFFLE', 'switch:shuffle', !!st.shuffle], ['REPEAT', 'switch:repeat', !!st.repeat], ['♥ LIKE', 'key:heart', !!st.liked], ['REMAIN', 'counter', !!st.counterLeft], ['DISPLAY', 'info', false]];
@@ -1083,7 +1088,7 @@ function black84(o) {
   add('vfdLegends', 'part', vx, vy + 5, vw, 12, `<g filter="url(#${P}b1)" opacity=".45">${glow}</g>${ls}`, { label: true });
   const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3];
   add('bars', 'part', bx0, vy + 52.6, bw, 17, b84Bars(P, lv, pk, L), { bars: L });
-  add('vfdTime', 'part', vx + 244, vy + 50, 70, 30, segTime(P, L, 2, 3, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 22), { label: true });
+  add('vfdTime', 'part', vx + 230, vy + 50, 70, 30, segTime(P, L, 2, 3, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 22), { label: true });
   const pw = vw - 20, pf = r2(pw * (st.prog || 0));
   add('vfdSeek', 'part', vx + 10, vy + vh - 8, pw, 4, `<rect width="${pw}" height="2" y="1" fill="${rgba(L, .1)}"/><rect width="${pf}" height="2" y="1" fill="${rgba(tintW(L, .15), 1)}"/><rect x="${pf - 1.2}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .4), 1)}"/>`);
   add('hitSeek', 'hit', vx + 6, vy + vh - 14, pw + 8, 14, '', { act: 'seek', seek: { x0: vx + 10, w: pw } });
@@ -1098,7 +1103,7 @@ function black84(o) {
   });
   add('key_eject', 'part', 20, fnY, 64, 14, softKey(P, m, L, 64, 14, 'eject', 'up', false), { act: 'key:eject' });
   FK.forEach(([t, act, on], i) => {
-    const x = vx + i * 64;
+    const x = vx + i * 61;
     add('fled' + i, 'part', x, fnY + 5.8, 7, 2.4, softLed(P, L, on));
     add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
   });
@@ -1107,26 +1112,27 @@ function black84(o) {
 }
 
 /* ================================================================== BAUHAUS: a white radio-cassette, after Braun */
-const BAU = { w: 470, h: 250 };
+const BAU = { w: 560, h: 250 };
 function bauhaus(o) {
-  UID = 0; useFace('bauhaus'); BODY_R = o.corner != null ? o.corner : null;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  UID = 0; useFace('bauhaus'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const m = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
   const CWY = cwOf('bauhaus', o.cw), L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
-  const grille = [102, 142, 74], win = [196, 46, 180, 116], lvl = [196, 170, 112, 14], tm = [318, 168, 58, 18], keysY = 206, disc = [422, 92, 30];
+  const grille = [118, 142, 74], win = [228, 46, 180, 116], lvl = [228, 170, 112, 14], tm = [350, 168, 58, 18], keysY = 206, disc = [486, 92, 30], SX = 460;      // the same 560 x 250 as the other two
   // body: white enamelled steel with softly radiused corners
   const bg = U(P);
   let s = `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="#ecebe6"/>
   <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
   <rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="url(#${bg})"/>` + `<g clip-path="url(#${P}bodyc)">${grain(P, 0, 0, W, H, .22)}</g><clipPath id="${P}bodyc"><rect width="${W}" height="${H}" rx="${br(16)}"/></clipPath>
-  <rect x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(16) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
+  <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(16) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
   // the speaker: holes punched in rings, as on a pocket radio of 1958
   const [gx, gy, gr] = grille;
   for (let r = 0; r <= gr; r += 6.4) {
     const n = r === 0 ? 1 : Math.round(2 * Math.PI * r / 6.6);
     for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="#3a3936"/>`; }
   }
+  makerHit(add, 'bauhaus', 24, 30);
   s += makerLogo('bauhaus', P, m, 24, 30) + modelLine('bauhaus', P, m, r2(24 + makerW('bauhaus') + 12), 30, 'tc 600  cassette player');
   s += buttonWells(P, m, [W - 32 - FB_W, 14]);
   // the tape, seen through a window with a narrow grey frame
@@ -1142,7 +1148,7 @@ function bauhaus(o) {
   const [dx, dy, dr] = disc;
   s += `<circle cx="${dx}" cy="${dy}" r="${dr + 3}" fill="#c9c7c1"/><circle cx="${dx}" cy="${dy + .8}" r="${dr + 1}" fill="#000" opacity=".25" filter="url(#${P}b1)"/>`;
   s += `<text x="${dx}" y="${dy + dr + 17}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" text-anchor="middle" fill="#5f5d58">volume</text>`;
-  [['shuffle', 150], ['repeat', 196]].forEach(([t, y]) => { s += `<rect x="396" y="${y}" width="52" height="8" rx="4" fill="#c9c7c1"/><rect x="397" y="${y + 1}" width="50" height="6" rx="3" fill="#8f8d87"/><text x="396" y="${y + 21}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">${t}</text>`; });
+  [['shuffle', 150], ['repeat', 196]].forEach(([t, y]) => { s += `<rect x="${SX}" y="${y}" width="52" height="8" rx="4" fill="#c9c7c1"/><rect x="${SX + 1}" y="${y + 1}" width="50" height="6" rx="3" fill="#8f8d87"/><text x="${SX}" y="${y + 21}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">${t}</text>`; });
   add('base', 'still', 0, 0, W, H, s);
   addCassette.pending();
   add('door', 'still', ...win, doorPanel(P, win[2], win[3], { frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#f6f5f1"/><stop offset="1" stop-color="#dddbd5"/>', edgeHi: .9, tint: '#e9eef2', tintOp: .05, pin: '#b5b3ad' }), { door: true });
@@ -1164,9 +1170,9 @@ function bauhaus(o) {
   ribs += `<circle cx="${dr}" cy="${dr}" r="${dr * .55}" fill="none" stroke="#c9c7c1" stroke-width=".6"/><circle cx="${dr}" cy="${dr - dr * .72}" r="2.4" fill="rgb(${ORANGE})"/>`;
   add('disc', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, ribs, { origin: [dr, dr], rotate: ang, act: 'knob:vol' });
   [[st.shuffle || 0, 150], [st.repeat || 0, 196]].forEach(([v, y], i) => {
-    add('slider' + i, 'part', 397, y - 2, 18, 12, `<rect x="0" y="0" width="18" height="12" rx="3" fill="#f4f3ef" stroke="#a9a7a1" stroke-width=".6"/><rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : '#b9b7b1'}"/>`, { shiftX: v * 16 });
-    add('swName' + i, 'part', 420, y + 12, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="600" text-anchor="end" fill="${v ? `rgb(${CWY.dark ? tintW(GREEN, .45) : darken(GREEN, .58)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
-    add('hitSw' + i, 'hit', 393, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [397, 50] });
+    add('slider' + i, 'part', SX + 1, y - 2, 18, 12, `<rect x="0" y="0" width="18" height="12" rx="3" fill="#f4f3ef" stroke="#a9a7a1" stroke-width=".6"/><rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : '#b9b7b1'}"/>`, { shiftX: v * 16 });
+    add('swName' + i, 'part', SX + 24, y + 12, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="600" text-anchor="end" fill="${v ? `rgb(${CWY.dark ? tintW(GREEN, .45) : darken(GREEN, .58)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
+    add('hitSw' + i, 'hit', SX - 3, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [SX + 1, 50] });
   });
   formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
   return recolor({ form: 'M', model: 'bauhaus', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: br(16) }, CWY.map);
@@ -1242,6 +1248,7 @@ const CW = {
 const cwOf = (md, i) => CW[md][Math.max(0, Math.min(CW[md].length - 1, i | 0))];
 // the few fixed tones in a drawing, swapped for the colourway's
 function recolor(D, map) {
+  if (BLEED) for (const l of D.layers) if (l.svg && l.svg.includes('data-edge')) l.svg = l.svg.replace(/<rect data-edge="1"[^>]*\/>/g, '');
   if (!map) return D;
   const lower = {}; for (const k in map) lower[k.toLowerCase()] = map[k];
   const re = new RegExp(Object.keys(lower).join('|') + '(?![0-9a-f])', 'gi');
@@ -1259,7 +1266,7 @@ function skinOf(md, i) {
 const BAUM = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
 const SKIN = {
   silver: { id: 'silver', m: MATS.alu, L: LIGHTS.amber.c, name: 'RS-780', pocket: 'PORTABLE STEREO  RQ-78', tuner: 'STEREO TUNER  ST-780', disp: 'amber', keys: 'piano', knob: 'metal', meters: 'vu', tint: .2, upper: true },
-  black84: { id: 'black84', m: MATS.anod, L: [94, 238, 208], name: 'TC-K84', pocket: 'PERSONAL STEREO  PX-84', tuner: 'QUARTZ SYNTHESIZER TUNER  ST-S84', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
+  black84: { id: 'black84', m: MATS.anod, L: [94, 238, 208], name: 'TC-K84', pocket: 'PERSONAL STEREO  PX-84', tuner: 'SYNTHESIZER  ST-S84', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
   bauhaus: { id: 'bauhaus', m: BAUM, L: [244, 238, 226], name: 'tc 600', pocket: 't 6  pocket radio', tuner: 'rt 600  radio tuner', disp: 'lcd', keys: 'flush', knob: 'disc', meters: 'pointer', upper: false },
 };
 const ORANGE = [232, 86, 40], BGREEN = [52, 168, 96], B84HOT2 = [255, 128, 64];
@@ -1272,11 +1279,11 @@ function skinBody(sk, P, W, H, px) {
     return `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(14)}" fill="#ecebe6"/>
     <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
     <rect x="0" y="0" width="${W}" height="${H}" rx="${br(14)}" fill="url(#${bg})"/><g clip-path="url(#${bg}c)">${grain(P, 0, 0, W, H, .22)}</g><clipPath id="${bg}c"><rect width="${W}" height="${H}" rx="${br(14)}"/></clipPath>
-    <rect x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(14) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="0" y="0" width="${W}" height="${H}" rx="${br(14)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
+    <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(14) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(14)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
   }
   let s = face(P, m, L, 0, 0, W, H, px);
   if (sk.id === 'silver') {
-    s += `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${br(2.4) - .4}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect x="0" y="0" width="${W}" height="${H}" rx="${br(2.4)}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
+    s += `<rect data-edge="1" x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${br(2.4) - .4}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(2.4)}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
     const q = BODY_R != null ? Math.max(8, r2(BODY_R * .45 + 7)) : 8;
     [[q, q], [W - q, q], [q, H - q], [W - q, H - q]].forEach(([x, y], i) => { s += screw(P, m, x, y, 2.4, [20, 65, 110, 35][i]); });
   } else s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
@@ -1322,7 +1329,7 @@ function skinText(sk, P, x, y, t, size, weight, op = 1, anchor = 'start', w = 20
 }
 function skinTime(sk, P, w, sec, neg, size) {
   const t = fmtT(sec, neg);
-  if (sk.disp === 'vfd' || sk.disp === 'glow') return segTime(P, sk.L, w - size * .72 * 4 - size * .3, 2, sec, size);
+  if (sk.disp === 'vfd' || sk.disp === 'glow') return segTime(P, sk.L, w - SEGT_W(size) - 2, 2, sec, size);
   return skinText(sk, P, w, size + 2, t, size, sk.disp === 'lcd' ? 500 : 500, 1, 'end');
 }
 // a transport key in the player's own style
@@ -1387,7 +1394,7 @@ function skinKnob(sk, add, P, name, cx, cy, d, ang, act, ticks) {
 const PKT = { w: 452, h: 106 };
 function pocketOf(md) {
   return function (o) {
-    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null;
+    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;
     const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'ps', W = PKT.w, H = PKT.h;
     const layers = [], pend = [];
     // parts made while the body is still being drawn go on top of it
@@ -1396,7 +1403,7 @@ function pocketOf(md) {
     const E = sk.caps ? sk.caps : 0, x0 = 14 + E, disp = [x0, 38, 236 - E, 54], kx = disp[0] + disp[2] + 12, ky = 49, KS = [['rew', 34], ['playpause', 44], ['ff', 34]];
     const fb = [W - 32 - FB_W, 14];
     let s = skinBody(sk, P, W, H, px);
-    s += skinBrand(sk, P, x0 + 2, 26, sk.pocket);
+    s += skinBrand(sk, P, x0 + 2, 26, sk.pocket); makerHit(add, md, x0 + 2, 26);
     s += buttonWells(P, m, fb);
     s += skinWindow(sk, P, ...disp);
     s += skinKeys(sk, add, P, kx, ky, KS, st, 32);
@@ -1458,7 +1465,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned) {
 }
 function tunerOf(md) {
   return function (o) {
-    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null;
+    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;
     const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'tl', W = TUN.w, H = TUN.h;
     const layers = [], pend = [];
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
@@ -1469,7 +1476,7 @@ function tunerOf(md) {
     const srcX = np[0] + np[2] + 14, vol = [X1 - 96, 166, 40], fly = [X1 - 31, 164, 52];
     const fb = [W - 32 - FB_W, 14], tb = [fb[0] - 156, 14];
     let s = skinBody(sk, P, W, H, px);
-    s += skinBrand(sk, P, X0 + 2, 27, sk.tuner);
+    s += skinBrand(sk, P, X0 + 2, 27, sk.tuner); makerHit(add, md, X0 + 2, 27);
     s += buttonWells(P, m, fb) + well(P, m, tb[0] - 3, tb[1] - 2, 150, 18, 3, '#111');
     // the dial: lit glass; the scale slides behind a fixed pointer
     const dialFloor = md === 'bauhaus' ? '#f7f6f2' : md === 'black84' ? '#050908' : '#120f0b';
@@ -1598,7 +1605,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.7.1';
+  const VERSION = '3.8';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1956,43 +1963,127 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     return false;
   }
 
-  /* ------------------------------------------------------------------ key sounds: quiet mechanical clicks, made on the spot */
-  const SND = { ctx: null, win: null, noise: null };
-  function sound(kind) {
-    if (!S.sound) return;
-    try {
-      const w = (doc && doc.defaultView) || window;
-      if (!SND.ctx || SND.win !== w || SND.ctx.state === 'closed') {
-        const AC = w.AudioContext || w.webkitAudioContext; if (!AC) return;
-        if (SND.ctx && SND.ctx.state !== 'closed') SND.ctx.close().catch(() => {});
-        SND.ctx = new AC({ latencyHint: 'interactive' }); SND.win = w;
-        const n = SND.ctx.createBuffer(1, SND.ctx.sampleRate * 0.08, SND.ctx.sampleRate), d = n.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        SND.noise = n;
-        SND.out = SND.ctx.createGain(); SND.out.connect(SND.ctx.destination);
+  /* ------------------------------------------------------------------ sounds: each control's own mechanism, material and size
+     Every sound is built from what makes it: contact (filtered noise: the surfaces meeting), resonances (damped sine
+     modes: the part that rings, high and long for spring steel, short and hollow for plastic, low for the chassis) and,
+     for some, friction (a shaped scrape) or a second event (a latch letting go, a solenoid pulling in). They are rendered
+     once into sample buffers and played with a little natural variation. Quiet is the same mechanism heard from further
+     away: lower and darker, not a different sound. */
+  const SFX = { ctx: null, win: null, out: null, lp: null, buf: new Map() };
+  // [time s, kind, ...]  'n' noise: band Hz, Q, decay s (to -60 dB), amp, [attack s]   'm' mode: Hz, decay s, amp   's' scrape: band Hz, Q, length s, amp, attack s
+  const R = {
+    // a small tactile switch: the window and drawer buttons
+    small: [[0, 'n', 4600, 2, .006, .3], [0, 'm', 6100, .01, .06], [0, 'm', 2900, .008, .05], [.004, 'm', 380, .012, .05]],
+    // Vectonic: a rubber-domed soft-touch key over a micro switch; released, the dome lifts it back
+    softDown: [[0, 'n', 1400, .8, .01, .08, .003], [.008, 'n', 3900, 1.6, .004, .24], [.008, 'm', 5200, .006, .06], [.01, 'm', 210, .022, .13]],
+    softUp: [[0, 'n', 4300, 1.6, .003, .12], [0, 'm', 5500, .005, .035], [.004, 'm', 260, .012, .04]],
+    // Vectonic: the logic-control mechanism answers a moment later: a solenoid pulls in, the head block slides up
+    solenoid: [[0, 'm', 92, .07, .22], [0, 'n', 1150, .8, .03, .2], [0, 'm', 1850, .03, .06], [.034, 'n', 2400, 1.2, .012, .13], [.034, 'm', 640, .025, .05]],
+    // Ozaki: a metal-capped piano key; the cap is touched, the latch catches on spring steel, the key bottoms on the chassis
+    pianoDown: [[0, 'n', 2200, 1, .006, .1], [.012, 'n', 3600, 3, .008, .3], [.012, 'm', 3150, .05, .045], [.012, 'm', 4770, .03, .03], [.018, 'm', 145, .05, .28], [.018, 'm', 430, .03, .11], [.018, 'n', 720, .7, .02, .14]],
+    // ...the big PLAY key also drags the pinch roller and capstan into the tape
+    pianoPlay: [[0, 'n', 2000, 1, .007, .11], [.014, 'n', 3300, 3, .009, .32], [.014, 'm', 2950, .06, .05], [.014, 'm', 4400, .035, .03], [.02, 'm', 118, .06, .36], [.02, 'm', 380, .035, .13], [.02, 'n', 640, .7, .025, .16], [.045, 's', 520, .6, .08, .1, .02], [.05, 'm', 236, .08, .08]],
+    // a piano key springing back up and stopping against its top rail
+    pianoUp: [[0, 'n', 3000, 2, .005, .17], [0, 'm', 2650, .03, .045], [.009, 'm', 165, .022, .11], [.009, 'n', 900, .8, .008, .06]],
+    // Ozaki: the interlocking button bank; the bar shifts, the button that was down pops up, the new one latches
+    latch: [[0, 'n', 3300, 2.5, .005, .17], [0, 'm', 2600, .05, .035], [.016, 'n', 3900, 3, .006, .3], [.016, 'm', 4100, .06, .04], [.02, 'm', 260, .025, .12]],
+    // Lohr: a plastic key flush with the body: a hollow tock, short and dry
+    flushDown: [[0, 'n', 1600, 1.2, .008, .25], [0, 'm', 1250, .016, .12], [.003, 'm', 340, .02, .1]],
+    flushUp: [[0, 'n', 2000, 1.2, .005, .1], [0, 'm', 1420, .01, .05]],
+    // Lohr: a plastic slide switch: the slider scrapes along its slot and drops into the detent
+    slide: [[0, 's', 2600, .8, .05, .1, .02], [.05, 'n', 3500, 2, .004, .18], [.05, 'm', 900, .012, .06]],
+    // Ozaki: a ball detent in the volume knob's shaft, one per step
+    detent: [[0, 'n', 5200, 3, .002, .1], [0, 'm', 3800, .006, .03]],
+    // Lohr: the ribbed disc turns smoothly; only a faint ridge under the thumb
+    disc: [[0, 'n', 2200, 1, .003, .045]],
+    // the tuner pointer passing a station
+    dial: [[0, 'n', 2800, 2, .003, .07], [0, 'm', 1900, .006, .02]],
+    // cassette doors: Ozaki springs open and stops; Vectonic glides on a damper; Lohr's plastic lid pops
+    doorOpen_silver: [[0, 'n', 3000, 2, .006, .25], [.01, 'm', 600, .08, .05], [.01, 's', 900, .6, .12, .08, .02], [.14, 'm', 180, .04, .2], [.14, 'n', 1400, 1, .01, .1]],
+    doorOpen_black84: [[0, 'n', 2600, 2, .005, .16], [.02, 's', 700, .5, .26, .06, .06], [.3, 'm', 150, .05, .1]],
+    doorOpen_bauhaus: [[0, 'n', 1800, 1, .01, .25], [0, 'm', 520, .03, .12], [.06, 'n', 2400, 2, .006, .08]],
+    doorClose_silver: [[0, 'm', 160, .05, .28], [0, 'n', 1100, .9, .015, .2], [.008, 'n', 3400, 3, .006, .22], [.008, 'm', 3000, .04, .04]],
+    doorClose_black84: [[0, 's', 700, .5, .18, .05, .05], [.18, 'm', 140, .05, .14], [.18, 'n', 2800, 2.5, .005, .14]],
+    doorClose_bauhaus: [[0, 'n', 1500, 1, .012, .28], [0, 'm', 480, .03, .14], [.004, 'm', 1300, .015, .06]],
+    // the settings drawer: runners slide, then it meets its stop
+    drawerOpen: [[0, 's', 520, .6, .28, .07, .1], [.3, 'm', 120, .05, .17], [.3, 'n', 1200, 1, .01, .06]],
+    drawerClose: [[0, 's', 560, .6, .2, .07, .06], [.2, 'm', 130, .05, .2], [.2, 'n', 1500, 1, .012, .08]],
+  };
+  // level of each sound against the others, as they would be heard at arm's length
+  const LEVEL = { detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 1.7, doorOpen_black84: 1.7, small: .9 };
+  function renderSfx(c, id) {
+    const parts = R[id], sr = c.sampleRate;
+    let len = 0; for (const p of parts) len = Math.max(len, p[0] + (p[1] === 's' ? p[4] + .02 : p[1] === 'n' ? p[4] * 1.2 + (p[7] || 0) : p[3] * 1.1));
+    const n = Math.ceil((len + .01) * sr), d = new Float32Array(n);
+    let seed = id.length * 9301 + 49297;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 * 2 - 1; };
+    for (const p of parts) {
+      const s0 = Math.floor(p[0] * sr);
+      if (p[1] === 'm') {
+        const [, , f, dec, amp] = p, w = 2 * Math.PI * f / sr, k = Math.exp(-6.9 / (dec * sr)), att = Math.max(1, Math.floor(.0004 * sr));
+        let a = amp;
+        for (let i = 0; s0 + i < n && a > 1e-5; i++) { d[s0 + i] += (i < att ? i / att : 1) * a * Math.sin(w * i); a *= k; }
+      } else {
+        // band-passed noise (biquad), with an exponential decay or a rise-and-fall scrape
+        const scrape = p[1] === 's', f = p[2], q = p[3], amp = scrape ? p[5] : p[5], dur = scrape ? p[4] : p[4] * 1.2 + (p[6] || 0), att = Math.max(1, Math.floor((scrape ? p[6] : p[6] || .0005) * sr));
+        const w0 = 2 * Math.PI * f / sr, al = Math.sin(w0) / (2 * q), a0 = 1 + al, b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w0) / a0, a2 = (1 - al) / a0;
+        let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        const N = Math.floor(dur * sr), k = scrape ? 0 : Math.exp(-6.9 / (p[4] * sr));
+        let e = 1;
+        for (let i = 0; i < N && s0 + i < n; i++) {
+          const x = rnd(), y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
+          let env;
+          if (scrape) { const t = i / N; env = (i < att ? i / att : 1) * Math.pow(1 - t, 1.6) * (.75 + .25 * Math.sin(i / sr * 2 * Math.PI * 23)); }      // the runner's texture: a slow wobble
+          else { env = (i < att ? i / att : 1) * e; e *= k; }
+          d[s0 + i] += y * env * amp * 2.2;
+        }
       }
-      SND.out.gain.value = S.soundVol == null ? 1 : S.soundVol;
-      const c = SND.ctx; if (c.state === 'suspended') c.resume().catch(() => {});
-      cancel(SND.sleep); SND.sleep = later(() => { if (SND.ctx && SND.ctx.state === 'running') SND.ctx.suspend().catch(() => {}); }, 2500);
-      const t0 = c.currentTime + 0.005;
-      const burst = (at, len, type, f, q, g) => {
-        const s = c.createBufferSource(); s.buffer = SND.noise;
-        const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
-        const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
-        s.connect(fl).connect(ga).connect(SND.out); s.start(at); s.stop(at + len + 0.02);
-      };
-      const thump = (at, f, len, g) => {
-        const o = c.createOscillator(); o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 0.6, at + len);
-        const ga = c.createGain(); ga.gain.setValueAtTime(g, at); ga.gain.exponentialRampToValueAtTime(0.0001, at + len);
-        o.connect(ga).connect(SND.out); o.start(at); o.stop(at + len + 0.02);
-      };
-      const md = S.form === 'M' ? MODELS[S.model] : MODELS.silver, gv = md.snd;
-      if (kind === 'down' && md.soft) { burst(t0, 0.012, 'bandpass', 2800, 1.1, 0.06 * gv); thump(t0, 180, 0.02, 0.04 * gv); }
-      else if (kind === 'down') { burst(t0, 0.03, 'bandpass', 1500, 0.9, 0.07); thump(t0, 110, 0.05, 0.09); }
-      else if (kind === 'up') burst(t0, 0.014, 'highpass', 2600, 0.7, 0.035 * (md.soft ? .5 : 1));
-      else if (kind === 'switch') { burst(t0, 0.012, 'bandpass', 3200, 1.2, 0.06); burst(t0 + 0.02, 0.01, 'bandpass', 2400, 1.2, 0.035); }
-      else if (kind === 'tick') burst(t0, 0.005, 'highpass', 4200, 0.7, 0.022);
-      else if (kind === 'clunk') { burst(t0, 0.04, 'bandpass', 900, 0.8, 0.08); thump(t0, 75, 0.08, 0.12); }
+    }
+    const lv = LEVEL[id] || 1; for (let i = 0; i < n; i++) d[i] *= lv;
+    const b = c.createBuffer(1, n, sr); b.getChannelData(0).set(d); return b;
+  }
+  function sfx(id, at = 0, gain = 1) {
+    if (!R[id]) return;
+    const c = SFX.ctx;
+    let b = SFX.buf.get(id); if (!b) { b = renderSfx(c, id); SFX.buf.set(id, b); }
+    const src = c.createBufferSource(); src.buffer = b;
+    src.playbackRate.value = 1 + (Math.random() - .5) * .05;            // no two presses quite alike
+    const g = c.createGain(); g.gain.value = gain * (.9 + Math.random() * .2);
+    src.connect(g).connect(SFX.lp); src.start(c.currentTime + .004 + at);
+  }
+  function soundReady() {
+    if (!S.sound || !(S.soundVol > 0)) return false;
+    const w = (doc && doc.defaultView) || window;
+    if (!SFX.ctx || SFX.win !== w || SFX.ctx.state === 'closed') {
+      const AC = w.AudioContext || w.webkitAudioContext; if (!AC) return false;
+      if (SFX.ctx && SFX.ctx.state !== 'closed') SFX.ctx.close().catch(() => {});
+      SFX.ctx = new AC({ latencyHint: 'interactive' }); SFX.win = w; SFX.buf.clear();
+      SFX.lp = SFX.ctx.createBiquadFilter(); SFX.lp.type = 'lowpass'; SFX.out = SFX.ctx.createGain();
+      SFX.lp.connect(SFX.out).connect(SFX.ctx.destination);
+    }
+    const quiet = S.soundVol < .8;
+    SFX.out.gain.value = quiet ? .38 : .9; SFX.lp.frequency.value = quiet ? 3200 : 16000; SFX.lp.Q.value = .5;      // further away: lower and darker
+    if (SFX.ctx.state === 'suspended') SFX.ctx.resume().catch(() => {});
+    cancel(SFX.sleep); SFX.sleep = later(() => { if (SFX.ctx && SFX.ctx.state === 'running') SFX.ctx.suspend().catch(() => {}); }, 4000);
+    return true;
+  }
+  /* what each control is made of, player by player */
+  const TRANSPORT = /^(play|playpause|pause|stop|rew|ff|eject|heart)$/;
+  function sound(kind, what) {
+    try {
+      if (!soundReady()) return;
+      const md = S.model;
+      if (kind === 'press') {
+        if (md === 'silver') sfx(what === 'play' || what === 'playpause' ? 'pianoPlay' : 'pianoDown');
+        else if (md === 'black84') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart') sfx('solenoid', .075, what === 'play' ? 1 : .8); }
+        else sfx('flushDown');
+      } else if (kind === 'release') sfx(md === 'silver' ? 'pianoUp' : md === 'black84' ? 'softUp' : 'flushUp');
+      else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : md === 'black84' ? 'softDown' : 'latch');
+      else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'softDown', 0, md === 'black84' ? .6 : 1);
+      else if (kind === 'door') sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver'));
+      else if (kind === 'drawer') sfx(what === 'close' ? 'drawerClose' : 'drawerOpen');
+      else if (kind === 'dial') sfx('dial');
+      else sfx('small');
     } catch (e) {}
   }
 
@@ -2137,6 +2228,19 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   .rp-root[data-tone="light"] .rp-btn.on{text-shadow:none}
   .rp-root[data-tone="light"] .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,#e0771f);box-shadow:0 0 .35em var(--accent,#e0771f)}
   .rp-root[data-tone="light"] .rp-drawer::before{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
+  .rp-show{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgba(8,8,10,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .18s ease;pointer-events:auto;cursor:default;font-family:var(--dr-font)}
+  .rp-show.in{opacity:1}
+  .rp-root.calm .rp-show{transition:none}
+  .rp-show-row{display:flex;gap:1.1em;padding:0 1.2em;transform:translateY(.5em);transition:transform .22s cubic-bezier(.2,.9,.3,1)}
+  .rp-show.in .rp-show-row{transform:none}
+  .rp-card{width:13.4em;pointer-events:auto;cursor:pointer;text-align:center;color:#e8e3d8}
+  .rp-card img{display:block;width:100%;border-radius:.3em;box-shadow:0 .5em 1.2em rgba(0,0,0,.6),0 0 0 .06em rgba(255,255,255,.12);transition:transform .16s ease}
+  .rp-card:hover img{transform:translateY(-.15em)}
+  .rp-card.on img{box-shadow:0 .5em 1.2em rgba(0,0,0,.6),0 0 0 .14em var(--lit)}
+  .rp-card-name{margin-top:.55em;font-size:.9em;font-weight:600;letter-spacing:.08em}
+  .rp-card-cw{display:flex;justify-content:center;gap:.45em;margin-top:.45em}
+  .rp-sw{width:1.2em;height:1.2em;border-radius:50%;pointer-events:auto;cursor:pointer;box-shadow:0 0 0 .12em #0b0b0c,inset 0 .08em .12em rgba(255,255,255,.35)}
+  .rp-sw.on{outline:.12em solid var(--lit);outline-offset:.14em}
   .rp-diag{position:absolute;left:4px;top:4px;z-index:9;max-width:96%;padding:6px 8px;border-radius:4px;background:rgba(0,0,0,.82);color:#9fe6b0;font:10px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}
   `;
   function injectCSS(d) {
@@ -2157,9 +2261,9 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   const PIP_CORNER = 13;
   function describe(look) {
     const st = viewState(); st.form = look.form;
-    // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and nothing can square them:
-    // there the body's own edge, bevel and outline follow the window's curve, so the corner reads as the device's own
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null });
+    // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and draws its own border: there the
+    // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null, bleed: !!pip });
   }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
@@ -2245,6 +2349,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
       'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
       'cw:next': 'Next colour (key C)',
+      showroom: 'Choose a player and its colour (keys 1 to 3, T, C)',
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
       'knob:vol': 'Volume (drag or scroll)', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
@@ -2278,14 +2383,14 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     if (!stage) return;
     const D = describe(stage.look), P = stage.look.P;
     for (const l of D.layers) {
-      const p = stage.parts[l.name]; if (!p) continue;
+      const p = stage.parts[l.name]; if (!p || p.cv) continue;      // a meter drawn live keeps its own canvas
       if (l.svg !== p.svg) {
         p.svg = l.svg;
         if (p.el.tagName.toLowerCase() === 'canvas') bakeInto(p.el, l, stage.sc, stage.dpr, P, stage.sc * stage.dpr).catch((e) => errors.push('bake ' + l.name + ': ' + e.message));
         else {
           p.el.innerHTML = l.svg; p.mq = null;
           // a lever or a lit key that changes position snaps there, the way metal does
-          if (!calm() && /^(toggle\d|btnPlayer|fkey\d|swName\d)$/.test(l.name)) p.el.animate([{ transform: 'scale(1.07)', filter: 'brightness(1.25)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' });
+          if (!calm() && /^(fkey\d|swName\d)$/.test(l.name)) p.el.animate([{ transform: 'scale(1.07)', filter: 'brightness(1.25)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' });
         }
       }
       p.l = l;
@@ -2395,7 +2500,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
 
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
-  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5)) || ST.mode !== 'rest' || !!ui.wind); }
+  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5) || !!(VIS.dl && VIS.dl.some((v) => v > -32))) || ST.mode !== 'rest' || !!ui.wind); }
   /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
      it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
   let loopWin = null, loopId = 0, lastTick = 0;
@@ -2420,21 +2525,29 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     };
     w.requestAnimationFrame(tick);
   }
+  /* the meters, as the real ones move:
+     - a VU needle is a small mass on a spring, damped: it reaches 99 % of a step in about 300 ms and overshoots by
+       about 1 % (the VU standard), and it rests against its stop pin below -20;
+     - the fluorescent bar meter is electronic: it rises at once, falls back at about 24 dB a second, holds each peak for
+       1.2 s, and each segment's phosphor fades out over a few tens of milliseconds instead of switching off */
+  const VU_W = 2 * Math.PI * 2.05, VU_Z = .82;
   function frameMeters(now, dt) {
-    if (!stage || S.form === 'S') return;
+    if (!stage || S.form === 'S' || S.form === 'Z') return;
     const tg = meterTargets(now);
     const bars = stage.parts.bars, ptr = stage.parts.levelPointer;
+    VIS.v = VIS.v || [0, 0]; VIS.pk = VIS.pk || [-40, -40]; VIS.pkT = VIS.pkT || [0, 0]; VIS.dl = VIS.dl || [-40, -40];
     for (let i = 0; i < 2; i++) {
-      const fast = !!bars, up = tg[i] > VIS.lv[i], tau = fast ? (up ? 0.02 : 0.18) : up ? 0.075 : 0.32;      // VU ballistics: quick up, slow fall; peak meters faster
-      VIS.lv[i] += (tg[i] - VIS.lv[i]) * (1 - Math.exp(-dt / tau));
-      // peaks hold for 1.2 s, then sink
-      VIS.pk = VIS.pk || [-40, -40]; VIS.pkT = VIS.pkT || [0, 0];
-      if (VIS.lv[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.lv[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
+      // the needle: integrate in small steps so a slow frame does not make it jump
+      let x = VIS.lv[i], v = VIS.v[i];
+      const n = Math.max(1, Math.ceil(dt / .004)), h = dt / n;
+      for (let k = 0; k < n; k++) { const a = VU_W * VU_W * (tg[i] - x) - 2 * VU_Z * VU_W * v; v += a * h; x += v * h; if (x < -21.5) { x = -21.5; v = Math.abs(v) * .25; } if (x > 4) { x = 4; v = -Math.abs(v) * .3; } }
+      VIS.lv[i] = x; VIS.v[i] = v;
+      // the bar meter's own reading: instant rise, steady fall
+      const tb = view('playing') || now - VIS.powerOn < 520 ? tg[i] : -40;      // silence lights nothing
+      VIS.dl[i] = tb > VIS.dl[i] ? tb : Math.max(tb, VIS.dl[i] - 24 * dt);
+      if (VIS.dl[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.dl[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
     }
-    if (bars) {
-      const key = VIS.lv.concat(VIS.pk).map((v) => Math.round((v + 33) / 39 * 30)).join();
-      if (bars.key !== key) { bars.key = key; bars.el.innerHTML = RPE.b84Bars(stage.look.P, VIS.lv, VIS.pk, Array.isArray(bars.l.bars) ? bars.l.bars : undefined); }
-    }
+    if (bars) drawBars(bars, dt);
     if (ptr && ptr.l.pointer) {
       const f = clamp((Math.max(VIS.lv[0], VIS.lv[1]) + 30) / 33, 0, 1), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
       if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
@@ -2442,12 +2555,40 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     for (let i = 0; i < 2; i++) {
       const p = stage.parts['needle' + i]; if (!p) continue;
       const ang = 90 - 120 + 60 * Math.pow(clamp(VIS.lv[i] + 20, 0, 23.5) / 23, 1.55);
-      if (p.ang == null || Math.abs(p.ang - ang) > 0.15) {
+      if (p.ang == null || Math.abs(p.ang - ang) > 0.08) {
         p.ang = ang;
         if (!p.orig) { p.el.style.transformOrigin = `${p.l.origin[0] * stage.sc}px ${p.l.origin[1] * stage.sc}px`; p.orig = 1; }
         p.el.style.transform = `rotate(${ang.toFixed(2)}deg)`;
       }
     }
+  }
+  // the bar meter drawn segment by segment on its own canvas; the unlit segments are part of the panel underneath
+  const BAR_N = 30, BAR_HOT = 25;
+  const barSeg = (db) => Math.max(0, Math.min(BAR_N, Math.round((db + 33) / 39 * BAR_N)));
+  function drawBars(p, dt) {
+    const l = p.l, sc = stage.sc, dpr = stage.dpr;
+    if (!p.cv) {
+      p.cv = doc.createElement('canvas'); p.cv.width = Math.round(l.w * sc * dpr); p.cv.height = Math.round(l.h * sc * dpr);
+      Object.assign(p.cv.style, { position: 'absolute', left: '0', top: '0', width: l.w * sc + 'px', height: l.h * sc + 'px' });
+      p.el.replaceWith(p.cv); p.el = p.cv; p.lum = [new Float32Array(BAR_N), new Float32Array(BAR_N)];
+    }
+    const g = p.cv.getContext('2d'), k = sc * dpr, sw = l.w / BAR_N, Lc = Array.isArray(l.bars) ? l.bars : [94, 238, 208], HOT = [255, 128, 64];
+    const fade = Math.exp(-dt / .035);      // the phosphor's afterglow
+    g.clearRect(0, 0, p.cv.width, p.cv.height);
+    for (let r = 0; r < 2; r++) {
+      const on = barSeg(VIS.dl[r]), pk = barSeg(VIS.pk[r]), lum = p.lum[r];
+      for (let i = 0; i < BAR_N; i++) {
+        const want = i < on || (i === pk - 1 && pk > on) ? 1 : 0;
+        lum[i] = want ? 1 : lum[i] * fade;
+        if (lum[i] < .02) continue;
+        const c = i >= BAR_HOT ? HOT : Lc, a = lum[i];
+        const x = i * sw * k, y = r * 11 * k, w = (sw - 1.3) * k, h = 6 * k;
+        g.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${(.8 * a).toFixed(2)})`; g.shadowBlur = 3.2 * k * a;
+        g.fillStyle = `rgba(${Math.min(255, c[0] + 40)},${Math.min(255, c[1] + 20)},${Math.min(255, c[2] + 20)},${a.toFixed(2)})`;
+        g.fillRect(x, y, w, h);
+      }
+    }
+    g.shadowBlur = 0;
   }
 
   /* ------------------------------------------------------------------ the Tuner: drag, fling, settle, play */
@@ -2463,7 +2604,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
       const d = ST.target - ST.x; ST.x += d * (1 - Math.exp(-dt / 0.09));
       if (Math.abs(d) < 0.3) { ST.x = ST.target; ST.mode = 'rest'; ST.settleAt = now; scheduleTune(); }
     }
-    const n = nearest(); if (n !== ST.lastNearest) { ST.lastNearest = n; sync(); sound('tick'); }
+    const n = nearest(); if (n !== ST.lastNearest) { ST.lastNearest = n; sync(); sound('dial'); }
     updateDial();
   }
   let tuneTimer = null;
@@ -2513,17 +2654,19 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
         else if (what === 'counter') { S.counterLeft = val === 'left'; refresh(true); }
         else if (what === 'sound') { S.soundVol = +val; S.sound = S.soundVol > 0; }
         else if (what === 'motion') { S.motion = val; if (root) root.classList.toggle('calm', calm()); }
-        save(); sound('switch');
+        save(); sound('small');
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
         return;
       }
       case 'switch': { const pv = a.split(':')[2]; return switchAct(v, ev, pv != null ? +pv : null); }      // a latching button names its position
       case 'mat': return setLook({ mat: v });
-      case 'model': if (!MODELS[v] || v === S.model) return; return setLook({ model: v }, true);
-      case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % 3 : +v; if (n === (S.cw[S.model] || 0)) return; sound('tick'); return setLook({ cw: n }, true); }
-      case 'player': { const n = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]; sound('tick'); return setLook({ model: n }, true); }
+      case 'model': if (!MODELS[v] || v === S.model) { closeShowroom(); return; } return setLook({ model: v }, true);
+      case 'look': { const [, md, i] = a.split(':'); if (!MODELS[md]) return; if (md === S.model && +i === (S.cw[md] || 0)) { closeShowroom(); return; } return setLook({ model: md, cw: +i }, true); }
+      case 'showroom': return S.form === 'M' || S.form === 'L' ? toggleShowroom() : toggleDrawer();
+      case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % 3 : +v; if (n === (S.cw[S.model] || 0)) return; sound('small'); return setLook({ cw: n }, true); }
+      case 'player': { const n = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]; sound('small'); return setLook({ model: n }, true); }
       case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
-      case 'tape': { const st = stations()[+v]; if (!st) return; sound('clunk'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
+      case 'tape': { const st = stations()[+v]; if (!st) return; sound('door', 'close'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
       case 'light': return setLook({ light: v });
       case 'size': {
         const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1), cap = (S.maxSize || {})[S.form];
@@ -2536,7 +2679,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
       case 'knob': if (v === 'source') return nextSource(); return;
       case 'dial': return dialClick(ev);
       case 'info': case 'lyrics': S.lyrics = !S.lyrics; save(); if (S.lyrics) loadLyrics(live.track.uri); if (S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); return refresh(true);
-      case 'sound': S.sound = !S.sound; save(); if (stage) stage.drawerEl.innerHTML = drawerHTML(); sound('switch'); return;
+      case 'sound': S.sound = !S.sound; save(); if (stage) stage.drawerEl.innerHTML = drawerHTML(); sound('small'); return;
       case 'now': return nowAct();
       case 'tune': return glideTo(nearest() + (v === '+' ? 1 : -1));
       case 'radio': return radioAct();
@@ -2554,7 +2697,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
       case 'rew': sp.back(); break;
       case 'ff': sp.next(); break;
       case 'eject': {      // Eject: the tapes you can load (your playlists) come up in the drawer
-        sound('clunk'); ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
+        sound('door', 'open'); ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
         if (S.drawer && ui.library) { toggleDrawer(); return; }
         ui.library = true; doorAnim(true); if (S.drawer) { stage.drawerEl.innerHTML = drawerHTML(); } else toggleDrawer(); return;
       }
@@ -2664,7 +2807,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     Object.assign(drag, { active: true, id: ev.pointerId, sx: ev.screenX, sy: ev.screenY, cx: ev.clientX, cy: ev.clientY, moved: false, kind: null, act: a, el, t0: performance.now() });
     if (!a) { drag.kind = 'window'; WIN.dragStart(); return; }
     const [k, v] = a.split(':');
-    if (k === 'switch') { drag.kind = 'switch'; drag.sw = v; drag.swPos = a.split(':')[2]; sound(drag.swPos != null ? 'down' : 'switch'); return; }      // a latching button, or a lever
+    if (k === 'switch') { drag.kind = 'switch'; drag.sw = v; drag.swPos = a.split(':')[2]; sound('switch', drag.swPos != null ? 'latch' : null); return; }      // a latching button, or a lever
     if (k === 'seek') {
       if (!live.canSeek || !live.durMs) { drag.kind = null; return; }
       drag.kind = 'seek'; drag.seek = (stage.D.layers.find((l) => l.act === 'seek') || {}).seek; seekPreview(ev); return;
@@ -2675,18 +2818,18 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
       if (k === 'knob') { const p = stage.parts.flySkirt.l; drag.c = [p.x + p.w / 2, p.y + p.h / 2]; drag.a0 = Math.atan2(localY(ev) - drag.c[1], localX(ev) - drag.c[0]); drag.fly = true; }
       kick(); return;
     }
-    if (k === 'model' || k === 'tape' || k === 'player' || k === 'cw') { drag.kind = 'button'; sound('tick'); return; }
+    if (k === 'model' || k === 'tape' || k === 'player' || k === 'cw' || k === 'look' || k === 'showroom') { drag.kind = 'button'; sound('small'); return; }
     if (k === 'key' && (v === 'rew' || v === 'ff')) {
       if (live.locked.includes(v)) return;
-      drag.kind = 'key'; ui.pressed = v; sync(); sound('down');
+      drag.kind = 'key'; ui.pressed = v; sync(); sound('press', v);
       drag.holdTimer = later(() => {
         if (!drag.active || !live.canSeek) return;
         ui.wind = { dir: v === 'ff' ? 1 : -1, pos: posNow(), lastSync: 0 }; drag.wound = true; kick();
       }, 380);
       return;
     }
-    if (k === 'key') { if (live.locked.includes(v)) return; drag.kind = 'key'; ui.pressed = v; sync(); sound('down'); return; }
-    drag.kind = 'button'; sound(/^(mat|light|dev|size|sound|lyrics)$/.test(k) ? 'tick' : k === 'switch' || k === 'knob' ? 'switch' : 'down');
+    if (k === 'key') { if (live.locked.includes(v)) return; drag.kind = 'key'; ui.pressed = v; sync(); sound('press', v); return; }
+    drag.kind = 'button'; sound(k === 'vol' && S.model === 'black84' ? 'press' : 'small', v);      // the window and drawer buttons are small tactile switches; Vectonic's volume keys are soft keys
   }
   function onMove(ev) {
     if (!drag.active || ev.pointerId !== drag.id) return;
@@ -2746,7 +2889,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     if (k === 'key') {
       cancel(drag.holdTimer);
       const n = drag.act.split(':')[1];
-      ui.pressed = null; sound('up');
+      ui.pressed = null; sound('release', n);
       if (drag.wound && ui.wind) { const pos = ui.wind.pos; ui.wind = null; opt.posMs = { v: pos, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(pos); drag.wound = false; return refresh(true); }
       if (drag.el.contains(hitTest(ev))) keyAct(n); else sync();
       return;
@@ -2769,7 +2912,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   }
   let volT = 0, volPending = null;
   function setVolumeThrottled(v) {
-    if (Math.round(v * 20) !== Math.round(view('vol') * 20) && Math.round(v * 20) !== ui.lastTick) { ui.lastTick = Math.round(v * 20); sound('tick'); }
+    if (Math.round(v * 20) !== Math.round(view('vol') * 20) && Math.round(v * 20) !== ui.lastTick) { ui.lastTick = Math.round(v * 20); sound('detent'); }
     if (ui.knob) ui.knob.v = v;
     volPending = v; sync();
     const now = performance.now(); if (now - volT > 50) { volT = now; sp.setVolume(v); volPending = null; }
@@ -2777,6 +2920,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   function flushVolume() { if (volPending != null) { sp.setVolume(volPending); volPending = null; } }
   function onKey(e) {
     if (e.key === 'D' && e.shiftKey) { ui.diag = !ui.diag; if (stage) stage.diagEl.style.display = ui.diag ? 'block' : 'none'; return; }
+    if (e.key === 'Escape' && ui.showroom) { closeShowroom(); return; }
     if (e.key === 'Escape' && S.drawer) { toggleDrawer(); return; }
     if (e.key === ' ') { e.preventDefault(); keyAct('playpause'); }
     else if (e.key === 't' || e.key === 'T') act('player:next');
@@ -2962,7 +3106,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     const [nw, nh] = dims(ns);
     const doSwap = () => {
       const old = root, hadFocus = !!(old && old.contains(doc.activeElement));
-      root = ns.root; stage = ns; attach(root);
+      root = ns.root; stage = ns; attach(root); ui.showroom = null;      // a new look closes the showroom
       if (pip) paintBody();
       const fade = !calm() && old && old.parentNode && ui.fadeNext;
       ui.fadeNext = false;
@@ -2984,9 +3128,13 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     if (pip && resize !== false) { await new Promise((res) => resizeThen(nw, nh, () => { doSwap(); res(); })); later(keepOnScreen, 120); }
     else doSwap();
   }
+  /* the floating window's own background is the player's material, so any space the system adds reads as the same panel */
   function paintBody() {
     if (!pip) return;
-    pip.document.body.style.background = cwNow().bg;
+    const b = pip.document.body, bg = cwNow().bg, n = parseInt(bg.slice(1), 16), light = .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255) > 140;
+    const tex = S.model === 'bauhaus' ? null : light ? A.tex.alu : A.tex.anod, sc = scale();
+    Object.assign(b.style, { margin: '0', height: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', backgroundColor: bg,
+      backgroundImage: tex ? `url(${tex})` : 'none', backgroundSize: `${720 * sc}px ${250 * sc}px`, backgroundBlendMode: tex ? (light ? 'multiply' : 'luminosity') : 'normal' });
   }
   function cleanup(st) {
     for (const p of Object.values(st.parts)) { if (p.anim) p.anim.cancel(); if (p.el.tagName.toLowerCase() === 'canvas') { p.el.width = p.el.height = 0; } }
@@ -3017,14 +3165,47 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     looking = false;
     if (lookQueued) { const q = lookQueued; lookQueued = null; setLook(q); }
   }
+  /* ------------------------------------------------------------------ the showroom: the maker's name opens the three players,
+     each drawn as it is now (same song, same size form) in its own colours; one click swaps */
+  const THUMB = new Map();
+  function thumbFor(md, cw) {
+    const key = md + cw + (live.track.uri || '');
+    if (THUMB.has(key)) return THUMB.get(key);
+    const st = viewState(); st.form = 'M';
+    const D = RPE[md]({ mat: MODELS[md].mat, light: MODELS[md].light, cw, state: st, px: 1, prefix: 'sr' + md + cw });
+    const url = URL.createObjectURL(new Blob([RPE.composeSVG(D)], { type: 'image/svg+xml' }));
+    if (THUMB.size > 12) { const [k0, u0] = THUMB.entries().next().value; URL.revokeObjectURL(u0); THUMB.delete(k0); }
+    THUMB.set(key, url); return url;
+  }
+  function toggleShowroom() { if (ui.showroom) closeShowroom(); else openShowroom(); }
+  function openShowroom() {
+    if (!stage || ui.showroom) return;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
+    const el = doc.createElement('div'); el.className = 'rp-show'; el.dataset.act = 'showroom'; el.style.fontSize = (12 * stage.sc).toFixed(1) + 'px';
+    el.innerHTML = `<div class="rp-show-row">${MODEL_ORDER.map((md) => {
+      const cur = S.cw[md] || 0;
+      return `<div class="rp-card${md === S.model ? ' on' : ''}" data-act="look:${md}:${cur}" title="${esc(MODELS[md].name)}">
+        <img alt="" src="${thumbFor(md, cur)}" draggable="false">
+        <div class="rp-card-name">${esc(MODELS[md].name)}</div>
+        <div class="rp-card-cw">${RPE.CW[md].map((c, i) => `<div class="rp-sw${md === S.model && i === (S.cw[md] || 0) ? ' on' : ''}" data-act="look:${md}:${i}" title="${esc(MODELS[md].name + ', ' + c.name)}" style="background:${c.bg}"></div>`).join('')}</div>
+      </div>`; }).join('')}</div>`;
+    root.appendChild(el); ui.showroom = el;
+    // a colour chosen on hover shows on that card before it is clicked
+    el.addEventListener('pointerover', (ev) => { const sw = ev.target.closest && ev.target.closest('.rp-sw'); if (!sw) return; const [, md, i] = sw.dataset.act.split(':'); const img = sw.closest('.rp-card').querySelector('img'); safe('thumb', () => { img.src = thumbFor(md, +i); }); });
+    (doc.defaultView || window).requestAnimationFrame(() => el.classList.add('in'));
+  }
+  function closeShowroom() {
+    const el = ui.showroom; if (!el) return; ui.showroom = null;
+    el.classList.remove('in'); later(() => el.remove(), calm() ? 0 : 180);
+  }
   async function toggleDrawer() {
     S.drawer = !S.drawer;
-    if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('clunk'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
+    if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('door', 'close'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)]; })();
     const dr = stage.drawerBox;
     if (S.drawer) {
       stage.drawerEl.innerHTML = drawerHTML(); dr.style.height = drawerH() * stage.sc + 'px';
-      sound('switch');
+      sound('drawer', 'open');
       loadDevices(); cancel(DEV.timer); const tick = () => { if (!S.drawer || !visible) return; loadDevices(); DEV.timer = later(tick, 8000); }; DEV.timer = later(tick, 8000);
       ui.drawerFrom = pip ? [pip.screenX, pip.screenY] : null;
       dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
@@ -3037,7 +3218,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
         (doc.defaultView || window).requestAnimationFrame(() => (doc.defaultView || window).requestAnimationFrame(() => root.classList.add('drawer-in')));
       });
     } else {
-      root.classList.remove('drawer-in'); sound('tick');
+      root.classList.remove('drawer-in'); sound('drawer', 'close');
       later(() => resizeThen(w, h, () => {
         dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
         root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
@@ -3115,7 +3296,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
   }
   function hide() {
     if (!visible) return;
-    if (SND.ctx) { if (SND.ctx.state !== 'closed') SND.ctx.close().catch(() => {}); SND.ctx = null; }
+    if (SFX.ctx) { if (SFX.ctx.state !== 'closed') SFX.ctx.close().catch(() => {}); SFX.ctx = null; }
     visible = false; S.drawer = false;
     if (pip) { const pw = pip; try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {} pip = null; if (stage) cleanup(stage); stage = null; root = null; try { pw.close(); } catch (e) {} }
     if (host) { if (stage) cleanup(stage); stage = null; root = null; host.remove(); host = null; document.removeEventListener('keydown', insideKeys, true); }
@@ -3187,7 +3368,7 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
       toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) toggle(); },
       isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
       setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
-      _internals: { soundState: () => (SND.ctx ? SND.ctx.state : 'none'), live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
+      _internals: { soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
         where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },
     };
