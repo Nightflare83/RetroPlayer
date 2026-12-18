@@ -80,7 +80,6 @@ const FACE = {
   black84: `'Barlow Condensed',Jost,'IBM Plex Sans Arabic',sans-serif`,       // the 80s: tight technical capitals
   bauhaus: `'Hanken Grotesk',Jost,'IBM Plex Sans Arabic',sans-serif`,        // small lowercase grotesque
 };
-// text running in a display: Michroma is too wide for a song title, so the glass display reads in Archivo
 const TFACE = { jost: FACE.jost, silver: FACE.silver, black84: FACE.black84, bauhaus: FACE.bauhaus };
 // letter spacing as each face wants it (wide faces need less), and a size step for the narrow one
 const LSF = { jost: 1, silver: 1.1, black84: .85, bauhaus: 1 }, SZF = { jost: 1, silver: 1, black84: 1.06, bauhaus: 1 };
