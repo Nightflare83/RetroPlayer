@@ -985,6 +985,7 @@ function reelHub(p, d) {
 /* ---------- shared pieces of a cassette shell */
 const rrect = (x, y, w, h, r) => `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
 const CAS_HOLES = [[15.6, 5.2], [32.4, 7.6], [46.2, 8], [60.4, 7.6], [79.6, 5.2]];
+const HOLES_P = CAS_HOLES.map(([x, w]) => `M${x} ${CAS.H - 3.6}h${w}v3.6h${-w}Z`).join('');      // the openings the heads come through
 const SCREW5 = [[4.2, 4.2], [CAS.W - 4.2, 4.2], [4.2, CAS.H - 4.2], [CAS.W - 4.2, CAS.H - 4.2], [CAS.W / 2, 53.6]];
 function casScrews(pts, metal, sink) {
   return pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="1.5" fill="rgb(${sink})"/><circle cx="${x}" cy="${y}" r="1.05" fill="${metal[0]}"/><circle cx="${x - .25}" cy="${y - .3}" r=".5" fill="${metal[1]}" opacity=".7"/><path d="M${x - .75} ${y}H${x + .75}M${x} ${y - .75}V${y + .75}" stroke="${metal[2] || '#2a2a2a'}" stroke-width=".3" transform="rotate(${[12, 40, 75, 25, 60, 50][i % 6]} ${x} ${y})"/>`).join('');
@@ -1001,9 +1002,10 @@ function casTabs(shell, out) {
 // the head end: raised, wider at the edge, five openings, the felt pad on its spring, the tape crossing every opening
 function casHead(d, shell, op = 1) {
   const W = CAS.W, H = CAS.H, hd = darken(shell, .12), t = TAPE[d.tape];
-  let s = `<path d="M21.6 49.4 H${W - 21.6} L${W - 13.8} ${H} H13.8Z" fill="${rgb(hd)}" opacity="${op}"/>
+  let s = `<path d="M21.6 49.4 H${W - 21.6} L${W - 13.8} ${H} H13.8Z${HOLES_P}" fill="${rgb(hd)}" opacity="${op}" fill-rule="evenodd"/>
   <path d="M21.6 49.4 H${W - 21.6}" stroke="#fff" stroke-opacity="${lumOf(shell) > 150 ? .5 : .16}" stroke-width=".3"/>`;
-  s += CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${H - 3.6}" width="${w}" height="3.6" fill="#0b0b0c"/>`).join('');
+  // the openings are open: the deck's heads rise into them on Play (the head block is drawn behind the shell)
+  s += CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${H - 3.6}" width="${w}" height=".5" fill="#000" opacity=".5"/>`).join('');
   s += `<rect x="${W / 2 - 2.4}" y="${H - 2.1}" width="4.8" height="1.3" fill="#cdbb95"/><rect x="${W / 2 - 1.2}" y="${H - 3.4}" width="2.4" height="1.3" fill="#8f8a80"/>`;
   s += CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${H - 1.05}" width="${w}" height=".95" fill="${t.run}"/><rect x="${x}" y="${H - 1.05}" width="${w}" height=".22" fill="${t.runHi}" opacity=".7"/>`).join('');
   s += [[25.6, 57.4], [W - 25.6, 57.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="#080809"/>`).join('');
@@ -1075,13 +1077,12 @@ const CASD = {
       const acc = inkFrom(c.pal, 'vivid', [196, 160, 80], [20, 20, 22], { min: 3.5, l0: .45, l1: .7 });
       let s = `<linearGradient id="${fid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dde1"/><stop offset=".45" stop-color="#9ba1a8"/><stop offset=".55" stop-color="#b9bec4"/><stop offset="1" stop-color="#7d838a"/></linearGradient>`;
       // the frame: a ring round the edge and the head end, cast and machined
-      s += `<path d="${rrect(0, 0, W, H, 2.6)}${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}" fill="url(#${fid})" fill-rule="evenodd"/>`;
+      s += `<path d="${rrect(0, 0, W, H, 2.6)}${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}${HOLES_P}" fill="url(#${fid})" fill-rule="evenodd"/>`;
       s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".3"/><path d="${rrect(.3, .3, W - .6, H - .6, 2.4)}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".3"/>`;
       s += Array.from({ length: 30 }, (_, i) => `<line x1="0" y1="${r2(48.4 + i * .5)}" x2="${W}" y2="${r2(48.4 + i * .5)}" stroke="#fff" stroke-opacity="${i % 2 ? .06 : .02}" stroke-width=".2"/>`).join('');
       s += `<path d="${rrect(...plate, .8)}" fill="#141416"/><path d="${rrect(...plate, .8)}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".25"/>`;
       s += `<rect x="${plate[0]}" y="${plate[1] + plate[3] - .9}" width="${plate[2]}" height=".9" fill="${rgb(acc)}"/>`;
       s += `<g data-deco="1">${ptxt(6.4, 52.4, 'METAL', 2.6, F_ARCH, 700, '#2c3036', ' letter-spacing=".8"')}${ptxt(W - 6.4, 52.4, 'MX 90', 2.6, F_ARCH, 700, '#2c3036', ' text-anchor="end" letter-spacing=".5"')}${ptxt(W / 2, 46, 'KAIDO', 2.4, F_ARCH, 700, '#d6dade', ' text-anchor="middle" letter-spacing="1.2" opacity=".85"')}</g>`;
-      s += `<g opacity=".9">${CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${H - 3.6}" width="${w}" height="3.6" fill="#0b0b0c"/>`).join('')}</g>`;
       s += CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${H - 1.05}" width="${w}" height=".95" fill="${TAPE.metal.run}"/><rect x="${x}" y="${H - 1.05}" width="${w}" height=".22" fill="${TAPE.metal.runHi}" opacity=".7"/>`).join('');
       s += `<rect x="${W / 2 - 2.4}" y="${H - 2.1}" width="4.8" height="1.3" fill="#cdbb95"/>` + [[25.6, 57.4], [W - 25.6, 57.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="#080809"/>`).join('');
       s += casTabs([150, 155, 162]);
@@ -1189,11 +1190,44 @@ const CASD = {
     },
   },
 };
+for (const k in CASD) CASD[k].key = k;
 const CAS_FOR = { silver: ['maruno', 'akita', 'kaido'], black84: ['vecClear', 'vecSAX', 'rubin'], bauhaus: ['nordGrey', 'nordBlack', 'nordIvory'] };
 const CAS_LIST = Object.keys(CASD);
 let CAS_ID = 'maruno';          // the tape of the player and colourway being drawn; a state's own choice (random mode) wins
 const casOf = (st) => CASD[(st && st.cas) || CAS_ID] || CASD.maruno;
 
+/* lived-in: each tape ages by what it is made of. Paper yellows (the oldest most), gold foil rubs through at its edges,
+   clear and glossy plastic takes fine scratches and dust in the window, ivory plastic warms, a cast frame takes dings,
+   corners scuff where the tape was dropped and pocketed, and a blank tape may have had its record tabs broken out */
+const CAS_AGE = {
+  maruno: { paper: [6.4, 3.2, 87.6, 44.4], yellow: .12, tabsOut: true },
+  akita: { foil: [6.4, 3.2, 87.6, 13.8], scratch: 18 },
+  kaido: { dings: true, scratch: 10 },
+  vecClear: { scratch: 34, dust: true },
+  vecSAX: { paper: [6.4, 3.2, 87.6, 43], yellow: .07 },
+  rubin: { scratch: 26, dust: true },
+  nordGrey: { paper: [6.8, 2.8, 86.8, 13.2], yellow: .18, tabsOut: true },
+  nordBlack: { frayed: [6.4, 3.2, 87.6, 42.6] },
+  nordIvory: { warm: .1 },
+};
+function casWear(d, c) {
+  const A = CAS_AGE[d.key] || {}, R = rnd(d.year * 7 + d.name.length), W = CAS.W, H = CAS.H, light = lumOf(d.shell) > 150;
+  let s = '';
+  if (A.paper) s += `<g clip-path="url(#${c.id}l)"><rect x="${A.paper[0]}" y="${A.paper[1]}" width="${A.paper[2]}" height="${A.paper[3]}" fill="#b8902e" opacity="${A.yellow}" style="mix-blend-mode:multiply"/>` +
+    // the label yellows most where the light reached it: a deeper tone along its top edge
+    `<rect x="${A.paper[0]}" y="${A.paper[1]}" width="${A.paper[2]}" height="3" fill="#a07820" opacity="${r2(A.yellow * .8)}" style="mix-blend-mode:multiply"/></g>` +
+    [[A.paper[0], A.paper[1]], [A.paper[0] + A.paper[2], A.paper[1]]].map(([x, y], i) => `<path d="M${r2(x + (i ? -3.4 : 0))} ${y} l3.4 0 l${i ? 0 : -3.4} 2.6Z" fill="#fff" opacity=".22"/>`).join('');      // a corner lifting
+  if (A.foil) { const [x, y, w, h] = A.foil; for (let i = 0; i < 9; i++) { const ex = R() < .5, px = ex ? x + R() * w : (R() < .5 ? x + .4 : x + w - 2.6), py = ex ? (R() < .5 ? y + .3 : y + h - 1.4) : y + R() * h; s += `<ellipse cx="${r2(px + 1)}" cy="${r2(py + .5)}" rx="${r2(.6 + R() * 1.6)}" ry="${r2(.3 + R() * .5)}" fill="#d9cdb4" opacity="${r2(.35 + R() * .3)}"/>`; } }      // foil rubbed off down to the paper
+  if (A.frayed) { const [x, y, w, h] = A.frayed; s += `<path d="${rrect(x + .4, y + .4, w - .8, h - .8, .8)}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".7" stroke-dasharray="${r2(2 + R() * 3)} ${r2(1 + R() * 2)}"/>`; }      // the black paper wearing white at its edges
+  if (A.warm) s += `<path d="${c.shellPath}${c.win}" fill="#c8a060" opacity="${A.warm}" fill-rule="evenodd" style="mix-blend-mode:multiply"/>`;
+  if (A.scratch) s += scratches('cw', [3, 3, W - 6, H - 8], A.scratch, d.year + 3, 8, 60, light ? .8 : 1.3);
+  if (A.dust) { const [wx, wy, ww, wh] = d.win || CAS.win; s += dust('cw', [[wx + 2, wy + wh - 4, ww - 4, 3.6, 40]], d.year + 5, '#fff', .8); }
+  if (A.dings) s += [[2.2, 30], [W - 2, 18], [40, 1.6], [W - 30, H - 1.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r2(.4 + R() * .5)}" fill="#fff" opacity=".55"/><circle cx="${x + .2}" cy="${y + .25}" r="${r2(.35 + R() * .3)}" fill="#000" opacity=".3"/>`).join('');
+  // corners scuffed where it was dropped and carried
+  s += [[1.2, 1.2], [W - 1.2, 1.2], [1.2, H - 1.2], [W - 1.2, H - 1.2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r2(1 + R() * 1.4)}" fill="${light ? '#000' : '#fff'}" opacity="${r2(light ? .1 : .14)}" filter="url(#cwblur)"/>`).join('');
+  if (A.tabsOut) s += [9.5, W - 13.5].map((x) => `<rect x="${x}" y="0" width="4" height="2.4" fill="#070708"/>`).join('');
+  return `<filter id="cwblur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation=".7"/></filter>` + s;
+}
 /* behind the shell: an opaque tape shows its dark inside through the window; a clear one shows its works */
 function cas2Under(p, d) {
   if (d.clear) return casInternals(d);
@@ -1221,10 +1255,11 @@ function cas2Over(p, L, st, k = CAS_K) {
   // the plastic: opaque with the window cut out, or smoked and clear all over (a clear window panel reads clearer still)
   let s = `<linearGradient id="${sg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(tintW(d.shell, .16))}"/><stop offset=".5" stop-color="${rgb(d.shell)}"/><stop offset="1" stop-color="${rgb(darken(d.shell, .18))}"/></linearGradient>`;
   if (d.frame) s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}" fill="url(#${sg})" opacity="${d.op}"/>`;
-  else if (d.op < 1) s += `<path d="${shellPath}" fill="url(#${sg})" opacity="${d.op}"/>${win ? `<path d="${win}" fill="#fff" opacity=".04"/>` : ''}`;
-  else s += `<path d="${shellPath}${win}" fill="url(#${sg})" fill-rule="evenodd"/>`;
+  else if (d.op < 1) s += `<path d="${shellPath}${HOLES_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>${win ? `<path d="${win}" fill="#fff" opacity=".04"/>` : ''}`;
+  else s += `<path d="${shellPath}${win}${HOLES_P}" fill="url(#${sg})" fill-rule="evenodd"/>`;
   if (!d.frame) s += `<path d="${shellPath}" fill="none" stroke="#fff" stroke-opacity="${light ? .5 : .14}" stroke-width=".35"/>`;
   s += d.art(c);
+  if (COND === 'lived') s += casWear(d, c);
   // a cassette too small to read at this size has its song printed on the label (the player shows it elsewhere)
   if (small) s += `<g data-deco="1">${casLine(st.title || 'No tape', 0, ct, d, d.text.w1, d.text.ink)}${casLine(st.artist || '', 1, ct, d, d.text.w2, d.text.ink2)}</g>`;
   return s;
@@ -1239,6 +1274,16 @@ function casText(k, d = CASD[CAS_ID]) {
   const small = k < 1.6, ts = (small ? 4.1 : Math.min(5.4, Math.max(4.4, 10.8 / 1.2 / k))) * (d.text.size || 1);
   return { small, ts, tx: d.text.x, ty: d.text.y, maxW: d.text.w };
 }
+/* the deck's head block, seen through the cassette's openings and below its edge: erase head, record/play head with its
+   gap and shield, the rubber pinch roller, all on one carriage. Play raises it into the tape; Stop drops it */
+function headBlock(p) {
+  const H = CAS.H, id = U(p);
+  return `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d9298"/><stop offset=".45" stop-color="#e4e7ea"/><stop offset=".7" stop-color="#b9bec4"/><stop offset="1" stop-color="#7b8086"/></linearGradient>
+  <rect x="24" y="${H + 1.4}" width="52" height="5" rx=".8" fill="#2a2b2e"/><rect x="24" y="${H + 1.4}" width="52" height=".6" fill="#fff" opacity=".18"/>
+  <rect x="33.6" y="${H - 3}" width="5.2" height="5.6" rx=".6" fill="url(#${id}m)"/>
+  <rect x="47" y="${H - 3.4}" width="6.4" height="6" rx=".9" fill="url(#${id}m)"/><rect x="50.05" y="${H - 3.4}" width=".3" height="2.2" fill="#1a1a1c"/><rect x="46.6" y="${H - 1}" width="7.2" height="2.4" rx=".4" fill="#5b6066"/>
+  <rect x="61.4" y="${H - 3.2}" width="5.6" height="6" rx="1.8" fill="#151517"/><rect x="62" y="${H - 3}" width="1.1" height="5.6" rx=".5" fill="#fff" opacity=".13"/>`;
+}
 /* cassette layers for any player: interior, both reels, the shell with its label, the song as two lines of the label */
 function addCassette(add0, P, L, st, x, y, k, light) {
   const d = casOf(st), cw = CAS.W * k, ch = CAS.H * k, later = [];
@@ -1252,10 +1297,13 @@ function addCassette(add0, P, L, st, x, y, k, light) {
     const hr = CAS.hubR0 * k;
     add(n + 'Hub', 'part', x + h[0] * k - hr, y + h[1] * k - hr, 2 * hr, 2 * hr, `<g transform="scale(${k})">${reelHub(P, d)}</g>`, { origin: [hr, hr], rotate: rot });
   });
+  add('heads', 'part', x, y + (CAS.H - 4) * k, cw, 12 * k, `<g transform="translate(0 ${r2(-(CAS.H - 4) * k)}) scale(${k})">${headBlock(P)}</g>`, { shiftY: st.playing ? 0 : 3.4 * k });
   add('cassette', 'label', x, y, cw, ch, `<g transform="scale(${k})">${cas2Over(P, L, st, k)}</g>`);
   const ct = casText(k, d);
   if (!ct.small) {
-    [['casTitle', st.title || 'No tape', d.text.w1, d.text.ink, 0], ['casArtist', st.artist || '', d.text.w2, d.text.ink2, 1]].forEach(([name, t, wt, col, row]) => {
+    // lived-in: a typewriter ribbon's ink and a pen's ink fade a little with the years (they stay well readable)
+    const faded = (col) => (COND === 'lived' && (d.text.font === F_TYPE || d.text.font === F_HAND) ? rgb(mix(hexRgb(col), [128, 120, 110], .22)) : col);
+    [['casTitle', st.title || 'No tape', d.text.w1, faded(d.text.ink), 0], ['casArtist', st.artist || '', d.text.w2, faded(d.text.ink2), 1]].forEach(([name, t, wt, col, row]) => {
       if (!t) return;
       // the window the line scrolls in reaches a little past the text on both sides, so no letter's overhang is cut
       const inset = r2(ct.ts * .3), T = d.text.upper ? t.toUpperCase() : t, rtl = ARABIC.test(T), w = (ct.maxW + 2 * inset) * k, h = ct.ts * 1.42 * k, y0 = y + (ct.ty - .2 + row * ct.ts * 1.3) * k;
@@ -1988,7 +2036,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.9.1';
+  const VERSION = '3.9.2';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -2397,12 +2445,15 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     // the tuner pointer passing a station
     dial: [[0, 'n', 2800, 2, .003, .07], [0, 'm', 1900, .006, .02]],
     // cassette doors: Ozaki springs open and stops; Vectonic glides on a damper; Lohr's plastic lid pops
-    doorOpen_silver: [[0, 'n', 3000, 2, .006, .25], [.01, 'm', 600, .08, .05], [.01, 's', 900, .6, .12, .08, .02], [.14, 'm', 180, .04, .2], [.14, 'n', 1400, 1, .01, .1]],
-    doorOpen_black84: [[0, 'n', 2600, 2, .005, .16], [.02, 's', 700, .5, .26, .06, .06], [.3, 'm', 150, .05, .1]],
-    doorOpen_bauhaus: [[0, 'n', 1800, 1, .01, .25], [0, 'm', 520, .03, .12], [.06, 'n', 2400, 2, .006, .08]],
-    doorClose_silver: [[0, 'm', 160, .05, .28], [0, 'n', 1100, .9, .015, .2], [.008, 'n', 3400, 3, .006, .22], [.008, 'm', 3000, .04, .04]],
-    doorClose_black84: [[0, 's', 700, .5, .18, .05, .05], [.18, 'm', 140, .05, .14], [.18, 'n', 2800, 2.5, .005, .14]],
-    doorClose_bauhaus: [[0, 'n', 1500, 1, .012, .28], [0, 'm', 480, .03, .14], [.004, 'm', 1300, .015, .06]],
+    // (timed to the door's swing: the latch lets go at once, the spring throws it to its stop at 0.13 s, it settles back against the spring)
+    doorOpen_silver: [[0, 'n', 3000, 2, .006, .25], [.01, 'm', 600, .08, .05], [.01, 's', 900, .6, .12, .08, .02], [.13, 'm', 180, .04, .2], [.13, 'n', 1400, 1, .01, .1], [.29, 'm', 210, .025, .06]],
+    // (the oil damper lets the door down over a second: a soft hiss all the way, a gentle stop at the end)
+    doorOpen_black84: [[0, 'n', 2600, 2, .005, .16], [.03, 's', 650, .5, .92, .05, .18], [.98, 'm', 150, .05, .08], [.98, 'n', 900, 1, .01, .04]],
+    doorOpen_bauhaus: [[0, 'n', 1800, 1, .01, .25], [0, 'm', 520, .03, .12], [.075, 'n', 2400, 2, .006, .08], [.075, 'm', 760, .012, .05], [.2, 'n', 2100, 2, .004, .03]],
+    // closing is a push by hand: a faint hinge swish, then the latch catches as the door arrives
+    doorClose_silver: [[0, 's', 1100, .6, .2, .025, .05], [.235, 'm', 160, .05, .28], [.235, 'n', 1100, .9, .015, .2], [.243, 'n', 3400, 3, .006, .22], [.243, 'm', 3000, .04, .04]],
+    doorClose_black84: [[0, 's', 700, .5, .3, .045, .08], [.33, 'm', 140, .05, .14], [.33, 'n', 2800, 2.5, .005, .14]],
+    doorClose_bauhaus: [[0, 's', 1300, .6, .16, .02, .04], [.19, 'n', 1500, 1, .012, .28], [.19, 'm', 480, .03, .14], [.194, 'm', 1300, .015, .06]],
     // the settings drawer: runners slide, then it meets its stop
     drawerOpen: [[0, 's', 520, .6, .28, .07, .1], [.3, 'm', 120, .05, .17], [.3, 'n', 1200, 1, .01, .06]],
     drawerClose: [[0, 's', 560, .6, .2, .07, .06], [.2, 'm', 130, .05, .2], [.2, 'n', 1500, 1, .012, .08]],
@@ -2837,6 +2888,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     else if (/^slider\d$/.test(l.name)) p.el.style.transition = 'transform .12s cubic-bezier(.3,.7,.4,1)';
     else if (/^src(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .16s cubic-bezier(.3,1.4,.5,1)';
     else if (l.name === 'seekCap') p.el.style.transition = 'none';
+    else if (l.name === 'heads') p.el.style.transition = calm() ? 'none' : 'transform .15s cubic-bezier(.3,.8,.3,1)';      // the head block snaps up into the tape
     else if (GLASS.test(l.name)) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
     p.el.style.transform = t.trim();
   }
@@ -2860,10 +2912,27 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
       const p = stage.parts[n]; if (!p || !p.anim) return;
       let rate = (TAPE_MM_S / r) / (2 * Math.PI);       // turns per second at constant tape speed
       if (ui.wind) rate *= ui.wind.dir * 9;
-      if (Math.abs(rate - p.rate) / Math.max(0.01, Math.abs(p.rate)) > 0.03) { p.rate = rate; try { p.anim.updatePlaybackRate(rate); } catch (e) { p.anim.playbackRate = rate; } }
-      if (playing && p.anim.playState !== 'running') p.anim.play();
-      if (!playing && p.anim.playState === 'running') p.anim.pause();
+      if (playing && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, rate, ui.wind ? 180 : 380);      // the motor and flywheel take a moment to bring it up to speed
+      else if (!playing && p.anim.playState === 'running' && p.goal !== 0) rampReel(p, 0, 240);                      // the brake stops it a little faster
+      else if (playing && !p.ramping && Math.abs(rate - p.rate) / Math.max(0.01, Math.abs(p.rate)) > 0.03) { p.rate = rate; p.goal = rate; try { p.anim.updatePlaybackRate(rate); } catch (e) { p.anim.playbackRate = rate; } }
     });
+  }
+  // a reel's speed eased towards its goal (0 = stopped) over ms; in calm mode it changes at once
+  function rampReel(p, goal, ms) {
+    const w = doc.defaultView || window, from = p.anim.playState === 'running' ? (p.cur == null ? p.rate : p.cur) : 0, t0 = performance.now(), id = (p.rampId = (p.rampId || 0) + 1);
+    p.goal = goal; if (goal) p.rate = goal;
+    const set = (r) => { try { p.anim.updatePlaybackRate(r); } catch (e) { p.anim.playbackRate = r; } };
+    if (calm() || !ms) { p.cur = goal; p.ramping = false; if (goal) { set(goal); p.anim.play(); } else p.anim.pause(); return; }
+    if (goal && p.anim.playState !== 'running') { set(Math.sign(goal) * .001); p.anim.play(); }
+    p.ramping = true;
+    const step = () => {
+      if (id !== p.rampId) return;
+      const k = Math.min(1, (performance.now() - t0) / ms), e = goal ? 1 - Math.pow(1 - k, 2.2) : 1 - Math.pow(1 - k, 1.4), r = from + (goal - from) * e;
+      p.cur = r;
+      if (k >= 1) { p.ramping = false; if (goal) set(goal); else p.anim.pause(); return; }
+      set(Math.abs(r) < .001 ? Math.sign(goal || from || 1) * .001 : r); w.requestAnimationFrame(step);
+    };
+    step();
   }
   /* the counter's drums roll forward, 9 rolls on to 0 */
   function updateDrums() {

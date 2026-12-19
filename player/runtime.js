@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.9.1';
+  const VERSION = '3.9.2';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -413,12 +413,15 @@
     // the tuner pointer passing a station
     dial: [[0, 'n', 2800, 2, .003, .07], [0, 'm', 1900, .006, .02]],
     // cassette doors: Ozaki springs open and stops; Vectonic glides on a damper; Lohr's plastic lid pops
-    doorOpen_silver: [[0, 'n', 3000, 2, .006, .25], [.01, 'm', 600, .08, .05], [.01, 's', 900, .6, .12, .08, .02], [.14, 'm', 180, .04, .2], [.14, 'n', 1400, 1, .01, .1]],
-    doorOpen_black84: [[0, 'n', 2600, 2, .005, .16], [.02, 's', 700, .5, .26, .06, .06], [.3, 'm', 150, .05, .1]],
-    doorOpen_bauhaus: [[0, 'n', 1800, 1, .01, .25], [0, 'm', 520, .03, .12], [.06, 'n', 2400, 2, .006, .08]],
-    doorClose_silver: [[0, 'm', 160, .05, .28], [0, 'n', 1100, .9, .015, .2], [.008, 'n', 3400, 3, .006, .22], [.008, 'm', 3000, .04, .04]],
-    doorClose_black84: [[0, 's', 700, .5, .18, .05, .05], [.18, 'm', 140, .05, .14], [.18, 'n', 2800, 2.5, .005, .14]],
-    doorClose_bauhaus: [[0, 'n', 1500, 1, .012, .28], [0, 'm', 480, .03, .14], [.004, 'm', 1300, .015, .06]],
+    // (timed to the door's swing: the latch lets go at once, the spring throws it to its stop at 0.13 s, it settles back against the spring)
+    doorOpen_silver: [[0, 'n', 3000, 2, .006, .25], [.01, 'm', 600, .08, .05], [.01, 's', 900, .6, .12, .08, .02], [.13, 'm', 180, .04, .2], [.13, 'n', 1400, 1, .01, .1], [.29, 'm', 210, .025, .06]],
+    // (the oil damper lets the door down over a second: a soft hiss all the way, a gentle stop at the end)
+    doorOpen_black84: [[0, 'n', 2600, 2, .005, .16], [.03, 's', 650, .5, .92, .05, .18], [.98, 'm', 150, .05, .08], [.98, 'n', 900, 1, .01, .04]],
+    doorOpen_bauhaus: [[0, 'n', 1800, 1, .01, .25], [0, 'm', 520, .03, .12], [.075, 'n', 2400, 2, .006, .08], [.075, 'm', 760, .012, .05], [.2, 'n', 2100, 2, .004, .03]],
+    // closing is a push by hand: a faint hinge swish, then the latch catches as the door arrives
+    doorClose_silver: [[0, 's', 1100, .6, .2, .025, .05], [.235, 'm', 160, .05, .28], [.235, 'n', 1100, .9, .015, .2], [.243, 'n', 3400, 3, .006, .22], [.243, 'm', 3000, .04, .04]],
+    doorClose_black84: [[0, 's', 700, .5, .3, .045, .08], [.33, 'm', 140, .05, .14], [.33, 'n', 2800, 2.5, .005, .14]],
+    doorClose_bauhaus: [[0, 's', 1300, .6, .16, .02, .04], [.19, 'n', 1500, 1, .012, .28], [.19, 'm', 480, .03, .14], [.194, 'm', 1300, .015, .06]],
     // the settings drawer: runners slide, then it meets its stop
     drawerOpen: [[0, 's', 520, .6, .28, .07, .1], [.3, 'm', 120, .05, .17], [.3, 'n', 1200, 1, .01, .06]],
     drawerClose: [[0, 's', 560, .6, .2, .07, .06], [.2, 'm', 130, .05, .2], [.2, 'n', 1500, 1, .012, .08]],
@@ -853,6 +856,7 @@
     else if (/^slider\d$/.test(l.name)) p.el.style.transition = 'transform .12s cubic-bezier(.3,.7,.4,1)';
     else if (/^src(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .16s cubic-bezier(.3,1.4,.5,1)';
     else if (l.name === 'seekCap') p.el.style.transition = 'none';
+    else if (l.name === 'heads') p.el.style.transition = calm() ? 'none' : 'transform .15s cubic-bezier(.3,.8,.3,1)';      // the head block snaps up into the tape
     else if (GLASS.test(l.name)) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
     p.el.style.transform = t.trim();
   }
@@ -876,10 +880,27 @@
       const p = stage.parts[n]; if (!p || !p.anim) return;
       let rate = (TAPE_MM_S / r) / (2 * Math.PI);       // turns per second at constant tape speed
       if (ui.wind) rate *= ui.wind.dir * 9;
-      if (Math.abs(rate - p.rate) / Math.max(0.01, Math.abs(p.rate)) > 0.03) { p.rate = rate; try { p.anim.updatePlaybackRate(rate); } catch (e) { p.anim.playbackRate = rate; } }
-      if (playing && p.anim.playState !== 'running') p.anim.play();
-      if (!playing && p.anim.playState === 'running') p.anim.pause();
+      if (playing && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, rate, ui.wind ? 180 : 380);      // the motor and flywheel take a moment to bring it up to speed
+      else if (!playing && p.anim.playState === 'running' && p.goal !== 0) rampReel(p, 0, 240);                      // the brake stops it a little faster
+      else if (playing && !p.ramping && Math.abs(rate - p.rate) / Math.max(0.01, Math.abs(p.rate)) > 0.03) { p.rate = rate; p.goal = rate; try { p.anim.updatePlaybackRate(rate); } catch (e) { p.anim.playbackRate = rate; } }
     });
+  }
+  // a reel's speed eased towards its goal (0 = stopped) over ms; in calm mode it changes at once
+  function rampReel(p, goal, ms) {
+    const w = doc.defaultView || window, from = p.anim.playState === 'running' ? (p.cur == null ? p.rate : p.cur) : 0, t0 = performance.now(), id = (p.rampId = (p.rampId || 0) + 1);
+    p.goal = goal; if (goal) p.rate = goal;
+    const set = (r) => { try { p.anim.updatePlaybackRate(r); } catch (e) { p.anim.playbackRate = r; } };
+    if (calm() || !ms) { p.cur = goal; p.ramping = false; if (goal) { set(goal); p.anim.play(); } else p.anim.pause(); return; }
+    if (goal && p.anim.playState !== 'running') { set(Math.sign(goal) * .001); p.anim.play(); }
+    p.ramping = true;
+    const step = () => {
+      if (id !== p.rampId) return;
+      const k = Math.min(1, (performance.now() - t0) / ms), e = goal ? 1 - Math.pow(1 - k, 2.2) : 1 - Math.pow(1 - k, 1.4), r = from + (goal - from) * e;
+      p.cur = r;
+      if (k >= 1) { p.ramping = false; if (goal) set(goal); else p.anim.pause(); return; }
+      set(Math.abs(r) < .001 ? Math.sign(goal || from || 1) * .001 : r); w.requestAnimationFrame(step);
+    };
+    step();
   }
   /* the counter's drums roll forward, 9 rolls on to 0 */
   function updateDrums() {

@@ -682,7 +682,7 @@ async def wear(b):
     for md in ["silver", "black84", "bauhaus"]:
         ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80], "model": md})
         await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(1200)
-        T = "JSON.stringify(Object.entries(__retro._internals.stage.parts).filter(([k,p])=>k!=='base'&&k!=='cassette'&&/<text|data-text/.test(p.svg||'')).map(([k,p])=>k+(p.svg||'').replace(/rp[01]u\\d+/g,'ID').replace(/rp[01]/g,'rp')))"
+        T = "JSON.stringify(Object.entries(__retro._internals.stage.parts).filter(([k,p])=>k!=='base'&&!/^cas/.test(k)&&/<text|data-text/.test(p.svg||'')).map(([k,p])=>k+(p.svg||'').replace(/rp[01]u\\d+/g,'ID').replace(/rp[01]/g,'rp')))"
         t0 = await pg.evaluate(T); w0 = await pg.evaluate("!!__retro._internals.stage.parts.wear")
         await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
         sw = await pg.evaluate("[...document.querySelectorAll('[data-act^=\"opt:condition\"]')].map(e=>e.textContent)")
@@ -690,7 +690,7 @@ async def wear(b):
         t1 = await pg.evaluate(T); w1 = await pg.evaluate("!!__retro._internals.stage.parts.wear")
         rep(f"{md}: Lived-in is an on/off switch in the settings", sw == ["Off", "On"], str(sw))
         rep(f"{md}: switched on, the wear appears; off by default", (not w0) and w1)
-        rep(f"{md}: ...and no text layer changes", t0 == t1)
+        rep(f"{md}: ...and no text layer of the player changes (a tape's typed or written title may fade, within its contrast rule)", t0 == t1)
         rep(f"{md}: no errors with Lived-in", not errs and not await pg.evaluate("__retro.errors.length"), str(errs[:2]))
         await ctx.close()
 
