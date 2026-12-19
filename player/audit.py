@@ -676,8 +676,25 @@ async def tapes(b):
     rep("No errors with random tapes", not errs and not await pg.evaluate("__retro.errors.length"), str(errs[:2]))
     await ctx.close()
 
+async def wear(b):
+    """Lived-in: its own on/off switch; it adds wear to the hardware and never touches a text layer."""
+    for md in ["silver", "black84", "bauhaus"]:
+        ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80], "model": md})
+        await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(1200)
+        T = "JSON.stringify(Object.entries(__retro._internals.stage.parts).filter(([k,p])=>k!=='base'&&k!=='cassette'&&/<text|data-text/.test(p.svg||'')).map(([k,p])=>k+(p.svg||'').replace(/rp[01]u\\d+/g,'ID').replace(/rp[01]/g,'rp')))"
+        t0 = await pg.evaluate(T); w0 = await pg.evaluate("!!__retro._internals.stage.parts.wear")
+        await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
+        sw = await pg.evaluate("[...document.querySelectorAll('[data-act^=\"opt:condition\"]')].map(e=>e.textContent)")
+        await pg.evaluate("__retro._internals.act('opt:condition:lived')"); await pg.wait_for_function("!!__retro._internals.stage.parts.wear", timeout=6000)
+        t1 = await pg.evaluate(T); w1 = await pg.evaluate("!!__retro._internals.stage.parts.wear")
+        rep(f"{md}: Lived-in is an on/off switch in the settings", sw == ["Off", "On"], str(sw))
+        rep(f"{md}: switched on, the wear appears; off by default", (not w0) and w1)
+        rep(f"{md}: ...and no text layer changes", t0 == t1)
+        rep(f"{md}: no errors with Lived-in", not errs and not await pg.evaluate("__retro.errors.length"), str(errs[:2]))
+        await ctx.close()
+
 async def main():
-    which = sys.argv[1:] or ["deck", "pocket", "tuner", "fall", "float", "perf", "new", "feat", "fix3", "fix4", "cap", "tape"]
+    which = sys.argv[1:] or ["deck", "pocket", "tuner", "fall", "float", "perf", "new", "feat", "fix3", "fix4", "cap", "tape", "wear"]
     async with async_playwright() as pw:
         b = await pw.chromium.launch(args=["--js-flags=--expose-gc", "--enable-precise-memory-info"])
         if "deck" in which: await inside_deck(b)
@@ -695,6 +712,7 @@ async def main():
         if "fix4" in which: await fixes4(b)
         if "cap" in which: await capped(b); await big(b)
         if "tape" in which: await tapes(b)
+        if "wear" in which: await wear(b)
         await b.close()
     bad = [r for r in results if not r[1]]
     print(f"\n{len(results) - len(bad)}/{len(results)} passed")

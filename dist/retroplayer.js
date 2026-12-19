@@ -91,7 +91,13 @@ const CFONT = FACE.jost;      // the cassette's own label is printed by the tape
 let FONT = FACE.jost, TFONT = FACE.jost, FACEK = 'jost';
 const fz = (v) => r2(v * SZF[FACEK]);
 // a body's corner: its own, or the floating window's when the system rounds the window
-let BODY_R = null, BLEED = false;      // BLEED: in a floating window the body runs to the window's edge and the system draws the corner and border
+let BODY_R = null, BLEED = false;
+/* the finish: each player's own imperfections, seeded so they are the same every time it is drawn, and the condition
+   (mint, or lived-in with the wear of years). Treatments draw only in light and shade (white and black at low opacity,
+   or blend modes), never in fixed colours, so every colourway gets the same material in its own tones */
+let COND = 'mint';
+const SEED = { silver: 1977, black84: 1984, bauhaus: 1971 };
+function rnd(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }      // BLEED: in a floating window the body runs to the window's edge and the system draws the corner and border
 const br = (def) => (BLEED ? 0 : BODY_R != null ? BODY_R : def);
 const useFace = (md) => { FACEK = FACE[md] ? md : 'jost'; FONT = FACE[FACEK]; TFONT = TFACE[FACEK]; };
 
@@ -269,7 +275,7 @@ function key(p, m, L, w, h, icon, state, lit) {
   s += `<rect x="1" y="${kh - 2.5}" width="${w - 2}" height="${down ? 2.6 : 4.2}" rx="1.4" fill="#000" opacity="${down ? .45 : .7}" filter="url(#${p}b1)"/>`;
   s += `<g transform="translate(0 ${travel})">
    <rect x="0" y="0" width="${w}" height="${kh}" rx="1.8" fill="${fill}"/>
-   <rect x="0" y="0" width="${w}" height="${top}" rx="1.8" fill="url(#${sh})"/>
+   <rect x="0" y="0" width="${w}" height="${top}" rx="1.8" fill="url(#${sh})"/>${FACEK === 'silver' ? `<rect x="0" y="0" width="${w}" height="${top}" rx="1.8" fill="#fff" opacity="${keySheen(icon)}"/>` + (COND === 'lived' && /^(play|stop)$/.test(icon) ? `<ellipse cx="${w / 2}" cy="${r2(top * .55)}" rx="${r2(w * .3)}" ry="${r2(top * .3)}" fill="#fff" opacity=".16" filter="url(#${p}b1)"/>` : '') : ''}
    <rect x="0" y="${top}" width="${w}" height="${lip}" rx="1.6" fill="${fill}"/>
    <rect x="0" y="${top}" width="${w}" height="${lip}" rx="1.6" fill="url(#${lp})"/>
    <rect x=".4" y="${top - .1}" width="${w - .8}" height=".55" fill="#fff" opacity="${k.soft ? .16 : .55}"/>
@@ -315,7 +321,7 @@ function lamp(p, L0, on) {
 }
 
 /* ------------------------------------------------------------------ VU meter */
-function vuStatic(p, m, L, x, y, w, h, label, tint = .18) {
+function vuStatic(p, m, L, x, y, w, h, label, tint = .18, lampOut = false) {
   const paper = mix([246, 238, 216], L, tint), deep = mix([226, 210, 170], L, Math.min(1, tint + .04));
   const cx = w / 2, cy = h + 26, R = h + 18;
   const pos = (v) => -120 + 60 * Math.pow((v + 20) / 23, 1.55);
@@ -323,7 +329,7 @@ function vuStatic(p, m, L, x, y, w, h, label, tint = .18) {
   const arc = (r, a0, a1) => { const [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1); return `M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`; };
   let inner = `<radialGradient id="${p}vu${label}" cx=".5" cy="1.15" r="1.05"><stop offset="0" stop-color="rgb(${mix(paper, [255, 255, 255], .5)})"/><stop offset=".5" stop-color="rgb(${paper})"/><stop offset="1" stop-color="rgb(${deep})"/></radialGradient>
   <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vu${label})"/>
-  <radialGradient id="${p}vub${label}" cx=".5" cy=".95" r=".75"><stop offset="0" stop-color="${rgba(mix([255, 214, 140], L, Math.max(.3, tint)), .45)}"/><stop offset=".6" stop-color="${rgba(mix([255, 196, 110], L, Math.max(.35, tint)), .12)}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vub${label})"/>
+  ${lampOut ? '' : vuLamps(p, L, x, y, w, h, label, tint)}
   <radialGradient id="${p}vuv${label}" cx=".5" cy=".7" r=".85"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#2a1a06" stop-opacity=".38"/></radialGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vuv${label})"/>
   <linearGradient id="${p}vud${label}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1c08" stop-opacity=".55"/><stop offset=".26" stop-color="#3a2a10" stop-opacity="0"/></linearGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vud${label})"/><g transform="translate(${x} ${y})">
   <path d="${arc(R - 12, pos(-20), pos(0))}" stroke="#2b2925" stroke-width=".7" fill="none"/>
@@ -341,11 +347,69 @@ function vuStatic(p, m, L, x, y, w, h, label, tint = .18) {
   inner += `<filter id="${p}vupap${label}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="1.6 .5" numOctaves="2" seed="${label === 'L' ? 5 : 9}"/><feColorMatrix values="0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .55 0"/><feComposite in2="SourceGraphic" operator="in"/></filter><rect x="${x}" y="${y}" width="${w}" height="${h - 7}" fill="#000" filter="url(#${p}vupap${label})" opacity=".18"/>`;
   return well(p, m, x, y, w, h, 3, '#000', inner);
 }
+/* the meter's light: two small lamps behind the bottom edge, run under their voltage, warm and soft; each lights its
+   own side of the scale, falling off towards the top corners */
+function vuLamps(p, L, x, y, w, h, label, tint) {
+  return [.28, .72].map((f, i) => `<radialGradient id="${p}vul${label}${i}" gradientUnits="userSpaceOnUse" cx="${r2(x + w * f)}" cy="${r2(y + h - 4)}" r="${r2(w * .5)}"><stop offset="0" stop-color="${rgba(mix([255, 210, 130], L, Math.max(.3, tint)), .34)}"/><stop offset=".45" stop-color="${rgba(mix([255, 196, 110], L, Math.max(.35, tint)), .1)}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}vul${label}${i})"/>`).join('');
+}
+/* belt-sanded aluminium: the grain runs the full width in long streaks, each a little brighter or duller, with a slow
+   swell of brightness across the panel where the belt wore. Drawn over the printing too: the ink sits under the finish */
+function beltGrain(p, W, H, seed, dark = false) {
+  const R = rnd(seed), id = U(p);
+  let s = `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0">${[0, .18, .41, .63, .86, 1].map((o) => `<stop offset="${o}" stop-color="${dark ? '#000' : '#fff'}" stop-opacity="${r2(R() * .05)}"/>`).join('')}</linearGradient><rect width="${W}" height="${H}" fill="url(#${id})"/>`;
+  for (let y = 0; y < H;) { const hh = .3 + R() * 2.4, light = R() > .5; s += `<rect x="0" y="${r2(y)}" width="${W}" height="${r2(hh)}" fill="${light ? '#fff' : '#000'}" opacity="${r2((.008 + R() * (light ? .03 : .022)) * (dark && light ? .25 : 1))}"/>`; y += hh + R() * 3.5; }
+  return s;
+}
+/* black anodised brushing: no grey wash, only fine hairlines that catch the light, sharp and sparse */
+function hairCatch(p, W, H, seed) {
+  const R = rnd(seed); let s = '';
+  for (let i = 0; i < 70; i++) { const y = r2(R() * H), x0 = r2(R() * W * .6), len = r2(W * (.25 + R() * .75)); s += `<rect x="${x0}" y="${y}" width="${len}" height=".18" fill="#fff" opacity="${r2(.025 + R() * .05)}"/>`; }
+  return s;
+}
+/* fine circular cleaning marks on smoked acrylic, seen only where the window catches a reflection */
+function swirls(p, w, h, seed) {
+  const R = rnd(seed), id = U(p), bx = w * .66, bw = Math.max(6, w * .12), sk = h * .32;
+  let s = `<clipPath id="${id}"><path d="M${r2(bx - 4)} 0 H${r2(bx + bw + 4)} L${r2(bx + bw + 4 - sk)} ${h} H${r2(bx - 4 - sk)}Z"/></clipPath><g clip-path="url(#${id})" opacity=".5">`;
+  for (let i = 0; i < 26; i++) { const cx = bx - sk / 2 + (R() - .5) * 40, cy = R() * h, r = 6 + R() * 26, a0 = R() * 6.28, a1 = a0 + .6 + R() * 1.6; s += `<path d="M${r2(cx + r * Math.cos(a0))} ${r2(cy + r * Math.sin(a0))} A${r2(r)} ${r2(r)} 0 0 1 ${r2(cx + r * Math.cos(a1))} ${r2(cy + r * Math.sin(a1))}" fill="none" stroke="#fff" stroke-opacity="${r2(.08 + R() * .14)}" stroke-width=".15"/>`; }
+  return s + '</g>';
+}
+/* lived-in: dust that has settled into the grain along the lower edge and around the key wells */
+function dust(p, rects, seed, col = '#fff', k = 1) {
+  const R = rnd(seed); let s = '';
+  for (const [x, y, w, h, n] of rects) for (let i = 0; i < n; i++) s += `<circle cx="${r2(x + R() * w)}" cy="${r2(y + Math.pow(R(), 1.8) * h)}" r="${r2(.12 + R() * .3)}" fill="${col}" opacity="${r2((.05 + R() * .16) * k)}"/>`;
+  return s;
+}
+/* lived-in: dirt packed into the seams round every opening, darkest in the corners */
+function grime(p, rects, k = 1) {
+  return rects.map(([x, y, w, h, r = 3]) => `<rect x="${r2(x - .6)}" y="${r2(y - .6)}" width="${r2(w + 1.2)}" height="${r2(h + 1.2)}" rx="${r}" fill="none" stroke="#000" stroke-opacity="${r2(.2 * k)}" stroke-width="1.4" filter="url(#${p}b1)"/>` +
+    [[x, y + h], [x + w, y + h], [x, y], [x + w, y]].map(([cx, cy], i) => `<circle cx="${r2(cx)}" cy="${r2(cy)}" r="${i < 2 ? 2.4 : 1.6}" fill="#000" opacity="${r2((i < 2 ? .16 : .09) * k)}" filter="url(#${p}b1)"/>`).join('')).join('');
+}
+/* lived-in: fine scratches, mostly along one direction, each a bright cut with a dark edge */
+function scratches(p, [x, y, w, h], n, seed, ang = 0, spread = 30, k = 1) {
+  const R = rnd(seed); let s = '';
+  for (let i = 0; i < n; i++) {
+    const x0 = x + R() * w, y0 = y + R() * h, L = 2 + Math.pow(R(), 2) * 16, a = (ang + (R() - .5) * spread) * Math.PI / 180, dx = r2(Math.cos(a) * L), dy = r2(Math.sin(a) * L), o = r2((.05 + R() * .12) * k);
+    s += `<path d="M${r2(x0)} ${r2(y0)} l${dx} ${dy}" stroke="#fff" stroke-opacity="${o}" stroke-width=".22" stroke-linecap="round"/><path d="M${r2(x0)} ${r2(y0 + .25)} l${dx} ${dy}" stroke="#000" stroke-opacity="${r2(o * .6)}" stroke-width=".18" stroke-linecap="round"/>`;
+  }
+  return s;
+}
+/* lived-in: a fingerprint left on glass or acrylic, ridges in broken arcs, visible only as a faint oily sheen */
+function fingerprint(p, cx, cy, sz, seed, rot = 0, k = 1) {
+  const R = rnd(seed); let s = `<g transform="translate(${r2(cx)} ${r2(cy)}) rotate(${rot})" opacity="${r2(.5 * k)}">`;
+  for (let i = 1; i <= 13; i++) { const rx = sz * i / 13, ry = rx * 1.3; s += `<ellipse rx="${r2(rx)}" ry="${r2(ry)}" fill="none" stroke="#fff" stroke-opacity="${r2(.05 + R() * .05)}" stroke-width=".28" stroke-dasharray="${r2(1 + R() * 3)} ${r2(.4 + R() * 1.4)}"/>`; }
+  return s + `<ellipse rx="${r2(sz)}" ry="${r2(sz * 1.3)}" fill="#fff" opacity=".035"/></g>`;
+}
+/* lived-in: a screwdriver that slipped once: two bright nicks beside the slot */
+const screwScuff = (x, y, a) => { const r = a * Math.PI / 180, c = Math.cos(r), s0 = Math.sin(r); return `<path d="M${r2(x + c * 2.4)} ${r2(y + s0 * 2.4)} l${r2(c * 1.4)} ${r2(s0 * 1.4)} M${r2(x - c * 2.6)} ${r2(y - s0 * 2.6)} l${r2(-c * .9)} ${r2(-s0 * .9)}" stroke="#fff" stroke-opacity=".5" stroke-width=".35" stroke-linecap="round"/>`; };
+// each key a separate moulding: its sheen differs a little from its neighbours'
+const keySheen = (icon) => { let h = 7; for (const ch of String(icon)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return r2((h % 100) / 100 * .06); };
 /* needle part: a box w x (h+26) pivoting at the bottom centre; angle in degrees */
 function vuNeedle(p, w, h) {
   const cx = w / 2, cy = h + 26, R = h + 18;
   // the needle rides a few millimetres above the scale: its shadow falls beside it, softer and further off towards the tip
-  return `<path d="M${cx + .6} ${cy} L${cx + 2.6} ${cy - R + 8} L${cx + 3.6} ${cy - R + 8}Z" fill="#3a2600" opacity=".22" filter="url(#${p}b1)"/>
+  // two lamps light the scale from below left and right: two soft shadows fan away from the needle
+  // (no blur filter: the needle moves 30 times a second, and a filter would be redrawn every time)
+  return `<path d="M${cx + .4} ${cy} L${cx + 2.6} ${cy - R + 8} L${cx + 3.8} ${cy - R + 8}Z" fill="#3a2600" opacity=".1"/><path d="M${cx - .4} ${cy} L${cx - 2} ${cy - R + 8} L${cx - 3} ${cy - R + 8}Z" fill="#3a2600" opacity=".06"/>
   <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - R + 8}" stroke="#161514" stroke-width=".75"/>
   <line x1="${cx}" y1="${cy - R + 18}" x2="${cx}" y2="${cy - R + 8}" stroke="#b8281a" stroke-width=".85"/>`;
 }
@@ -364,6 +428,7 @@ function vfdMesh(p, w, h) {
   const id = U(p);
   return `<pattern id="${id}" width="1.25" height="1.08" patternUnits="userSpaceOnUse"><path d="M0 .54 L.31 0 H.94 L1.25 .54 L.94 1.08 H.31Z" fill="none" stroke="#000" stroke-width=".16" opacity=".75"/></pattern>
   <rect width="${w}" height="${h}" rx="3" fill="url(#${id})" opacity=".28"/>
+  ${[.3, .58, .84].map((f) => `<line x1="2" y1="${r2(h * f)}" x2="${w - 2}" y2="${r2(h * f)}" stroke="#000" stroke-opacity=".16" stroke-width=".18"/><line x1="2" y1="${r2(h * f + .2)}" x2="${w - 2}" y2="${r2(h * f + .2)}" stroke="#ffb070" stroke-opacity=".035" stroke-width=".12"/>`).join('')}
   <radialGradient id="${id}f" cx=".5" cy=".5" r=".7"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient><rect width="${w}" height="${h}" rx="3" fill="url(#${id}f)"/>`;
 }
 /* sprayed paint on pressed steel: the faint orange-peel of the finish, lit from above */
@@ -410,6 +475,11 @@ function doorPanel(P, w, h, o) {
   // the window: tinted acrylic set into the frame, its cut edge catching light along the bottom
   s += `<path d="${win}" fill="${o.tint || '#1a1410'}" opacity="${o.tintOp == null ? .14 : o.tintOp}"/><g transform="translate(${f} ${f})">${glassOver(P, w - 2 * f, h - 2 * f, ri, 1.15)}</g>
   <path d="M${f + ri} ${h - f - .5} H${w - f - ri}" stroke="#fff" stroke-opacity="${o.edgeHi == null ? .22 : r2(o.edgeHi * .35)}" stroke-width=".7"/>`;
+  if (o.swirl) s += `<g transform="translate(${f} ${f})">${swirls(P, w - 2 * f, h - 2 * f, o.swirl)}</g>`;
+  // lived-in: a thumb print where the door is pushed shut, and scratches along the frame where fingers open it
+  if (COND === 'lived') s += fingerprint(P, w * .78, h * .72, Math.min(9, h * .07), 41 + w, -24, o.printK || 1) + scratches(P, [f, 1, w - 2 * f, Math.max(2, f - 2)], o.frameScratch || 0, 77 + w, 0, 20, o.scratchK || 1);
+  // acrylic shows its thickness at the cut edge: a faint blue-green line all round the window
+  if (o.acrylic) s += `<path d="${win}" fill="none" stroke="rgb(120,186,182)" stroke-opacity=".35" stroke-width=".9"/>`;
   // finger notch, centred at the top of the frame
   s += `<rect x="${(w - notchW) / 2}" y="${f * .22}" width="${notchW}" height="${Math.max(3, f * .42)}" rx="${Math.max(1.5, f * .21)}" fill="#000" opacity=".5"/>
   <rect x="${(w - notchW) / 2}" y="${f * .22 + Math.max(3, f * .42) - .7}" width="${notchW}" height=".7" rx=".35" fill="#fff" opacity="${o.edgeHi == null ? .5 : o.edgeHi}"/>`;
@@ -487,7 +557,7 @@ function softKey(p, m, L, w, h, icon, state, lit) {
   <radialGradient id="${g}d" cx=".5" cy=".05" r=".85"><stop offset="0" stop-color="#fff" stop-opacity="${down ? .04 : .11}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
   <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${g})"/>
   <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${g}d)"/>
-  ${grain(p, 0, 0, w, capH, .35)}
+  ${grain(p, 0, 0, w, capH, .35)}${COND === 'lived' && icon === 'play' ? `<ellipse cx="${w / 2}" cy="${r2(capH * .5)}" rx="${r2(w * .32)}" ry="${r2(capH * .32)}" fill="#fff" opacity=".04" filter="url(#${p}b1)"/>` : ''}
   <rect x=".5" y=".35" width="${w - 1}" height=".6" rx=".3" fill="#fff" opacity="${down ? .08 : .2}"/>
   <rect x=".2" y="${capH - .9}" width="${w - .4}" height=".9" rx=".45" fill="#000" opacity=".55"/>
   <g transform="translate(${w / 2 - 4.2} ${capH / 2 - 4.2}) scale(${8.4 / 24})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="#000" opacity=".7" transform="translate(0 1.2)"/><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : '#cfd2d6'}"/></g></g>`;
@@ -508,7 +578,7 @@ function flushKey(p, m, w, h, icon, state, accent, isz = 9.2) {
   <rect x="0" y="0" width="${w}" height="${h - t}" rx="1.3" fill="${fill}"/>
   <rect x="0" y="0" width="${w}" height="${h - t}" rx="1.3" fill="url(#${g})"/>
   <rect x="0" y="0" width="${w}" height="${h - t}" rx="1.3" fill="url(#${g}d)"/>
-  ${grain(p, 0, 0, w, h - t, .25)}
+  ${grain(p, 0, 0, w, h - t, .1)}<radialGradient id="${g}s" cx=".42" cy=".22" r=".7"><stop offset="0" stop-color="#fff" stop-opacity="${down ? .04 : .14}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><rect x="0" y="0" width="${w}" height="${h - t}" rx="1.3" fill="url(#${g}s)"/>${COND === 'lived' && icon === 'play' ? `<ellipse cx="${w / 2}" cy="${r2((h - t) * .5)}" rx="${r2(w * .3)}" ry="${r2((h - t) * .28)}" fill="#fff" opacity=".1" filter="url(#${p}b1)"/>` : ''}
   <rect x=".5" y=".35" width="${w - 1}" height=".55" rx=".27" fill="#fff" opacity="${down ? .15 : .6}"/>
   <rect x=".35" y=".6" width=".5" height="${h - t - 1.6}" fill="#fff" opacity="${down ? .05 : .25}"/>
   <rect x="${w - .85}" y=".6" width=".5" height="${h - t - 1.6}" fill="#000" opacity=".12"/>
@@ -728,7 +798,7 @@ const RADIUS = { silver: 2.4, black84: 2.4, bauhaus: { M: 16, S: 14, L: 14, Z: 9
 const radiusOf = (md, form) => (typeof RADIUS[md] === 'object' ? RADIUS[md][form] : RADIUS[md]) || 0;
 function stripOf(md) {
   return function (o) {
-    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;
+    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';
     const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'zs', W = SHADE.w, H = SHADE.h;
     const layers = [], pend = [];
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
@@ -821,6 +891,7 @@ function modelLine(md, P, m, x, y, text, o = {}) {
 const darken = (c, t) => mix(c, [0, 0, 0], t), tintW = (c, t) => mix(c, [255, 255, 255], t);
 const lumOf = (c) => .3 * c[0] + .59 * c[1] + .11 * c[2];
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+const hexRgb = (h) => { const v = parseInt(String(h).slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 function toHsl([r, g, b]) {
   r /= 255; g /= 255; b /= 255;
@@ -1209,7 +1280,7 @@ function glowText(P, L, x, y, t, size, weight, op = 1, anchor = 'start', ls = 0,
 const LATCH = [['SHUFFLE', 'shuffle', ['OFF', 'ON', 'SMART']], ['REPEAT', 'repeat', ['OFF', 'ALL', 'ONE']]], LW = 26, LH = 20, LG = 3;
 const SILVER = { w: 560, h: 250 };
 function silver(o) {
-  UID = 0; useFace('silver'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  UID = 0; useFace('silver'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   CAS_ID = CAS_FOR.silver[CW.silver.indexOf(cwOf('silver', o.cw))] || CAS_FOR.silver[0];
   const CWY = cwOf('silver', o.cw), m = mergeMat(MATS.alu, CWY.m), L = CWY.L || LIGHTS.amber.c, st = o.state, px = o.px || 2, P = o.prefix || 'si', W = SILVER.w, H = SILVER.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
@@ -1217,7 +1288,7 @@ function silver(o) {
   const door = [20, 40, 222, 152], met = [[256, 42, 94, 58], [360, 42, 94, 58]], cnt = [474, 44], info = [256, 108, 198, 18];
   const tg = [[260, 152], [364, 152]], knob = [500, 164, 62], keys = [20, 203], seek = [362, 215, 116];
   const SKEYS = [['eject', 34], ['rew', 42], ['stop', 42], ['play', 58], ['pause', 42], ['ff', 42], ['heart', 32]];
-  let s = face(P, m, L, 0, 0, W, H, px);
+  let s = face(P, m, L, 0, 0, W, H, px) + `<g clip-path="url(#${P}faceclip)"><clipPath id="${P}faceclip"><rect width="${W}" height="${H}" rx="${br(2.4)}"/></clipPath>${beltGrain(P, W, H, SEED.silver + (o.cw | 0), lumOf(hexRgb(CWY.bg)) < 110)}</g>`;
   // the panel's own diamond-cut edge, and a hairline groove under the name
   s += `<rect data-edge="1" x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${br(2.4) - .4}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(2.4)}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>
   <rect x="18" y="31" width="${W - 36}" height=".7" fill="#000" opacity=".28"/><rect x="18" y="31.7" width="${W - 36}" height=".7" fill="#fff" opacity=".7"/>`;
@@ -1231,7 +1302,7 @@ function silver(o) {
   const k = CAS_K, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 2;
   s += addCassette(add, P, L, st, cx, cy, k, null);
   // two VU meters in polished bezels
-  met.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, L, x, y, w, h, i ? 'R' : 'L', .2) + chamfer(P, x, y, w, h, 3, 1.8); });
+  met.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, L, x, y, w, h, i ? 'R' : 'L', .2, true) + chamfer(P, x, y, w, h, 3, 1.8); });
   s += displayGlass(P, m, L, ...info) + chamfer(P, ...info, 4, 1.2);
   // mechanical counter, with its reset button
   const C = counterStatic(P, m, cnt[0], cnt[1], 4);
@@ -1246,9 +1317,12 @@ function silver(o) {
   s += well(P, m, keys[0], keys[1], kbedW(SKEYS), 34, 2.5, '#0e0e0f');
   s += seekStatic(P, m, seek[0], seek[1], seek[2], 'TAPE POSITION');
   add('base', 'still', 0, 0, W, H, s);
+  // lived-in: dirt in the seams round every opening, the key bed's rim scratched by fingernails, two screws nicked by a slipping screwdriver
+  if (COND === 'lived') { const q = BODY_R != null ? Math.max(9, r2(BODY_R * .45 + 7.8)) : 9; add('wear', 'still', 0, 0, W, H, grime(P, [[...door, 5], [keys[0], keys[1], kbedW(SKEYS), 34, 2.5], ...met.map((r) => [...r, 3]), [...info, 4], [cnt[0], cnt[1], C.w, C.h, 2.5], ...tg.map(([x, y]) => [x - 3, y - 3, LW * 3 + LG * 2 + 6, LH + 6, 2.5])]) + scratches(P, [keys[0], keys[1] - 5, kbedW(SKEYS), 4], 26, SEED.silver + 11, 0, 16) + screwScuff(q, q, 20) + screwScuff(W - q, H - q, 35)); }
   addCassette.pending();
-  add('door', 'still', ...door, doorPanel(P, door[2], door[3], { frame: 11, r: 5, frameStops: '<stop offset="0" stop-color="#e6e8ea"/><stop offset=".5" stop-color="#bfc3c7"/><stop offset="1" stop-color="#9ea3a8"/>', frameTex: `url(#${P}t_alu)`, frameTexOp: .55, tint: '#2a2018', tintOp: .12, pin: '#6c7075' }), { door: true });
+  add('door', 'still', ...door, doorPanel(P, door[2], door[3], { frameScratch: 30, scratchK: 1.8, frame: 11, r: 5, frameStops: '<stop offset="0" stop-color="#e6e8ea"/><stop offset=".5" stop-color="#bfc3c7"/><stop offset="1" stop-color="#9ea3a8"/>', frameTex: `url(#${P}t_alu)`, frameTexOp: .55, tint: '#2a2018', tintOp: .12, pin: '#6c7075' }), { door: true });
   met.forEach(([x, y, w, h], i) => {
+    add('lampVu' + i, 'still', x, y, w, h, vuLamps(P, L, 0, 0, w, h, i ? 'R' : 'L', .2));      // its own layer, so the lamps warm up when the deck is switched on
     add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h] });
     add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
   });
@@ -1314,13 +1388,13 @@ function b84Bars(P, lv, pk, Lc = B84L) {
 }
 const B84 = { w: 560, h: 250 };
 function black84(o) {
-  UID = 0; useFace('black84'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  UID = 0; useFace('black84'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   CAS_ID = CAS_FOR.black84[CW.black84.indexOf(cwOf('black84', o.cw))] || CAS_FOR.black84[0];
   const CWY = cwOf('black84', o.cw), m = mergeMat(MATS.anod, CWY.m), L = CWY.L || [94, 238, 208], HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const door = [18, 42, 204, 150], vfd = [236, 42, 306, 92], keysY = 166, fnY = 216;      // the same 560 x 250 as the other two
-  let s = face(P, m, L, 0, 0, W, H, px);
+  let s = face(P, m, L, 0, 0, W, H, px) + hairCatch(P, W, H, SEED.black84 + (o.cw | 0));
   // hairline silver rules, the way these decks were finished
   [32, 204].forEach((y) => { s += `<rect x="0" y="${y}" width="${W}" height=".6" fill="#000" opacity=".6"/><rect x="0" y="${y + .6}" width="${W}" height=".5" fill="#d9dde1" opacity=".38"/>`; });
   s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
@@ -1354,9 +1428,11 @@ function black84(o) {
   const FK = [['SHUFFLE', 'switch:shuffle', !!st.shuffle], ['REPEAT', 'switch:repeat', !!st.repeat], ['♥ LIKE', 'key:heart', !!st.liked], ['REMAIN', 'counter', !!st.counterLeft], ['DISPLAY', 'info', false]];
   s += txt(P, m, 92, fnY + 10.2, 'OPEN / CLOSE', { size: 7.6, ls: 1, op: .85 });
   add('base', 'still', 0, 0, W, H, s);
+  // lived-in: dust settled along the lower edge and under each opening, dirt packed into the seams of the wells
+  if (COND === 'lived') add('wear', 'still', 0, 0, W, H, grime(P, [[...door, 4], [vx - 4, keysY - 10, kx - vx + 1, 36, 3], [vk[0] - 4, keysY - 10, 60, 36, 3], [...vfd, 3]], .9) + dust(P, [[6, H - 12, W - 12, 10, 220], [vfd[0], vfd[1] + vfd[3], vfd[2], 4, 50], [door[0], door[1] + door[3], door[2], 4, 40], [vx - 4, keysY + 26, kx - vx + 1, 4, 40]], SEED.black84 + 7));
   addCassette.pending();
 
-  add('door', 'still', ...door, doorPanel(P, door[2], door[3], { frame: 9, r: 4, frameStops: '<stop offset="0" stop-color="#34363a"/><stop offset="1" stop-color="#1c1d20"/>', frameTex: `url(#${P}t_anod)`, frameTexOp: .5, edgeHi: .3, tint: '#0c1110', tintOp: .2, pin: '#55585d' }), { door: true });
+  add('door', 'still', ...door, doorPanel(P, door[2], door[3], { swirl: SEED.black84 + 3, frameScratch: 8, printK: 1.25, frame: 9, r: 4, frameStops: '<stop offset="0" stop-color="#34363a"/><stop offset="1" stop-color="#1c1d20"/>', frameTex: `url(#${P}t_anod)`, frameTexOp: .5, edgeHi: .3, tint: '#0c1110', tintOp: .2, pin: '#55585d' }), { door: true });
   // display contents
   const dm = dotMask(P, vw, 22);
   const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
@@ -1397,7 +1473,7 @@ function black84(o) {
 /* ================================================================== BAUHAUS: a white radio-cassette, after Braun */
 const BAU = { w: 560, h: 250 };
 function bauhaus(o) {
-  UID = 0; useFace('bauhaus'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;      // the same ids every time it is drawn, so unchanged parts are never redrawn
+  UID = 0; useFace('bauhaus'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const m = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
   CAS_ID = CAS_FOR.bauhaus[CW.bauhaus.indexOf(cwOf('bauhaus', o.cw))] || CAS_FOR.bauhaus[0];
   const CWY = cwOf('bauhaus', o.cw), L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
@@ -1409,14 +1485,15 @@ function bauhaus(o) {
   let s = `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="#ecebe6"/>
   <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
   <rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="url(#${bg})"/>` + `<g clip-path="url(#${P}bodyc)">${grain(P, 0, 0, W, H, .22)}${orangePeel(P, W, H)}</g><clipPath id="${P}bodyc"><rect width="${W}" height="${H}" rx="${br(16)}"/></clipPath>
-  <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(16) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
+  <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(16) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>
+  <rect data-edge="1" x="1.8" y="1.8" width="${W - 3.6}" height="${H - 3.6}" rx="${Math.max(0, br(16) - 1.8)}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2.4" filter="url(#${P}b1)"/>`;
   // the speaker: holes punched in rings, as on a pocket radio of 1958. Through them: the cloth and the paper cone
   // (lighter at its dust cap, darker in the fold), and the steel's thickness shading each hole's upper edge
   const [gx, gy, gr] = grille;
   s += `<radialGradient id="${P}cone" gradientUnits="userSpaceOnUse" cx="${gx}" cy="${gy}" r="${gr}"><stop offset="0" stop-color="#55524c"/><stop offset=".2" stop-color="#3e3c38"/><stop offset=".55" stop-color="#2a2926"/><stop offset=".85" stop-color="#363431"/><stop offset="1" stop-color="#1f1e1c"/></radialGradient>`;
   for (let r = 0; r <= gr; r += 6.4) {
     const n = r === 0 ? 1 : Math.round(2 * Math.PI * r / 6.6);
-    for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="url(#${P}cone)"/><circle cx="${hx}" cy="${r2(hy - .55)}" r="1.15" fill="#000" opacity=".28"/>`; }
+    for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="url(#${P}cone)"/><circle cx="${hx}" cy="${r2(hy - .55)}" r="1.15" fill="#000" opacity=".28"/><circle cx="${hx}" cy="${hy}" r="2.05" fill="none" stroke="#000" stroke-opacity=".1" stroke-width=".3"/>`; }
   }
   makerHit(add, 'bauhaus', 24, 30);
   s += makerLogo('bauhaus', P, m, 24, 30) + modelLine('bauhaus', P, m, r2(24 + makerW('bauhaus') + 12), 30, 'tc 600  cassette player');
@@ -1436,8 +1513,10 @@ function bauhaus(o) {
   s += `<text x="${dx}" y="${dy + dr + 17}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" text-anchor="middle" fill="#5f5d58">volume</text>`;
   [['shuffle', 150], ['repeat', 196]].forEach(([t, y]) => { s += `<rect x="${SX}" y="${y}" width="52" height="8" rx="4" fill="#c9c7c1"/><rect x="${SX + 1}" y="${y + 1}" width="50" height="6" rx="3" fill="#8f8d87"/><text x="${SX}" y="${y + 21}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">${t}</text>`; });
   add('base', 'still', 0, 0, W, H, s);
+  // lived-in: scuffs where it was set down and slid along tables, a little dust caught in the speaker's holes
+  if (COND === 'lived') { const R = rnd(SEED.bauhaus + 5); let w = ''; for (let i = 0; i < 9; i++) { const x = 30 + R() * (W - 60), y = H - 3 - R() * 7; w += `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(8 + R() * 26)}" height="${r2(.4 + R() * .7)}" rx=".4" fill="#000" opacity="${r2(.03 + R() * .05)}" transform="rotate(${r2((R() - .5) * 4)} ${r2(x)} ${r2(y)})" filter="url(#${P}b1)"/>`; } add('wear', 'still', 0, 0, W, H, w + grime(P, [[win[0] - 3, win[1] - 3, win[2] + 6, win[3] + 6, 6], [win[0] - 1, keysY - 1, 31 * 5 + 27, 27, 2], [lvl[0], lvl[1], lvl[2], lvl[3], 2], [tm[0], tm[1], tm[2], tm[3], 2]], .55) + dust(P, [[grille[0] - grille[2], grille[1] + grille[2] * .3, grille[2] * 2, grille[2] * .7, 90]], SEED.bauhaus + 9, '#000', 1.3)); }
   addCassette.pending();
-  add('door', 'still', ...win, doorPanel(P, win[2], win[3], { frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#f6f5f1"/><stop offset="1" stop-color="#dddbd5"/>', edgeHi: .9, tint: '#e9eef2', tintOp: .05, pin: '#b5b3ad' }), { door: true });
+  add('door', 'still', ...win, doorPanel(P, win[2], win[3], { acrylic: true, printK: .9, frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#f6f5f1"/><stop offset="1" stop-color="#dddbd5"/>', edgeHi: .9, tint: '#e9eef2', tintOp: .05, pin: '#b5b3ad' }), { door: true });
   const lv = Math.max(...(st.levels || [-8, -9])), span = lvl[2] - 16;
   add('levelPointer', 'part', lvl[0] + 8 - 1, lvl[1] + 1, 2, lvl[3] - 2, `<rect x=".4" y="0" width="1.2" height="${lvl[3] - 2}" fill="rgb(${ORANGE})"/>`, { shiftX: Math.max(0, Math.min(1, (lv + 30) / 33)) * span, pointer: { span } });
   const t = Math.max(0, Math.floor(st.posS || 0));
@@ -1680,7 +1759,7 @@ function skinKnob(sk, add, P, name, cx, cy, d, ang, act, ticks) {
 const PKT = { w: 452, h: 106 };
 function pocketOf(md) {
   return function (o) {
-    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;
+    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';
     const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'ps', W = PKT.w, H = PKT.h;
     const layers = [], pend = [];
     // parts made while the body is still being drawn go on top of it
@@ -1751,7 +1830,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned) {
 }
 function tunerOf(md) {
   return function (o) {
-    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed;
+    UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';
     const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'tl', W = TUN.w, H = TUN.h;
     const layers = [], pend = [];
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
@@ -1910,7 +1989,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched' };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', condition: 'mint' };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -1926,6 +2005,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
   const cwNow = () => RPE.CW[S.model][S.cw[S.model] || 0];
   if (!['off', 'slow', 'normal', 'fast'].includes(S.scroll)) S.scroll = 'normal';
   if (!['matched', 'random'].includes(S.tape)) S.tape = 'matched';
+  if (!['mint', 'lived'].includes(S.condition)) S.condition = 'mint';
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
   if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'black84', enamel: 'bauhaus' }[S.mat] || 'silver';      // Black glass (retired in 3.6) opens as Black '84
@@ -2569,7 +2649,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     if (d.fonts) d.fonts.load(`600 12px 'IBM Plex Sans Arabic'`, 'نور').catch(() => {});
   }
   const scale = () => S.size[S.form];
-  const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 214 : 160);
+  const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 232 : 160);      // one setting per row on the narrow forms
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
   const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
@@ -2580,7 +2660,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     const st = viewState(); st.form = look.form;
     // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and draws its own border: there the
     // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null, bleed: !!pip });
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null, bleed: !!pip, condition: S.condition });
   }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
@@ -2690,6 +2770,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
       <div class="rp-g"><b>COUNTER</b>${seg([[false, 'Played', 'opt:counter:played'], [true, 'Left', 'opt:counter:left']], !!S.counterLeft, 'Time shown')}</div>
       <div class="rp-g"><b>KEY SOUNDS</b>${seg([[0, 'Off', 'opt:sound:0'], [.45, 'Quiet', 'opt:sound:.45'], [1, 'Full', 'opt:sound:1']], S.soundVol, 'Key sounds')}</div>
       <div class="rp-g"><b>TAPE</b>${seg([['matched', 'Matched', 'opt:tape:matched'], ['random', 'Random', 'opt:tape:random']], S.tape, 'Cassette: made for this player, or any of the nine')}</div>
+      <div class="rp-g"><b>LIVED-IN</b>${seg([['mint', 'Off', 'opt:condition:mint'], ['lived', 'On', 'opt:condition:lived']], S.condition, 'Off: as new. On: the marks of years of use')}</div>
       <div class="rp-g"><b>MOTION</b>${seg([['full', 'Full', 'opt:motion:full'], ['calm', 'Calm', 'opt:motion:calm']], S.motion, 'Animations')}</div>
       <div class="rp-g"><b>SIZE</b><div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div></div>
       <div class="rp-g wide"><b>SPEAKERS</b>${devs}</div>
@@ -2976,6 +3057,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
         else if (what === 'sound') { S.soundVol = +val; S.sound = S.soundVol > 0; }
         else if (what === 'motion') { S.motion = val; if (root) root.classList.toggle('calm', calm()); }
         else if (what === 'tape') { S.tape = val; refresh(true); }
+        else if (what === 'condition') { S.condition = val; save(); setLook({}); }      // wear is its own layer: the player is rebuilt
         save(); sound('small');
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
         return;
@@ -3659,7 +3741,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     if (!stage) return;
     safe('state', readLive);
     const st = viewState();
-    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas]);
+    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas, S.condition]);
     if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
     safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee);
     if (ui.diag) safe('diag', drawDiag);

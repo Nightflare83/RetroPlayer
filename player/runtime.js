@@ -23,7 +23,7 @@
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched' };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', condition: 'mint' };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -39,6 +39,7 @@
   const cwNow = () => RPE.CW[S.model][S.cw[S.model] || 0];
   if (!['off', 'slow', 'normal', 'fast'].includes(S.scroll)) S.scroll = 'normal';
   if (!['matched', 'random'].includes(S.tape)) S.tape = 'matched';
+  if (!['mint', 'lived'].includes(S.condition)) S.condition = 'mint';
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
   if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'black84', enamel: 'bauhaus' }[S.mat] || 'silver';      // Black glass (retired in 3.6) opens as Black '84
@@ -682,7 +683,7 @@
     if (d.fonts) d.fonts.load(`600 12px 'IBM Plex Sans Arabic'`, 'نور').catch(() => {});
   }
   const scale = () => S.size[S.form];
-  const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 214 : 160);
+  const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 232 : 160);      // one setting per row on the narrow forms
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
   const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
@@ -693,7 +694,7 @@
     const st = viewState(); st.form = look.form;
     // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and draws its own border: there the
     // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null, bleed: !!pip });
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null, bleed: !!pip, condition: S.condition });
   }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
@@ -803,6 +804,7 @@
       <div class="rp-g"><b>COUNTER</b>${seg([[false, 'Played', 'opt:counter:played'], [true, 'Left', 'opt:counter:left']], !!S.counterLeft, 'Time shown')}</div>
       <div class="rp-g"><b>KEY SOUNDS</b>${seg([[0, 'Off', 'opt:sound:0'], [.45, 'Quiet', 'opt:sound:.45'], [1, 'Full', 'opt:sound:1']], S.soundVol, 'Key sounds')}</div>
       <div class="rp-g"><b>TAPE</b>${seg([['matched', 'Matched', 'opt:tape:matched'], ['random', 'Random', 'opt:tape:random']], S.tape, 'Cassette: made for this player, or any of the nine')}</div>
+      <div class="rp-g"><b>LIVED-IN</b>${seg([['mint', 'Off', 'opt:condition:mint'], ['lived', 'On', 'opt:condition:lived']], S.condition, 'Off: as new. On: the marks of years of use')}</div>
       <div class="rp-g"><b>MOTION</b>${seg([['full', 'Full', 'opt:motion:full'], ['calm', 'Calm', 'opt:motion:calm']], S.motion, 'Animations')}</div>
       <div class="rp-g"><b>SIZE</b><div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div></div>
       <div class="rp-g wide"><b>SPEAKERS</b>${devs}</div>
@@ -1089,6 +1091,7 @@
         else if (what === 'sound') { S.soundVol = +val; S.sound = S.soundVol > 0; }
         else if (what === 'motion') { S.motion = val; if (root) root.classList.toggle('calm', calm()); }
         else if (what === 'tape') { S.tape = val; refresh(true); }
+        else if (what === 'condition') { S.condition = val; save(); setLook({}); }      // wear is its own layer: the player is rebuilt
         save(); sound('small');
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
         return;
@@ -1772,7 +1775,7 @@
     if (!stage) return;
     safe('state', readLive);
     const st = viewState();
-    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas]);
+    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas, S.condition]);
     if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
     safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee);
     if (ui.diag) safe('diag', drawDiag);
