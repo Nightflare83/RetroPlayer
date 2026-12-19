@@ -1238,7 +1238,7 @@ function scuffs(d, n, k) {
   let s = '';
   for (let i = 0; i < n; i++) {
     let x, y;
-    if (R() < .65) { const e = Math.floor(R() * 4), t = R(), dd = .8 + R() * 3.6; [x, y] = e === 0 ? [3 + t * (W - 6), dd] : e === 1 ? [3 + t * (W - 6), H - 3 - dd] : e === 2 ? [dd, 3 + t * (H - 8)] : [W - dd, 3 + t * (H - 8)]; }
+    if (true) { const e = Math.floor(R() * 4), t = R(), dd = .8 + R() * 6; [x, y] = e === 0 ? [3 + t * (W - 6), dd] : e === 1 ? [3 + t * (W - 6), H - 3 - dd] : e === 2 ? [dd, 3 + t * (H - 8)] : [W - dd, 3 + t * (H - 8)]; }
     else { const e = Math.floor(R() * 4), t = R(), dd = (R() - .5) * 4; [x, y] = e < 2 ? [wx + t * ww, (e ? wy + wh : wy) + dd] : [(e === 2 ? wx : wx + ww) + dd, wy + t * wh]; }
     const L = .8 + Math.pow(R(), 1.5) * 3, a = R() * 6.28, dx = Math.cos(a) * L, dy = Math.sin(a) * L, bend = (R() - .5) * L * .8, o = r2((.06 + R() * .14) * k);
     const path = `M${r2(x)} ${r2(y)} q${r2(dx / 2 - dy / L * bend)} ${r2(dy / 2 + dx / L * bend)} ${r2(dx)} ${r2(dy)}`;
@@ -1254,7 +1254,7 @@ function casWear(d, c) {
     `<rect x="${A.paper[0]}" y="${A.paper[1]}" width="${A.paper[2]}" height="3" fill="#a07820" opacity="${r2(A.yellow * .8)}" style="mix-blend-mode:multiply"/></g>` +
     [[A.paper[0], A.paper[1]], [A.paper[0] + A.paper[2], A.paper[1]]].map(([x, y], i) => `<path d="M${r2(x + (i ? -3.4 : 0))} ${y} l3.4 0 l${i ? 0 : -3.4} 2.6Z" fill="#fff" opacity=".22"/>`).join('');      // a corner lifting
   if (A.foil) { const [x, y, w, h] = A.foil; for (let i = 0; i < 9; i++) { const ex = R() < .5, px = ex ? x + R() * w : (R() < .5 ? x + .4 : x + w - 2.6), py = ex ? (R() < .5 ? y + .3 : y + h - 1.4) : y + R() * h; s += `<ellipse cx="${r2(px + 1)}" cy="${r2(py + .5)}" rx="${r2(.6 + R() * 1.6)}" ry="${r2(.3 + R() * .5)}" fill="#d9cdb4" opacity="${r2(.35 + R() * .3)}"/>`; } }      // foil rubbed off down to the paper
-  if (A.frayed) { const [x, y, w, h] = A.frayed; s += `<path d="${rrect(x + .4, y + .4, w - .8, h - .8, .8)}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".7" stroke-dasharray="${r2(2 + R() * 3)} ${r2(1 + R() * 2)}"/>`; }      // the black paper wearing white at its edges
+  if (A.frayed) { const [x, y, w, h] = A.frayed; s += [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].map(([cx, cy, sx, sy], i) => { const a = r2(1.2 + R() * 1.6), b = r2(1.2 + R() * 1.6); return `<path d="M${r2(cx + sx * a)} ${r2(cy)} Q${r2(cx)} ${r2(cy)} ${r2(cx)} ${r2(cy + sy * b)}" fill="none" stroke="#fff" stroke-opacity="${r2(.1 + R() * .08)}" stroke-width=".55" stroke-linecap="round"/>`; }).join(''); }      // the black paper rubbed pale only at its corners, where it catches
   if (A.warm) s += `<path d="${c.shellPath}${c.win}" fill="#c8a060" opacity="${A.warm}" fill-rule="evenodd" style="mix-blend-mode:multiply"/>`;
   if (A.scratch) s += scuffs(d, A.scratch, light ? .8 : 1.3);
   if (A.dust) { const [wx, wy, ww, wh] = d.win || CAS.win; s += dust('cw', [[wx + 2, wy + wh - 4, ww - 4, 3.6, 40]], d.year + 5, '#fff', .8); }
@@ -1286,7 +1286,9 @@ function cas2Over(p, L, st, k = CAS_K) {
     id, pal, win, shellPath,
     label: (lab, r, fill) => `<clipPath id="${id}l"><path d="${rrect(...lab, r)}${win}" clip-rule="evenodd"/></clipPath><path d="${rrect(...lab, r)}${win}" fill="${fill}" fill-rule="evenodd"/>`,
     sideMark: (x, y, ink) => `<g data-deco="1"><circle cx="${x}" cy="${y}" r="2.1" fill="none" stroke="${ink}" stroke-width=".3"/>${ptxt(x, y + 1.15, 'A', 3.1, F_JOST, 700, ink, ' text-anchor="middle"')}</g>`,
-    ticks: (col, op) => { const [wx, wy, ww, wh] = d.win || CAS.win; let s = ''; for (let i = 0; i <= 12; i++) { const x = wx + 8 + i * (ww - 16) / 12; s += `<line x1="${r2(x)}" y1="${wy + wh - .6}" x2="${r2(x)}" y2="${wy + wh - (i % 3 ? 1.5 : 2.6)}" stroke="${col}" stroke-opacity="${op}" stroke-width=".2"/>`; } return s; },
+    ticks: (col, op) => { const [wx, wy, ww, wh] = d.win || CAS.win; let s = ''; for (let i = 0; i <= 12; i++) { const x = wx + 8 + i * (ww - 16) / 12; s += `<line x1="${r2(x)}" y1="${wy + wh - .6}" x2="${r2(x)}" y2="${wy + wh - (i % 3 ? 1.5 : 2.6)}" stroke="${col}" stroke-opacity="${op}" stroke-width=".2"/>`; }
+      // a printed index scale stands on a rule; ticks without one read as a broken dashed line
+      return s + `<line x1="${r2(wx + 8)}" y1="${r2(wy + wh - .6)}" x2="${r2(wx + ww - 8)}" y2="${r2(wy + wh - .6)}" stroke="${col}" stroke-opacity="${r2(op * .8)}" stroke-width=".2"/>`; },
     eyeRims: (col) => [CAS.hubL, CAS.hubR].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${d.eyes}" fill="none" stroke="${col}" stroke-width=".5"/><circle cx="${x}" cy="${y}" r="${d.eyes + .5}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".3"/>`).join(''),
   };
   const sg = id + 's', light = lumOf(d.shell) > 150;
