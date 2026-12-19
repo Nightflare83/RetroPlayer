@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.9.2';
+  const VERSION = '3.9.3';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -423,6 +423,9 @@
     doorClose_black84: [[0, 's', 700, .5, .3, .045, .08], [.33, 'm', 140, .05, .14], [.33, 'n', 2800, 2.5, .005, .14]],
     doorClose_bauhaus: [[0, 's', 1300, .6, .16, .02, .04], [.19, 'n', 1500, 1, .012, .28], [.19, 'm', 480, .03, .14], [.194, 'm', 1300, .015, .06]],
     // the settings drawer: runners slide, then it meets its stop
+    // lived-in: an old key's looser fit rattles once as it lands; a dry hinge creaks as the door swings
+    rattle: [[0, 'n', 5200, 3, .003, .3], [.012, 'n', 4600, 3, .003, .22], [.012, 'm', 2300, .008, .05]],
+    creak: [[0, 's', 1650, 9, .24, .5, .05], [.05, 's', 1900, 11, .14, .35, .03]],
     drawerOpen: [[0, 's', 520, .6, .28, .07, .1], [.3, 'm', 120, .05, .17], [.3, 'n', 1200, 1, .01, .06]],
     drawerClose: [[0, 's', 560, .6, .2, .07, .06], [.2, 'm', 130, .05, .2], [.2, 'n', 1500, 1, .012, .08]],
   };
@@ -497,7 +500,8 @@
       } else if (kind === 'release') sfx(md === 'silver' ? 'pianoUp' : md === 'black84' ? 'softUp' : 'flushUp');
       else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : md === 'black84' ? 'softDown' : 'latch');
       else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'softDown', 0, md === 'black84' ? .6 : 1);
-      else if (kind === 'door') sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver'));
+      else if (kind === 'door') { sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver')); if (S.condition === 'lived' && md !== 'black84') sfx('creak', .01, .8); }
+      if (kind === 'press' && S.condition === 'lived') sfx('rattle', md === 'silver' ? .02 : .012, md === 'black84' ? .4 : .7);
       else if (kind === 'drawer') sfx(what === 'close' ? 'drawerClose' : 'drawerOpen');
       else if (kind === 'dial') sfx('dial');
       else sfx('small');
@@ -880,10 +884,19 @@
       const p = stage.parts[n]; if (!p || !p.anim) return;
       let rate = (TAPE_MM_S / r) / (2 * Math.PI);       // turns per second at constant tape speed
       if (ui.wind) rate *= ui.wind.dir * 9;
-      if (playing && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, rate, ui.wind ? 180 : 380);      // the motor and flywheel take a moment to bring it up to speed
+      if (playing && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, rate, ui.wind ? 180 : S.condition === 'lived' ? 560 : 380);      // (a tired belt slips a little longer)      // the motor and flywheel take a moment to bring it up to speed
       else if (!playing && p.anim.playState === 'running' && p.goal !== 0) rampReel(p, 0, 240);                      // the brake stops it a little faster
       else if (playing && !p.ramping && Math.abs(rate - p.rate) / Math.max(0.01, Math.abs(p.rate)) > 0.03) { p.rate = rate; p.goal = rate; try { p.anim.updatePlaybackRate(rate); } catch (e) { p.anim.playbackRate = rate; } }
     });
+  }
+  // lived-in: wow. An old belt and capstan never hold speed quite steady; both reels drift a little faster and slower together
+  function wowTick() {
+    if (!stage || S.condition !== 'lived' || calm() || ui.wind) return;
+    const t = performance.now() / 1000, f = 1 + .022 * Math.sin(t * 2 * Math.PI * .45) + .008 * Math.sin(t * 2 * Math.PI * 1.3 + 1);
+    for (const n of ['reelLHub', 'reelRHub']) {
+      const p = stage.parts[n]; if (!p || !p.anim || p.ramping || !p.goal || p.anim.playState !== 'running') continue;
+      try { p.anim.updatePlaybackRate(p.goal * f); } catch (e) { p.anim.playbackRate = p.goal * f; }
+    }
   }
   // a reel's speed eased towards its goal (0 = stopped) over ms; in calm mode it changes at once
   function rampReel(p, goal, ms) {
@@ -982,6 +995,7 @@
         safe('meters', () => frameMeters(now, dt));
         safe('dial', () => frameDial(now, dt));
         safe('wind', () => frameWind(now, dt));
+        if (now - (FW.wow || 0) > 150) { FW.wow = now; safe('wow', wowTick); }
         if (now - lastPoll > 700 && now - (FW.backup || 0) > 300) { FW.backup = now; safe('reading', () => refresh(false)); }   // a second engine for the reading
       }
       // 30 frames a second is all the needles need: wait out the rest of the slot instead of waking on every screen frame
