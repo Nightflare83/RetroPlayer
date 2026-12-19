@@ -388,9 +388,14 @@ function swirls(p, w, h, seed) {
 }
 /* lived-in: dust that has settled into the grain along the lower edge and around the key wells */
 function dust(p, rects, seed, col = '#fff', k = 1) {
-  const R = rnd(seed); let s = '';
-  for (const [x, y, w, h, n] of rects) for (let i = 0; i < n; i++) s += `<circle cx="${r2(x + R() * w)}" cy="${r2(y + Math.pow(R(), 1.8) * h)}" r="${r2(.12 + R() * .3)}" fill="${col}" opacity="${r2((.05 + R() * .16) * k)}"/>`;
-  return s;
+  // not specks: settled dust is a faint, patchy film, thickest where it rests on the lower edge and fading upwards,
+  // its patches long and soft (a cloth wiped across it once). Noise in its opacity also keeps the fade from banding
+  return rects.map(([x, y, w, h, n], i) => {
+    const f = U(p), g = U(p), a = r2(Math.min(.1, .03 + n / 2500) * k);
+    return `<filter id="${f}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".05 .22" numOctaves="3" seed="${(seed + i * 13) % 997}" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.6 0 0 0 -.95" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/><feGaussianBlur stdDeviation=".35"/></filter>` +
+      `<linearGradient id="${g}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${col}" stop-opacity="${a}"/><stop offset=".6" stop-color="${col}" stop-opacity="${r2(a * .35)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient>` +
+      `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" fill="url(#${g})" filter="url(#${f})"/>`;
+  }).join('');
 }
 /* lived-in: dirt packed into the seams round every opening, darkest in the corners */
 function grime(p, rects, k = 1) {
@@ -410,18 +415,22 @@ function scratches(p, [x, y, w, h], n, seed, ang = 0, spread = 30, k = 1) {
   const R = rnd(seed); let s = '';
   for (let i = 0; i < n; i++) {
     const x0 = x + R() * w, y0 = y + R() * h, L = 2 + Math.pow(R(), 2) * 16, a = (ang + (R() - .5) * spread) * Math.PI / 180, dx = r2(Math.cos(a) * L), dy = r2(Math.sin(a) * L), o = r2((.05 + R() * .12) * k);
-    s += `<path d="M${r2(x0)} ${r2(y0)} l${dx} ${dy}" stroke="#fff" stroke-opacity="${o}" stroke-width=".22" stroke-linecap="round"/><path d="M${r2(x0)} ${r2(y0 + .25)} l${dx} ${dy}" stroke="#000" stroke-opacity="${r2(o * .6)}" stroke-width=".18" stroke-linecap="round"/>`;
+    // a hairline, not an engraving: no dark twin, barely brighter than the metal, bowed a little like a real drag mark
+    const bow = (R() - .5) * L * .12;
+    s += `<path d="M${r2(x0)} ${r2(y0)} q${r2(dx / 2 - dy / L * bow)} ${r2(dy / 2 + dx / L * bow)} ${dx} ${dy}" fill="none" stroke="#fff" stroke-opacity="${r2(o * .45)}" stroke-width=".16" stroke-linecap="round"/>`;
   }
   return s;
 }
 /* lived-in: a fingerprint left on glass or acrylic, ridges in broken arcs, visible only as a faint oily sheen */
 function fingerprint(p, cx, cy, sz, seed, rot = 0, k = 1) {
-  const R = rnd(seed); let s = `<g transform="translate(${r2(cx)} ${r2(cy)}) rotate(${rot})" opacity="${r2(.5 * k)}">`;
-  for (let i = 1; i <= 13; i++) { const rx = sz * i / 13, ry = rx * 1.3; s += `<ellipse rx="${r2(rx)}" ry="${r2(ry)}" fill="none" stroke="#fff" stroke-opacity="${r2(.05 + R() * .05)}" stroke-width=".28" stroke-dasharray="${r2(1 + R() * 3)} ${r2(.4 + R() * 1.4)}"/>`; }
-  return s + `<ellipse rx="${r2(sz)}" ry="${r2(sz * 1.3)}" fill="#fff" opacity=".035"/></g>`;
+  // seen at arm's length a print is no pattern of rings, only a soft greasy smear, patchy, a shade duller than the clean acrylic round it
+  const f = U(p), g = U(p);
+  return `<filter id="${f}" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".35" numOctaves="2" seed="${seed % 997}" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -.8" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/><feGaussianBlur stdDeviation=".5"/></filter>` +
+    `<radialGradient id="${g}"><stop offset="0" stop-color="#fff" stop-opacity="${r2(.09 * k)}"/><stop offset=".7" stop-color="#fff" stop-opacity="${r2(.05 * k)}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
+    `<ellipse transform="translate(${r2(cx)} ${r2(cy)}) rotate(${rot})" rx="${r2(sz * 1.1)}" ry="${r2(sz * 1.45)}" fill="url(#${g})" filter="url(#${f})"/>`;
 }
 /* lived-in: a screwdriver that slipped once: two bright nicks beside the slot */
-const screwScuff = (x, y, a) => { const r = a * Math.PI / 180, c = Math.cos(r), s0 = Math.sin(r); return `<path d="M${r2(x + c * 2.4)} ${r2(y + s0 * 2.4)} l${r2(c * 1.4)} ${r2(s0 * 1.4)} M${r2(x - c * 2.6)} ${r2(y - s0 * 2.6)} l${r2(-c * .9)} ${r2(-s0 * .9)}" stroke="#fff" stroke-opacity=".5" stroke-width=".35" stroke-linecap="round"/>`; };
+const screwScuff = (x, y, a) => { const r = a * Math.PI / 180, c = Math.cos(r), s0 = Math.sin(r); return `<path d="M${r2(x + c * 2.4)} ${r2(y + s0 * 2.4)} l${r2(c * 1.4)} ${r2(s0 * 1.4)} M${r2(x - c * 2.6)} ${r2(y - s0 * 2.6)} l${r2(-c * .9)} ${r2(-s0 * .9)}" stroke="#fff" stroke-opacity=".28" stroke-width=".3" stroke-linecap="round"/>`; };
 // each key a separate moulding: its sheen differs a little from its neighbours'
 const keySheen = (icon) => { let h = 7; for (const ch of String(icon)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return r2((h % 100) / 100 * .06); };
 /* needle part: a box w x (h+26) pivoting at the bottom centre; angle in degrees */
@@ -580,7 +589,7 @@ function softKey(p, m, L, w, h, icon, state, lit) {
   <radialGradient id="${g}d" cx=".5" cy=".05" r=".85"><stop offset="0" stop-color="#fff" stop-opacity="${down ? .04 : .11}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
   <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${g})"/>
   <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${g}d)"/>
-  ${grain(p, 0, 0, w, capH, COND === 'lived' && /^(play|stop)$/.test(icon) ? .12 : .35)}${COND === 'lived' && /^(play|stop)$/.test(icon) ? `<linearGradient id="${g}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".5" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><rect x="${r2(w * .1)}" y=".9" width="${r2(w * .8)}" height="${r2(capH * .55)}" rx="1.6" fill="url(#${g}w)"/>` : ''}
+  ${grain(p, 0, 0, w, capH, COND === 'lived' && /^(play|stop)$/.test(icon) ? .12 : .35)}${COND === 'lived' && /^(play|stop)$/.test(icon) ? `<radialGradient id="${g}w" cx=".5" cy=".42" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset=".6" stop-color="#fff" stop-opacity=".025"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><rect x="0" y="0" width="${w}" height="${capH}" rx="1.6" fill="url(#${g}w)"/>` : ''}
   <rect x=".5" y=".35" width="${w - 1}" height=".6" rx=".3" fill="#fff" opacity="${down ? .08 : .2}"/>
   <rect x=".2" y="${capH - .9}" width="${w - .4}" height=".9" rx=".45" fill="#000" opacity=".55"/>
   <g transform="translate(${r2(w / 2 - softIc(capH) / 2)} ${r2(capH / 2 - softIc(capH) / 2)}) scale(${Math.round(softIc(capH) / 24 * 1e4) / 1e4})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="#000" opacity=".7" transform="translate(0 1.2)"/><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : '#cfd2d6'}"/></g></g>`;
@@ -1637,7 +1646,7 @@ function bauhaus(o) {
   const ang = (st.vol == null ? .6 : st.vol) * 300;
   let ribs = `<radialGradient id="${P}dsc" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d8d6d0"/></radialGradient><circle cx="${dr}" cy="${dr}" r="${dr}" fill="url(#${P}dsc)"/>`;
   for (let i = 0; i < 48; i++) ribs += `<line x1="${dr}" y1="1" x2="${dr}" y2="5" stroke="#9b9993" stroke-width=".8" transform="rotate(${i * 7.5} ${dr} ${dr})"/>`;
-  ribs += `<circle cx="${dr}" cy="${dr}" r="${dr * .55}" fill="none" stroke="#c9c7c1" stroke-width=".6"/><circle cx="${dr}" cy="${dr - dr * .72}" r="2.4" fill="rgb(${ORANGE})"${COND === 'lived' ? ' opacity=".7"' : ''}/>${COND === 'lived' ? `<path d="M${r2(dr - 2.4)} ${r2(dr - dr * .72 - .3)} a2.4 2.4 0 0 1 4.8 0 Z" fill="#f2f0ea" opacity=".6"/>` : ''}`;
+  ribs += `<circle cx="${dr}" cy="${dr}" r="${dr * .55}" fill="none" stroke="#c9c7c1" stroke-width=".6"/><circle cx="${dr}" cy="${dr - dr * .72}" r="2.4" fill="rgb(${ORANGE})"${COND === 'lived' ? ' opacity=".62"' : ''}/>`;
   add('disc', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, ribs, { origin: [dr, dr], rotate: ang, act: 'knob:vol' });
   [[st.shuffle || 0, 150], [st.repeat || 0, 196]].forEach(([v, y], i) => {
     add('slider' + i, 'part', SX + 1, y - 2, 18, 12, `<rect x="0" y="0" width="18" height="12" rx="3" fill="#f4f3ef" stroke="#a9a7a1" stroke-width=".6"/><rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : '#b9b7b1'}"/>`, { shiftX: v * 16 });
