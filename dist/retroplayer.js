@@ -400,10 +400,14 @@ function dust(p, rects, seed, col = '#fff', k = 1) {
   }).join('');
 }
 /* lived-in: dirt packed into the seams round every opening, darkest in the corners */
-function grime(p, rects, k = 1) {
-  // (it collects where a cloth never reaches: the lower corners, much less along the seams)
-  return rects.map(([x, y, w, h, r = 3]) => `<rect x="${r2(x - .6)}" y="${r2(y - .6)}" width="${r2(w + 1.2)}" height="${r2(h + 1.2)}" rx="${r}" fill="none" stroke="#000" stroke-opacity="${r2(.07 * k)}" stroke-width="1.2" filter="url(#${p}b1)"/>` +
-    [[x, y + h], [x + w, y + h], [x, y], [x + w, y]].map(([cx, cy], i) => `<circle cx="${r2(cx + (i % 2 ? -.8 : .8))}" cy="${r2(cy + (i < 2 ? -.8 : .6))}" r="${i < 2 ? 3 : 1.6}" fill="#000" opacity="${r2((i < 2 ? .3 : .07) * k)}" filter="url(#${p}b1)"/>`).join('')).join('');
+function grime(p, rects, k = 1, col = '#000') {
+  // dirt works into the seam round an opening, not into blots: a thin dark line in the gap, heaviest along the bottom
+  // where it settles, climbing a little way up the sides and fading out; nothing at the top
+  return rects.map(([x, y, w, h, r = 3]) => {
+    const g = U(p), x0 = r2(x - .5), x1 = r2(x + w + .5), yb = r2(y + h + .5), rr = Math.min(r, h / 2), up = r2(Math.max(rr + 2, h * .4));
+    return `<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="0" y1="${yb}" x2="0" y2="${r2(yb - up)}"><stop offset="0" stop-color="${col}" stop-opacity="${r2(.22 * k)}"/><stop offset=".45" stop-color="${col}" stop-opacity="${r2(.1 * k)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient>` +
+      `<path d="M${x0} ${r2(yb - up)} V${r2(yb - rr)} Q${x0} ${yb} ${r2(x0 + rr)} ${yb} H${r2(x1 - rr)} Q${x1} ${yb} ${x1} ${r2(yb - rr)} V${r2(yb - up)}" fill="none" stroke="url(#${g})" stroke-width=".7" stroke-linecap="round"/>`;
+  }).join('');
 }
 /* lived-in: metal rubbed bright where hands rest: brushed grain worn smooth, so it reflects more */
 function rubbed(p, x, y, w, h, a = .12) {
@@ -1628,9 +1632,8 @@ function bauhaus(o) {
   add('base', 'still', 0, 0, W, H, s);
   // lived-in: scuffs where it was set down and slid along tables, a little dust caught in the speaker's holes
   if (COND === 'lived') { const R = rnd(SEED.bauhaus + 5); let w = ''; for (let i = 0; i < 9; i++) { const x = 30 + R() * (W - 60), y = H - 3 - R() * 7; w += `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(8 + R() * 26)}" height="${r2(.4 + R() * .7)}" rx=".4" fill="#000" opacity="${r2(.03 + R() * .05)}" transform="rotate(${r2((R() - .5) * 4)} ${r2(x)} ${r2(y)})" filter="url(#${P}b1)"/>`; } 
-    add('wear', 'still', 0, 0, W, H, w + grime(P, [[win[0] - 3, win[1] - 3, win[2] + 6, win[3] + 6, 6], [win[0] - 1, keysY - 1, win[2] + 2, 27, 2], [SX - 1, 146, 52, 14, 3], [SX - 1, 192, 52, 14, 3]], .8) +
-      // fluff caught in the lower speaker holes
-      dust(P, [[grille[0] - grille[2] * .8, grille[1] + grille[2] * .25, grille[2] * 1.6, grille[2] * .65, 150]], SEED.bauhaus + 9, '#9a9184', 2.2)); }
+    add('wear', 'still', 0, 0, W, H, w + grime(P, [[win[0] - 3, win[1] - 3, win[2] + 6, win[3] + 6, 6], [win[0] - 1, keysY - 1, win[2] + 2, 27, 2], [SX - 1, 146, 52, 14, 3], [SX - 1, 192, 52, 14, 3]], .8, '#4a3a26') +
+''); }
   addCassette.pending();
   add('door', 'still', ...win, doorPanel(P, win[2], win[3], { acrylic: true, printK: .9, frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#f6f5f1"/><stop offset="1" stop-color="#dddbd5"/>', edgeHi: .9, tint: '#e9eef2', tintOp: .05, pin: '#b5b3ad' }), { door: true });
   const lv = Math.max(...(st.levels || [-8, -9])), span = lvl[2] - 16;
@@ -2086,7 +2089,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.9.4';
+  const VERSION = '3.9.5';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
