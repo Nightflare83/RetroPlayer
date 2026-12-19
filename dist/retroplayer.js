@@ -2092,7 +2092,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.9.7';
+  const VERSION = '3.9.8';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -3612,7 +3612,10 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     const top = SIZES[SIZES.length - 1];
     if (!pip) return top;
     const [, , Wd, Hd] = scr(); if (!Wd || !Hd) return top;
-    const [cw, ch] = chrome(), [w, h] = baseDims(form, S.model), z = Math.min((Wd * .8 - cw) / w, (Hd * .8 - ch) / h);
+    // Chrome also keeps a floating window below a size of its own choosing, and says nothing when it clamps one:
+    // once a resize made with a click falls short, that window size is the real limit on this screen
+    const cl = ui.clamp && ui.clamp[2] === Wd && ui.clamp[3] === Hd ? ui.clamp : null;
+    const [cw, ch] = chrome(), [w, h] = baseDims(form, S.model), z = Math.min((Math.min(Wd * .8, cl ? cl[0] : 1e9) - cw) / w, (Math.min(Hd * .8, cl ? cl[1] : 1e9) - ch) / h);
     return SIZES.filter((v) => v <= z + 1e-6).pop() || SIZES[0];
   }
   const chrome = () => (pip ? [Math.max(0, pip.outerWidth - pip.innerWidth), Math.max(0, pip.outerHeight - pip.innerHeight)] : [0, 0]);
@@ -3628,7 +3631,9 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     const growing = w + cw > ow || h + ch > oh;
     try {
       if (growing && (nx !== ox || ny !== oy)) try { pip.moveTo(nx, ny); } catch (e) {}
-      expected = [w, h]; pip.resizeTo(w + cw, h + ch); pendingFit = false;
+      let act = false; try { act = !!(pip.navigator.userActivation && pip.navigator.userActivation.isActive) || !!(navigator.userActivation && navigator.userActivation.isActive); } catch (e) {}
+      ui.ask = null; expected = [w, h]; pip.resizeTo(w + cw, h + ch); pendingFit = false;
+      ui.ask = { w, h, act };      // (only once the system took the request: a refused one teaches nothing)
       if (!growing && (nx !== ox || ny !== oy)) try { pip.moveTo(nx, ny); } catch (e) {}
       return true;
     } catch (e) { pendingFit = true; return false; }
@@ -3650,6 +3655,13 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     // the window is smaller than the player. If the screen really can't hold this size, step down to the largest that
     // fits (worked out from the screen, never remembered). Otherwise the system only turned the resize away (it needs a
     // fresh click): the next press on the player asks again
+    // a resize asked for with a click is never refused, only clamped: what we got is the largest window allowed
+    // (looked at twice, 400 ms apart, so a window still growing is never taken for one that stopped)
+    if (ui.ask && ui.ask.act && (pip.innerWidth < ui.ask.w - 2 || pip.innerHeight < ui.ask.h - 2)) {
+      if (!ui.ask.seen) { ui.ask.seen = [pip.outerWidth, pip.outerHeight]; later(fitCheck, 400); return; }
+      if (ui.ask.seen[0] === pip.outerWidth && ui.ask.seen[1] === pip.outerHeight) { const [, , Wd, Hd] = scr(); ui.clamp = [pip.outerWidth + 2, pip.outerHeight + 2, Wd, Hd]; }
+      ui.ask = null;
+    }
     const cap = maxSize();
     if (scale() > cap && !ui.fitStepping) {
       ui.fitStepping = true;

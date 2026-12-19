@@ -561,13 +561,13 @@ async def fixes4(b):
     await ctx.close()
 
 
-async def capped(b):
+async def capped(b, ratio=.8, form='L'):
     ctx = await b.new_context(viewport={"width": 1200, "height": 760}, device_scale_factor=2)
     pg = await ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     await pg.goto(BASE); await pg.wait_for_timeout(600)
-    await pg.evaluate("localStorage.setItem('retroplayer', JSON.stringify({form:'L', size:{S:1.2,M:1.2,L:1.2,Z:1.2}}))")
+    await pg.evaluate("localStorage.setItem('retroplayer', JSON.stringify({form:'"+form+"', size:{S:1.2,M:1.2,L:1.2,Z:1.2}}))")
     await pg.reload(); await pg.wait_for_timeout(700)
     ev = pg.evaluate
     await pg.click('#fakeapp'); await pg.wait_for_timeout(2500)
@@ -578,7 +578,7 @@ async def capped(b):
       Object.defineProperty(w,'screen',{configurable:true,get:()=>({availLeft:0,availTop:25,availWidth:1262,availHeight:785})});
       w.moveTo=(x,y)=>{X=x;Y=y;};
       // like Chrome: a floating window is kept within 80 % of the screen's width and height (title bar included)
-      w.resizeTo=(a,b)=>{ if(!w.navigator.userActivation.isActive) throw new DOMException("needs a click","NotAllowedError"); setTimeout(()=>{IW=Math.min(a,Math.floor(1262*.8));IH=Math.min(b,Math.floor(785*.8))-28;w.dispatchEvent(new Event('resize'));},30);};
+      w.resizeTo=(a,b)=>{ if(!w.navigator.userActivation.isActive) throw new DOMException("needs a click","NotAllowedError"); setTimeout(()=>{IW=Math.min(a,Math.floor(1262*""" + str(ratio) + """));IH=Math.min(b,Math.floor(785*.8))-28;w.dispatchEvent(new Event('resize'));},30);};
     })()""")
     pp = ctx.pages[1]
     async def pclick(a, wait=300):
@@ -587,11 +587,11 @@ async def capped(b):
     await pclick("drawer", 900)
     for _ in range(5):
         await pclick("size:+", 1400)
-    size = await ev("__retro.settings.size.L")
+    size = await ev("__retro.settings.size."+form)
     fit = await ev("(()=>{const w=__retro.pipWindow(), r=w.document.querySelector('.rp-root'); return [r.offsetWidth <= w.innerWidth + 1, w.innerWidth]})()")
-    rep("A window the system won't widen: the player steps down to the largest size that fits", fit[0] and size >= 1.4, f"size {size}, window {fit[1]}")
+    rep(f"A window the system won't widen ({int(ratio*100)} % of the screen, {form}): the player steps down to the largest size that fits", fit[0] and (size >= 1.4 or ratio < .8), f"size {size}, window {fit[1]}")
     await pclick("size:+", 1400)
-    rep("...and + stops there instead of cutting the player off", await ev("__retro.settings.size.L") == size, str(await ev("__retro.settings.size.L")))
+    rep("...and + stops there instead of cutting the player off", await ev("__retro.settings.size."+form) == size, str(await ev("__retro.settings.size."+form)))
     vis = await ev("(()=>{const w=__retro.pipWindow(), d=w.document.querySelector('.rp-drawer'), R=d.parentNode.getBoundingClientRect(); const r=d.getBoundingClientRect(); return d.style.display==='block' && r.top - R.top < w.innerHeight - 10 && r.bottom <= R.bottom + 1})()")
     dbg = await ev("(()=>{const w=__retro.pipWindow(), d=w.document.querySelector('.rp-drawer'); const r=d.getBoundingClientRect(); const R=d.parentNode.getBoundingClientRect(); return [r.top, r.height, w.innerHeight, R.top, R.height, d.parentNode.style.transform, w.document.querySelectorAll('.rp-root').length, d.style.top]})()")
     rep("The drawer stays visible", vis, str(dbg))
@@ -711,7 +711,7 @@ async def main():
         if "feat" in which: await features2(b)
         if "fix3" in which: await fixes3(b)
         if "fix4" in which: await fixes4(b)
-        if "cap" in which: await capped(b); await big(b)
+        if "cap" in which: await capped(b); await capped(b, .5, "M"); await big(b)
         if "tape" in which: await tapes(b)
         if "wear" in which: await wear(b)
         await b.close()
