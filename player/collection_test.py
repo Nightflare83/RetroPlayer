@@ -152,13 +152,13 @@ async def main():
         check('The drawer lists the colours by name', names == ['Stone', 'Anthracite', 'Sage'], names)
         await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
         await pg.evaluate("__retro._internals.act('cw:0')"); await pg.wait_for_timeout(700)
-        # Eject opens the cassette door: the door tilts on its hinge and the tape rises
+        # Eject: the door swings forward on its bottom hinge and the tape, in the door's holder, tilts out with it
         await model('silver')
         await click('key:eject'); await pg.wait_for_timeout(900)
-        door = await pg.evaluate("[__retro._internals.stage.parts.door.wrap.style.scale, __retro._internals.stage.parts.cassette.wrap.style.translate]")
-        check('Eject opens the cassette door and lifts the tape', door[0] == '1 0.5' and door[1].startswith('0px -'), door)
+        door = await pg.evaluate("(()=>{const P=__retro._internals.stage.parts, d=P.door.wrap, c=P.cassette.wrap; const hy=(w)=>parseFloat(w.style.top)+parseFloat(w.style.transformOrigin.split(' ')[1]); return [d.style.transform, c.style.transform, Math.abs(hy(d)-hy(c)) < .5]})()")
+        check('Eject swings the door open on its hinge, the tape tilting with it', 'rotateX(-24deg)' in door[0] and door[0] == door[1] and door[2], door)
         await click('drawer'); await pg.wait_for_timeout(900)
-        door = await pg.evaluate("[__retro._internals.stage.parts.door.wrap.style.scale, __retro._internals.stage.parts.cassette.wrap.style.translate]")
+        door = await pg.evaluate("[__retro._internals.stage.parts.door.wrap.style.transform, __retro._internals.stage.parts.cassette.wrap.style.transform]")
         check('Closing the drawer closes the door again', door == ['', ''], door)
         # every player has its own small and large version, and they work
         for k in ['silver', 'black84', 'bauhaus']:

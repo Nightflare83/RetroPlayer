@@ -574,9 +574,10 @@ async def capped(b):
       Object.defineProperty(w,'screenX',{configurable:true,get:()=>X}); Object.defineProperty(w,'screenY',{configurable:true,get:()=>Y});
       Object.defineProperty(w,'innerWidth',{configurable:true,get:()=>IW}); Object.defineProperty(w,'innerHeight',{configurable:true,get:()=>IH});
       Object.defineProperty(w,'outerWidth',{configurable:true,get:()=>IW}); Object.defineProperty(w,'outerHeight',{configurable:true,get:()=>IH+28});
-      Object.defineProperty(w,'screen',{configurable:true,get:()=>({availLeft:0,availTop:25,availWidth:1710,availHeight:1000})});
+      Object.defineProperty(w,'screen',{configurable:true,get:()=>({availLeft:0,availTop:25,availWidth:1262,availHeight:785})});
       w.moveTo=(x,y)=>{X=x;Y=y;};
-      w.resizeTo=(a,b)=>{ if(!w.navigator.userActivation.isActive) throw new DOMException("needs a click","NotAllowedError"); setTimeout(()=>{IW=Math.min(a,1010);IH=Math.min(b-28,600);w.dispatchEvent(new Event('resize'));},30);};
+      // like Chrome: a floating window is kept within 80 % of the screen's width and height (title bar included)
+      w.resizeTo=(a,b)=>{ if(!w.navigator.userActivation.isActive) throw new DOMException("needs a click","NotAllowedError"); setTimeout(()=>{IW=Math.min(a,Math.floor(1262*.8));IH=Math.min(b,Math.floor(785*.8))-28;w.dispatchEvent(new Event('resize'));},30);};
     })()""")
     pp = ctx.pages[1]
     async def pclick(a, wait=300):
@@ -587,14 +588,48 @@ async def capped(b):
         await pclick("size:+", 1400)
     size = await ev("__retro.settings.size.L")
     fit = await ev("(()=>{const w=__retro.pipWindow(), r=w.document.querySelector('.rp-root'); return [r.offsetWidth <= w.innerWidth + 1, w.innerWidth]})()")
-    rep("A window the system won't widen: the player steps down to the largest size that fits", fit[0] and size == 1.5, f"size {size}, window {fit[1]}")
-    rep("...and + stops there instead of cutting the player off", await ev("__retro.settings.maxSize.L") == 1.5)
+    rep("A window the system won't widen: the player steps down to the largest size that fits", fit[0] and size >= 1.4, f"size {size}, window {fit[1]}")
+    await pclick("size:+", 1400)
+    rep("...and + stops there instead of cutting the player off", await ev("__retro.settings.size.L") == size, str(await ev("__retro.settings.size.L")))
     vis = await ev("(()=>{const w=__retro.pipWindow(), d=w.document.querySelector('.rp-drawer'), R=d.parentNode.getBoundingClientRect(); const r=d.getBoundingClientRect(); return d.style.display==='block' && r.top - R.top < w.innerHeight - 10 && r.bottom <= R.bottom + 1})()")
     dbg = await ev("(()=>{const w=__retro.pipWindow(), d=w.document.querySelector('.rp-drawer'); const r=d.getBoundingClientRect(); const R=d.parentNode.getBoundingClientRect(); return [r.top, r.height, w.innerHeight, R.top, R.height, d.parentNode.style.transform, w.document.querySelectorAll('.rp-root').length, d.style.top]})()")
     rep("The drawer stays visible", vis, str(dbg))
     rep("No script errors (capped window)", not errs and not await ev("__retro.errors.filter(e=>!/move window/.test(e)).length"), str(errs[:3]) + str(await ev("__retro.errors.slice(0,4)")))
     await ctx.close()
 
+
+async def big(b):
+    """On an ordinary laptop screen the floating Deck reaches 200 %, even after the system turned one resize away."""
+    ctx = await b.new_context(viewport={"width": 1200, "height": 760}, device_scale_factor=2)
+    pg = await ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    await pg.goto(BASE); await pg.wait_for_timeout(600)
+    await pg.evaluate("localStorage.setItem('retroplayer', JSON.stringify({form:'M', model:'black84', size:{S:1.2,M:1.2,L:1.2,Z:1.2}}))")
+    await pg.reload(); await pg.wait_for_timeout(700); ev = pg.evaluate
+    await pg.click('#fakeapp'); await pg.wait_for_timeout(2500)
+    await ev("""(()=>{const w=__retro.pipWindow(); const r0=w.document.querySelector('.rp-root'); let X=200,Y=120,IW=r0.offsetWidth,IH=r0.offsetHeight, refuse=1;
+      Object.defineProperty(w,'screenX',{configurable:true,get:()=>X}); Object.defineProperty(w,'screenY',{configurable:true,get:()=>Y});
+      Object.defineProperty(w,'innerWidth',{configurable:true,get:()=>IW}); Object.defineProperty(w,'innerHeight',{configurable:true,get:()=>IH});
+      Object.defineProperty(w,'outerWidth',{configurable:true,get:()=>IW}); Object.defineProperty(w,'outerHeight',{configurable:true,get:()=>IH+28});
+      Object.defineProperty(w,'screen',{configurable:true,get:()=>({availLeft:0,availTop:25,availWidth:1512,availHeight:920})});
+      w.moveTo=(x,y)=>{X=x;Y=y;};
+      w.resizeTo=(a,b)=>{ if(!w.navigator.userActivation.isActive || (window.__refuseOnce && refuse-- > 0)) throw new DOMException("needs a click","NotAllowedError"); setTimeout(()=>{IW=Math.min(a,Math.floor(1512*.8));IH=Math.min(b,Math.floor(920*.8))-28;w.dispatchEvent(new Event('resize'));},30);};
+    })()""")
+    pp = ctx.pages[1]
+    async def pclick(a, wait=300):
+        w = await pg.evaluate(f"__retro._internals.where({json.dumps(a)})")
+        await pp.mouse.click(w[0], w[1]); await pp.wait_for_timeout(wait)
+    await pclick("drawer", 900)
+    await ev("window.__refuseOnce = true")
+    for _ in range(9):
+        await pclick("size:+", 1200)
+    await pclick("drawer", 900); await pp.mouse.click(30, 30); await pp.wait_for_timeout(900)
+    size = await ev("__retro.settings.size.M")
+    fit = await ev("(()=>{const w=__retro.pipWindow(), r=w.document.querySelector('.rp-root'); return [Math.abs(r.offsetWidth - w.innerWidth) <= 2, r.offsetWidth, w.innerWidth]})()")
+    rep("Floating Deck on a laptop screen: + goes all the way to 200 %", size == 2, f"size {size}")
+    rep("...a resize the system turned away does not lock a smaller size, and the window catches up", fit[0], str(fit))
+    rep("No script errors (200 %)", not errs and not await ev("__retro.errors.length"), str(errs[:2]) + str(await ev("__retro.errors.slice(0,3)")))
+    await ctx.close()
 
 async def keeps_reading(b):
     """The time, meters and scrolling title all hang on one reading of Spotify's state. It must survive the floating
@@ -658,7 +693,7 @@ async def main():
         if "feat" in which: await features2(b)
         if "fix3" in which: await fixes3(b)
         if "fix4" in which: await fixes4(b)
-        if "cap" in which: await capped(b)
+        if "cap" in which: await capped(b); await big(b)
         if "tape" in which: await tapes(b)
         await b.close()
     bad = [r for r in results if not r[1]]

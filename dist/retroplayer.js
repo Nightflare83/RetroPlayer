@@ -352,13 +352,26 @@ function displayGlassOver(p, w, h, r = 4) {
   return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="1.6" height="1.6"><rect width="1.6" height="1.6" fill="none"/><path d="M0 .8H1.6M.8 0V1.6" stroke="#000" stroke-width=".28" opacity=".5"/></pattern>
   <rect width="${w}" height="${h}" rx="${r}" fill="url(#${id})" opacity=".55"/>` + glassOver(p, w, h, r);
 }
-function glassOver(p, w, h, r = 3) {
-  const g = U(p);
-  return `<linearGradient id="${g}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset=".52" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  <path d="M0 0 H${w} V${h * .3} Q${w * .5} ${h * .42} 0 ${h * .64}Z" fill="url(#${g})"/>
-  <path d="M${w * .72} 0 H${w * .8} L${w * .58} ${h} H${w * .52}Z" fill="#fff" opacity=".045"/>
-  <rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="${r}" fill="none" stroke="#fff" stroke-opacity=".16"/>
-  <rect x="1" y="1.1" width="${w - 2}" height=".6" rx=".3" fill="#fff" opacity=".35"/>`;
+/* glass, lit the way glass is: the room's ceiling light falling off from the top edge (stronger where the pane meets the
+   eye at a glancing angle), one soft-edged reflection of a window, the pane's edge catching the light, and the bezel's
+   shadow just inside it. All faint where text sits, and grained so the soft gradients never band */
+function glassOver(p, w, h, r = 3, k = 1) {
+  const g = U(p), sb = g + 'b', gr = g + 'n', sh = g + 's';
+  const bx = w * .66, bw = Math.max(6, w * .12), sk = h * .32;          // the window's reflection: a tilted soft band
+  return `<linearGradient id="${g}" x1="0" y1="0" x2=".18" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${r2(.16 * k)}"/><stop offset=".1" stop-color="#fff" stop-opacity="${r2(.1 * k)}"/><stop offset=".28" stop-color="#fff" stop-opacity="${r2(.05 * k)}"/><stop offset=".5" stop-color="#fff" stop-opacity="${r2(.018 * k)}"/><stop offset=".75" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="${sb}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity="${r2(.05 * k)}"/><stop offset=".55" stop-color="#fff" stop-opacity="${r2(.06 * k)}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="${sh}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <filter id="${gr}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="3"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+  <clipPath id="${g}c"><rect width="${w}" height="${h}" rx="${r}"/></clipPath>
+  <g clip-path="url(#${g}c)">
+  <rect width="${w}" height="${Math.min(h, 4.5)}" fill="url(#${sh})"/>
+  <rect width="${w}" height="${h}" fill="url(#${g})"/>
+  <path d="M${r2(bx)} 0 H${r2(bx + bw)} L${r2(bx + bw - sk)} ${h} H${r2(bx - sk)}Z" fill="url(#${sb})"/>
+  <rect width="${w}" height="${r2(h * .5)}" fill="#fff" opacity=".035" filter="url(#${gr})"/>
+  </g>
+  <rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="${r}" fill="none" stroke="#fff" stroke-opacity=".12"/>
+  <rect x="${r * .6}" y=".9" width="${r2(w - r * 1.2)}" height=".55" rx=".27" fill="#fff" opacity="${r2(.42 * k)}"/>
+  <rect x="${r * .6}" y="${r2(h - 1.2)}" width="${r2(w - r * 1.2)}" height=".4" rx=".2" fill="#fff" opacity=".08"/>`;
 }
 
 /* the cassette door: frame, window, finger notch, hinge. It tilts open on Eject (the player animates it) */
@@ -373,8 +386,13 @@ function doorPanel(P, w, h, o) {
   s += `<path d="${outer}" fill="none" stroke="#fff" stroke-opacity="${o.edgeHi == null ? .55 : o.edgeHi}" stroke-width=".8"/>
   <path d="${win}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1"/>
   <rect x="${f}" y="${f}" width="${w - 2 * f}" height="3" fill="#000" opacity=".28" filter="url(#${P}b1)"/>`;
-  // the window glass, tinted
-  s += `<path d="${win}" fill="${o.tint || '#1a1410'}" opacity="${o.tintOp == null ? .14 : o.tintOp}"/><g transform="translate(${f} ${f})">${glassOver(P, w - 2 * f, h - 2 * f, ri)}</g>`;
+  // the cassette holder behind the window: two moulded clips over the tape's top corners and a spring at its back
+  const cw = Math.min(18, (w - 2 * f) * .13), clip = o.clip || '#18181a';
+  s += [f + 3, w - f - 3 - cw].map((x) => `<path d="M${r2(x)} ${f} h${r2(cw)} v3.2 q0 1.6 -1.6 1.6 h${r2(-cw + 3.2)} q-1.6 0 -1.6 -1.6Z" fill="${clip}"/><path d="M${r2(x + 1.2)} ${f + 3.9} h${r2(cw - 2.4)}" stroke="#fff" stroke-opacity=".16" stroke-width=".5"/>`).join('');
+  s += `<rect x="${r2(w / 2 - 9)}" y="${f}" width="18" height="2.4" rx=".8" fill="${clip}"/><path d="M${r2(w / 2 - 7)} ${f + 1.2} h14" stroke="#9a9ea4" stroke-width=".5" stroke-dasharray="1.2 .8" opacity=".6"/>`;
+  // the window: tinted acrylic set into the frame, its cut edge catching light along the bottom
+  s += `<path d="${win}" fill="${o.tint || '#1a1410'}" opacity="${o.tintOp == null ? .14 : o.tintOp}"/><g transform="translate(${f} ${f})">${glassOver(P, w - 2 * f, h - 2 * f, ri, 1.15)}</g>
+  <path d="M${f + ri} ${h - f - .5} H${w - f - ri}" stroke="#fff" stroke-opacity="${o.edgeHi == null ? .22 : r2(o.edgeHi * .35)}" stroke-width=".7"/>`;
   // finger notch, centred at the top of the frame
   s += `<rect x="${(w - notchW) / 2}" y="${f * .22}" width="${notchW}" height="${Math.max(3, f * .42)}" rx="${Math.max(1.5, f * .21)}" fill="#000" opacity=".5"/>
   <rect x="${(w - notchW) / 2}" y="${f * .22 + Math.max(3, f * .42) - .7}" width="${notchW}" height=".7" rx=".35" fill="#fff" opacity="${o.edgeHi == null ? .5 : o.edgeHi}"/>`;
@@ -1368,7 +1386,7 @@ function bauhaus(o) {
   const CWY = cwOf('bauhaus', o.cw), L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
-  const grille = [118, 142, 74], win = [228, 46, 180, 116], lvl = [228, 170, 112, 14], tm = [350, 168, 58, 18], keysY = 206, disc = [486, 92, 30], SX = 460;      // the same 560 x 250 as the other two
+  const grille = [118, 142, 74], win = [222, 38, 192, 130], lvl = [222, 174, 118, 13], tm = [352, 172, 62, 18], keysY = 206, disc = [486, 92, 30], SX = 460;      // the same 560 x 250 as the other two
   // body: white enamelled steel with softly radiused corners
   const bg = U(P);
   let s = `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="#ecebe6"/>
@@ -1856,7 +1874,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
   'use strict';
   const VERSION = '3.8.2';
   const LSK = 'retroplayer';
-  const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
+  const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
   const FORM_FN = { S: 'pocket', M: 'deck', L: 'tuner', Z: 'shade' };
   const formFn = (form, model) => (form === 'M' ? model : model + form);      // each player has its own S, L and slim Z
@@ -1879,7 +1897,8 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
   if (!FORM_FN[S.form]) S.form = 'M';
   if (!MAT_ORDER.includes(S.mat)) S.mat = 'alu';
   if (!LIGHT_ORDER.includes(S.light)) S.light = 'amber';
-  for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = DEF.size[f];
+  for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = S.size[f] > 2 ? 2 : DEF.size[f];
+  delete S.maxSize;            // the old remembered limit (it could be set by a refused resize, not by the screen)
   if (!Array.isArray(S.snap) || S.snap.length !== 2) S.snap = [null, null];
   if (!['full', 'calm'].includes(S.motion)) S.motion = 'full';
   S.cw = Object.assign({ silver: 0, black84: 0, bauhaus: 0 }, typeof S.cw === 'object' && S.cw || {});
@@ -2953,8 +2972,8 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
       case 'tape': { const st = stations()[+v]; if (!st) return; sound('door', 'close'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
       case 'light': return setLook({ light: v });
       case 'size': {
-        const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1), cap = (S.maxSize || {})[S.form];
-        if (v === '+' && cap && SIZES[j] > cap) { sp.notify('Retro Player: that is the largest size this screen allows'); return; }
+        const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1);
+        if (v === '+' && SIZES[j] > maxSize()) { sp.notify('Retro Player: that is the largest size this screen allows'); return; }
         if (j !== i) setLook({ size: SIZES[j] }); return;
       }
       case 'close': return hide();
@@ -3021,22 +3040,32 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     }
     refresh(true);
   }
-  /* Eject: the cassette door tilts open on its hinge and the tape rises; closing reverses it */
+  /* Eject: the door swings forward on the hinge along its bottom edge, and the cassette, which sits in the door's holder,
+     tilts out with it. Each deck has its own mechanism: Ozaki's spring throws the door open against its stop, Vectonic's
+     oil damper lets it down slowly with no bounce, Lohr's light plastic lid pops and settles. Closing is a push by hand */
   const DOOR_PARTS = ['cassette', 'casTitle', 'casArtist', 'casLight', 'reelLPack', 'reelRPack', 'reelLHub', 'reelRHub'];
+  const DOOR_MECH = {
+    silver: { deg: 24, open: '.42s cubic-bezier(.18,1.32,.42,1)', close: '.24s cubic-bezier(.55,0,.85,.35)' },
+    black84: { deg: 21, open: '1.05s cubic-bezier(.32,.06,.25,1)', close: '.34s cubic-bezier(.5,0,.8,.4)' },
+    bauhaus: { deg: 27, open: '.3s cubic-bezier(.25,1.55,.45,1)', close: '.2s cubic-bezier(.55,0,.85,.35)' },
+  };
   function doorAnim(open, st = stage, now = false) {
     ui.doorOpen = !!open;
     if (!st || st.look.form !== 'M') return;
     const p = st.parts, door = p.door; if (!door) return;
-    const fast = now || calm(), cas = p.cassette, lift = open && cas ? -(cas.l.h * .3 * st.sc) : 0;
-    door.wrap.style.transformOrigin = '50% 100%';
-    door.wrap.style.transition = fast ? 'none' : open ? 'scale .34s cubic-bezier(.25,1.3,.5,1), filter .34s' : 'scale .26s cubic-bezier(.5,0,.75,0), filter .26s';
-    door.wrap.style.scale = open ? '1 .5' : '';
-    door.wrap.style.filter = open ? 'brightness(.72)' : '';
-    for (const n of DOOR_PARTS) {
-      const q = p[n]; if (!q) continue;
-      q.wrap.style.transition = fast ? 'none' : open ? 'translate .4s cubic-bezier(.3,1.35,.5,1) .08s' : 'translate .22s cubic-bezier(.5,0,.75,0)';
-      q.wrap.style.translate = open ? `0 ${lift.toFixed(1)}px` : '';
-    }
+    const fast = now || calm(), mech = DOOR_MECH[st.look.model] || DOOR_MECH.silver, sc = st.sc, l = door.l;
+    const hx = (l.x + l.w / 2) * sc, hy = (l.y + l.h) * sc, persp = Math.round(900 * sc);      // the hinge line, and the eye in front
+    const tr = fast ? 'none' : `transform ${open ? mech.open : mech.close}, filter ${open ? mech.open : mech.close}`;
+    const swing = (q, dim) => {
+      const x = parseFloat(q.wrap.style.left) || 0, y = parseFloat(q.wrap.style.top) || 0;
+      q.wrap.style.transformOrigin = `${(hx - x).toFixed(1)}px ${(hy - y).toFixed(1)}px`;
+      q.wrap.style.transition = tr;
+      q.wrap.style.transform = open ? `perspective(${persp}px) rotateX(${-mech.deg}deg)` : '';
+      // tilted forward, the door's face turns down from the light above
+      if (dim) q.wrap.style.filter = open ? 'brightness(.8)' : '';
+    };
+    swing(door, true);
+    for (const n of DOOR_PARTS) { const q = p[n]; if (q) swing(q, n === 'cassette'); }
   }
   /* NOW: put the needle on what is playing (it becomes a station if it isn't one yet) */
   async function nowAct() {
@@ -3305,6 +3334,21 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     const D = (st || stage) && (st || stage).D; if (!D) return [0, 0];
     const sc = (st || stage).sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)];
   }
+  /* the largest size the floating window can take: Chrome keeps such a window within 80 % of the screen's width and
+     height. Inside Spotify any size goes */
+  const DIM1 = new Map();
+  function baseDims(form, model) {
+    const k = form + model;
+    if (!DIM1.has(k)) { const D = RPE[formFn(form, model)]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'm' }); DIM1.set(k, [D.w, D.h]); }
+    return DIM1.get(k);
+  }
+  function maxSize(form = S.form) {
+    const top = SIZES[SIZES.length - 1];
+    if (!pip) return top;
+    const [, , Wd, Hd] = scr(); if (!Wd || !Hd) return top;
+    const [cw, ch] = chrome(), [w, h] = baseDims(form, S.model), z = Math.min((Wd * .8 - cw) / w, (Hd * .8 - ch) / h);
+    return SIZES.filter((v) => v <= z + 1e-6).pop() || SIZES[0];
+  }
   const chrome = () => (pip ? [Math.max(0, pip.outerWidth - pip.innerWidth), Math.max(0, pip.outerHeight - pip.innerHeight)] : [0, 0]);
   let expected = null, pendingFit = false, userResizeTimer = null;
   function tryResize(w, h) {
@@ -3337,13 +3381,15 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     if (!pip || !stage || looking) return;
     const D = stage.D, sc = stage.sc, w = Math.round(D.w * sc), h = Math.round(D.h * sc);
     if (pip.innerWidth >= w - 2 && pip.innerHeight >= h - 2) return;     // the drawer has its own way out
-    // the system won't make the window this big: step down to the largest size that fits, and remember it
-    const i = SIZES.indexOf(scale());
-    if (i > 0 && !ui.fitStepping) {
-      ui.fitStepping = true; S.maxSize = Object.assign({}, S.maxSize, { [S.form]: SIZES[i - 1] }); save();
+    // the window is smaller than the player. If the screen really can't hold this size, step down to the largest that
+    // fits (worked out from the screen, never remembered). Otherwise the system only turned the resize away (it needs a
+    // fresh click): the next press on the player asks again
+    const cap = maxSize();
+    if (scale() > cap && !ui.fitStepping) {
+      ui.fitStepping = true;
       if (!ui.fitNoted) { ui.fitNoted = true; sp.notify('Retro Player: that is the largest size this screen allows'); }
-      setLook({ size: SIZES[i - 1] }).finally(() => { ui.fitStepping = false; later(fitCheck, 120); });
-    }
+      setLook({ size: cap }).finally(() => { ui.fitStepping = false; later(fitCheck, 120); });
+    } else pendingFit = true;
   }
   function fitOnPress() { if (pip && pendingFit && stage) { const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 1 || Math.abs(pip.innerHeight - h) > 1) tryResize(w, h); else pendingFit = false; } }
   /* floating: put the window back in the corner it is snapped to, from the size it actually has now
@@ -3529,7 +3575,6 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     pendingFit = Math.abs(pw.innerWidth - w) > 2 || Math.abs(pw.innerHeight - h) > 2;
     pw.addEventListener('resize', () => safe('window resize', onPipResize));
     pollWatch(pw); later(() => pollStart(true), 50);      // the state reading moves to the floating window
-    { const sw = (pw.screen && pw.screen.availWidth) || 0; if (S.maxScreenW !== sw) { S.maxSize = {}; S.maxScreenW = sw; save(); } }   // a different screen: sizes may fit again
     pw.addEventListener('keydown', (e) => safe('key', () => onKey(e)));
     const watchDpr = () => { try { pw.matchMedia(`(resolution: ${pw.devicePixelRatio}dppx)`).addEventListener('change', () => { safe('screen change', () => visible && pip === pw && setLook({})); watchDpr(); }, { once: true }); } catch (e) {} };
     watchDpr();

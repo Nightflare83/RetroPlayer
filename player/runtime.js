@@ -6,7 +6,7 @@
   'use strict';
   const VERSION = '3.8.2';
   const LSK = 'retroplayer';
-  const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
+  const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
   const FORM_FN = { S: 'pocket', M: 'deck', L: 'tuner', Z: 'shade' };
   const formFn = (form, model) => (form === 'M' ? model : model + form);      // each player has its own S, L and slim Z
@@ -29,7 +29,8 @@
   if (!FORM_FN[S.form]) S.form = 'M';
   if (!MAT_ORDER.includes(S.mat)) S.mat = 'alu';
   if (!LIGHT_ORDER.includes(S.light)) S.light = 'amber';
-  for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = DEF.size[f];
+  for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = S.size[f] > 2 ? 2 : DEF.size[f];
+  delete S.maxSize;            // the old remembered limit (it could be set by a refused resize, not by the screen)
   if (!Array.isArray(S.snap) || S.snap.length !== 2) S.snap = [null, null];
   if (!['full', 'calm'].includes(S.motion)) S.motion = 'full';
   S.cw = Object.assign({ silver: 0, black84: 0, bauhaus: 0 }, typeof S.cw === 'object' && S.cw || {});
@@ -1103,8 +1104,8 @@
       case 'tape': { const st = stations()[+v]; if (!st) return; sound('door', 'close'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
       case 'light': return setLook({ light: v });
       case 'size': {
-        const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1), cap = (S.maxSize || {})[S.form];
-        if (v === '+' && cap && SIZES[j] > cap) { sp.notify('Retro Player: that is the largest size this screen allows'); return; }
+        const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1);
+        if (v === '+' && SIZES[j] > maxSize()) { sp.notify('Retro Player: that is the largest size this screen allows'); return; }
         if (j !== i) setLook({ size: SIZES[j] }); return;
       }
       case 'close': return hide();
@@ -1171,22 +1172,32 @@
     }
     refresh(true);
   }
-  /* Eject: the cassette door tilts open on its hinge and the tape rises; closing reverses it */
+  /* Eject: the door swings forward on the hinge along its bottom edge, and the cassette, which sits in the door's holder,
+     tilts out with it. Each deck has its own mechanism: Ozaki's spring throws the door open against its stop, Vectonic's
+     oil damper lets it down slowly with no bounce, Lohr's light plastic lid pops and settles. Closing is a push by hand */
   const DOOR_PARTS = ['cassette', 'casTitle', 'casArtist', 'casLight', 'reelLPack', 'reelRPack', 'reelLHub', 'reelRHub'];
+  const DOOR_MECH = {
+    silver: { deg: 24, open: '.42s cubic-bezier(.18,1.32,.42,1)', close: '.24s cubic-bezier(.55,0,.85,.35)' },
+    black84: { deg: 21, open: '1.05s cubic-bezier(.32,.06,.25,1)', close: '.34s cubic-bezier(.5,0,.8,.4)' },
+    bauhaus: { deg: 27, open: '.3s cubic-bezier(.25,1.55,.45,1)', close: '.2s cubic-bezier(.55,0,.85,.35)' },
+  };
   function doorAnim(open, st = stage, now = false) {
     ui.doorOpen = !!open;
     if (!st || st.look.form !== 'M') return;
     const p = st.parts, door = p.door; if (!door) return;
-    const fast = now || calm(), cas = p.cassette, lift = open && cas ? -(cas.l.h * .3 * st.sc) : 0;
-    door.wrap.style.transformOrigin = '50% 100%';
-    door.wrap.style.transition = fast ? 'none' : open ? 'scale .34s cubic-bezier(.25,1.3,.5,1), filter .34s' : 'scale .26s cubic-bezier(.5,0,.75,0), filter .26s';
-    door.wrap.style.scale = open ? '1 .5' : '';
-    door.wrap.style.filter = open ? 'brightness(.72)' : '';
-    for (const n of DOOR_PARTS) {
-      const q = p[n]; if (!q) continue;
-      q.wrap.style.transition = fast ? 'none' : open ? 'translate .4s cubic-bezier(.3,1.35,.5,1) .08s' : 'translate .22s cubic-bezier(.5,0,.75,0)';
-      q.wrap.style.translate = open ? `0 ${lift.toFixed(1)}px` : '';
-    }
+    const fast = now || calm(), mech = DOOR_MECH[st.look.model] || DOOR_MECH.silver, sc = st.sc, l = door.l;
+    const hx = (l.x + l.w / 2) * sc, hy = (l.y + l.h) * sc, persp = Math.round(900 * sc);      // the hinge line, and the eye in front
+    const tr = fast ? 'none' : `transform ${open ? mech.open : mech.close}, filter ${open ? mech.open : mech.close}`;
+    const swing = (q, dim) => {
+      const x = parseFloat(q.wrap.style.left) || 0, y = parseFloat(q.wrap.style.top) || 0;
+      q.wrap.style.transformOrigin = `${(hx - x).toFixed(1)}px ${(hy - y).toFixed(1)}px`;
+      q.wrap.style.transition = tr;
+      q.wrap.style.transform = open ? `perspective(${persp}px) rotateX(${-mech.deg}deg)` : '';
+      // tilted forward, the door's face turns down from the light above
+      if (dim) q.wrap.style.filter = open ? 'brightness(.8)' : '';
+    };
+    swing(door, true);
+    for (const n of DOOR_PARTS) { const q = p[n]; if (q) swing(q, n === 'cassette'); }
   }
   /* NOW: put the needle on what is playing (it becomes a station if it isn't one yet) */
   async function nowAct() {
@@ -1455,6 +1466,21 @@
     const D = (st || stage) && (st || stage).D; if (!D) return [0, 0];
     const sc = (st || stage).sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)];
   }
+  /* the largest size the floating window can take: Chrome keeps such a window within 80 % of the screen's width and
+     height. Inside Spotify any size goes */
+  const DIM1 = new Map();
+  function baseDims(form, model) {
+    const k = form + model;
+    if (!DIM1.has(k)) { const D = RPE[formFn(form, model)]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'm' }); DIM1.set(k, [D.w, D.h]); }
+    return DIM1.get(k);
+  }
+  function maxSize(form = S.form) {
+    const top = SIZES[SIZES.length - 1];
+    if (!pip) return top;
+    const [, , Wd, Hd] = scr(); if (!Wd || !Hd) return top;
+    const [cw, ch] = chrome(), [w, h] = baseDims(form, S.model), z = Math.min((Wd * .8 - cw) / w, (Hd * .8 - ch) / h);
+    return SIZES.filter((v) => v <= z + 1e-6).pop() || SIZES[0];
+  }
   const chrome = () => (pip ? [Math.max(0, pip.outerWidth - pip.innerWidth), Math.max(0, pip.outerHeight - pip.innerHeight)] : [0, 0]);
   let expected = null, pendingFit = false, userResizeTimer = null;
   function tryResize(w, h) {
@@ -1487,13 +1513,15 @@
     if (!pip || !stage || looking) return;
     const D = stage.D, sc = stage.sc, w = Math.round(D.w * sc), h = Math.round(D.h * sc);
     if (pip.innerWidth >= w - 2 && pip.innerHeight >= h - 2) return;     // the drawer has its own way out
-    // the system won't make the window this big: step down to the largest size that fits, and remember it
-    const i = SIZES.indexOf(scale());
-    if (i > 0 && !ui.fitStepping) {
-      ui.fitStepping = true; S.maxSize = Object.assign({}, S.maxSize, { [S.form]: SIZES[i - 1] }); save();
+    // the window is smaller than the player. If the screen really can't hold this size, step down to the largest that
+    // fits (worked out from the screen, never remembered). Otherwise the system only turned the resize away (it needs a
+    // fresh click): the next press on the player asks again
+    const cap = maxSize();
+    if (scale() > cap && !ui.fitStepping) {
+      ui.fitStepping = true;
       if (!ui.fitNoted) { ui.fitNoted = true; sp.notify('Retro Player: that is the largest size this screen allows'); }
-      setLook({ size: SIZES[i - 1] }).finally(() => { ui.fitStepping = false; later(fitCheck, 120); });
-    }
+      setLook({ size: cap }).finally(() => { ui.fitStepping = false; later(fitCheck, 120); });
+    } else pendingFit = true;
   }
   function fitOnPress() { if (pip && pendingFit && stage) { const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 1 || Math.abs(pip.innerHeight - h) > 1) tryResize(w, h); else pendingFit = false; } }
   /* floating: put the window back in the corner it is snapped to, from the size it actually has now
@@ -1679,7 +1707,6 @@
     pendingFit = Math.abs(pw.innerWidth - w) > 2 || Math.abs(pw.innerHeight - h) > 2;
     pw.addEventListener('resize', () => safe('window resize', onPipResize));
     pollWatch(pw); later(() => pollStart(true), 50);      // the state reading moves to the floating window
-    { const sw = (pw.screen && pw.screen.availWidth) || 0; if (S.maxScreenW !== sw) { S.maxSize = {}; S.maxScreenW = sw; save(); } }   // a different screen: sizes may fit again
     pw.addEventListener('keydown', (e) => safe('key', () => onKey(e)));
     const watchDpr = () => { try { pw.matchMedia(`(resolution: ${pw.devicePixelRatio}dppx)`).addEventListener('change', () => { safe('screen change', () => visible && pip === pw && setLook({})); watchDpr(); }, { once: true }); } catch (e) {} };
     watchDpr();
