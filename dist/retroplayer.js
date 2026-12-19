@@ -337,12 +337,15 @@ function vuStatic(p, m, L, x, y, w, h, label, tint = .18) {
   inner += `<text x="${cx}" y="${h - 11.5}" font-size="8" font-weight="700" letter-spacing=".6" text-anchor="middle" font-family="${FONT}" fill="#2b2925">VU</text>
   <text x="${cx + 16}" y="${h - 11.5}" font-size="7.6" font-weight="600" font-family="${FONT}" fill="${tint > .5 ? '#0c1a33' : '#5c4e33'}">${label}</text>
   <path d="M0 ${h - 6} Q${cx} ${h - 10} ${w} ${h - 6} L${w} ${h} L0 ${h}Z" fill="#1d1c1b"/></g>`;
+  // the scale is printed paper: a faint fibre, lit through from the lamp below
+  inner += `<filter id="${p}vupap${label}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="1.6 .5" numOctaves="2" seed="${label === 'L' ? 5 : 9}"/><feColorMatrix values="0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .55 0"/><feComposite in2="SourceGraphic" operator="in"/></filter><rect x="${x}" y="${y}" width="${w}" height="${h - 7}" fill="#000" filter="url(#${p}vupap${label})" opacity=".18"/>`;
   return well(p, m, x, y, w, h, 3, '#000', inner);
 }
 /* needle part: a box w x (h+26) pivoting at the bottom centre; angle in degrees */
 function vuNeedle(p, w, h) {
   const cx = w / 2, cy = h + 26, R = h + 18;
-  return `<line x1="${cx + 1.2}" y1="${cy}" x2="${cx + 1.2}" y2="${cy - R + 7}" stroke="#3a2a00" stroke-opacity=".2" stroke-width="1.3" filter="url(#${p}b1)"/>
+  // the needle rides a few millimetres above the scale: its shadow falls beside it, softer and further off towards the tip
+  return `<path d="M${cx + .6} ${cy} L${cx + 2.6} ${cy - R + 8} L${cx + 3.6} ${cy - R + 8}Z" fill="#3a2600" opacity=".22" filter="url(#${p}b1)"/>
   <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - R + 8}" stroke="#161514" stroke-width=".75"/>
   <line x1="${cx}" y1="${cy - R + 18}" x2="${cx}" y2="${cy - R + 8}" stroke="#b8281a" stroke-width=".85"/>`;
 }
@@ -355,6 +358,20 @@ function displayGlassOver(p, w, h, r = 4) {
 /* glass, lit the way glass is: the room's ceiling light falling off from the top edge (stronger where the pane meets the
    eye at a glancing angle), one soft-edged reflection of a window, the pane's edge catching the light, and the bezel's
    shadow just inside it. All faint where text sits, and grained so the soft gradients never band */
+/* a fluorescent display's control grid: a fine mesh stretched in front of the glowing segments, faintly visible over
+   the light (and the segments glow a touch brighter at the middle, nearer the filaments) */
+function vfdMesh(p, w, h) {
+  const id = U(p);
+  return `<pattern id="${id}" width="1.25" height="1.08" patternUnits="userSpaceOnUse"><path d="M0 .54 L.31 0 H.94 L1.25 .54 L.94 1.08 H.31Z" fill="none" stroke="#000" stroke-width=".16" opacity=".75"/></pattern>
+  <rect width="${w}" height="${h}" rx="3" fill="url(#${id})" opacity=".28"/>
+  <radialGradient id="${id}f" cx=".5" cy=".5" r=".7"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient><rect width="${w}" height="${h}" rx="3" fill="url(#${id}f)"/>`;
+}
+/* sprayed paint on pressed steel: the faint orange-peel of the finish, lit from above */
+function orangePeel(p, w, h) {
+  const id = U(p);
+  return `<filter id="${id}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="1" seed="11"/><feDiffuseLighting surfaceScale=".9" diffuseConstant="1" lighting-color="#fff"><feDistantLight azimuth="235" elevation="58"/></feDiffuseLighting><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1"/></filter>
+  <rect width="${w}" height="${h}" filter="url(#${id})" opacity=".035" style="mix-blend-mode:multiply"/>`;
+}
 function glassOver(p, w, h, r = 3, k = 1) {
   const g = U(p), sb = g + 'b', gr = g + 'n', sh = g + 's';
   const bx = w * .66, bw = Math.max(6, w * .12), sk = h * .32;          // the window's reflection: a tilted soft band
@@ -1358,7 +1375,7 @@ function black84(o) {
   const pw = vw - 20, pf = r2(pw * (st.prog || 0));
   add('vfdSeek', 'part', vx + 10, vy + vh - 8, pw, 4, `<rect width="${pw}" height="2" y="1" fill="${rgba(L, .1)}"/><rect width="${pf}" height="2" y="1" fill="${rgba(tintW(L, .15), 1)}"/><rect x="${pf - 1.2}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .4), 1)}"/>`);
   add('hitSeek', 'hit', vx + 6, vy + vh - 14, pw + 8, 14, '', { act: 'seek', seek: { x0: vx + 10, w: pw } });
-  add('vfdGlass', 'still', vx, vy, vw, vh, `<rect width="${vw}" height="${vh}" rx="3" fill="#0d2a26" opacity=".18"/>` + glassOver(P, vw, vh, 3));
+  add('vfdGlass', 'still', vx, vy, vw, vh, vfdMesh(P, vw, vh) + `<rect width="${vw}" height="${vh}" rx="3" fill="#0d2a26" opacity=".18"/>` + glassOver(P, vw, vh, 3));
   TK.forEach(([n, w], i) => {
     const on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0);
     add('led_' + n, 'part', kxs[i] + w / 2 - 3.5, keysY - 6, 7, 2.4, softLed(P, L, on));
@@ -1391,13 +1408,15 @@ function bauhaus(o) {
   const bg = U(P);
   let s = `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="#ecebe6"/>
   <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
-  <rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="url(#${bg})"/>` + `<g clip-path="url(#${P}bodyc)">${grain(P, 0, 0, W, H, .22)}</g><clipPath id="${P}bodyc"><rect width="${W}" height="${H}" rx="${br(16)}"/></clipPath>
+  <rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="url(#${bg})"/>` + `<g clip-path="url(#${P}bodyc)">${grain(P, 0, 0, W, H, .22)}${orangePeel(P, W, H)}</g><clipPath id="${P}bodyc"><rect width="${W}" height="${H}" rx="${br(16)}"/></clipPath>
   <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(16) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
-  // the speaker: holes punched in rings, as on a pocket radio of 1958
+  // the speaker: holes punched in rings, as on a pocket radio of 1958. Through them: the cloth and the paper cone
+  // (lighter at its dust cap, darker in the fold), and the steel's thickness shading each hole's upper edge
   const [gx, gy, gr] = grille;
+  s += `<radialGradient id="${P}cone" gradientUnits="userSpaceOnUse" cx="${gx}" cy="${gy}" r="${gr}"><stop offset="0" stop-color="#55524c"/><stop offset=".2" stop-color="#3e3c38"/><stop offset=".55" stop-color="#2a2926"/><stop offset=".85" stop-color="#363431"/><stop offset="1" stop-color="#1f1e1c"/></radialGradient>`;
   for (let r = 0; r <= gr; r += 6.4) {
     const n = r === 0 ? 1 : Math.round(2 * Math.PI * r / 6.6);
-    for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="#3a3936"/>`; }
+    for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, hx = r2(gx + r * Math.cos(a)), hy = r2(gy + r * Math.sin(a)); s += `<circle cx="${hx}" cy="${r2(hy + .45)}" r="1.75" fill="#fff" opacity=".85"/><circle cx="${hx}" cy="${hy}" r="1.75" fill="url(#${P}cone)"/><circle cx="${hx}" cy="${r2(hy - .55)}" r="1.15" fill="#000" opacity=".28"/>`; }
   }
   makerHit(add, 'bauhaus', 24, 30);
   s += makerLogo('bauhaus', P, m, 24, 30) + modelLine('bauhaus', P, m, r2(24 + makerW('bauhaus') + 12), 30, 'tc 600  cassette player');
