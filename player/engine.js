@@ -59,10 +59,11 @@ const MATS = {
 let TEX = {};          // name -> url (data: in pictures, blob: in the player)
 // recoloured textures: base texture and colour layers over it (colour, opacity, blend)
 const TEXV = {
-  alu_champ: ['alu', [['#cdb28a', .58, 'multiply'], ['#fff0dc', .16, 'screen']]],
-  alu_gun: ['alu', [['#3a4048', .9, 'multiply'], ['#9aa6b4', .12, 'screen']]],
+  alu_champ: ['alu', [['#d3b27a', .62, 'multiply'], ['#fff2d4', .24, 'screen']]],
+  alu_gun: ['alu', [['#41444a', .88, 'multiply'], ['#9a9ea4', .11, 'screen']]],
+  alu_gunKey: ['alu', [['#5c6067', .84, 'multiply'], ['#b6b9be', .17, 'screen']]],
   alu_pale: ['alu', [['#e8ecf0', .25, 'screen']]],
-  anod_wine: ['anod', [['#5c1521', .86, 'color'], ['#6a4a50', .55, 'multiply'], ['#2e0a12', .12, 'screen']]],
+  anod_wine: ['anod', [['#4a1219', .78, 'color'], ['#5a4246', .64, 'multiply'], ['#2a0d11', .1, 'screen']]],
 };
 let FONTCSS = '';      // @font-face rules with data urls, for SVG drawn as images
 // only the faces a drawing names (the showroom draws nine players; each carrying all fonts made it slow)
@@ -1702,29 +1703,29 @@ function mergeMat(base, over) {
 const CW = {
   silver: [
     { id: 'silver', name: 'Silver', bg: '#c4c8cc' },
-    { id: 'champagne', name: 'Champagne', bg: '#cbb592', L: [255, 186, 104],
+    { id: 'champagne', name: 'Champagne', bg: '#ceb48a', L: [255, 186, 104],
       m: { face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#3d3426', iconHi: 'rgba(255,248,230,.7)' }, slider: { tex: 'alu_champ' }, ink: '#3d3426', hi: 'rgba(255,248,230,.65)', knob: { skirtC: ['#3a2e1c', '#a8915e'], face: 'spun_brass', pointer: '#2e2414' } },
       map: { '#e6e8ea': '#efe2c6', '#bfc3c7': '#cdb58a', '#9ea3a8': '#a68e62', '#6c7075': '#7a6644' } },
-    { id: 'gunmetal', name: 'Gunmetal', bg: '#3a3f46', L: [176, 214, 255],
-      m: { face: { tex: 'alu_gun' }, key: { tex: 'alu_gun', icon: '#e2e6ea', iconHi: 'rgba(0,0,0,.5)' }, slider: { tex: 'alu_gun' }, ink: '#dfe3e8', hi: 'rgba(0,0,0,.55)', edge: .4, lip: 'rgba(255,255,255,.3)', knob: { skirtC: ['#0e0f11', '#4b5058'], face: 'spun_dark', pointer: '#eef1f4' } },
-      map: { '#e6e8ea': '#6a717a', '#bfc3c7': '#454b53', '#9ea3a8': '#2c3036', '#6c7075': '#1d2024' } },
+    { id: 'gunmetal', name: 'Gunmetal', bg: '#3d4045', L: [176, 214, 255],
+      m: { face: { tex: 'alu_gun' }, key: { tex: 'alu_gunKey', icon: '#e2e6ea', iconHi: 'rgba(0,0,0,.5)' }, slider: { tex: 'alu_gun' }, ink: '#e9ecef', hi: 'rgba(0,0,0,.55)', edge: .4, lip: 'rgba(255,255,255,.3)', knob: { skirtC: ['#0e0f11', '#4b5058'], face: 'spun_dark', pointer: '#eef1f4' } },
+      map: { '#e6e8ea': '#686c71', '#bfc3c7': '#4a4e54', '#9ea3a8': '#2f3236', '#6c7075': '#1f2124' } },
   ],
   black84: [
     { id: 'graphite', name: 'Graphite', bg: '#2c2e31' },
     { id: 'silver84', name: "Silver '84", bg: '#b9bdc2', L: [120, 205, 255],
       m: { metal: true, face: { tex: 'alu_pale' }, key: { tex: 'alu_pale', icon: '#2e3135' }, slider: { tex: 'alu_pale' }, ink: '#2e3236', hi: 'rgba(255,255,255,.6)', engraved: true, etched: false, edge: .8, lip: 'rgba(255,255,255,.8)', lipDark: 'rgba(0,0,0,.3)', knob: { skirtC: ['#2a2c2f', '#90959b'], face: 'spun', pointer: '#26292c' } },
       map: { '#34363a': '#d4d8dc', '#1c1d20': '#a7acb2', '#55585d': '#7d8288' } },
-    { id: 'wine', name: 'Wine', bg: '#26100f', L: [255, 170, 84],
+    { id: 'wine', name: 'Wine', bg: '#1f0d0e', L: [255, 170, 84],
       m: { face: { tex: 'anod_wine' }, key: { tex: 'anod_wine', icon: '#f0dcd2' }, slider: { tex: 'anod_wine' }, ink: '#ecd4c8', knob: { skirtC: ['#1e0a0e', '#6e3440'], face: 'spun_dark', pointer: '#f4e6de' } },
-      map: { '#34363a': '#44191f', '#1c1d20': '#240c10', '#55585d': '#6e434a' } },
+      map: { '#34363a': '#3b181c', '#1c1d20': '#1e0a0d', '#55585d': '#61403f' } },
   ],
   bauhaus: [
     { id: 'stone', name: 'Stone', bg: '#d5d1c7',
       map: { '#ecebe6': '#d7d3c9', '#f7f6f2': '#e8e5dd', '#f6f5f1': '#e1ddd3', '#dddbd5': '#c9c5ba', '#cfcdc7': '#bdb9ae', '#c9c7c1': '#b9b5aa', '#f1f0ec': '#e4e1d9', '#dcdad4': '#cbc7bd', '#d9d7d1': '#c8c4b9', '#bdbab3': '#aca89d', '#c4c2bc': '#aeaa9f', '#d8d6d0': '#c7c3b8', '#ffffff': '#f3f1ec', '#e9e3d6': '#e3ded3', '#5f5d58': '#4a4843', '#615f5a': '#4a4843' } },
-    { id: 'anthracite', name: 'Anthracite', bg: '#3b3b3d', dark: true,
-      map: { '#ecebe6': '#3d3d40', '#f6f5f1': '#48484b', '#dddbd5': '#2e2e31', '#cfcdc7': '#2a2a2c', '#c9c7c1': '#555559', '#5f5d58': '#c9c6be', '#615f5a': '#e2dfd8', '#2e2e2d': '#e8e5de', '#3b3b3a': '#e0ddd5', '#f1f0ec': '#58585c', '#dcdad4': '#3f3f42', '#d9d7d1': '#5a5a5e', '#bdbab3': '#3a3a3d', '#8f8d87': '#2b2b2d', '#c4c2bc': '#6a6a6e', '#3a3936': '#151516', '#ffffff': '#6e6e72', '#d8d6d0': '#4a4a4e', '#9b9993': '#2c2c2e', '#e9e3d6': '#56565a', '#4a382a': '#e6e3dc', '#fffffe': '#4a4a4e' } },
-    { id: 'sage', name: 'Sage', bg: '#b4b9a6',
-      map: { '#ecebe6': '#b7bca9', '#f7f6f2': '#e6e7de', '#f6f5f1': '#c4c9b7', '#dddbd5': '#a3a895', '#cfcdc7': '#9a9f8c', '#c9c7c1': '#9da28f', '#f1f0ec': '#d3d7c7', '#dcdad4': '#b9beab', '#d9d7d1': '#b4b9a6', '#bdbab3': '#979c88', '#c4c2bc': '#959a86', '#d8d6d0': '#adb29f', '#ffffff': '#e9ece0', '#5f5d58': '#3f4436', '#615f5a': '#3f4436', '#9b9993': '#7c8170', '#8f8d87': '#727764', '#e9e3d6': '#dcdfd1' } },
+    { id: 'anthracite', name: 'Anthracite', bg: '#3c3a37', dark: true,
+      map: { '#ecebe6': '#3f3d3c', '#f6f5f1': '#4a4847', '#dddbd5': '#302e2d', '#cfcdc7': '#2c2a28', '#c9c7c1': '#575555', '#5f5d58': '#d4d1c9', '#615f5a': '#ebe8e1', '#2e2e2d': '#e8e5de', '#3b3b3a': '#e0ddd5', '#f1f0ec': '#5a5858', '#dcdad4': '#413f3e', '#d9d7d1': '#5c5a5a', '#bdbab3': '#3c3a39', '#8f8d87': '#2d2b29', '#c4c2bc': '#6c6a6a', '#3a3936': '#171512', '#ffffff': '#706e6e', '#d8d6d0': '#4c4a4a', '#9b9993': '#2e2c2a', '#e9e3d6': '#585656', '#4a382a': '#e6e3dc', '#fffffe': '#4c4a4a' } },
+    { id: 'sage', name: 'Sage', bg: '#b0b9a2',
+      map: { '#ecebe6': '#b3bca5', '#f7f6f2': '#e2e7da', '#f6f5f1': '#c0c9b3', '#dddbd5': '#9fa891', '#cfcdc7': '#969f88', '#c9c7c1': '#99a28b', '#f1f0ec': '#cfd7c3', '#dcdad4': '#b5bea7', '#d9d7d1': '#b0b9a2', '#bdbab3': '#939c84', '#c4c2bc': '#919a82', '#d8d6d0': '#a9b29b', '#ffffff': '#e5ecdc', '#5f5d58': '#3b4432', '#615f5a': '#3b4432', '#9b9993': '#78816c', '#8f8d87': '#6e7760', '#e9e3d6': '#d8dfcd' } },
   ],
 };
 const cwOf = (md, i) => CW[md][Math.max(0, Math.min(CW[md].length - 1, i | 0))];
