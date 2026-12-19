@@ -630,7 +630,7 @@
   .rp-tray::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.4em;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.03) 30%,rgba(0,0,0,.6));pointer-events:none}
   .rp-root.drawer-in .rp-tray{transform:none;transition:transform .42s cubic-bezier(.18,.9,.3,1.04)}
   .rp-root.calm .rp-tray{transition:none!important}
-  .rp-dr{font-family:var(--dr-font);position:absolute;left:0;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));align-content:center;row-gap:.5em;column-gap:1.6em;padding:.5em 1.5em .7em;color:#c9c4ba}
+  .rp-dr{font-family:var(--dr-font);position:absolute;left:0;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-auto-rows:1.45em;align-content:start;align-items:center;row-gap:.42em;column-gap:1.6em;padding:.7em 1.5em;color:#c9c4ba}
   .rp-g{display:flex;align-items:center;flex-wrap:wrap;gap:.3em;min-width:0}
   .rp-g b{flex:0 0 9.4em;white-space:nowrap;font-weight:600;font-size:.7em;letter-spacing:.12em;color:var(--dr-label)}
   .rp-g.wide{grid-column:1/-1}
@@ -654,8 +654,8 @@
   .rp-root[data-model="bauhaus"][data-tone="light"]{--dr-label:#5f5d58;--dr-text:#2e2e2d;--dr-btn:linear-gradient(#f6f5f1,#e6e4de 60%,#d9d6cf);--dr-btn-ink:#3b3b3a;--dr-btn-on:linear-gradient(#d2cfc7,#dcd9d2);--dr-edge:#b5b1a6}
   .rp-root[data-model="bauhaus"] .rp-g b,.rp-root[data-model="bauhaus"] .rp-btn{text-transform:lowercase;letter-spacing:.02em}
   .rp-root[data-model="bauhaus"] .rp-g b{font-size:.74em;font-weight:500;flex-basis:8.2em}
-  .rp-root[data-model="black84"] .rp-g b{font-size:.78em;letter-spacing:.1em}
-  .rp-root[data-model="black84"] .rp-btn{font-size:.82em;letter-spacing:.06em}
+  .rp-root[data-model="black84"] .rp-g b{font-size:.74em;letter-spacing:.1em}
+  .rp-root[data-model="black84"] .rp-btn{font-size:.78em;letter-spacing:.06em}
   .rp-root[data-tone="light"] .rp-btn.on{text-shadow:none}
   .rp-root[data-tone="light"] .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,#e0771f);box-shadow:0 0 .35em var(--accent,#e0771f)}
   .rp-root[data-tone="light"] .rp-drawer::before{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
@@ -683,7 +683,15 @@
     if (d.fonts) d.fonts.load(`600 12px 'IBM Plex Sans Arabic'`, 'نور').catch(() => {});
   }
   const scale = () => S.size[S.form];
-  const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 232 : 160);      // one setting per row on the narrow forms
+  /* the drawer is as tall as its rows: fixed rows of 1.45 em, gaps of .42 em, .7 em above and below (1 em = 12 units).
+     One setting per row on the narrow forms, two on the wide ones (player, colour and speakers take a whole row) */
+  function drawerH() {
+    const narrow = S.form === 'Z' || S.form === 'S';
+    let rows;
+    if (ui.library) rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4));
+    else { const h = drawerHTML(), all = (h.match(/class="rp-g/g) || []).length, wide = (h.match(/class="rp-g wide/g) || []).length; rows = narrow ? all : wide + Math.ceil((all - wide) / 2); }
+    return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42));
+  }
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
   const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
@@ -790,7 +798,7 @@
       bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
     const chips = MODEL_ORDER.map((k) => `<div class="rp-chip${S.model === k ? ' on' : ''}" data-act="model:${k}" title="${MODELS[k].name}" style="${SW[k]}"></div>`).join('');
     const lib = ui.library ? stations().slice(0, 8).map((st, i) => `<div class="rp-btn rp-dev" data-act="tape:${i}" title="Play ${esc(st.name)}">${esc(st.name.length > 16 ? st.name.slice(0, 15) + '…' : st.name)}</div>`).join('') || '<span class="rp-val" style="min-width:0">loading your playlists…</span>' : '';
-    if (ui.library) return `<div class="rp-dr"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
+    if (ui.library) return `<div class="rp-dr" style="grid-auto-rows:auto"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
     const seg = (opts, cur, tip) => `<div class="rp-seg">${opts.map(([v, t, act]) => `<div class="rp-btn${v === cur ? ' on' : ''}" data-act="${act}" title="${esc(tip + ': ' + t)}">${esc(t)}</div>`).join('')}</div>`;
     const narrow = S.form === 'S' || S.form === 'Z';

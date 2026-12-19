@@ -409,7 +409,8 @@ async def new_features(b):
     for f in ["M", "S", "L", "Z"]:
         await p.ev(f"__retro.setLook({{form:'{f}'}})"); await pg.wait_for_timeout(600)
         await p.click("drawer", 600)
-        fit = await p.ev("(()=>{const d=document.querySelector('.rp-dr');return [d.scrollWidth<=d.clientWidth+1, d.scrollHeight<=d.clientHeight+1]})()")
+        # every row inside the drawer's visible box, top and bottom: content centred in too small a box spills out of both ends
+        fit = await p.ev("(()=>{const d=document.querySelector('.rp-dr'), D=d.parentNode.getBoundingClientRect(); const rows=[...d.querySelectorAll('.rp-g')].map(g=>g.getBoundingClientRect()); return [d.scrollWidth<=d.clientWidth+1, rows.every(r=>r.top>=D.top-.5 && r.bottom<=D.bottom+.5 && r.right<=D.right+.5)]})()")
         rep(f"Drawer fits without cutting anything off ({f})", fit == [True, True], str(fit))
         await pg.keyboard.press("Escape") if False else await p.click("drawer", 500)
     await p.ev("__retro.setLook({form:'S'})"); await pg.wait_for_timeout(700)

@@ -90,6 +90,21 @@ const LSF = { jost: 1, silver: 1.1, black84: .85, bauhaus: 1 }, SZF = { jost: 1,
 const CFONT = FACE.jost;      // the cassette's own label is printed by the tape maker, not the deck maker
 let FONT = FACE.jost, TFONT = FACE.jost, FACEK = 'jost';
 const fz = (v) => r2(v * SZF[FACEK]);
+/* the type roles: one size for each job, the same job the same size in every player (each face's optical step, SZF, is
+   applied once on top). Brand marks, counter drums, the dot-matrix line and the cassette labels have their own rules */
+const TS = {
+  scale: 6.4,          // numerals on meter and dial scales
+  label: 7.6,          // printed labels in capitals; words on keys
+  legend: 8,           // single letters on keys (S M L) and on meter faces (VU)
+  labelLC: 8.8,        // printed labels in lowercase (Lohr): the same cap height as the capitals
+  model: 7.6, modelLC: 9, modelNo: 9.5,
+  read1: 10.5,         // a display's main line: title, station names
+  read2: 9,            // a display's second line: artist, facts, small time
+  time: 11.5,          // the time readout
+};
+/* spacing: a label sits 5 units from the control it names (its outer edge, scale included), 10 under a knob's scale;
+   it lines up with the control's edge or centre; controls side by side share a bottom edge; nothing comes nearer than
+   10 units to a panel's edge (5 on the slim strip) or 3 to a box that isn't its own */
 // a body's corner: its own, or the floating window's when the system rounds the window
 let BODY_R = null, BLEED = false;
 /* the finish: each player's own imperfections, seeded so they are the same every time it is drawn, and the condition
@@ -127,7 +142,7 @@ function txt(p, m, x, y, s, o = {}) {
   const size = r2((o.size || 7) * SZF[FACEK]), w = o.weight || 600, ls = r2((o.ls == null ? 1.6 : o.ls) * LSF[FACEK]), a = o.anchor || 'start';
   const fill = o.fill || m.ink, op = o.op == null ? 1 : o.op;
   const rtl = ARABIC.test(s);
-  const base = `x="${x}" font-family="${FONT}" font-size="${fz(size)}" font-weight="${w}" letter-spacing="${rtl ? 0 : ls}" text-anchor="${a}"${rtl ? ' direction="rtl" unicode-bidi="plaintext"' : ''}`;
+  const base = `x="${x}" font-family="${FONT}" font-size="${size}" font-weight="${w}" letter-spacing="${rtl ? 0 : ls}" text-anchor="${a}"${rtl ? ' direction="rtl" unicode-bidi="plaintext"' : ''}`;      // the face's optical size step is in size already: applied once
   let out = '';
   if (m.engraved && !o.flat) out += `<text data-fx="1" ${base} y="${r2(y + 0.55)}" fill="${m.hi}" opacity="${op}">${esc(s)}</text>`;
   if (m.under && !o.flat) out += `<text data-fx="1" ${base} y="${r2(y + 0.8)}" fill="#000" opacity="${.6 * op}">${esc(s)}</text>`;
@@ -284,7 +299,7 @@ function key(p, m, L, w, h, icon, state, lit) {
    <rect x="${w - .8}" y="0" width=".8" height="${kh}" fill="#000" opacity=".28"/>`;
   if (k.acrylic) s += `<rect x="0" y="0" width="${w}" height="${top}" rx="1.6" fill="url(#${p}lightTL)" opacity=".22"/><rect x=".5" y=".5" width="${w - 1}" height="${kh - 1}" rx="1.4" fill="none" stroke="#fff" stroke-opacity=".12"/>`;
   if (k.gloss) s += `<rect x="1.2" y="1" width="${w - 2.4}" height="${top * .42}" rx="1.4" fill="#fff" opacity=".24"/>`;
-  const ic = 10, ix = w / 2 - ic / 2, iy = top / 2 - ic / 2 + .3;
+  const ic = r2(Math.max(7, Math.min(10, top * .4))), ix = w / 2 - ic / 2, iy = top / 2 - ic / 2 + .3;      // the icon: 40 % of the key's face
   const col = lit ? rgba(L, 1) : k.icon;
   if (k.iconHi && !lit) s += `<g transform="translate(${ix} ${iy + .6}) scale(${ic / 24})"><path d="${ICON[icon]}" fill="${k.iconHi}"/></g>`;
   s += `<g transform="translate(${ix} ${iy}) scale(${ic / 24})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${col}"/></g>`;
@@ -560,7 +575,7 @@ function softKey(p, m, L, w, h, icon, state, lit) {
   ${grain(p, 0, 0, w, capH, .35)}${COND === 'lived' && icon === 'play' ? `<ellipse cx="${w / 2}" cy="${r2(capH * .5)}" rx="${r2(w * .32)}" ry="${r2(capH * .32)}" fill="#fff" opacity=".04" filter="url(#${p}b1)"/>` : ''}
   <rect x=".5" y=".35" width="${w - 1}" height=".6" rx=".3" fill="#fff" opacity="${down ? .08 : .2}"/>
   <rect x=".2" y="${capH - .9}" width="${w - .4}" height=".9" rx=".45" fill="#000" opacity=".55"/>
-  <g transform="translate(${w / 2 - 4.2} ${capH / 2 - 4.2}) scale(${8.4 / 24})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="#000" opacity=".7" transform="translate(0 1.2)"/><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : '#cfd2d6'}"/></g></g>`;
+  <g transform="translate(${r2(w / 2 - softIc(capH) / 2)} ${r2(capH / 2 - softIc(capH) / 2)}) scale(${Math.round(softIc(capH) / 24 * 1e4) / 1e4})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="#000" opacity=".7" transform="translate(0 1.2)"/><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : '#cfd2d6'}"/></g></g>`;
 }
 function softLed(p, L, on) {
   return `<rect x="0" y="0" width="7" height="2.4" rx=".6" fill="#0a0b0c"/><rect x=".6" y=".5" width="5.8" height="1.4" rx=".4" fill="${on ? rgba(L, 1) : rgba(L, .12)}"/>${on ? `<rect x="-1.5" y="-1.2" width="10" height="4.8" rx="2" fill="${rgba(L, .45)}" filter="url(#${p}b1)"/>` : ''}`;
@@ -568,7 +583,9 @@ function softLed(p, L, on) {
 
 /* ------------------------------------------------------------------ flush keys (Bauhaus): square, level with the face, one in colour */
 // a Braun-style key: sits in a slot in the body, a matte cap with a slight dish, its edges catching the light
-function flushKey(p, m, w, h, icon, state, accent, isz = 9.2) {
+const softIc = (capH) => r2(Math.max(7, Math.min(10, capH * .4)));      // a soft key's icon: 40 % of its cap
+function flushKey(p, m, w, h, icon, state, accent) {
+  const isz = r2(Math.max(7, Math.min(10, h * .32)));      // the icon: 32 % of the key (Lohr's keys have always carried small icons)
   const down = state === 'down', locked = state === 'locked', fill = accent || '#e9e3d6', ink = accent ? '#fff6ec' : '#4a382a', g = U(p), t = down ? .7 : 0;
   return `<rect x="-1" y="-1" width="${w + 2}" height="${h + 2}" rx="1.8" fill="#000" opacity=".3"/>
   <rect x="-1" y="${h + .2}" width="${w + 2}" height=".8" rx=".4" fill="#fff" opacity=".35"/>
@@ -583,7 +600,7 @@ function flushKey(p, m, w, h, icon, state, accent, isz = 9.2) {
   <rect x=".35" y=".6" width=".5" height="${h - t - 1.6}" fill="#fff" opacity="${down ? .05 : .25}"/>
   <rect x="${w - .85}" y=".6" width=".5" height="${h - t - 1.6}" fill="#000" opacity=".12"/>
   <rect x=".4" y="${h - t - .8}" width="${w - .8}" height=".6" rx=".3" fill="#000" opacity=".18"/>
-  <g transform="translate(${r2(w / 2 - isz / 2)} ${r2((h - t) / 2 - isz / 2)}) scale(${r2(isz / 24)})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${ink}"/></g></g>`;
+  <g transform="translate(${r2(w / 2 - isz / 2)} ${r2((h - t) / 2 - isz / 2)}) scale(${Math.round(isz / 24 * 1e4) / 1e4})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${ink}"/></g></g>`;
 }
 
 /* ------------------------------------------------------------------ counter: mechanical drums */
@@ -669,7 +686,7 @@ function winBtn(p, m, kind) {
 function seekStatic(P, m, x, y, w, label) {
   let s = well(P, m, x, y + .5, w, 4, 2, '#0a0a0b');
   for (let i = 0; i <= 20; i++) { const tx = x + 6 + i * (w - 12) / 20; s += `<rect x="${r2(tx - .3)}" y="${y + 8}" width=".6" height="${i % 5 ? 2 : 3.6}" fill="${m.ink}" opacity="${i % 5 ? .55 : .9}"/>`; }
-  return s + txt(P, m, x, y + 20, label, { size: 7.6, ls: 1.2 });
+  return s + txt(P, m, x, y + 22.2, label, { size: TS.label, ls: 1.2 });
 }
 function seekCap(P, m) {
   return switchSlider(P, m).replace(/width="12"/g, 'width="14"').replace(/width="11.2"/g, 'width="13.2"');
@@ -780,7 +797,7 @@ function shade(o) {
   add('base', 'still', 0, 0, W, H, s);
   const title = st.lyrics && st.title ? lines(st)[0] : st.title ? st.title + (st.artist ? '  ·  ' + st.artist : '') : 'Nothing playing';
   const tw = disp[2] - 52, strip = textW(title, 9, 600, TFONT);
-  add('title', 'part', disp[0] + 7, disp[1] + 2, tw, 18, litText(P, L, ARABIC.test(title) ? tw : 0, 12.6, title, 9, 600), { clip: [0, 0, tw, 18], marquee: { textW: strip, viewW: tw, rtl: ARABIC.test(title) }, shiftX: 0, label: true });
+  add('title', 'part', disp[0] + 7, disp[1] + 2, tw, 18, litText(P, L, ARABIC.test(title) ? tw - 1.2 : 1.2, 12.6, title, 9, 600), { clip: [0, 0, tw, 18], marquee: { textW: strip, viewW: tw, rtl: ARABIC.test(title) }, shiftX: 0, label: true });
   const tt = fmtT(st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, st.counterLeft);
   add('time', 'part', disp[0] + disp[2] - 44, disp[1] + 2, 38, 18, litText(P, L, 37, 12.6, tt, 9.5, 500, 1, 'end'), { act: 'counter', label: true });
   add('dispGlass', 'still', ...disp, displayGlassOver(P, disp[2], disp[3], 4));
@@ -822,12 +839,12 @@ function stripOf(md) {
     // the display: what is playing, and the time
     const title = st.lyrics && st.title ? lines(st)[0] : st.title ? st.title + (st.artist ? '  ·  ' + st.artist : '') : 'Nothing playing';
     const T = sk.disp === 'vfd' ? title.toUpperCase() : title, big = sk.disp === 'vfd' ? 10.5 : 9, tw = disp[2] - 60;
-    add('title', 'part', disp[0] + 7, disp[1] + 3, tw, 18, skinText(sk, P, ARABIC.test(T) ? tw : 0, 13, T, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, T, big, 600), viewW: tw, rtl: ARABIC.test(T) }, label: true });
+    add('title', 'part', disp[0] + 7, disp[1] + 3, tw, 18, skinText(sk, P, ARABIC.test(T) ? tw - 1.2 : 1.2, 13, T, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, T, big, 600), viewW: tw, rtl: ARABIC.test(T) }, label: true });
     const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0;
     add('time', 'part', disp[0] + disp[2] - 52, disp[1] + (sk.disp === 'vfd' ? 2 : 4.5), 46, 20, skinTime(sk, P, 46, sec, st.counterLeft, sk.disp === 'vfd' ? 11 : 9.5), { act: 'counter', label: true });
     add('dispGlass', 'still', ...disp, skinWindowOver(sk, P, disp[2], disp[3]));
     add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 56, disp[3], '', { act: 'info' });
-    layers.find((l) => l.name === 'base').svg += skinKeys(sk, add, P, kx, ky, [['playpause', 32], ['ff', 22]], st, md === 'black84' ? 16 : 18);
+    layers.find((l) => l.name === 'base').svg += skinKeys(sk, add, P, kx, ky, [['playpause', 32], ['ff', 22]], st, 18);
     const bm = md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m;
     add('btnSet', 'part', at[0], at[1], 18, 14, setBtn(P, bm, !!st.drawer), { act: 'drawer' });
     add('btnRestore', 'part', at[0] + 20, at[1], 18, 14, winBtn(P, bm, 'restore'), { act: 'unshade' });
@@ -1240,9 +1257,10 @@ function addCassette(add0, P, L, st, x, y, k, light) {
   if (!ct.small) {
     [['casTitle', st.title || 'No tape', d.text.w1, d.text.ink, 0], ['casArtist', st.artist || '', d.text.w2, d.text.ink2, 1]].forEach(([name, t, wt, col, row]) => {
       if (!t) return;
-      const T = d.text.upper ? t.toUpperCase() : t, rtl = ARABIC.test(T), w = ct.maxW * k, h = ct.ts * 1.42 * k, y0 = y + (ct.ty - .2 + row * ct.ts * 1.3) * k;
-      add(name, 'part', x + ct.tx * k, y0, w, h, `<g transform="scale(${k})"><text x="${rtl ? r2(ct.maxW) : 0}" y="${r2(.2 + ct.ts * .82)}" font-family="${d.text.font}" font-size="${r2(ct.ts)}" font-weight="${wt}" fill="${col}"${rtl ? ' direction="rtl"' : ''}>${esc(T)}</text></g>`,
-        { clip: [0, 0, w, h], label: true, marquee: { textW: textW(T, ct.ts, wt, d.text.font) * k, viewW: w, rtl } });
+      // the window the line scrolls in reaches a little past the text on both sides, so no letter's overhang is cut
+      const inset = r2(ct.ts * .3), T = d.text.upper ? t.toUpperCase() : t, rtl = ARABIC.test(T), w = (ct.maxW + 2 * inset) * k, h = ct.ts * 1.42 * k, y0 = y + (ct.ty - .2 + row * ct.ts * 1.3) * k;
+      add(name, 'part', x + (ct.tx - inset) * k, y0, w, h, `<g transform="scale(${k})"><text x="${rtl ? r2(ct.maxW + inset) : inset}" y="${r2(.2 + ct.ts * .82)}" font-family="${d.text.font}" font-size="${r2(ct.ts)}" font-weight="${wt}" fill="${col}"${rtl ? ' direction="rtl"' : ''}>${esc(T)}</text></g>`,
+        { clip: [0, 0, w, h], label: true, marquee: { textW: (textW(T, ct.ts, wt, d.text.font) + 2 * inset) * k, viewW: w, rtl } });
     });
   }
   if (light) add('casLight', 'still', x, y, cw, ch, `<radialGradient id="${P}cl" cx=".5" cy="-.1" r=".9"><stop offset="0" stop-color="${rgba(light, .32)}"/><stop offset="1" stop-color="${rgba(light, 0)}"/></radialGradient><rect width="${cw}" height="${ch}" rx="${3 * k}" fill="url(#${P}cl)"/>`);
@@ -1306,12 +1324,12 @@ function silver(o) {
   s += displayGlass(P, m, L, ...info) + chamfer(P, ...info, 4, 1.2);
   // mechanical counter, with its reset button
   const C = counterStatic(P, m, cnt[0], cnt[1], 4);
-  s += C.svg + chamfer(P, cnt[0], cnt[1], C.w, C.h, 2.5, 1.2) + txt(P, m, cnt[0], cnt[1] + 35, 'COUNTER', { size: 7.6, ls: 1.2 });
+  s += C.svg + chamfer(P, cnt[0], cnt[1], C.w, C.h, 2.5, 1.2) + txt(P, m, cnt[0], cnt[1] + 32, 'COUNTER', { size: TS.label, ls: 1.2 });
   s += txt(P, m, cnt[0] + 15, cnt[1] + 53, 'PLAY', { size: 7.6, ls: 1 }) + txt(P, m, cnt[0] + 15, cnt[1] + 69, 'REMAIN', { size: 7.6, ls: 1 });
   // shuffle and repeat: two rows of interlocking push buttons, like a deck's tape selector (press one, the others come up)
   LATCH.forEach(([name], i) => {
     const [x, y] = tg[i];
-    s += txt(P, m, x, y - 7, name, { size: 7.6, ls: 1.2 }) + well(P, m, x - 3, y - 3, LW * 3 + LG * 2 + 6, LH + 6, 2.5, '#0e0e0f');
+    s += txt(P, m, x - 3, y - 8.5, name, { size: TS.label, ls: 1.2 }) + well(P, m, x - 3, y - 3, LW * 3 + LG * 2 + 6, LH + 6, 2.5, '#0e0e0f');
   });
   s += knobStatic(P, m, knob[0], knob[1], knob[2], true) + txt(P, m, knob[0], knob[1] + knob[2] / 2 + 15, 'VOLUME', { size: 7.6, anchor: 'middle', ls: 1.2 });
   s += well(P, m, keys[0], keys[1], kbedW(SKEYS), 34, 2.5, '#0e0e0f');
@@ -1419,17 +1437,17 @@ function black84(o) {
   // soft-touch transport: a lamp above each key
   const TK = [['rew', 38], ['play', 54], ['pause', 38], ['stop', 38], ['ff', 38]];
   let kx = vx;
-  const kxs = TK.map(([, w]) => { const x0 = kx; kx += w + 7; return x0; });
-  s += well(P, m, vx - 4, keysY - 10, kx - vx + 1, 36, 3, '#0b0c0d');
+  const kxs = TK.map(([, w]) => { const x0 = kx; kx += w + 5; return x0; });
+  s += well(P, m, vx - 4, keysY - 10, kx - vx + 3, 34, 3, '#0b0c0d');
   // volume: two keys, the level shown on the display
   const vk = [vx + 248, keysY];
-  s += well(P, m, vk[0] - 4, keysY - 10, 60, 36, 3, '#0b0c0d') + txt(P, m, vk[0] + 26, keysY - 15, 'VOLUME', { size: 7.6, anchor: 'middle', ls: 1.2 });
+  s += well(P, m, vk[0] - 4, keysY - 10, 60, 34, 3, '#0b0c0d') + txt(P, m, vk[0] + 26, keysY - 15, 'VOLUME', { size: 7.6, anchor: 'middle', ls: 1.2 });
   // the function keys, each with its own small lamp
   const FK = [['SHUFFLE', 'switch:shuffle', !!st.shuffle], ['REPEAT', 'switch:repeat', !!st.repeat], ['♥ LIKE', 'key:heart', !!st.liked], ['REMAIN', 'counter', !!st.counterLeft], ['DISPLAY', 'info', false]];
   s += txt(P, m, 92, fnY + 10.2, 'OPEN / CLOSE', { size: 7.6, ls: 1, op: .85 });
   add('base', 'still', 0, 0, W, H, s);
   // lived-in: dust settled along the lower edge and under each opening, dirt packed into the seams of the wells
-  if (COND === 'lived') add('wear', 'still', 0, 0, W, H, grime(P, [[...door, 4], [vx - 4, keysY - 10, kx - vx + 1, 36, 3], [vk[0] - 4, keysY - 10, 60, 36, 3], [...vfd, 3]], .9) + dust(P, [[6, H - 12, W - 12, 10, 220], [vfd[0], vfd[1] + vfd[3], vfd[2], 4, 50], [door[0], door[1] + door[3], door[2], 4, 40], [vx - 4, keysY + 26, kx - vx + 1, 4, 40]], SEED.black84 + 7));
+  if (COND === 'lived') add('wear', 'still', 0, 0, W, H, grime(P, [[...door, 4], [vx - 4, keysY - 10, kx - vx + 3, 34, 3], [vk[0] - 4, keysY - 10, 60, 34, 3], [...vfd, 3]], .9) + dust(P, [[6, H - 12, W - 12, 10, 220], [vfd[0], vfd[1] + vfd[3], vfd[2], 4, 50], [door[0], door[1] + door[3], door[2], 4, 40], [vx - 4, keysY + 26, kx - vx + 1, 4, 40]], SEED.black84 + 7));
   addCassette.pending();
 
   add('door', 'still', ...door, doorPanel(P, door[2], door[3], { swirl: SEED.black84 + 3, frameScratch: 8, printK: 1.25, frame: 9, r: 4, frameStops: '<stop offset="0" stop-color="#34363a"/><stop offset="1" stop-color="#1c1d20"/>', frameTex: `url(#${P}t_anod)`, frameTexOp: .5, edgeHi: .3, tint: '#0c1110', tintOp: .2, pin: '#55585d' }), { door: true });
@@ -1479,7 +1497,7 @@ function bauhaus(o) {
   const CWY = cwOf('bauhaus', o.cw), L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
-  const grille = [118, 142, 74], win = [222, 38, 192, 130], lvl = [222, 174, 118, 13], tm = [352, 172, 62, 18], keysY = 206, disc = [486, 92, 30], SX = 460;      // the same 560 x 250 as the other two
+  const grille = [118, 142, 74], win = [222, 38, 192, 130], lvl = [222, 176, 118, 13], tm = [352, 171, 62, 18], keysY = 206, disc = [486, 92, 30], SX = 460;      // the same 560 x 250 as the other two
   // body: white enamelled steel with softly radiused corners
   const bg = U(P);
   let s = `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="#ecebe6"/>
@@ -1505,28 +1523,28 @@ function bauhaus(o) {
   // a small level scale with a moving pointer; elapsed time in a white window
   s += `<rect x="${lvl[0]}" y="${lvl[1]}" width="${lvl[2]}" height="${lvl[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/>`;
   for (let i = 0; i <= 12; i++) { const x = lvl[0] + 8 + i * (lvl[2] - 16) / 12; s += `<rect x="${r2(x - .3)}" y="${lvl[1] + 3}" width=".6" height="${i % 3 ? 3 : 5}" fill="${i >= 10 ? `rgb(${ORANGE})` : '#2a2a29'}"/>`; }
-  s += `<text x="${lvl[0]}" y="${lvl[1] + 26}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">level</text>`;
-  s += `<rect x="${tm[0]}" y="${tm[1]}" width="${tm[2]}" height="${tm[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/><text x="${tm[0]}" y="${tm[1] + 28}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">time</text>`;
+  s += `<text x="${lvl[0]}" y="${lvl[1] + 24}" font-family="${FONT}" font-size="${fz(TS.labelLC)}" font-weight="500" fill="#5f5d58">level</text>`;
+  s += `<rect x="${tm[0]}" y="${tm[1]}" width="${tm[2]}" height="${tm[3]}" rx="2" fill="#f7f6f2" stroke="#c9c7c1" stroke-width=".6"/><text x="${tm[0]}" y="${tm[1] + 29}" font-family="${FONT}" font-size="${fz(TS.labelLC)}" font-weight="500" fill="#5f5d58">time</text>`;
   // volume: a flat ribbed disc set into the body
   const [dx, dy, dr] = disc;
   s += `<circle cx="${dx}" cy="${dy}" r="${dr + 3}" fill="#c9c7c1"/><circle cx="${dx}" cy="${dy + .8}" r="${dr + 1}" fill="#000" opacity=".25" filter="url(#${P}b1)"/>`;
   s += `<text x="${dx}" y="${dy + dr + 17}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" text-anchor="middle" fill="#5f5d58">volume</text>`;
-  [['shuffle', 150], ['repeat', 196]].forEach(([t, y]) => { s += `<rect x="${SX}" y="${y}" width="52" height="8" rx="4" fill="#c9c7c1"/><rect x="${SX + 1}" y="${y + 1}" width="50" height="6" rx="3" fill="#8f8d87"/><text x="${SX}" y="${y + 21}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">${t}</text>`; });
+  [['shuffle', 150], ['repeat', 196]].forEach(([t, y]) => { s += `<rect x="${SX}" y="${y}" width="52" height="8" rx="4" fill="#c9c7c1"/><rect x="${SX + 1}" y="${y + 1}" width="50" height="6" rx="3" fill="#8f8d87"/><text x="${SX}" y="${y + 22.2}" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="500" fill="#5f5d58">${t}</text>`; });
   add('base', 'still', 0, 0, W, H, s);
   // lived-in: scuffs where it was set down and slid along tables, a little dust caught in the speaker's holes
-  if (COND === 'lived') { const R = rnd(SEED.bauhaus + 5); let w = ''; for (let i = 0; i < 9; i++) { const x = 30 + R() * (W - 60), y = H - 3 - R() * 7; w += `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(8 + R() * 26)}" height="${r2(.4 + R() * .7)}" rx=".4" fill="#000" opacity="${r2(.03 + R() * .05)}" transform="rotate(${r2((R() - .5) * 4)} ${r2(x)} ${r2(y)})" filter="url(#${P}b1)"/>`; } add('wear', 'still', 0, 0, W, H, w + grime(P, [[win[0] - 3, win[1] - 3, win[2] + 6, win[3] + 6, 6], [win[0] - 1, keysY - 1, 31 * 5 + 27, 27, 2], [lvl[0], lvl[1], lvl[2], lvl[3], 2], [tm[0], tm[1], tm[2], tm[3], 2]], .55) + dust(P, [[grille[0] - grille[2], grille[1] + grille[2] * .3, grille[2] * 2, grille[2] * .7, 90]], SEED.bauhaus + 9, '#000', 1.3)); }
+  if (COND === 'lived') { const R = rnd(SEED.bauhaus + 5); let w = ''; for (let i = 0; i < 9; i++) { const x = 30 + R() * (W - 60), y = H - 3 - R() * 7; w += `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(8 + R() * 26)}" height="${r2(.4 + R() * .7)}" rx=".4" fill="#000" opacity="${r2(.03 + R() * .05)}" transform="rotate(${r2((R() - .5) * 4)} ${r2(x)} ${r2(y)})" filter="url(#${P}b1)"/>`; } add('wear', 'still', 0, 0, W, H, w + grime(P, [[win[0] - 3, win[1] - 3, win[2] + 6, win[3] + 6, 6], [win[0] - 1, keysY - 1, win[2] + 2, 27, 2], [lvl[0], lvl[1], lvl[2], lvl[3], 2], [tm[0], tm[1], tm[2], tm[3], 2]], .55) + dust(P, [[grille[0] - grille[2], grille[1] + grille[2] * .3, grille[2] * 2, grille[2] * .7, 90]], SEED.bauhaus + 9, '#000', 1.3)); }
   addCassette.pending();
   add('door', 'still', ...win, doorPanel(P, win[2], win[3], { acrylic: true, printK: .9, frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#f6f5f1"/><stop offset="1" stop-color="#dddbd5"/>', edgeHi: .9, tint: '#e9eef2', tintOp: .05, pin: '#b5b3ad' }), { door: true });
   const lv = Math.max(...(st.levels || [-8, -9])), span = lvl[2] - 16;
   add('levelPointer', 'part', lvl[0] + 8 - 1, lvl[1] + 1, 2, lvl[3] - 2, `<rect x=".4" y="0" width="1.2" height="${lvl[3] - 2}" fill="rgb(${ORANGE})"/>`, { shiftX: Math.max(0, Math.min(1, (lv + 30) / 33)) * span, pointer: { span } });
   const t = Math.max(0, Math.floor(st.posS || 0));
-  add('time', 'part', tm[0], tm[1], tm[2], tm[3], `<text x="${tm[2] / 2}" y="13" font-family="${FONT}" font-size="${fz(11)}" font-weight="500" text-anchor="middle" fill="#2a2a29">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</text>`, { act: 'counter', label: true });
+  add('time', 'part', tm[0], tm[1], tm[2], tm[3], `<text x="${tm[2] / 2}" y="13" font-family="${FONT}" font-size="${fz(TS.time)}" font-weight="500" text-anchor="middle" fill="#2a2a29">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</text>`, { act: 'counter', label: true });
   // keys: square, level with the body, one in colour
   const BK = ['rew', 'play', 'pause', 'stop', 'ff', 'heart'];
   BK.forEach((n, i) => {
-    const x = win[0] + i * 31, state = st.locked && st.locked.includes(n) ? 'locked' : (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) ? 'down' : 'up';
+    const x = r2(win[0] + i * (win[2] - 25) / 5), state = st.locked && st.locked.includes(n) ? 'locked' : (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) ? 'down' : 'up';
     const icon = n === 'heart' ? (st.liked ? 'heart' : 'heartO') : n;
-    add('key_' + n, 'part', x, keysY, 25, 25, flushKey(P, m, 25, 25, icon, state, n === 'play' ? `rgb(${ORANGE})` : null, 7.2), { act: 'key:' + n });
+    add('key_' + n, 'part', x, keysY, 25, 25, flushKey(P, m, 25, 25, icon, state, n === 'play' ? `rgb(${ORANGE})` : null), { act: 'key:' + n });
   });
   add('lampPlay', 'part', 24 + 160, 22, 8, 8, `<circle cx="4" cy="4" r="2.6" fill="${st.playing ? `rgb(${GREEN})` : '#b9b7b1'}"/>${st.playing ? `<circle cx="4" cy="4" r="4" fill="rgba(${GREEN},.35)" filter="url(#${P}b1)"/>` : ''}`);
   const ang = (st.vol == null ? .6 : st.vol) * 300;
@@ -1536,7 +1554,7 @@ function bauhaus(o) {
   add('disc', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, ribs, { origin: [dr, dr], rotate: ang, act: 'knob:vol' });
   [[st.shuffle || 0, 150], [st.repeat || 0, 196]].forEach(([v, y], i) => {
     add('slider' + i, 'part', SX + 1, y - 2, 18, 12, `<rect x="0" y="0" width="18" height="12" rx="3" fill="#f4f3ef" stroke="#a9a7a1" stroke-width=".6"/><rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : '#b9b7b1'}"/>`, { shiftX: v * 16 });
-    add('swName' + i, 'part', SX + 24, y + 12, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="600" text-anchor="end" fill="${v ? `rgb(${CWY.dark ? tintW(GREEN, .45) : darken(GREEN, .58)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
+    add('swName' + i, 'part', SX + 24, y + 13.2, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="600" text-anchor="end" fill="${v ? `rgb(${CWY.dark ? tintW(GREEN, .45) : darken(GREEN, .58)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
     add('hitSw' + i, 'hit', SX - 3, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [SX + 1, 50] });
   });
   formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
@@ -1709,8 +1727,8 @@ function skinKey(sk, P, n, w, h, st) {
   const lit = n === 'heart' && st.liked;
   if (sk.keys === 'piano') return key(P, sk.m, sk.L, w, h, icon, state, lit);
   if (sk.keys === 'soft') return softKey(P, sk.m, sk.L, w, h, icon, state, lit);
-  if (sk.keys === 'flush') return flushKey(P, sk.m, w, h, icon, state, (n === 'play' || n === 'playpause') ? `rgb(${ORANGE})` : null, Math.min(9, h * .34));
-  return flushKey(P, sk.m, w, h, icon, state, null, Math.min(9, h * .34));
+  if (sk.keys === 'flush') return flushKey(P, sk.m, w, h, icon, state, (n === 'play' || n === 'playpause') ? `rgb(${ORANGE})` : null);
+  return flushKey(P, sk.m, w, h, icon, state, null);
 }
 // a row of keys (with the lamps Black '84 puts above its keys), in a recess where the style has one
 function skinKeys(sk, add, P, x, y, keys, st, h) {
@@ -1785,15 +1803,15 @@ function pocketOf(md) {
     const [title, artist] = lines(st);
     const tx = disp[0] + 9, tw = disp[2] - 74, big = sk.disp === 'vfd' ? 11 : 10.5;
     const tt = st.volShow && md === 'black84' ? `VOL ${Math.round((st.vol || 0) * 100)}` : title;
-    add('title', 'part', tx, disp[1] + 4, tw, 18, skinText(sk, P, ARABIC.test(tt) ? tw : 0, 13.5, tt, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, tt, big, 600), viewW: tw, rtl: ARABIC.test(tt) }, label: true });
+    add('title', 'part', tx, disp[1] + 4, tw, 18, skinText(sk, P, ARABIC.test(tt) ? tw - 1.2 : 1.2, 13.5, tt, big, 600, 1, 'start', tw, 18), { clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, tt, big, 600), viewW: tw, rtl: ARABIC.test(tt) }, label: true });
     const ar = skinCut(sk, artist, 9, 500, tw - 2);
-    add('artist', 'part', tx, disp[1] + 22, tw, 15, skinText(sk, P, ARABIC.test(ar) ? tw : 0, 11.5, ar, 9, 500, .8, 'start', tw, 15), { clip: [0, 0, tw, 15], label: true });
+    add('artist', 'part', tx, disp[1] + 22, tw, 15, skinText(sk, P, ARABIC.test(ar) ? tw - 1.2 : 1.2, 11.5, ar, 9, 500, .8, 'start', tw, 15), { clip: [0, 0, tw, 15], label: true });
     const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0;
     add('time', 'part', disp[0] + disp[2] - 64, disp[1] + 5, 56, 24, skinTime(sk, P, 56, sec, st.counterLeft, sk.disp === 'vfd' || sk.disp === 'glow' ? 15 : 11.5), { act: 'counter', label: true });
     const sx = disp[0] + 9, sw = disp[2] - 18, sy = disp[1] + disp[3] - 8, pf = r2(sw * (st.prog || 0));
     const sc = sk.disp === 'lcd' ? [60, 60, 58] : L, fillC = sk.disp === 'lcd' ? `rgb(${ORANGE})` : rgba(L, .85);
     add('seekLine', 'part', sx, sy - 2, sw, 5, `<rect x="0" y="1.6" width="${sw}" height="1.6" rx=".8" fill="${rgba(sc, sk.disp === 'lcd' ? .18 : .16)}"/><rect x="0" y="1.6" width="${pf}" height="1.6" rx=".8" fill="${fillC}"/><circle cx="${pf}" cy="2.4" r="2.1" fill="${sk.disp === 'lcd' ? `rgb(${ORANGE})` : rgba(tintW(L, .4), 1)}"/>`, { label: true });
-    add('hitSeek', 'hit', sx - 4, sy - 7, sw + 8, 12, '', { act: 'seek', seek: { x0: sx, w: sw } });
+    add('hitSeek', 'hit', sx - 4, sy - 9, sw + 8, 16, '', { act: 'seek', seek: { x0: sx, w: sw } });
     add('dispGlass', 'still', ...disp, skinWindowOver(sk, P, disp[2], disp[3]));
     add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 66, disp[3] - 10, '', { act: 'info' });
     if (md === 'black84' && st.playing) add('vfdPlay', 'part', disp[0] + disp[2] - 64, disp[1] + 33, 56, 10, `<text x="56" y="8" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${rgba(tintW(L, .15), 1)}">PLAY</text>`, { label: true });
@@ -1810,7 +1828,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned) {
   const glow = lcd ? [46, 46, 45] : mix(L, [255, 244, 220], .35);
   if (!stations.length) {
     const t = vfd ? 'TUNING IN' : lcd ? 'finding your stations…' : 'Finding your stations…';
-    return `<text x="${vw / 2}" y="${vh / 2 - 4}" font-family="${TFONT}" font-size="10.5" font-weight="600" letter-spacing="${vfd ? 1 : 0}" text-anchor="middle" fill="${rgba(lcd ? [46, 46, 45] : vfd ? tintW(L, .2) : glow, .85)}">${t}</text>`;
+    return `<text x="${vw / 2}" y="${vh / 2 - 4}" font-family="${TFONT}" font-size="${fz(TS.read1)}" font-weight="600" letter-spacing="${vfd ? 1 : 0}" text-anchor="middle" fill="${rgba(lcd ? [46, 46, 45] : vfd ? tintW(L, .2) : glow, .85)}">${t}</text>`;
   }
   const tickY = vh - 26, numY = vh - 7;
   let s = `<g transform="translate(${vw / 2} 0)">`;
@@ -1823,7 +1841,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned) {
     const x = i * STATION, on = i === tuned, nm0 = name.length > 18 ? name.slice(0, 17) + '…' : name, nm = vfd ? nm0.toUpperCase() : lcd ? nm0.toLowerCase() : nm0;
     const y = i % 2 ? 40 : 27, col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
     if (!vfd) s += `<line x1="${x}" y1="${y + 4}" x2="${x}" y2="${tickY - 2}" stroke="${rgba(glow, .3)}" stroke-width=".5"/>`;
-    s += `<text x="${x}" y="${y}" font-family="${TFONT}" font-size="${vfd ? 10 : 10.5}" font-weight="${on ? 700 : 500}" letter-spacing="${vfd ? .6 : 0}" text-anchor="middle" fill="${col}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
+    s += `<text x="${x}" y="${y}" font-family="${TFONT}" font-size="${fz(TS.read1)}" font-weight="${on ? 700 : 500}" letter-spacing="${vfd ? .6 : 0}" text-anchor="middle" fill="${col}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
     s += `<text data-scale="1" x="${x}" y="${numY}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" text-anchor="middle" fill="${rgba(glow, lcd ? .8 : .7)}">${i + 1}</text>`;
   });
   return s + '</g>';
@@ -1878,8 +1896,8 @@ function tunerOf(md) {
     s += skinKnob(sk, add, P, 'vol', vol[0], vol[1], vol[2], -135 + 270 * (st.vol == null ? .6 : st.vol), 'knob:vol', sk.knob !== 'disc')
       + skinLabel(sk, P, vol[0], vol[1] + vol[2] / 2 + 22, sk.upper ? 'VOLUME' : 'volume', { anchor: 'middle' });
     s += skinKnob(sk, add, P, 'fly', fly[0], fly[1], fly[2], st.flyAng || 20, 'knob:tune', false)
-      + skinLabel(sk, P, fly[0], fly[1] + fly[2] / 2 + 20, sk.upper ? 'TUNING' : 'tuning', { anchor: 'middle' });
-    s += skinKeys(sk, add, P, X0 + 3, kY + (sk.keys === 'soft' ? 4 : 0), [['rew', 32], ['stop', 32], ['play', 40], ['pause', 32], ['ff', 32], ['heart', 28]], st, sk.keys === 'flush' ? 28 : 26);
+      + skinLabel(sk, P, fly[0], fly[1] + fly[2] / 2 + 17, sk.upper ? 'TUNING' : 'tuning', { anchor: 'middle' });
+    s += skinKeys(sk, add, P, X0 + 3, kY + (sk.keys === 'soft' ? 4 : 0), [['rew', 32], ['stop', 32], ['play', 40], ['pause', 32], ['ff', 32], ['heart', 28]], st, 26);
     add('base', 'still', 0, 0, W, H, s);
 
     const stations = st.stations || [];
@@ -1911,10 +1929,10 @@ function tunerOf(md) {
     const [title, artist] = st.lyrics ? lines(st) : [st.title || 'Nothing playing', st.title ? (st.artist || '') : 'Play something in Spotify'];
     const ax = np[0] + 6, ay = np[1] + 6, as = np[3] - 12, tw = np[2] - as - 20;
     add('art', 'part', ax, ay, as, as, st.art ? `<image href="${esc(st.art)}" width="${as}" height="${as}" preserveAspectRatio="xMidYMid slice"/>` : `<rect width="${as}" height="${as}" rx="2" fill="${rgba(sk.disp === 'lcd' ? [120, 118, 112] : L, .14)}"/><circle cx="${as / 2}" cy="${as / 2}" r="${as * .3}" fill="none" stroke="${rgba(sk.disp === 'lcd' ? [90, 88, 84] : L, .45)}" stroke-width=".8"/><circle cx="${as / 2}" cy="${as / 2}" r="2" fill="${rgba(sk.disp === 'lcd' ? [90, 88, 84] : L, .45)}"/>`, { label: true });
-    const T = sk.disp === 'vfd' ? title.toUpperCase() : title, tsz = sk.disp === 'vfd' ? 10 : 10.5;
-    add('title', 'part', ax + as + 8, np[1] + 4, tw, 17, skinText(sk, P, ARABIC.test(T) ? tw : 0, 13, T, tsz, 600, 1, 'start', tw, 17), { clip: [0, 0, tw, 17], marquee: { textW: skinW(sk, T, tsz, 600), viewW: tw, rtl: ARABIC.test(T) }, label: true });
+    const T = sk.disp === 'vfd' ? title.toUpperCase() : title, tsz = TS.read1;
+    add('title', 'part', ax + as + 8, np[1] + 4, tw, 17, skinText(sk, P, ARABIC.test(T) ? tw - 1.2 : 1.2, 13, T, tsz, 600, 1, 'start', tw, 17), { clip: [0, 0, tw, 17], marquee: { textW: skinW(sk, T, tsz, 600), viewW: tw, rtl: ARABIC.test(T) }, label: true });
     const ar = skinCut(sk, artist, 9, 500, tw - 2);
-    add('artist', 'part', ax + as + 8, np[1] + 21, tw, 15, skinText(sk, P, ARABIC.test(ar) ? tw : 0, 11.5, ar, 9, 500, .8, 'start', tw, 15), { clip: [0, 0, tw, 15], label: true });
+    add('artist', 'part', ax + as + 8, np[1] + 21, tw, 15, skinText(sk, P, ARABIC.test(ar) ? tw - 1.2 : 1.2, 11.5, ar, 9, 500, .8, 'start', tw, 15), { clip: [0, 0, tw, 15], label: true });
     const tt = fmtT(st.posS || 0) + ' / ' + fmtT(st.durS || 0);
     add('hitInfo', 'hit', ax + as + 8, np[1] + 4, tw, 30, '', { act: 'info' });
     add('time', 'part', ax + as + 8, np[1] + 36, tw, 15, skinText(sk, P, 0, 11.5, tt, 9, 500, .9, 'start', tw, 15), { label: true, act: 'counter' });
@@ -2596,7 +2614,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
   .rp-tray::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.4em;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.03) 30%,rgba(0,0,0,.6));pointer-events:none}
   .rp-root.drawer-in .rp-tray{transform:none;transition:transform .42s cubic-bezier(.18,.9,.3,1.04)}
   .rp-root.calm .rp-tray{transition:none!important}
-  .rp-dr{font-family:var(--dr-font);position:absolute;left:0;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));align-content:center;row-gap:.5em;column-gap:1.6em;padding:.5em 1.5em .7em;color:#c9c4ba}
+  .rp-dr{font-family:var(--dr-font);position:absolute;left:0;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-auto-rows:1.45em;align-content:start;align-items:center;row-gap:.42em;column-gap:1.6em;padding:.7em 1.5em;color:#c9c4ba}
   .rp-g{display:flex;align-items:center;flex-wrap:wrap;gap:.3em;min-width:0}
   .rp-g b{flex:0 0 9.4em;white-space:nowrap;font-weight:600;font-size:.7em;letter-spacing:.12em;color:var(--dr-label)}
   .rp-g.wide{grid-column:1/-1}
@@ -2620,8 +2638,8 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
   .rp-root[data-model="bauhaus"][data-tone="light"]{--dr-label:#5f5d58;--dr-text:#2e2e2d;--dr-btn:linear-gradient(#f6f5f1,#e6e4de 60%,#d9d6cf);--dr-btn-ink:#3b3b3a;--dr-btn-on:linear-gradient(#d2cfc7,#dcd9d2);--dr-edge:#b5b1a6}
   .rp-root[data-model="bauhaus"] .rp-g b,.rp-root[data-model="bauhaus"] .rp-btn{text-transform:lowercase;letter-spacing:.02em}
   .rp-root[data-model="bauhaus"] .rp-g b{font-size:.74em;font-weight:500;flex-basis:8.2em}
-  .rp-root[data-model="black84"] .rp-g b{font-size:.78em;letter-spacing:.1em}
-  .rp-root[data-model="black84"] .rp-btn{font-size:.82em;letter-spacing:.06em}
+  .rp-root[data-model="black84"] .rp-g b{font-size:.74em;letter-spacing:.1em}
+  .rp-root[data-model="black84"] .rp-btn{font-size:.78em;letter-spacing:.06em}
   .rp-root[data-tone="light"] .rp-btn.on{text-shadow:none}
   .rp-root[data-tone="light"] .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,#e0771f);box-shadow:0 0 .35em var(--accent,#e0771f)}
   .rp-root[data-tone="light"] .rp-drawer::before{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
@@ -2649,7 +2667,15 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     if (d.fonts) d.fonts.load(`600 12px 'IBM Plex Sans Arabic'`, 'نور').catch(() => {});
   }
   const scale = () => S.size[S.form];
-  const drawerH = () => (S.form === 'Z' || S.form === 'S' ? 232 : 160);      // one setting per row on the narrow forms
+  /* the drawer is as tall as its rows: fixed rows of 1.45 em, gaps of .42 em, .7 em above and below (1 em = 12 units).
+     One setting per row on the narrow forms, two on the wide ones (player, colour and speakers take a whole row) */
+  function drawerH() {
+    const narrow = S.form === 'Z' || S.form === 'S';
+    let rows;
+    if (ui.library) rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4));
+    else { const h = drawerHTML(), all = (h.match(/class="rp-g/g) || []).length, wide = (h.match(/class="rp-g wide/g) || []).length; rows = narrow ? all : wide + Math.ceil((all - wide) / 2); }
+    return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42));
+  }
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
   const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
@@ -2756,7 +2782,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
       bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
     const chips = MODEL_ORDER.map((k) => `<div class="rp-chip${S.model === k ? ' on' : ''}" data-act="model:${k}" title="${MODELS[k].name}" style="${SW[k]}"></div>`).join('');
     const lib = ui.library ? stations().slice(0, 8).map((st, i) => `<div class="rp-btn rp-dev" data-act="tape:${i}" title="Play ${esc(st.name)}">${esc(st.name.length > 16 ? st.name.slice(0, 15) + '…' : st.name)}</div>`).join('') || '<span class="rp-val" style="min-width:0">loading your playlists…</span>' : '';
-    if (ui.library) return `<div class="rp-dr"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
+    if (ui.library) return `<div class="rp-dr" style="grid-auto-rows:auto"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
     const seg = (opts, cur, tip) => `<div class="rp-seg">${opts.map(([v, t, act]) => `<div class="rp-btn${v === cur ? ' on' : ''}" data-act="${act}" title="${esc(tip + ': ' + t)}">${esc(t)}</div>`).join('')}</div>`;
     const narrow = S.form === 'S' || S.form === 'Z';
