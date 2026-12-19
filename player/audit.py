@@ -358,7 +358,7 @@ async def performance(b):
     rep("Open and paused: next to nothing", paused[0] < 1.5, f"{paused[0]:.2f}% of one core busy (scripts {paused[1]:.2f}%)")
     await p.click("key:play", 1500)
     playing = await busy(6)
-    rep("Deck playing: low cost", playing[0] < 22 and playing[1] < 2.5, f"{playing[0]:.2f}% of one core (headless, no graphics card; scripts {playing[1]:.2f}%)")
+    rep("Deck playing: low cost", playing[0] < 18 and playing[1] < 2.5, f"{playing[0]:.2f}% of one core (headless, no graphics card; scripts {playing[1]:.2f}%)")
     heap0 = await p.ev("(gc && gc(), performance.memory.usedJSHeapSize)") if False else await p.ev("performance.memory.usedJSHeapSize")
     for i in range(20):
         await pg.click('#fakeapp'); await pg.wait_for_timeout(250)

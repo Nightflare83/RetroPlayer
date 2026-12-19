@@ -65,6 +65,8 @@ const TEXV = {
   anod_wine: ['anod', [['#6e1426', .9, 'color'], ['#3c0c16', .22, 'screen']]],
 };
 let FONTCSS = '';      // @font-face rules with data urls, for SVG drawn as images
+// only the faces a drawing names (the showroom draws nine players; each carrying all fonts made it slow)
+const fontsIn = (body) => { const r = FONTCSS.match(/@font-face\{font-family:'([^']+)'[^}]*\}/g) || []; const u = r.filter((x) => body.includes(x.slice(24, x.indexOf("'", 24)))); return (u.length ? u : r).join(''); };
 const ARABIC = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 let UID = 0;
@@ -765,7 +767,7 @@ function composeSVG(D) {
     if (l.clip) { const id = `${D.prefix}c_${l.name}`; inner = `<clipPath id="${id}"><rect x="${l.clip[0]}" y="${l.clip[1]}" width="${l.clip[2]}" height="${l.clip[3]}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; }
     body += `<g data-layer="${l.name}" data-kind="${l.kind}" data-box="${r2(l.x)} ${r2(l.y)} ${r2(l.w)} ${r2(l.h)}" transform="${tf}">${inner}</g>`;
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${D.w} ${D.h}" width="${D.w}" height="${D.h}"><style>${FONTCSS}</style>${defs(D.prefix, D.px)}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${D.w} ${D.h}" width="${D.w}" height="${D.h}"><style>${fontsIn(body)}</style>${defs(D.prefix, D.px)}${body}</svg>`;
 }
 
 /* ------------------------------------------------------------------ the makers: each player carries an invented maker's
@@ -1194,7 +1196,7 @@ async function warmFonts(timeout = 4000) {
   const t0 = performance.now();
   for (const [fam, w, it] of faces) {
     const sample = fam.includes('Arabic') ? 'نور العين' : 'Retro 0123';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><style>${FONTCSS}</style><text x="4" y="28" font-family="'${fam}',monospace" font-weight="${w}" font-style="${it}" font-size="24">${sample}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><style>${fontsIn(fam)}</style><text x="4" y="28" font-family="'${fam}',monospace" font-weight="${w}" font-style="${it}" font-size="24">${sample}</text></svg>`;
     const ref = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text x="4" y="28" font-family="monospace" font-size="24">${sample}</text></svg>`;
     const sig = async (src) => {
       const url = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));

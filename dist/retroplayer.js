@@ -67,6 +67,8 @@ const TEXV = {
   anod_wine: ['anod', [['#6e1426', .9, 'color'], ['#3c0c16', .22, 'screen']]],
 };
 let FONTCSS = '';      // @font-face rules with data urls, for SVG drawn as images
+// only the faces a drawing names (the showroom draws nine players; each carrying all fonts made it slow)
+const fontsIn = (body) => { const r = FONTCSS.match(/@font-face\{font-family:'([^']+)'[^}]*\}/g) || []; const u = r.filter((x) => body.includes(x.slice(24, x.indexOf("'", 24)))); return (u.length ? u : r).join(''); };
 const ARABIC = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 let UID = 0;
@@ -767,7 +769,7 @@ function composeSVG(D) {
     if (l.clip) { const id = `${D.prefix}c_${l.name}`; inner = `<clipPath id="${id}"><rect x="${l.clip[0]}" y="${l.clip[1]}" width="${l.clip[2]}" height="${l.clip[3]}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; }
     body += `<g data-layer="${l.name}" data-kind="${l.kind}" data-box="${r2(l.x)} ${r2(l.y)} ${r2(l.w)} ${r2(l.h)}" transform="${tf}">${inner}</g>`;
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${D.w} ${D.h}" width="${D.w}" height="${D.h}"><style>${FONTCSS}</style>${defs(D.prefix, D.px)}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${D.w} ${D.h}" width="${D.w}" height="${D.h}"><style>${fontsIn(body)}</style>${defs(D.prefix, D.px)}${body}</svg>`;
 }
 
 /* ------------------------------------------------------------------ the makers: each player carries an invented maker's
@@ -1196,7 +1198,7 @@ async function warmFonts(timeout = 4000) {
   const t0 = performance.now();
   for (const [fam, w, it] of faces) {
     const sample = fam.includes('Arabic') ? 'نور العين' : 'Retro 0123';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><style>${FONTCSS}</style><text x="4" y="28" font-family="'${fam}',monospace" font-weight="${w}" font-style="${it}" font-size="24">${sample}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><style>${fontsIn(fam)}</style><text x="4" y="28" font-family="'${fam}',monospace" font-weight="${w}" font-style="${it}" font-size="24">${sample}</text></svg>`;
     const ref = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text x="4" y="28" font-family="monospace" font-size="24">${sample}</text></svg>`;
     const sig = async (src) => {
       const url = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));
@@ -1605,7 +1607,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.8.1';
+  const VERSION = '3.8.2';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4];
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1756,7 +1758,7 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     RPE.setTextures(A.tex);
     const faces = (A.faces || []).map(([fam, w, st, key]) => [fam, w, st, A.fonts[key]]);
     FONTCSS = faces.filter((f) => f[3]).map(([fam, w, st, d]) => `@font-face{font-family:'${fam}';font-weight:${w};font-style:${st};src:url(${d}) format('woff2')}`).join('');
-    RPE.setFontCSS(FONTCSS);
+    RPE.setFontCSS(FONTCSS); FACE_RULES = null;
     await Promise.all(faces.map(async ([fam, w, st, d]) => {
       if (!d) return;
       try { const ff = new FontFace(fam, `url(${d})`, { weight: w, style: st }); document.fonts.add(ff); await ff.load(); } catch (e) { errors.push('font ' + fam + ' ' + w); }
@@ -1789,8 +1791,15 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
     await bakeFresh(canvas, l, W, H, P, px);
     try { const bmp = await createImageBitmap(canvas); bakedPut(key, bmp, W * H * 4); } catch (e) {}
   }
+  // each baked part carries only the fonts it names, not all 450 KB of them
+  let FACE_RULES = null;
+  function fontsFor(svg) {
+    if (!FACE_RULES) { FACE_RULES = []; for (const m of FONTCSS.matchAll(/@font-face\{font-family:'([^']+)'[^}]*\}/g)) FACE_RULES.push([m[1], m[0]]); }
+    const used = FACE_RULES.filter(([fam]) => svg.includes(fam));
+    return (used.length ? used : FACE_RULES).map((r) => r[1]).join('');
+  }
   async function bakeFresh(canvas, l, W, H, P, px) {
-    const fonts = l.svg.includes('<text') ? `<style>${FONTCSS}</style>` : '';
+    const fonts = l.svg.includes('<text') ? `<style>${fontsFor(l.svg)}</style>` : '';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${l.w} ${l.h}">${fonts}${defsFor(P, px, l.svg)}${l.svg}</svg>`;
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     try {
@@ -2528,7 +2537,9 @@ G.RPE = { CW, legibilityList, silverS, black84S, bauhausS, silverL, black84L, ba
         safe('wind', () => frameWind(now, dt));
         if (now - lastPoll > 700 && now - (FW.backup || 0) > 300) { FW.backup = now; safe('reading', () => refresh(false)); }   // a second engine for the reading
       }
-      w.requestAnimationFrame(tick);
+      // 30 frames a second is all the needles need: wait out the rest of the slot instead of waking on every screen frame
+      const wait = 31 - (performance.now() - lastFrame) - 6;
+      if (wait > 4) w.setTimeout(() => { if (id === loopId) w.requestAnimationFrame(tick); }, wait); else w.requestAnimationFrame(tick);
     };
     w.requestAnimationFrame(tick);
   }
