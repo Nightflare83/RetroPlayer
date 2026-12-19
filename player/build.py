@@ -17,13 +17,14 @@ FACES = [
     ('Hanken Grotesk', '100 449', 'normal', 'hanken-grotesk-latin-400-normal'), ('Hanken Grotesk', '450 549', 'normal', 'hanken-grotesk-latin-500-normal'),
     ('Hanken Grotesk', '550 1000', 'normal', 'hanken-grotesk-latin-600-normal'),
     ('Krona One', '100 1000', 'normal', 'krona-one-latin-400-normal'),
+    ('Courier Prime', '100 1000', 'normal', 'courier-prime-latin-400-normal'), ('Caveat', '100 1000', 'normal', 'caveat-latin-600-normal'),
 ]
 fonts = {f: 'data:font/woff2;base64,' + b64(f'tex/{f}.woff2') for *_, f in FACES}
 faces = [list(f) for f in FACES]
 fontcss = ''.join(f"@font-face{{font-family:'{fam}';font-weight:{w};font-style:{st};src:url({fonts[f]}) format('woff2')}}" for fam, w, st, f in FACES)
 
 head = ('// Retro Player for Spotify (Spicetify extension). Fonts: Jost, IBM Plex Sans Arabic, Archivo, Barlow Condensed, Barlow Semi Condensed, '
-        'Hanken Grotesk and Krona One, all under the SIL Open Font License 1.1.\n'
+        'Hanken Grotesk, Krona One, Courier Prime and Caveat, all under the SIL Open Font License 1.1.\n'
         'window.__RETRO_ASSETS=' + json.dumps({'tex': tex, 'fonts': fonts, 'faces': faces}) + ';\n')
 out = head + open('engine.js').read() + '\n' + open('runtime.js').read()
 os.makedirs('../dist', exist_ok=True)

@@ -23,7 +23,7 @@
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full' };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched' };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -37,6 +37,7 @@
   for (const k in S.cw) S.cw[k] = Math.max(0, Math.min(2, S.cw[k] | 0));
   const cwNow = () => RPE.CW[S.model][S.cw[S.model] || 0];
   if (!['off', 'slow', 'normal', 'fast'].includes(S.scroll)) S.scroll = 'normal';
+  if (!['matched', 'random'].includes(S.tape)) S.tape = 'matched';
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
   if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'black84', enamel: 'bauhaus' }[S.mat] || 'silver';      // Black glass (retired in 3.6) opens as Black '84
@@ -500,6 +501,27 @@
 
   /* ------------------------------------------------------------------ the cassette takes its colours from the album's cover */
   const ART = new Map();
+  /* the cover's colours by hue, weighted by how much of the cover carries them and how strong they are: the main colour,
+     and a second clearly different one if the cover has it. A grey or black-and-white cover gives no colour at all,
+     so the tape keeps its maker's own inks */
+  function coverPalette(d) {
+    const N = 24, wt = new Float64Array(N), sum = Array.from({ length: N }, () => [0, 0, 0]); let r = 0, g = 0, b = 0, n = 0, total = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const R = d[i], G = d[i + 1], B = d[i + 2]; r += R; g += G; b += B; n++;
+      const mx = Math.max(R, G, B), mn = Math.min(R, G, B), ch = (mx - mn) / 255, l = (mx + mn) / 510;
+      if (ch < .12 || l < .07 || l > .96) continue;
+      const h = mx === R ? ((G - B) / (mx - mn) + 6) % 6 : mx === G ? (B - R) / (mx - mn) + 2 : (R - G) / (mx - mn) + 4;
+      const k = Math.floor(h / 6 * N) % N, w = ch * ch;
+      wt[k] += w; sum[k][0] += R * w; sum[k][1] += G * w; sum[k][2] += B * w; total += w;
+    }
+    const dom = [r / n, g / n, b / n].map(Math.round);
+    const sm = (k) => wt[(k + N - 1) % N] * .5 + wt[k] + wt[(k + 1) % N] * .5;      // neighbouring hues count a little
+    const mean = (k) => { const s = [0, 0, 0]; let w = 0; for (const j of [(k + N - 1) % N, k, (k + 1) % N]) { w += wt[j]; for (let c = 0; c < 3; c++) s[c] += sum[j][c]; } return s.map((v) => Math.round(v / w)); };
+    let top = -1; for (let k = 0; k < N; k++) if (top < 0 || sm(k) > sm(top)) top = k;
+    if (top < 0 || total / n < .012) return { dom, vivid: null, second: null };
+    let sec = -1; for (let k = 0; k < N; k++) { const dk = Math.min(Math.abs(k - top), N - Math.abs(k - top)); if (dk >= 3 && sm(k) > sm(top) * .18 && (sec < 0 || sm(k) > sm(sec))) sec = k; }
+    return { dom, vivid: mean(top), second: sec >= 0 ? mean(sec) : null };
+  }
   function artPalette(url) {
     if (ART.has(url) || !/^https:\/\/i\.scdn\.co\//.test(url)) return;
     ART.set(url, { loading: true });
@@ -508,14 +530,7 @@
     img.onload = () => safe('art', () => {
       const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(img, 0, 0, 64, 64);
-      const d = g.getImageData(0, 0, 64, 64).data; let r = 0, gg = 0, b = 0, n = 0, best = null, bs = -1;
-      for (let i = 0; i < d.length; i += 4 * 3) {
-        r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
-        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), sat = mx > 40 ? (mx - mn) * (1 - Math.abs(mx - 150) / 300) : 0;
-        if (sat > bs) { bs = sat; best = [d[i], d[i + 1], d[i + 2]]; }
-      }
-      const dom = [r / n, gg / n, b / n].map(Math.round);
-      ART.set(url, { art: c.toDataURL('image/jpeg', .85), palette: { dom, vivid: bs > 40 ? best : dom } });
+      ART.set(url, { art: c.toDataURL('image/jpeg', .85), palette: coverPalette(g.getImageData(0, 0, 64, 64).data) });
       refresh(true);
     });
     img.onerror = () => ART.set(url, { failed: true });
@@ -588,6 +603,8 @@
     };
     const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
     const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
+    // the tape in the deck: the one made for this player and colour, or any of the nine, a new one for each song
+    if (S.tape === 'random') { const L = RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
@@ -784,6 +801,7 @@
       <div class="rp-g"><b>DISPLAY</b>${seg([[false, 'Song facts', 'opt:display:facts'], [true, 'Lyrics', 'opt:display:lyrics']], !!S.lyrics, 'Second line shows')}</div>
       <div class="rp-g"><b>COUNTER</b>${seg([[false, 'Played', 'opt:counter:played'], [true, 'Left', 'opt:counter:left']], !!S.counterLeft, 'Time shown')}</div>
       <div class="rp-g"><b>KEY SOUNDS</b>${seg([[0, 'Off', 'opt:sound:0'], [.45, 'Quiet', 'opt:sound:.45'], [1, 'Full', 'opt:sound:1']], S.soundVol, 'Key sounds')}</div>
+      <div class="rp-g"><b>TAPE</b>${seg([['matched', 'Matched', 'opt:tape:matched'], ['random', 'Random', 'opt:tape:random']], S.tape, 'Cassette: made for this player, or any of the nine')}</div>
       <div class="rp-g"><b>MOTION</b>${seg([['full', 'Full', 'opt:motion:full'], ['calm', 'Calm', 'opt:motion:calm']], S.motion, 'Animations')}</div>
       <div class="rp-g"><b>SIZE</b><div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div></div>
       <div class="rp-g wide"><b>SPEAKERS</b>${devs}</div>
@@ -1069,6 +1087,7 @@
         else if (what === 'counter') { S.counterLeft = val === 'left'; refresh(true); }
         else if (what === 'sound') { S.soundVol = +val; S.sound = S.soundVol > 0; }
         else if (what === 'motion') { S.motion = val; if (root) root.classList.toggle('calm', calm()); }
+        else if (what === 'tape') { S.tape = val; refresh(true); }
         save(); sound('small');
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
         return;
@@ -1726,7 +1745,7 @@
     if (!stage) return;
     safe('state', readLive);
     const st = viewState();
-    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit]);
+    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas]);
     if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
     safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee);
     if (ui.diag) safe('diag', drawDiag);

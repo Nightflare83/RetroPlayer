@@ -441,7 +441,7 @@ async def features2(b):
     await p.click("key:play", 600)
     info = await p.ev("__retro._internals.stage.parts.info.svg")
     rep("Song facts on the Deck's display", "122 BPM · A minor" in info)
-    rep("Song facts on the cassette label", "122 BPM · A MINOR" in await p.ev("__retro._internals.stage.parts.cassette.svg"))
+    rep("The cassette label is the tape maker's, not a second display (facts stay on the display)", "122 BPM" not in await p.ev("__retro._internals.stage.parts.cassette.svg"))
     await p.click("info", 1200)
     rep("Clicking the display switches to lyrics", "Line number 1" in await p.ev("__retro._internals.stage.parts.info.svg"))
     await p.ev("Spicetify.Player.seek(13000)"); await pg.wait_for_timeout(700)
@@ -616,8 +616,33 @@ async def keeps_reading(b):
     rep("...and when one copy of Spotify's state is stale", a != await pg.evaluate(sig))
     await ctx.close()
 
+async def tapes(b):
+    """Nine tapes: each player and colour has its own; random mode puts any of them in any player, one per song."""
+    seen = {}
+    for md in ["silver", "black84", "bauhaus"]:
+        for i in range(3):
+            ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80], "model": md, "cw": {md: i}})
+            await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(1200)
+            seen[(md, i)] = await pg.evaluate("RPE.CAS_FOR[__retro.settings.model][__retro.settings.cw[__retro.settings.model]||0]")
+            if (md, i) == ("bauhaus", 2):
+                rep("Each tape's label lines are on the stage", await pg.evaluate("!!__retro._internals.stage.parts.casTitle"))
+            await ctx.close()
+    rep("Every player and colour loads its own tape (nine different ones)", len(set(seen.values())) == 9, str(sorted(set(seen.values()))))
+    ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80], "model": "black84", "tape": "random"})
+    await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(1200)
+    got = []
+    for k in range(3):
+        got.append(await pg.evaluate("(()=>{const s=__retro._internals.stage.parts.cassette.svg; return [Spicetify.Player.data.item.uri, s.length]})()"))
+        await pg.evaluate("Spicetify.Player.next()"); await pg.wait_for_timeout(900)
+    lst = await pg.evaluate("RPE.CAS_LIST.length")
+    rep("Random tape: a tape is drawn for every song", all(g[1] > 1000 for g in got) and lst == 9, str(got))
+    again = await pg.evaluate("[Spicetify.Player.data.item.uri, __retro._internals.stage.parts.cassette.svg.length]")
+    rep("...and the same song always gets the same tape", again == got[0] and len(set(g[1] for g in got)) > 1, f"{again} vs {got[0]}")
+    rep("No errors with random tapes", not errs and not await pg.evaluate("__retro.errors.length"), str(errs[:2]))
+    await ctx.close()
+
 async def main():
-    which = sys.argv[1:] or ["deck", "pocket", "tuner", "fall", "float", "perf", "new", "feat", "fix3", "fix4", "cap"]
+    which = sys.argv[1:] or ["deck", "pocket", "tuner", "fall", "float", "perf", "new", "feat", "fix3", "fix4", "cap", "tape"]
     async with async_playwright() as pw:
         b = await pw.chromium.launch(args=["--js-flags=--expose-gc", "--enable-precise-memory-info"])
         if "deck" in which: await inside_deck(b)
@@ -634,6 +659,7 @@ async def main():
         if "fix3" in which: await fixes3(b)
         if "fix4" in which: await fixes4(b)
         if "cap" in which: await capped(b)
+        if "tape" in which: await tapes(b)
         await b.close()
     bad = [r for r in results if not r[1]]
     print(f"\n{len(results) - len(bad)}/{len(results)} passed")

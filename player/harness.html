@@ -78,6 +78,7 @@ window.Spicetify = {
   showNotification: (m) => log('notify:', m),
 };
 window.__setAd = (b) => { ad = b; };
+window.__setImg = (u) => { tracks.forEach((t) => { t.img = u; }); };
 </script>
 <script>
 // behave like Spotify 1.3.13 + Spicetify 2.46.7: the helpers throw, the raw state works
