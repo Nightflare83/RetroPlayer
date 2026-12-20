@@ -1148,7 +1148,7 @@ const CASD = {
   // Vectonic · Wine — 1985, a translucent ruby tape: welded shell, black gloss label with gold lettering
   rubin: {
     name: 'Rubin RS 90', year: 1985, tape: 'chrome', hub: 'white', shell: [158, 20, 40], r: 3, op: .6, clear: true, weld: true, sheet: [255, 200, 200],
-    text: { x: 10.8, y: 4.3, w: 72.6, font: F_BARC, w1: 600, w2: 500, ink: '#efd69c', ink2: '#d2b67e', size: 1.06, upper: true },
+    text: { x: 10.8, y: 4.3, w: 72.6, font: F_BARC, w1: 600, w2: 500, ink: '#efd69c', ink2: '#ddc18a', size: 1.06, upper: true },
     art(c) {
       const W = CAS.W, lab = [6.4, 3.2, 87.6, 14], gold = [218, 188, 126];
       const acc = inkFrom(c.pal, 'vivid', [232, 210, 160], [14, 12, 13], { min: 4.5, l0: .55, l1: .78 });

@@ -8,6 +8,7 @@ HOME_DIR="$(dirname "$KIT")"
 REPO="Nightflare83/RetroPlayer"
 say() { printf '%s\n' "$*"; }
 source "$KIT/common.sh"
+[[ -f "$KIT/app.sh" ]] && source "$KIT/app.sh"
 
 spice_dir() { if [[ -n "${RETROPLAYER_SPICE_DIR:-}" ]]; then echo "$RETROPLAYER_SPICE_DIR"; elif find_spicetify; then dirname "$("$SPICETIFY" -c)"; else echo "$HOME/.config/spicetify"; fi; }
 spotify_running() { pgrep -x Spotify >/dev/null 2>&1; }
@@ -25,6 +26,8 @@ case "${1:-help}" in
 		find_spotify; A="${SPOTIFY_APP:-/Applications/Spotify.app}/Contents/Resources/Apps"
 		mark [ -d "$A/xpui" ]; say "Spicetify is applied to Spotify (if not: retroplayer apply)"
 		mark spotify_running; say "Spotify is running"
+		mark [ -d "${APP_PATH:-/nonexistent}" ]; say "the Retro Player app is in ~/Applications"
+		mark app_running; say "the app is running (it starts at login and waits out of sight)"
 		latest="$(curl -fsSL --max-time 4 "https://raw.githubusercontent.com/$REPO/main/kit/VERSION" 2>/dev/null || true)"
 		[[ -n "$latest" ]] && say "newest on GitHub: $latest"
 		;;
@@ -63,6 +66,9 @@ retroplayer <command>
   revert       go back to Retro Player version 2
   uninstall    remove Retro Player from Spotify
   version      the installed version
+
+The Retro Player app (~/Applications) shows the player in a window of its own. Spotify's cassette icon opens and
+hides it; Cmd+W hides it; it starts by itself at login.
 
 In Spotify: the cassette icon in the top bar opens and closes Retro Player.
 HELP

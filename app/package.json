@@ -1,0 +1,8 @@
+{
+  "name": "retroplayer",
+  "productName": "Retro Player",
+  "version": "0.0.0",
+  "description": "Retro Player for Spotify, in a window of its own",
+  "main": "main.js",
+  "private": true
+}

@@ -1150,7 +1150,7 @@ const CASD = {
   // Vectonic · Wine — 1985, a translucent ruby tape: welded shell, black gloss label with gold lettering
   rubin: {
     name: 'Rubin RS 90', year: 1985, tape: 'chrome', hub: 'white', shell: [158, 20, 40], r: 3, op: .6, clear: true, weld: true, sheet: [255, 200, 200],
-    text: { x: 10.8, y: 4.3, w: 72.6, font: F_BARC, w1: 600, w2: 500, ink: '#efd69c', ink2: '#d2b67e', size: 1.06, upper: true },
+    text: { x: 10.8, y: 4.3, w: 72.6, font: F_BARC, w1: 600, w2: 500, ink: '#efd69c', ink2: '#ddc18a', size: 1.06, upper: true },
     art(c) {
       const W = CAS.W, lab = [6.4, 3.2, 87.6, 14], gold = [218, 188, 126];
       const acc = inkFrom(c.pal, 'vivid', [232, 210, 160], [14, 12, 13], { min: 4.5, l0: .55, l1: .78 });
@@ -2092,7 +2092,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '3.9.8';
+  const VERSION = '4.0.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -2149,6 +2149,9 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
 
   /* ------------------------------------------------------------------ Spotify, read defensively
      (on Spotify 1.3.13 some Spicetify helpers throw, so the raw player state comes first) */
+  /* the Retro Player app for the Mac (app/): the same player in a window of its own, any size, no frame. There
+     window.Spicetify is a stand-in (app/shim.js) that reads and drives Spotify through the link to the extension */
+  const APP = window.__RETRO_APP || null;
   const SP = () => window.Spicetify;
   const API = () => (SP() && SP().Platform) || {};
   // Spotify keeps two copies of the player state; Spicetify's can lag behind (after a seek, a pause from the phone or TV,
@@ -2237,7 +2240,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
   };
 
   /* ------------------------------------------------------------------ what this Spotify can do (found out as we go) */
-  const caps = { lyrics: null, facts: null, speakers: null, floating: !!window.documentPictureInPicture, analysis: null, playlists: null, albums: null, liked: null, radio: null, smart: null };
+  const caps = { lyrics: null, facts: null, speakers: null, floating: !!(APP || window.documentPictureInPicture), analysis: null, playlists: null, albums: null, liked: null, radio: null, smart: null };
 
   /* ------------------------------------------------------------------ assets: textures and fonts */
   const A = window.__RETRO_ASSETS || { tex: {}, fonts: {} };
@@ -3601,7 +3604,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     const sc = (st || stage).sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)];
   }
   /* the largest size the floating window can take: Chrome keeps such a window within 80 % of the screen's width and
-     height. Inside Spotify any size goes */
+     height. The app's window may take the whole screen; inside Spotify any size goes */
   const DIM1 = new Map();
   function baseDims(form, model) {
     const k = form + model;
@@ -3615,7 +3618,8 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     // Chrome also keeps a floating window below a size of its own choosing, and says nothing when it clamps one:
     // once a resize made with a click falls short, that window size is the real limit on this screen
     const cl = ui.clamp && ui.clamp[2] === Wd && ui.clamp[3] === Hd ? ui.clamp : null;
-    const [cw, ch] = chrome(), [w, h] = baseDims(form, S.model), z = Math.min((Math.min(Wd * .8, cl ? cl[0] : 1e9) - cw) / w, (Math.min(Hd * .8, cl ? cl[1] : 1e9) - ch) / h);
+    const [cw, ch] = chrome(), [w, h] = baseDims(form, S.model), k = APP ? 1 : .8,
+      z = Math.min((Math.min(Wd * k, cl ? cl[0] : 1e9) - cw) / w, (Math.min(Hd * k, cl ? cl[1] : 1e9) - ch) / h);
     return SIZES.filter((v) => v <= z + 1e-6).pop() || SIZES[0];
   }
   const chrome = () => (pip ? [Math.max(0, pip.outerWidth - pip.innerWidth), Math.max(0, pip.outerHeight - pip.innerHeight)] : [0, 0]);
@@ -3840,19 +3844,25 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
   async function openFloating() {
     const D = RPE[formFn(S.form, S.model)]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'x' });
     const sc = scale(), w = Math.round(D.w * sc), h = Math.round(D.h * sc);
-    const pw = await window.documentPictureInPicture.requestWindow({ width: w, height: h, disallowReturnToOpener: true });
+    const pw = APP ? window : await window.documentPictureInPicture.requestWindow({ width: w, height: h, disallowReturnToOpener: true });
+    if (APP) APP.showWindow(w, h, S.pipPos);
     pip = pw; doc = pw.document;
     doc.title = 'Retro Player';
-    const base = doc.createElement('style');
-    base.textContent = `html,body{margin:0;padding:0;overflow:hidden;height:100%}body{display:flex;align-items:safe center;justify-content:safe center}`;
-    doc.head.appendChild(base);
+    if (!doc.getElementById('rp-base')) {
+      const base = doc.createElement('style'); base.id = 'rp-base';
+      base.textContent = `html,body{margin:0;padding:0;overflow:hidden;height:100%}body{display:flex;align-items:safe center;justify-content:safe center}` + (APP ? 'html,body{background:transparent}' : '');
+      doc.head.appendChild(base);
+    }
     injectCSS(doc);
-    if (S.pipPos) {
+    if (S.pipPos && !APP) {
       try { const [L, T, Wd, Hd] = scr(); pw.moveTo(clamp(S.pipPos[0], L, L + (Wd || 1e5) - 80), clamp(S.pipPos[1], T, T + (Hd || 1e5) - 60)); } catch (e) {}
     }
     pendingFit = Math.abs(pw.innerWidth - w) > 2 || Math.abs(pw.innerHeight - h) > 2;
+    later(() => pollStart(true), 50);      // the state reading moves to the floating window
+    if (APP && pw.__rpWired) return;
+    pw.__rpWired = true;
     pw.addEventListener('resize', () => safe('window resize', onPipResize));
-    pollWatch(pw); later(() => pollStart(true), 50);      // the state reading moves to the floating window
+    pollWatch(pw);
     pw.addEventListener('keydown', (e) => safe('key', () => onKey(e)));
     const watchDpr = () => { try { pw.matchMedia(`(resolution: ${pw.devicePixelRatio}dppx)`).addEventListener('change', () => { safe('screen change', () => visible && pip === pw && setLook({})); watchDpr(); }, { once: true }); } catch (e) {} };
     watchDpr();
@@ -3860,6 +3870,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
       try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {}
       if (pip === pw) { pip = null; visible = false; S.drawer = false; doc = document; if (stage) cleanup(stage); stage = null; root = null; }
     });
+    if (APP) APP.onHidden(() => { if (pip === pw) { try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {} pip = null; visible = false; S.drawer = false; if (stage) cleanup(stage); stage = null; root = null; } });
   }
   function keepInside() {
     if (!host) return;
@@ -3906,7 +3917,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, legibilityList, silverS, black84S, bauhau
     if (!visible) return;
     if (SFX.ctx) { if (SFX.ctx.state !== 'closed') SFX.ctx.close().catch(() => {}); SFX.ctx = null; }
     visible = false; S.drawer = false;
-    if (pip) { const pw = pip; try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {} pip = null; if (stage) cleanup(stage); stage = null; root = null; try { pw.close(); } catch (e) {} }
+    if (pip) { const pw = pip; try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {} pip = null; if (stage) cleanup(stage); stage = null; root = null; try { if (APP) APP.hideWindow(); else pw.close(); } catch (e) {} }
     if (host) { if (stage) cleanup(stage); stage = null; root = null; host.remove(); host = null; document.removeEventListener('keydown', insideKeys, true); }
     doc = document;
   }
@@ -3974,18 +3985,109 @@ track ${live.track.type || '-'}  locked ${live.locked.join(',') || '-'}  context
 errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
   }
 
+  /* ------------------------------------------------------------------ the link to the Retro Player app (Spotify's side)
+     The app listens on this computer only. While it is connected, this extension tells it what Spotify is playing
+     (when Spotify's state changes, and a few times a second while the player is on screen) and carries out what it
+     asks of Spotify. Without the app, nothing changes: the player opens in Chrome's floating window as before */
+  const LINK = { port: 47391, ws: null, ok: false, want: false, wait: 3000, timer: null, last: '', push: null, seen: false };
+  try { LINK.seen = localStorage.getItem(LSK + '-app') === '1'; } catch (e) {}
+  function linkClone(v, depth, seen) {
+    if (v == null || typeof v !== 'object') return typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint' ? undefined : v;
+    if (depth > 9 || seen.has(v)) return undefined;
+    seen.add(v);
+    let out;
+    if (Array.isArray(v)) out = v.slice(0, 400).map((x) => { const c = linkClone(x, depth + 1, seen); return c === undefined ? null : c; });
+    else { out = {}; for (const k of Object.keys(v)) { if (k === 'nextItems' || k === 'prevItems' || k[0] === '_' && depth > 0) continue; const c = linkClone(v[k], depth + 1, seen); if (c !== undefined) out[k] = c; } }
+    seen.delete(v);
+    return out;
+  }
+  const linkSend = (m) => { try { if (LINK.ok) LINK.ws.send(JSON.stringify(m)); } catch (e) {} };
+  function linkState(force) {
+    if (!LINK.ok) return;
+    const s = SP(); if (!s) return;
+    const st = {
+      ps: linkClone(attempt(() => s.Platform.PlayerAPI._state), 0, new Set()) || null, pd: linkClone(attempt(() => s.Player.data), 0, new Set()) || null,
+      vol: attempt(() => s.Player.getVolume()), pvol: attempt(() => s.Platform.PlaybackAPI._volume), heart: !!attempt(() => s.Player.getHeart()),
+    };
+    const j = JSON.stringify(st);
+    if (!force && j === LINK.last) return;
+    LINK.last = j;
+    try { LINK.ws.send('{"t":"state","s":' + j + '}'); } catch (e) {}
+  }
+  async function linkCall(m) {
+    let ok = true, v;
+    try {
+      const s = SP(), path = String(m.p || '').split('.');
+      if (m.p === 'Platform.ConnectAPI.getState') { const C = s.Platform.ConnectAPI; v = C.state || await C.getState(); }
+      else {
+        let o = s, self = s;
+        for (const k of path) { self = o; o = o == null ? undefined : o[k]; }
+        if (typeof o !== 'function') throw new Error('Spotify has no ' + m.p);
+        v = await o.apply(self, Array.isArray(m.a) ? m.a : []);
+      }
+    } catch (e) { ok = false; v = String(e && e.message || e); }
+    linkSend({ t: 'ret', id: m.id, ok, v: linkClone(v, 0, new Set()) });
+    later(() => linkState(), 30); later(() => linkState(), 300);
+  }
+  function linkConnect() {
+    cancel(LINK.timer); LINK.timer = null;
+    if (APP || LINK.ws) return;
+    let ws;
+    try { ws = new WebSocket('ws://localhost:' + LINK.port + '/spotify'); } catch (e) { return linkRetry(); }
+    LINK.ws = ws;
+    ws.onopen = () => {
+      LINK.ok = true; LINK.wait = 3000;
+      if (!LINK.seen) { LINK.seen = true; try { localStorage.setItem(LSK + '-app', '1'); } catch (e) {} }
+      let settings = null; try { settings = localStorage.getItem(LSK); } catch (e) {}
+      linkSend({ t: 'hello', version: VERSION, settings });
+      linkState(true);
+      if (LINK.opening) { LINK.opening = false; if (visible) hide(); linkSend({ t: 'show' }); }
+    };
+    ws.onmessage = (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === 'call') linkCall(m);
+      else if (m.t === 'want') {
+        LINK.want = !!m.on; clearInterval(LINK.push); LINK.push = null;
+        if (LINK.want) { linkState(true); LINK.push = setInterval(() => linkState(), 250); }
+      }
+    };
+    ws.onclose = () => { const was = LINK.ok; LINK.ok = false; LINK.ws = null; LINK.want = false; clearInterval(LINK.push); LINK.push = null; if (was) LINK.wait = 1000; linkRetry(); };
+    ws.onerror = () => {};
+  }
+  // while the app is not there, look again now and then: every 3 s at first, slowing to once a minute
+  function linkRetry() { cancel(LINK.timer); LINK.timer = setTimeout(linkConnect, LINK.wait); LINK.wait = Math.min(60000, LINK.wait * 1.6); }
+  function linkEvent(n) { if (LINK.ok) { linkState(); linkSend({ t: 'ev', n }); } }
+  /* the icon: with the app connected it shows or hides the app's player. An app that has been used before but is not
+     running is opened; if it does not answer within a few seconds, the floating window opens as before */
+  function iconPress() {
+    lastToggle = performance.now();
+    if (LINK.ok) { if (visible) hide(); linkSend({ t: 'toggle' }); return; }
+    if (LINK.seen && !visible && !LINK.opening) {
+      LINK.opening = true;
+      try { const a = document.createElement('a'); a.href = 'retroplayer://open'; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {}
+      LINK.wait = 500; linkConnect();
+      setTimeout(() => { if (LINK.opening) { LINK.opening = false; toggle(); } }, 3500);
+      return;
+    }
+    toggle();
+  }
+
   /* ------------------------------------------------------------------ the icon in Spotify's top bar */
   function iconTarget(t) { return t && t.closest && t.closest('a[href="/retroplayer"], a[href$="/retroplayer"], [aria-label="Retro Player"]'); }
-  document.addEventListener('click', (e) => { if (!iconTarget(e.target)) return; e.preventDefault(); e.stopImmediatePropagation(); toggle(); }, true);
+  if (!APP) document.addEventListener('click', (e) => { if (!iconTarget(e.target)) return; e.preventDefault(); e.stopImmediatePropagation(); iconPress(); }, true);
 
   /* ------------------------------------------------------------------ start (nothing heavy until the icon is clicked) */
   function start() {
+    if (!APP) {
+      safe('link listeners', () => { for (const n of ['songchange', 'onplaypause', 'onprogress']) SP().Player.addEventListener(n, () => linkEvent(n)); });
+      linkConnect();
+    }
     safe('song listener', () => SP().Player.addEventListener('songchange', () => { if (visible) { refresh(true); if (S.form === 'L' && S.source === 3) loadStations(3, true).then(() => sync()); } }));
     safe('play listener', () => SP().Player.addEventListener('onplaypause', () => { if (visible) { refresh(true); pollStart(); } }));
     safe('progress listener', () => SP().Player.addEventListener('onprogress', () => { if (visible) pollStart(); }));      // Spotify's own tick doubles as a watchdog
     pollWatch(window);
     window.__retro = {
-      toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) toggle(); },
+      toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) iconPress(); }, link: () => ({ ok: LINK.ok, want: LINK.want, seen: LINK.seen }),
       isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
       setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
       _internals: { pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
@@ -3993,7 +4095,8 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },
     };
     // fonts are warmed when Spotify is idle, so the first open is quick
-    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => ensureAssets()), 8000);
+    if (APP) { APP.onToggle(() => toggle()); APP.onShow(() => { if (!visible) show(); }); APP.started(); }
+    else setTimeout(() => (window.requestIdleCallback || setTimeout)(() => ensureAssets()), 8000);
   }
   (function wait() {
     const s = window.Spicetify;

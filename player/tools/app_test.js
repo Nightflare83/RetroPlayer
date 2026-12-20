@@ -1,0 +1,87 @@
+const { _electron, chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+// The Retro Player app (app/), tested against the Spotify stand-in (harness.html) with the real Electron:
+//   xvfb-run -a -s "-screen 0 1920x1080x24" node tools/app_test.js
+// Needs Electron 45.8.2 once:  npm i --prefix /tmp/rp-electron electron@45.8.2   (or ELECTRON=/path/to/electron)
+const os = require('os');
+const ROOT = path.resolve(__dirname, '../..');
+const S = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-app-'));
+const ELECTRON = process.env.ELECTRON || '/tmp/rp-electron/node_modules/electron/dist/electron';
+fs.cpSync(path.join(ROOT, 'app'), S + '/appt', { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'dist/retroplayer.js'), S + '/appt/retroplayer.js');
+fs.mkdirSync(S + '/home');
+const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : 'text/javascript' }); r.end(d); }); }).listen(8765);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const out = [];
+  const ok = (c, m, x) => { out.push((c ? 'PASS ' : 'FAIL ') + m + (x !== undefined ? '  [' + JSON.stringify(x) + ']' : '')); };
+  const br = await chromium.launch();
+  const sp = await br.newPage();
+  await sp.goto('http://localhost:8765/player/harness.html');
+  const app = await _electron.launch({ executablePath: ELECTRON, args: ['--no-sandbox', S + '/appt'], env: { ...process.env, RETROPLAYER_TEST_ORIGIN: 'http://localhost:8765', HOME: S + '/home' } });
+  const w = await app.firstWindow();
+  const errs = []; w.on('pageerror', (e) => errs.push(e.message)); w.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  await sp.waitForFunction(() => window.__retro && window.__retro.link().ok, null, { timeout: 30000 });
+  ok(true, 'Spotify side connects to the app');
+  await w.waitForFunction(() => window.__retro && window.__retro.isOpen() && window.__retro._internals.stage, null, { timeout: 30000 });
+  ok(true, 'App opens the player on its own');
+  const vis = await app.evaluate(({ BrowserWindow }) => { const b = BrowserWindow.getAllWindows()[0]; return { v: b.isVisible(), b: b.getBounds(), top: b.isAlwaysOnTop() }; });
+  const inner = await w.evaluate(() => [innerWidth, innerHeight]);
+  ok(vis.v && vis.top, 'Window shown, above other windows', vis);
+  const dims = await w.evaluate(() => { const s = window.__retro._internals.stage; return [Math.round(s.D.w * s.sc), Math.round(s.D.h * s.sc)]; });
+  ok(Math.abs(inner[0] - dims[0]) <= 1 && Math.abs(inner[1] - dims[1]) <= 1, 'Window is exactly the player', { inner, dims });
+  await sleep(800);
+  const t = await w.evaluate(() => window.__retro._internals.live.track.title);
+  ok(/Windowlicker/.test(t || ''), 'Shows what Spotify plays', t);
+  // press play in the app
+  const pc = await w.evaluate(() => window.__retro._internals.where('key:play'));
+  await w.mouse.click(pc[0], pc[1]); await sleep(700);
+  const log1 = await sp.evaluate(() => LOG.slice(-5));
+  ok(log1.includes('play'), 'Play in the app plays in Spotify', log1);
+  await sleep(500);
+  ok(await w.evaluate(() => window.__retro._internals.view('playing')), 'App sees Spotify playing');
+  // next from Spotify reaches the app
+  await sp.evaluate(() => Spicetify.Player.next()); await sleep(600);
+  const t2 = await w.evaluate(() => window.__retro._internals.live.track.title);
+  ok(/Teardrop/.test(t2 || ''), 'A new song in Spotify shows in the app', t2);
+  // size 200 %
+  const big = await w.evaluate(async () => { await window.__retro.setLook({ size: 2 }); await new Promise((r) => setTimeout(r, 900)); const s = window.__retro._internals.stage; return { sc: s.sc, inner: [innerWidth, innerHeight], want: [Math.round(s.D.w * s.sc), Math.round(s.D.h * s.sc)], scr: [screen.availWidth, screen.availHeight] }; });
+  ok(Math.abs(big.inner[0] - big.want[0]) <= 1, 'Grows past 140 % (to 200 % where the screen allows)', big);
+  // drag the window
+  const b0 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
+  await w.evaluate(() => window.moveTo(screenX - 37, screenY + 21));
+  const b1 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
+  ok(b1.x === b0.x - 37 && b1.y === b0.y + 21, 'Moves its own window', [b0, b1]);
+  // speakers (an answer that comes back from Spotify)
+  const dev = await w.evaluate(async () => { const r = await Spicetify.Platform.LibraryAPI.contains('spotify:track:2'); return r; });
+  ok(dev !== undefined, 'Questions to Spotify come back', dev);
+  // toggle from Spotify's icon
+  await sp.click('#fakeapp'); await sleep(800);
+  const v2 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+  ok(!v2 && !(await w.evaluate(() => window.__retro.isOpen())), 'Spotify icon hides the app player');
+  ok(!(await sp.evaluate(() => window.__retro.isOpen())), 'and opens no floating window in Spotify');
+  await sp.click('#fakeapp'); await sleep(1500);
+  const v3 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+  ok(v3 && await w.evaluate(() => window.__retro.isOpen()), 'and shows it again');
+  await w.screenshot({ path: process.env.OUT || '/tmp/rp_app.png' });
+  // drag the player by its body with the mouse
+  const g0 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
+  const iw = await w.evaluate(() => [innerWidth, innerHeight]);
+  await w.mouse.move(iw[0] * 0.5, 14); await w.mouse.down();
+  for (let i = 1; i <= 10; i++) { await w.mouse.move(iw[0] * 0.5 + i * 6, 14 + i * 4); await sleep(30); }
+  await w.mouse.up(); await sleep(300);
+  const g1 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
+  ok(Math.abs(g1.x - g0.x) >= 20, 'Dragging the player moves its window', [g0, g1]);
+  // the player's own close key hides the window
+  const cc = await w.evaluate(() => window.__retro._internals.where('close'));
+  if (cc) { await w.mouse.click(cc[0], cc[1]); await sleep(800); ok(!(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())), 'Its close key hides the window'); await sp.click('#fakeapp'); await sleep(1500); }
+  // Spotify goes away and comes back
+  await sp.close(); await sleep(800);
+  ok(await w.evaluate(() => window.__retro.isOpen()), 'Player stays when Spotify closes');
+  const sp2 = await br.newPage(); await sp2.goto('http://localhost:8765/player/harness.html');
+  await sp2.waitForFunction(() => window.__retro && window.__retro.link().ok, null, { timeout: 30000 }); await sleep(800);
+  ok(/Windowlicker/.test(await w.evaluate(() => window.__retro._internals.live.track.title) || ''), 'and picks Spotify up again when it is back');
+  ok(errs.length === 0, 'No script errors in the app', errs.slice(0, 5));
+  console.log(out.join('\n')); const nf = out.filter((l) => l.startsWith('FAIL')).length; console.log(`\n${out.length - nf}/${out.length} passed`); process.exitCode = nf ? 1 : 0;
+  await app.close(); await br.close(); srv.close();
+})().catch((e) => { console.error('ERR', e); process.exit(1); });

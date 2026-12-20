@@ -1,0 +1,165 @@
+// Retro Player for the Mac: the player in a window of its own. No frame, a see-through background, any size, above
+// other windows. Spotify is reached through the Retro Player extension inside Spotify, which connects to the small
+// server here (this computer only, Spotify's pages only).
+'use strict';
+const { app, BrowserWindow, ipcMain, screen, Menu } = require('electron');
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = 47391;
+const LOG = path.join(app.getPath('userData'), 'retroplayer.log');
+function log(...a) { try { fs.appendFileSync(LOG, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch (e) {} }
+
+if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+app.setAsDefaultProtocolClient('retroplayer');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+let win = null, ready = false, wantShow = false;
+// opened at login, the app waits out of sight until the player is asked for
+// (the installer's login item, ~/Library/LaunchAgents/com.nightflare.retroplayer.plist, opens it with --hidden)
+const atLogin = () => process.argv.includes('--hidden');
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 600, height: 300, show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: true,
+    resizable: false, maximizable: false, fullscreenable: false, roundedCorners: false, alwaysOnTop: true,
+    title: 'Retro Player', acceptFirstMouse: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false },
+  });
+  win.setAlwaysOnTop(true, 'floating');
+  win.setVisibleOnAllWorkspaces(true);      // on every desktop, as Chrome's floating window is
+  win.loadFile(path.join(__dirname, 'index.html'));
+  win.on('moved', () => sendBounds());
+  // the window's shadow follows the player's own outline, drawer and all
+  win.on('resize', () => { sendBounds(); if (process.platform === 'darwin') try { win.invalidateShadow(); } catch (e) {} });
+  // Cmd+W and the red-button equivalents hide the player; Cmd+Q quits
+  win.on('close', (e) => { if (!app.quitting) { e.preventDefault(); hideWindow(); } });
+  win.webContents.on('render-process-gone', (e, d) => { log('renderer gone', d.reason); setTimeout(() => { if (!app.quitting) win.reload(); }, 1000); });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+const bounds = () => { const b = win.getBounds(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+function sendBounds() { if (win && !win.isDestroyed()) win.webContents.send('rp', { t: 'bounds', b: bounds() }); }
+function showPlayer() { wantShow = true; if (ready) win.webContents.send('rp', { t: 'show' }); }
+function togglePlayer() { if (ready) win.webContents.send('rp', { t: 'toggle' }); else wantShow = true; }
+function hideWindow() {
+  if (!win || !win.isVisible()) return;
+  win.hide(); if (app.dock) app.dock.hide();
+  win.webContents.send('rp', { t: 'hidden' });
+  spotifySend({ t: 'want', on: false });
+}
+
+// ---- what the page asks of its window (answered at once, so the page always knows where its window is) ----
+ipcMain.on('rp-sync', (e, m) => {
+  if (!win || e.sender !== win.webContents) { e.returnValue = null; return; }
+  const b = win.getBounds();
+  if (m.t === 'bounds') { e.returnValue = bounds(); return; }
+  if (m.t === 'move') win.setBounds({ x: Math.round(m.x), y: Math.round(m.y), width: b.width, height: b.height });
+  if (m.t === 'size') win.setBounds({ x: b.x, y: b.y, width: Math.max(40, Math.round(m.w)), height: Math.max(20, Math.round(m.h)) });
+  e.returnValue = bounds();
+});
+ipcMain.on('rp', (e, m) => {
+  if (!win || e.sender !== win.webContents) return;
+  if (m.t === 'hi') {
+    win.webContents.send('rp', { t: 'link', on: !!spotify });
+    if (spotify) { if (lastHello) win.webContents.send('rp', { t: 'spotify', m: lastHello }); if (lastState) win.webContents.send('rp', { t: 'spotify', m: lastState }); }
+    else win.webContents.send('rp', { t: 'nohello' });
+  }
+  else if (m.t === 'started') { ready = true; if (wantShow) win.webContents.send('rp', { t: 'show' }); }
+  else if (m.t === 'show') {
+    const b = win.getBounds(), w = Math.round(m.w), h = Math.round(m.h);
+    let x = b.x, y = b.y;
+    if (Array.isArray(m.at)) { x = m.at[0]; y = m.at[1]; }
+    else if (!win.__placed) { const a = screen.getPrimaryDisplay().workArea; x = a.x + Math.round((a.width - w) / 2); y = a.y + Math.round((a.height - h) / 2); }
+    // a remembered place on a screen that is no longer there comes back onto one that is
+    const a = screen.getDisplayMatching({ x, y, width: w, height: h }).workArea;
+    x = Math.min(Math.max(x, a.x), a.x + a.width - Math.min(w, a.width)); y = Math.min(Math.max(y, a.y), a.y + a.height - Math.min(h, a.height));
+    win.__placed = true;
+    win.setBounds({ x, y, width: w, height: h });
+    if (app.dock) app.dock.show();
+    win.show(); win.focus();
+    spotifySend({ t: 'want', on: true });
+  }
+  else if (m.t === 'hide') hideWindow();
+  else if (m.t === 'spotify') spotifySend(m.m);
+  else if (m.t === 'log') log('page:', String(m.s).slice(0, 2000));
+});
+
+// ---- the link to Spotify: a WebSocket server on this computer only, for Spotify's own pages ----
+let spotify = null;
+const spotifyOrigin = (o) => { if (process.env.RETROPLAYER_TEST_ORIGIN && o === process.env.RETROPLAYER_TEST_ORIGIN) return true; try { const u = new URL(o); return (u.protocol === 'https:' && (u.hostname === 'spotify.com' || u.hostname.endsWith('.spotify.com'))) || u.protocol === 'sp:'; } catch (e) { return false; } };
+function spotifySend(m) { if (spotify) wsSend(spotify, JSON.stringify(m)); }
+let lastHello = null, lastState = null;      // for a page that (re)loads while Spotify is already connected
+function fromSpotify(text) {
+  let m; try { m = JSON.parse(text); } catch (e) { return; }
+  if (m.t === 'hello') lastHello = m; else if (m.t === 'state') lastState = m;
+  if (m.t === 'toggle') togglePlayer();
+  else if (m.t === 'show') showPlayer();
+  if (win && !win.isDestroyed()) win.webContents.send('rp', { t: 'spotify', m });
+}
+function onUpgrade(req, sock) {
+  const origin = req.headers.origin || '';
+  if (!spotifyOrigin(origin) || req.url !== '/spotify' || !req.headers['sec-websocket-key']) { log('refused a connection from', JSON.stringify(origin)); sock.destroy(); return; }
+  const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
+  sock.setNoDelay(true);
+  if (spotify) try { spotify.destroy(); } catch (e) {}
+  spotify = sock; log('Spotify connected from', origin);
+  if (win && !win.isDestroyed()) win.webContents.send('rp', { t: 'link', on: true });
+  if (win && win.isVisible()) spotifySend({ t: 'want', on: true });
+  let buf = Buffer.alloc(0), parts = [];
+  sock.on('data', (d) => {
+    buf = Buffer.concat([buf, d]);
+    for (;;) {
+      if (buf.length < 2) return;
+      const fin = buf[0] & 0x80, op = buf[0] & 0x0f, masked = buf[1] & 0x80;
+      let len = buf[1] & 0x7f, off = 2;
+      if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+      if (len > 64 * 1024 * 1024) { sock.destroy(); return; }
+      const mk = masked ? 4 : 0;
+      if (buf.length < off + mk + len) return;
+      let p = buf.subarray(off + mk, off + mk + len);
+      if (masked) { const k = buf.subarray(off, off + 4); p = Buffer.from(p); for (let i = 0; i < p.length; i++) p[i] ^= k[i & 3]; }
+      buf = buf.subarray(off + mk + len);
+      if (op === 8) { try { sock.end(Buffer.from([0x88, 0])); } catch (e) {} return; }
+      if (op === 9) { wsFrame(sock, 10, p); continue; }
+      if (op === 10) continue;
+      parts.push(p);
+      if (fin) { const text = Buffer.concat(parts).toString('utf8'); parts = []; fromSpotify(text); }
+    }
+  });
+  const gone = () => { if (spotify === sock) { spotify = null; log('Spotify disconnected'); if (win && !win.isDestroyed()) win.webContents.send('rp', { t: 'link', on: false }); } };
+  sock.on('close', gone); sock.on('error', gone);
+}
+function wsFrame(sock, op, p) {
+  const n = p.length, h = n < 126 ? Buffer.from([0x80 | op, n]) : n < 65536 ? Buffer.from([0x80 | op, 126, n >> 8, n & 255]) : Buffer.concat([Buffer.from([0x80 | op, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); return b; })()]);
+  try { sock.write(Buffer.concat([h, p])); } catch (e) {}
+}
+const wsSend = (sock, text) => wsFrame(sock, 1, Buffer.from(text, 'utf8'));
+function listen(host) {
+  const srv = http.createServer((req, res) => { res.writeHead(404); res.end(); });
+  srv.on('upgrade', onUpgrade);
+  srv.on('error', (e) => log('server', host, e.code || e.message));
+  srv.listen(PORT, host);
+}
+
+// ---- the app ----
+app.on('second-instance', (e, argv) => showPlayer());
+app.on('open-url', (e, url) => { e.preventDefault(); if (app.isReady()) showPlayer(); else wantShow = true; });
+const t0 = Date.now();
+app.on('activate', () => { if (!(atLogin() && Date.now() - t0 < 4000)) showPlayer(); });
+app.on('before-quit', () => { app.quitting = true; });
+app.whenReady().then(() => {
+  listen('127.0.0.1'); listen('::1');
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: 'Retro Player', submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Hide Player', accelerator: 'CmdOrCtrl+W', click: () => hideWindow() }, { role: 'quit' }] },
+    { role: 'editMenu' },
+  ]));
+  createWindow();
+  if (!atLogin()) wantShow = true;
+  else if (app.dock) app.dock.hide();
+});
+app.on('window-all-closed', () => {});

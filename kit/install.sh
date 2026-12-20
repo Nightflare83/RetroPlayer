@@ -22,6 +22,7 @@ APPLY=1
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 source "$SRC/kit/common.sh"
+source "$SRC/kit/app.sh"
 
 [[ -f "$SRC/dist/retroplayer.js" ]] || die "dist/retroplayer.js is missing from this copy of Retro Player"
 VERSION="$(cat "$SRC/kit/VERSION" 2>/dev/null || echo dev)"
@@ -60,12 +61,13 @@ list_has "$INI" custom_apps retroplayer || die "could not add retroplayer to Spi
 if [[ "$SRC" != "$HOME_DIR" ]]; then
 	mkdir -p "$HOME_DIR"
 	chmod -R u+w "$HOME_DIR" 2>/dev/null || true
-	rm -rf "$HOME_DIR/kit" "$HOME_DIR/dist" "$HOME_DIR/spicetify"
+	rm -rf "$HOME_DIR/kit" "$HOME_DIR/dist" "$HOME_DIR/spicetify" "$HOME_DIR/app"
 	mkdir -p "$HOME_DIR/dist" "$HOME_DIR/spicetify"
 	cp -R "$SRC/kit" "$HOME_DIR/kit"
 	cp "$SRC/dist/retroplayer.js" "$HOME_DIR/dist/"
 	[[ -f "$SRC/dist/retroplayer-v2.js" ]] && cp "$SRC/dist/retroplayer-v2.js" "$HOME_DIR/dist/"
 	cp -R "$SRC/spicetify/customapp" "$HOME_DIR/spicetify/customapp"
+	[[ -d "$SRC/app" ]] && cp -R "$SRC/app" "$HOME_DIR/app"
 fi
 chmod -R u+w "$HOME_DIR" "$SPICE_DIR/CustomApps/retroplayer"; chmod 644 "$SPICE_DIR/Extensions/retroplayer.js"
 chmod +x "$HOME_DIR/kit/"*.sh "$HOME_DIR/kit/retroplayer"
@@ -88,12 +90,26 @@ case ":$PATH:" in
 		CMD="$BIN_DIR/retroplayer" ;;
 esac
 
+# ---- the app: the player in a window of its own (any size, no frame), in ~/Applications ----
+APP_OK=0
+if [[ -z "${RETROPLAYER_SPICE_DIR:-}" && -z "${RETROPLAYER_NO_APP:-}" && -d "$SRC/app" ]]; then
+	say "Installing the Retro Player app into $APP_DIR"
+	if app_install "$SRC" "$HOME_DIR" "$VERSION"; then APP_OK=1; say "Installed $APP_PATH"
+	else say "warning: the app could not be installed (see above). The player still opens in Spotify's floating window; \"$CMD update\" tries again"; fi
+fi
+
 # ---- apply ----
 if (( APPLY )) && [[ -z "${RETROPLAYER_SPICE_DIR:-}" ]]; then
 	say "Applying Spicetify and reopening Spotify (Spotify closes for a few seconds)"
 	spice_apply || die "Spicetify could not be applied (see above). After fixing it, run: $CMD apply"
 	say ""
-	say "Installed. Click the cassette icon in Spotify's top bar to open Retro Player."
+	if (( APP_OK )); then
+		say "Installed. Retro Player opens now; later, click the cassette icon in Spotify's top bar, or open Retro Player"
+		say "from Launchpad or Spotlight. Cmd+W hides it."
+		app_open
+	else
+		say "Installed. Click the cassette icon in Spotify's top bar to open Retro Player."
+	fi
 else
 	say "Installed without applying. Run: $CMD apply"
 fi

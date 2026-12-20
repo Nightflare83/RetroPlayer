@@ -13,6 +13,7 @@ mkdir -p "$P/dist" "$P/spicetify"
 cp -R "$ROOT/kit" "$P/kit"; rm -rf "$P/kit/installer"
 cp "$ROOT/dist/retroplayer.js" "$ROOT/dist/retroplayer-v2.js" "$P/dist/"
 cp -R "$ROOT/spicetify/customapp" "$P/spicetify/customapp"
+cp -R "$ROOT/app" "$P/app"; mkdir -p "$P/kit/installer"; cp "$ROOT/kit/installer/icon.png" "$P/kit/installer/"
 # the cassette icon, in every size macOS asks for
 ICONSET="$ROOT/build/icon.iconset"; mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do

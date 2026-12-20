@@ -8,6 +8,7 @@ BIN_DIR="${RETROPLAYER_BIN_DIR:-$HOME/.local/bin}"
 APPLY=1; [[ "${1:-}" == "--no-apply" ]] && APPLY=0
 say() { printf '%s\n' "$*"; }
 source "$SRC/kit/common.sh"
+[[ -f "$SRC/kit/app.sh" ]] && source "$SRC/kit/app.sh" && [[ -z "${RETROPLAYER_SPICE_DIR:-}" ]] && app_uninstall
 
 if [[ -n "${RETROPLAYER_SPICE_DIR:-}" ]]; then SPICE_DIR="$RETROPLAYER_SPICE_DIR"
 elif find_spicetify; then SPICE_DIR="$(dirname "$("$SPICETIFY" -c)")"

@@ -1,7 +1,9 @@
 # Retro Player
 
-A Spicetify extension for Spotify on Mac: a retro cassette deck / Walkman / tuner that mostly lives in a floating
-window (Chrome Document Picture-in-Picture). The owner, Tarek, is not a programmer: he directs, you build. Explain
+A Spicetify extension for Spotify on Mac: a retro cassette deck / Walkman / tuner. Since 4.0 it lives in its own Mac
+app (`app/`, Electron): a frameless, see-through window of exactly the player's shape, any size, above other windows.
+Without the app it falls back to Chrome's floating window (Document Picture-in-Picture, capped at 80 % of the screen,
+rounded corners). The owner, Tarek, is not a programmer: he directs, you build. Explain
 in plain words, never assume he can read code, and never leave him a step he has to do in code himself.
 
 ## Players and forms
@@ -22,6 +24,13 @@ in plain words, never assume he can read code, and never leave him a step he has
   Lived-in (`COND === 'lived'`) adds a `wear` still layer and per-part details.
 - `player/runtime.js`: state `S`, window/resize logic (`maxSize`, `tryResize`, `fitCheck`), door/reel animation,
   sounds (`R` recipes, `sfx()`), polling Spotify, the drawer. `VERSION` lives here.
+- `app/`: the Mac app. `main.js` (window, Cmd+W hides, a WebSocket server on localhost:47391 that only Spotify's
+  pages may join), `preload.js`, `shim.js` (a stand-in `window.Spicetify` fed by the extension, and the window's
+  `moveTo/resizeTo/screenX` answered by the app, so runtime.js drives it like the floating window: `APP` mode).
+  The extension's side of the link is `LINK` in runtime.js (state pushes, remote calls, the icon toggles the app).
+- `kit/app.sh`: builds `~/Applications/Retro Player.app` on his Mac from Electron's official zip (pinned version and
+  SHA-256, cached in `~/.config/retroplayer/cache`), ad-hoc signed, plus a login item that starts it hidden.
+  Version 2 of the plan: stackable decks (several windows that snap together). Not built yet.
 - `python3 player/build.py` writes `dist/retroplayer.js` and `dist/assets.js` (fonts in `player/tex`, OFL).
 
 ## Checks (all must pass before shipping)
@@ -30,6 +39,9 @@ Run from `player/`. The audit is long: run it in two halves.
 - `python3 audit.py feat fix3 fix4 cap tape read wear`
 - `python3 collection_test.py`, `python3 rules.py` (type/size/spacing rules), `python3 fuzz.py`
 - `STATE=long|arabic|empty CW=0|1|2 [COND=lived] python3 legib.py` (text contrast ≥ 4.5) and `layout.py`
+- App: `xvfb-run -a -s "-screen 0 1920x1080x24" node tools/app_test.js` (real Electron against the harness; needs
+  `npm i --prefix /tmp/rp-electron electron@<version in kit/app.sh>` once). The Mac packaging itself can only be
+  tried on a Mac.
 - Visual: `python3 tools/play.py [n]` renders every player × colour × mint/lived to `/tmp/pl_*.png`
   (`OUT=dir` to change). `tools/sfx.py` measures sound levels, `tools/reels.py` reel spin-up/wow, `tools/prof.py`
   playing cost. Measure performance A/B alternately (old, new, old, new): timing drifts.
