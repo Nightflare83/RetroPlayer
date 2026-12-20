@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.2.0';
+  const VERSION = '4.3.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -24,7 +24,7 @@
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', condition: 'mint' };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', tapePick: {}, screen: 'own', condition: 'mint' };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -39,7 +39,9 @@
   for (const k in S.cw) S.cw[k] = Math.max(0, Math.min(2, S.cw[k] | 0));
   const cwNow = () => RPE.CW[S.model][S.cw[S.model] || 0];
   if (!['off', 'slow', 'normal', 'fast'].includes(S.scroll)) S.scroll = 'normal';
-  if (!['matched', 'random'].includes(S.tape)) S.tape = 'matched';
+  if (!['matched', 'random', 'pick'].includes(S.tape)) S.tape = 'matched';
+  if (!S.tapePick || typeof S.tapePick !== 'object') S.tapePick = {};
+  if (!RPE.SCREENS[S.screen]) S.screen = 'own';
   if (!['mint', 'lived'].includes(S.condition)) S.condition = 'mint';
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
@@ -250,7 +252,7 @@
   /* ------------------------------------------------------------------ meter data: Spotify's song analysis when it is offered */
   const VIS = { uri: '', analysis: null, lv: [-20, -20], tg: [-20, -20], last: 0, powerOn: -1e9 };
   // Technix's transport: how far the tape is threaded round the drum (0-1), how fast the drum turns (0-1)
-  const DATS = { load: 0, spin: 0, ang: 0, cat: -1, idleAt: 0, lastLoad: -1 };
+  const DATS = { load: 0, spin: 0, pin: 0, ang: 0, cat: -1, idleAt: 0, lastLoad: -1, len: -1, searchUntil: 0, sdir: 1 };
   const easeIO = (x) => (x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
   const ANA = new Map();          // the last few songs' analysis, so going back costs nothing
   async function loadAnalysis(uri) {
@@ -625,6 +627,10 @@
     // between two readings the tape keeps moving: count on from the last one (a few seconds at most)
     return live.playing && live.posAt ? Math.min(live.posMs + Math.min(4000, performance.now() - live.posAt), live.durMs || Infinity) : live.posMs;
   }
+  // the tapes this player takes, the one in it now, and its name for the drawer
+  const tapeList = () => (S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST);
+  function tapeNow() { const k = S.tapePick[S.model]; if (S.tape === 'pick' && tapeList().includes(k)) return k; const c = stage && stage.D && viewState().cas; return c || (S.model === 'dat' ? RPE.DAT_FOR.dat : RPE.CAS_FOR[S.model])[S.cw[S.model] || 0]; }
+  function tapeName() { const k = tapeNow(), d = (S.model === 'dat' ? RPE.DATD : RPE.CASD)[k]; return d ? d.name : k; }
   function viewState() {
     const t = live.track, dur = live.durMs / 1000, pos = posNow() / 1000;
     const st = {
@@ -636,8 +642,10 @@
     const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
     const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
     // the tape in the deck: the one made for this player and colour, or any of the nine, a new one for each song
+    // a tape chosen by hand, if it fits this player (a DAT in the DAT deck, a compact cassette in the others)
+    if (S.tape === 'pick') { const k = S.tapePick[S.model]; if ((S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST).includes(k)) st.cas = k; }
     if (S.tape === 'random') { const L = S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
-    if (S.model === 'dat') st.datLoad = easeIO(DATS.load);
+    if (S.model === 'dat') { st.datLoad = easeIO(DATS.load); st.datPin = DATS.pin; }
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
@@ -733,7 +741,7 @@
     const st = viewState(); st.form = look.form;
     // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and draws its own border: there the
     // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null, bleed: !!pip, condition: S.condition });
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null, bleed: !!pip, condition: S.condition, screen: S.screen });
   }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
@@ -843,7 +851,8 @@
       <div class="rp-g"><b>DISPLAY</b>${seg([[false, 'Song facts', 'opt:display:facts'], [true, 'Lyrics', 'opt:display:lyrics']], !!S.lyrics, 'Second line shows')}</div>
       <div class="rp-g"><b>COUNTER</b>${seg([[false, 'Played', 'opt:counter:played'], [true, 'Left', 'opt:counter:left']], !!S.counterLeft, 'Time shown')}</div>
       <div class="rp-g"><b>KEY SOUNDS</b>${seg([[0, 'Off', 'opt:sound:0'], [.45, 'Quiet', 'opt:sound:.45'], [1, 'Full', 'opt:sound:1']], S.soundVol, 'Key sounds')}</div>
-      <div class="rp-g"><b>TAPE</b>${seg([['matched', 'Matched', 'opt:tape:matched'], ['random', 'Random', 'opt:tape:random']], S.tape, 'Cassette: made for this player, or any of the nine')}</div>
+      <div class="rp-g wide"><b>TAPE</b>${seg([['matched', 'Matched', 'opt:tape:matched'], ['random', 'Random', 'opt:tape:random']], S.tape, 'Tape: made for this player, or a different one for each song')}<div class="rp-seg"><div class="rp-btn" data-act="opt:tapepick:-1" title="Previous tape">‹</div><div class="rp-btn${S.tape === 'pick' ? ' on' : ''}" data-act="opt:tapepick:0" title="Load this tape">${esc(tapeName())}</div><div class="rp-btn" data-act="opt:tapepick:1" title="Next tape">›</div></div></div>
+      ${S.model === 'bauhaus' ? '' : `<div class="rp-g wide"><b>SCREEN</b>${seg(Object.entries(RPE.SCREENS).map(([k, v]) => [k, v.name, 'opt:screen:' + k]), S.screen, 'Display and lamp colour (Original: the player\'s own)')}</div>`}
       <div class="rp-g"><b>LIVED-IN</b>${seg([['mint', 'Off', 'opt:condition:mint'], ['lived', 'On', 'opt:condition:lived']], S.condition, 'Off: as new. On: the marks of years of use')}</div>
       <div class="rp-g"><b>MOTION</b>${seg([['full', 'Full', 'opt:motion:full'], ['calm', 'Calm', 'opt:motion:calm']], S.motion, 'Animations')}</div>
       <div class="rp-g"><b>SIZE</b><div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div></div>
@@ -904,11 +913,16 @@
     if (!stage || S.form !== 'M' || stage.D.form !== 'M') return;
     const dur = live.durMs, prog = dur ? clamp(posNow() / dur, 0, 1) : 0;
     const [rl, rr] = RPE.packRadii(prog);
-    const playing = (view('playing') && (S.model !== 'dat' || (DATS.load >= 1 && DATS.spin > .5 && !ui.doorOpen))) || !!ui.wind;
+    // Technix: the tape moves only while the pinch roller holds it on the capstan, or while it searches at speed
+    const dat = S.model === 'dat', search = dat && datSearch();
+    const playing = (view('playing') && (!dat || (DATS.pin >= 1 && !ui.doorOpen))) || !!ui.wind || search;
     [['reelLHub', rl], ['reelRHub', rr]].forEach(([n, r]) => {
       const p = stage.parts[n]; if (!p || !p.anim) return;
-      let rate = (TAPE_MM_S / r) / (2 * Math.PI);       // turns per second at constant tape speed
-      if (ui.wind) rate *= ui.wind.dir * 9;
+      // turns per second at constant tape speed: a compact cassette runs at 47.6 mm/s; DAT at 8.15 mm/s on reels about
+      // half the size (the pack radius in DAT millimetres), so its hubs turn slowly, 6 to 13 turns a minute
+      let rate = dat ? (8.15 / (r * RPE.DAT.DK)) / (2 * Math.PI) : (TAPE_MM_S / r) / (2 * Math.PI);
+      if (ui.wind) rate *= ui.wind.dir * (dat ? 40 : 9);
+      else if (search) rate *= DATS.sdir * 40;
       if (playing && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, rate, ui.wind ? 180 : S.condition === 'lived' ? 560 : 380);      // (a tired belt slips a little longer)      // the motor and flywheel take a moment to bring it up to speed
       else if (!playing && p.anim.playState === 'running' && p.goal !== 0) rampReel(p, 0, 240);                      // the brake stops it a little faster
       else if (playing && !p.ramping && Math.abs(rate - p.rate) / Math.max(0.01, Math.abs(p.rate)) > 0.03) { p.rate = rate; p.goal = rate; try { p.anim.updatePlaybackRate(rate); } catch (e) { p.anim.playbackRate = rate; } }
@@ -1106,43 +1120,74 @@
     const playing = view('playing') && !ui.doorOpen, stopped = !view('playing') && posNow() < 800;
     return { playing, hold: !playing && !ui.doorOpen && !stopped && performance.now() - DATS.idleAt < 8000 };
   }
+  // searching at speed for the next or last start mark (a click on FF or REW), or winding while the key is held
+  const datSearch = () => !!ui.wind || performance.now() < DATS.searchUntil;
   function datBusy() {
     if (!datOn()) return false;
     const g = datGoal();
-    return performance.now() - VIS.powerOn < 1000 || DATS.spin > 0 || (g.playing ? DATS.load < 1 : DATS.load > 0);
+    return performance.now() - VIS.powerOn < 1000 || DATS.spin > 0 || DATS.pin > 0 || (g.playing ? DATS.load < 1 : DATS.load > 0) || datSearch();
   }
+  /* The transport, in the order a real DAT deck runs it:
+     PLAY   the drum spins up first (the heads ride on air, so the tape must never meet a still drum); as it comes up to
+            speed the posts pull the tape out and wrap it 90 degrees round the drum; then the pinch roller swings in,
+            presses the tape onto the capstan, and the tape moves.
+     PAUSE  the roller lifts at once and the tape stops, still wrapped; the drum keeps spinning (8 s), ready to go on.
+     STOP   (and EJECT, and a pause left too long) the roller lifts, the tape is unwrapped and wound back into the
+            cassette while the drum still turns, and only then does the drum coast down. EJECT then brings the cassette out.
+     FF/REW the roller lifts and the tape runs past the spinning heads at speed while they read the start marks; then
+            the roller presses again. Held down, it winds until the key is let go. */
   function frameDat(now, dt) {
     if (!datOn()) return;
-    const p = stage.parts, g = datGoal(), heard = now - (SFX.pressAt || 0) < 1500, was = [DATS.load, DATS.spin];
+    const p = stage.parts, g = datGoal(), heard = now - (SFX.pressAt || 0) < 1500, was = [DATS.load, DATS.spin, DATS.pin], search = datSearch();
     if (view('playing') || ui.doorOpen) DATS.idleAt = now;
-    if (calm()) { DATS.load = g.playing || g.hold ? 1 : 0; DATS.spin = g.playing || g.hold ? 1 : 0; }
+    if (calm()) { const on = g.playing || g.hold; DATS.load = DATS.spin = on ? 1 : 0; DATS.pin = g.playing && !search ? 1 : 0; }
     else if (g.playing) {
-      if (DATS.load < 1) { if (DATS.load === 0 && heard) sound('dat', 'datLoad'); DATS.load = Math.min(1, DATS.load + dt / 1.4); DATS.spin = 0; }
-      else if (DATS.spin < 1) { if (DATS.spin === 0 && heard) sound('dat', 'datSpinUp'); DATS.spin = Math.min(1, DATS.spin + dt / 1.2); }
-    } else if (!g.hold) {
-      const fast = ui.doorOpen ? 2.4 : 1;
-      if (DATS.spin > 0) { if (DATS.spin === 1 && heard) sound('dat', 'datSpinDown'); DATS.spin = Math.max(0, DATS.spin - fast * dt / 1.5); }
-      else if (DATS.load > 0) { if (DATS.load === 1 && heard) sound('dat', 'datLoad'); DATS.load = Math.max(0, DATS.load - fast * dt / 1.4); }
+      if (DATS.spin < 1) { if (DATS.spin === 0 && heard) sound('dat', 'datSpinUp'); DATS.spin = Math.min(1, DATS.spin + dt / 1.2); }
+      if (DATS.spin > .55 && DATS.load < 1) { if (DATS.load === 0 && heard) sound('dat', 'datLoad'); DATS.load = Math.min(1, DATS.load + dt / 1.4); }
+      if (DATS.load >= 1 && DATS.spin >= 1 && !search) DATS.pin = Math.min(1, DATS.pin + dt / .22);
+      else DATS.pin = Math.max(0, DATS.pin - dt / .12);
+    } else {
+      DATS.pin = Math.max(0, DATS.pin - dt / .12);
+      if (!g.hold && DATS.pin === 0) {
+        const fast = ui.doorOpen ? 2.4 : 1;
+        if (DATS.load > 0) { if (DATS.load === 1 && heard) sound('dat', 'datLoad'); DATS.load = Math.max(0, DATS.load - fast * dt / 1.4); }
+        else if (DATS.spin > 0) { if (DATS.spin === 1 && heard) sound('dat', 'datSpinDown'); DATS.spin = Math.max(0, DATS.spin - fast * dt / 1.5); }
+      }
     }
-    // the tape and the posts
-    const ld = easeIO(DATS.load), key = Math.round(ld * 400);
-    if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld); p.datMech.el.innerHTML = svg; p.datMech.svg = svg; }
-    // the drum: its heads turn, and at speed blur into a soft band
-    DATS.ang = (DATS.ang + DATS.spin * DATS.spin * 1440 * dt) % 360;
+    // the tape, the posts and the roller
+    const ld = easeIO(DATS.load), key = Math.round(ld * 400) * 100 + Math.round(DATS.pin * 40);
+    if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin); p.datMech.el.innerHTML = svg; p.datMech.svg = svg; }
+    // the supply reel pays out the tape the posts pull from the cassette, and takes it back as they return
+    const len = RPE.datTapeLen(ld), hub = p.reelLHub;
+    if (DATS.len >= 0 && len !== DATS.len && hub && hub.anim) {
+      const r = RPE.packRadii(live.durMs ? clamp(posNow() / live.durMs, 0, 1) : 0)[0] * RPE.DAT.DK, turn = ((len - DATS.len) / RPE.DG.casK) / (2 * Math.PI * r);
+      try { hub.anim.currentTime = ((hub.anim.currentTime || 0) + turn * 1000 + 1e6) % 1000; } catch (e) { }
+    }
+    DATS.len = len;
+    // The real drum runs at 2000 rpm (12 000 degrees a second), turning clockwise seen from above, the same way the tape
+    // runs over it. The motor eases in (speed grows with the cube of the run-up), so the two heads are seen to set off
+    // and speed up; once a head moves more than about 12 degrees a frame the eye can no longer follow it, and above
+    // ~42 (well before the 90 at which two heads half a turn apart would seem to stand still or turn back) it is gone,
+    // leaving only the soft band it draws. Coasting down, the same in reverse. Visibility is judged at a steady 30
+    // frames a second, so a late frame cannot make the heads flicker.
+    const w = 12000 * DATS.spin * DATS.spin * DATS.spin, vis = Math.max(0, Math.min(1, (42 - w / 30) / 30));
+    DATS.ang = (DATS.ang + w * dt) % 360;
     const hd = p.drumHeads, bl = p.drumBlur;
-    if (hd) { if (!hd.orig) { hd.el.style.transformOrigin = `${hd.l.origin[0] * stage.sc}px ${hd.l.origin[1] * stage.sc}px`; hd.orig = 1; } hd.el.style.transform = `rotate(${DATS.ang.toFixed(1)}deg)`; hd.el.style.opacity = (1 - .82 * DATS.spin).toFixed(2); }
-    if (bl) bl.el.style.opacity = DATS.spin.toFixed(2);
+    if (hd) { if (!hd.orig) { hd.el.style.transformOrigin = `${hd.l.origin[0] * stage.sc}px ${hd.l.origin[1] * stage.sc}px`; hd.orig = 1; }
+      if (vis > 0) hd.el.style.transform = `rotate(${DATS.ang.toFixed(1)}deg)`;
+      const o = vis.toFixed(2); if (hd.el.style.opacity !== o) hd.el.style.opacity = o; }
+    if (bl) { const o = (1 - vis).toFixed(2); if (bl.el.style.opacity !== o) bl.el.style.opacity = o; }
     // switched on: every segment lights for a moment
     const t = p.datTest && p.datTest.el.querySelector('[data-test]');
     if (t) { const on = !calm() && now - VIS.powerOn < 900; if (t.getAttribute('opacity') !== (on ? '1' : '0')) t.setAttribute('opacity', on ? '1' : '0'); }
-    // the lamps and words that follow the transport (LOAD, LOADING) and the reels change only at the steps between
-    const cat = DATS.load <= 0 ? 0 : DATS.load < 1 ? 1 : DATS.spin < 1 ? 2 : 3;
-    if (cat !== DATS.cat || (was[1] > .5) !== (DATS.spin > .5)) { DATS.cat = cat; sync(); updateReels(); }
+    // the lamps and words that follow the transport (LOAD, LOADING), and the reels, change only at the steps between
+    const cat = DATS.load <= 0 ? 0 : DATS.load < 1 ? 1 : DATS.pin < 1 ? 2 : 3;
+    if (cat !== DATS.cat || search !== !!DATS.wasSearch) { DATS.cat = cat; DATS.wasSearch = search; sync(); updateReels(); }
   }
   // the spectrum analyser: twenty bands from the music's level, its loudness in each pitch and its brightness
   const SPN = 20, SPS = 10, SPEC = { v: new Float32Array(SPN).fill(-40), pk: new Float32Array(SPN).fill(-40), pkT: new Float32Array(SPN), n: new Float32Array(SPN) };
   function specTargets(now) {
-    const on = view('playing') && (!datOn() || DATS.spin >= 1), out = new Float32Array(SPN).fill(-40);
+    const on = view('playing') && (!datOn() || DATS.pin >= 1), out = new Float32Array(SPN).fill(-40);
     if (!on) return out;
     const base = (VIS.dl[0] + VIS.dl[1]) / 2, t = posNow() / 1000;
     let pit = null, tim = null;
@@ -1156,7 +1201,7 @@
     return out;
   }
   function drawSpec(p, now, dt) {
-    const l = p.l, sc = stage.sc, dpr = stage.dpr, L = Array.isArray(l.spec) ? l.spec : [190, 226, 255];
+    const l = p.l, sc = stage.sc, dpr = stage.dpr, C = l.spec && l.spec.L ? l.spec : { L: [190, 226, 255], hi: [242, 251, 255], pk: [255, 176, 84] }, L = C.L;
     if (!p.cv) {
       p.cv = doc.createElement('canvas'); p.cv.width = Math.round(l.w * sc * dpr); p.cv.height = Math.round(l.h * sc * dpr);
       Object.assign(p.cv.style, { position: 'absolute', left: '0', top: '0', width: l.w * sc + 'px', height: l.h * sc + 'px' });
@@ -1173,7 +1218,7 @@
         const q = i * SPS + j, want = j < on || (j === pk - 1 && pk > on && pk > 1);
         p.lum[q] = want ? 1 : p.lum[q] * fade;
         const a = p.lum[q]; if (a < .03) continue;
-        const c = j >= 8 ? [255, 176, 84] : j >= 6 ? [242, 251, 255] : L, x = (i * pw + 1.5) * k, y = (l.h - (j + 1) * sh + .4) * k, w = (pw - 3) * k, h = (sh - .8) * k;
+        const c = j >= 8 ? C.pk : j >= 6 ? C.hi : L, x = (i * pw + 1.5) * k, y = (l.h - (j + 1) * sh + .4) * k, w = (pw - 3) * k, h = (sh - .8) * k;
         g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(.22 * a).toFixed(3)})`; g.fillRect(x - 1.1 * k, y - 1.1 * k, w + 2.2 * k, h + 2.2 * k);      // the glow it throws on the glass
         g.fillStyle = `rgba(${Math.min(255, c[0] + 30)},${Math.min(255, c[1] + 16)},${Math.min(255, c[2] + 10)},${a.toFixed(3)})`; g.fillRect(x, y, w, h);
       }
@@ -1244,6 +1289,8 @@
         else if (what === 'sound') { S.soundVol = +val; S.sound = S.soundVol > 0; }
         else if (what === 'motion') { S.motion = val; if (root) root.classList.toggle('calm', calm()); }
         else if (what === 'tape') { S.tape = val; refresh(true); }
+        else if (what === 'tapepick') { const L = tapeList(); let i = L.indexOf(tapeNow()); i = (i + +val + L.length) % L.length; S.tapePick[S.model] = L[i]; S.tape = 'pick'; refresh(true); }
+        else if (what === 'screen') { S.screen = val; save(); setLook({}); }
         else if (what === 'condition') { S.condition = val; save(); setLook({}); }      // wear is its own layer: the player is rebuilt
         save(); sound('small');
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
@@ -1277,6 +1324,8 @@
       case 'dev': { const d = (DEV.list || []).find((x) => x.id === a.slice(4)); if (!d || d.active) return; transferTo(d.id).then((ok) => { if (!ok) sp.notify('Retro Player: Spotify did not switch to ' + d.name); later(loadDevices, 900); }); DEV.list.forEach((x) => (x.active = x.id === d.id)); if (stage) stage.drawerEl.innerHTML = drawerHTML(); return; }
     }
   }
+  // Technix: a skip is a search at speed for the next start mark, heard and seen as a short whirr of the reels
+  function datSkip(dir) { if (!datOn() || calm() || DATS.load < 1 || ui.doorOpen) return; DATS.searchUntil = performance.now() + 700; DATS.sdir = dir; updateReels(); kick(); }
   function keyAct(n) {
     const t0 = performance.now();
     if (live.locked.includes(n)) return;
@@ -1285,8 +1334,8 @@
       case 'pause': if (view('playing')) { setOpt('playing', false); sp.pause(); } else { setOpt('playing', true); sp.play(); } break;
       case 'playpause': setOpt('playing', !view('playing')); view('playing') ? sp.play() : sp.pause(); break;
       case 'stop': setOpt('playing', false); sp.pause(); sp.seek(1); opt.posMs = { v: 0, t0, until: t0 + 1500 }; break;
-      case 'rew': sp.back(); break;
-      case 'ff': sp.next(); break;
+      case 'rew': datSkip(-1); sp.back(); break;
+      case 'ff': datSkip(1); sp.next(); break;
       case 'eject': {      // Eject: the tapes you can load (your playlists) come up in the drawer
         sound('door', 'open'); ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
         if (S.drawer && ui.library) { toggleDrawer(); return; }
@@ -1346,7 +1395,7 @@
     if (st.look.model === 'dat') {
       // Technix: the tape is wound back into the cassette first, then the tray brings it forward behind the glass
       const c = p.cassette; if (!c) return;
-      const cx = (c.l.x + c.l.w / 2) * sc, cy = (c.l.y + c.l.h / 2) * sc, delay = open && !fast && DATS.load > 0 ? (.2 + .6 * DATS.load) : 0;
+      const cx = (c.l.x + c.l.w / 2) * sc, cy = (c.l.y + c.l.h / 2) * sc, delay = open && !fast && DATS.load > 0 ? (.25 + .6 * DATS.load) : 0;      // the roller lifts, the tape unwraps (at speed), then the tray
       for (const n of DOOR_PARTS) {
         const q = p[n]; if (!q) continue;
         const x = parseFloat(q.wrap.style.left) || 0, y = parseFloat(q.wrap.style.top) || 0;
@@ -1944,7 +1993,7 @@
   function powerOn() {
     if (RM || !stage) return;
     VIS.powerOn = performance.now(); VIS.lv = [-20, -20];
-    if (S.model === 'dat' && !calm()) { DATS.load = 0; DATS.spin = 0; DATS.cat = -1; DATS.lastLoad = -1; }
+    if (S.model === 'dat' && !calm()) { DATS.load = 0; DATS.spin = 0; DATS.pin = 0; DATS.cat = -1; DATS.lastLoad = -1; DATS.len = -1; }
     for (const [n, p] of Object.entries(stage.parts)) if (/^lamp/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-in' });
     kick();
   }

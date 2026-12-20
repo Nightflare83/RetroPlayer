@@ -15,10 +15,15 @@ in plain words, never assume he can read code, and never leave him a step he has
     sheet of black glass, dead until lit. Left: the transport under its own lamp (DAT cassette, chrome head drum, guide
     posts that thread the tape round the drum on PLAY, then the drum spins up; on pause it keeps spinning 8 s, then
     unwinds). Right: ice-white display (time, dot title, 20-band spectrum, power-on test of every segment). A brushed
-    metal strip below carries the keys. DAT tapes (`DATD`: Kisaragi, Novex, Ansei; random tape mode picks only DATs).
+    metal strip below carries the keys. DAT tapes (`DATD`: Kisaragi, Novex, Ansei matched to the colours, plus Hoshi
+    and Meridian; random and picked tapes stay DATs). Screen colours (`SCREENS`: Original, Ice, Aqua, Green, Amber,
+    Red) also tint Ozaki's and Vectonic's lights; Lohr has an unlit LCD and keeps its own. Transport order as on a real
+    deck (`frameDat`): drum spins up, tape threads (90° wrap, `datTape` worked out geometrically), pinch roller presses
+    (`DATS.pin`); pause/skip/stop lift the roller first. Drum is to scale (30 mm, 1.2 units per mm like the cassette).
     The name is his choice. Engine: `datMech`, `DG`, `DAT_STRIP`; runtime: `DATS`, `frameDat`, `drawSpec`
 - Four forms: `S` pocket, `M` deck (the main, most detailed one), `L` tuner, `Z` slim strip.
-- Settings drawer: player, colour, scroll title, counter, tape (Matched/Random), motion (Full/Calm), display,
+- Settings drawer: player, colour, scroll title, counter, tape (Matched/Random/a chosen one with ‹ ›, kept per player
+  in `S.tapePick`), screen colour (Technix only), motion (Full/Calm), display,
   key sounds, Lived-in (Off/On), size (80 to 200 %).
 - v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
   A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not

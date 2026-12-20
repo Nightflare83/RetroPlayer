@@ -7,7 +7,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ONLY = sys.argv[1] if len(sys.argv) > 1 else ''
 STATE = os.environ.get('STATE', '')
-URL = "file://" + HERE + "/legib.html?cw=" + os.environ.get("CW", "") + "&state=" + STATE + "&cond=" + os.environ.get("COND", "") + (f"&only={ONLY}" if ONLY else '')
+URL = "file://" + HERE + "/legib.html?cw=" + os.environ.get("CW", "") + "&state=" + STATE + "&cond=" + os.environ.get("COND", "") + "&screen=" + os.environ.get("SCREEN", "") + (f"&only={ONLY}" if ONLY else '')
 MIN_CAPS, MIN_MIXED = 9.0, 10.5          # CSS px at the default size: all-capital labels, mixed-case text
 MIN_CONTRAST, MIN_CONTRAST_LABEL = 4.5, 3.0
 

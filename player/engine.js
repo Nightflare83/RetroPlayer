@@ -59,10 +59,10 @@ const MATS = {
 let TEX = {};          // name -> url (data: in pictures, blob: in the player)
 // recoloured textures: base texture and colour layers over it (colour, opacity, blend)
 const TEXV = {
-  alu_champ: ['alu', [['#d3b27a', .62, 'multiply'], ['#fff2d4', .24, 'screen']]],
+  alu_champ: ['alu', [['#cfae78', .62, 'multiply'], ['#fff0d0', .24, 'screen']]],
   alu_gun: ['alu', [['#41444a', .88, 'multiply'], ['#9a9ea4', .11, 'screen']]],
-  alu_ti: ['alu', [['#5a5d61', .86, 'multiply'], ['#a9acb0', .14, 'screen']]],
-  alu_bronze: ['alu', [['#76583c', .84, 'multiply'], ['#d8b08a', .12, 'screen']]],
+  alu_ti: ['alu', [['#4e5155', .88, 'multiply'], ['#bcb8b1', .13, 'screen']]],
+  alu_bronze: ['alu', [['#6c4a2c', .86, 'multiply'], ['#e8bb8c', .15, 'screen']]],
   alu_gunKey: ['alu', [['#5c6067', .84, 'multiply'], ['#b6b9be', .17, 'screen']]],
   alu_pale: ['alu', [['#e8ecf0', .25, 'screen']]],
   anod_wine: ['anod', [['#4a1219', .78, 'color'], ['#5a4246', .64, 'multiply'], ['#2a0d11', .1, 'screen']]],
@@ -849,7 +849,7 @@ const radiusOf = (md, form) => (typeof RADIUS[md] === 'object' ? RADIUS[md][form
 function stripOf(md) {
   return function (o) {
     UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint'; AGE_Y = false;      // (the yellowed body is drawn on the deck only)
-    const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'zs', W = SHADE.w, H = SHADE.h;
+    const sk = skinOf(md, o.cw, o.screen), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'zs', W = SHADE.w, H = SHADE.h;
     const layers = [], pend = [];
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
     well.n = 0;
@@ -1400,7 +1400,7 @@ const SILVER = { w: 560, h: 250 };
 function silver(o) {
   UID = 0; useFace('silver'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   CAS_ID = CAS_FOR.silver[CW.silver.indexOf(cwOf('silver', o.cw))] || CAS_FOR.silver[0];
-  const CWY = cwOf('silver', o.cw), m = mergeMat(MATS.alu, CWY.m), L = CWY.L || LIGHTS.amber.c, st = o.state, px = o.px || 2, P = o.prefix || 'si', W = SILVER.w, H = SILVER.h;
+  const CWY = cwOf('silver', o.cw), m = mergeMat(MATS.alu, CWY.m), L = scrL(o.screen, CWY.L || LIGHTS.amber.c), st = o.state, px = o.px || 2, P = o.prefix || 'si', W = SILVER.w, H = SILVER.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const door = [20, 40, 222, 152], met = [[256, 42, 94, 58], [360, 42, 94, 58]], cnt = [474, 44], info = [256, 108, 198, 18];
@@ -1516,7 +1516,7 @@ const B84 = { w: 560, h: 250 };
 function black84(o) {
   UID = 0; useFace('black84'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   CAS_ID = CAS_FOR.black84[CW.black84.indexOf(cwOf('black84', o.cw))] || CAS_FOR.black84[0];
-  const CWY = cwOf('black84', o.cw), m = mergeMat(MATS.anod, CWY.m), L = CWY.L || [94, 238, 208], HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
+  const CWY = cwOf('black84', o.cw), m = mergeMat(MATS.anod, CWY.m), L = scrL(o.screen, CWY.L || [94, 238, 208]), HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const door = [18, 42, 204, 150], vfd = [236, 42, 306, 92], keysY = 166, fnY = 216;      // the same 560 x 250 as the other two
@@ -1567,7 +1567,7 @@ function black84(o) {
   const legends = [['PLAY', !!st.playing], ['PAUSE', !st.playing && st.posS > 0], ['SHUFFLE', !!st.shuffle], ['SMART', st.shuffle === 2], ['REPEAT', !!st.repeat], ['ONE', st.repeat === 2]];
   let lx = 8, ls = '', glow = '';
   legends.forEach(([t, on]) => {
-    const tt = `<text x="${lx}" y="9" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${rgba(on ? tintW(L, .15) : L, on ? (COND === 'lived' ? r2(1 - (t.length % 3) * .06) : 1) : COND === 'lived' && t === 'PLAY' ? .34 : .2)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`;
+    const tt = `<text x="${lx}" y="9" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${rgba(on ? tintW(L, .15) : L, on ? (COND === 'lived' ? r2(1 - (t.length % 3) * .06) : 1) : r2((COND === 'lived' && t === 'PLAY' ? .34 : .2) * Math.pow(Math.max(1, lumOf([94, 238, 208]) / lumOf(L)), 1.5)))}"${on ? '' : ' data-unlit="1"'}>${t}</text>`;
     ls += tt; if (on) glow += tt; lx += textW(t, 7.6, 700) + t.length * .8 + 12;
   });
   add('vfdLegends', 'part', vx, vy + 5, vw, 12, `<g filter="url(#${P}b1)" opacity=".45">${glow}</g>${ls}`, { label: true });
@@ -1611,6 +1611,12 @@ const DATD = {
   // Bronze: a dark brown shell, a cream paper label with a typed title, a red maker's band
   ansei: { name: 'Ansei R-124', brand: 'ANSEI', type: 'R-124', year: 1988, tape: 'metal', hub: 'white', shell: [40, 30, 25], op: 1,
     label: '#e9dfc8', labelHi: '#f6f0e2', ink: '#33261a', ink2: '#3c2c1e', accent: '#a8322a', text: { font: F_TYPE, w1: 400, w2: 400 }, paper: true },
+  // a clear blue shell, a white label, a red maker's band
+  hoshi: { name: 'Hoshi DT-60', brand: 'HOSHI', type: 'DT-60', year: 1990, tape: 'metal', hub: 'white', shell: [54, 92, 136], op: .74, clear: true,
+    label: '#eeeeea', labelHi: '#ffffff', ink: '#1b2a3c', ink2: '#2c3e54', accent: '#c8352a', bandInk: '#fbf3ec', text: { font: F_BARC, w1: 600, w2: 500 } },
+  // a white shell, a black label printed in gold
+  meri: { name: 'Meridian DM-120', brand: 'MERIDIAN', type: 'DM-120', year: 1992, tape: 'metal', hub: 'black', shell: [218, 216, 210], op: 1,
+    label: '#1d1d20', labelHi: '#38383d', ink: '#e6d6b0', ink2: '#cbb98f', accent: '#b8984f', bandInk: '#18150e', text: { font: F_ARCH, w1: 600, w2: 500 } },
 };
 for (const k in DATD) DATD[k].key = k;
 const DAT_FOR = { dat: ['kisa', 'novex', 'ansei'] };
@@ -1653,9 +1659,9 @@ function datOver(P, L, st, k) {
   // the maker's band at the label's right: brand, type, and the format written out
   const bx = lx + lw - 15.4;
   s += `<rect x="${r2(bx)}" y="${ly}" width="${r2(lx + lw - bx)}" height="${lh}" fill="${d.accent}" opacity="${d.paper ? .92 : .9}"/>`;
-  s += '<g data-deco="1">' + ptxt(bx + 1.6, ly + 4.6, d.brand, 2.5, F_ARCH, 700, d.paper ? '#f6f0e2' : d.label === '#c9a961' ? '#ecd9a6' : '#e8ecf0', ' letter-spacing=".12"');
-  s += ptxt(bx + 1.6, ly + 8.2, d.type, 2.6, F_BARC, 600, d.paper ? '#f6f0e2' : d.label === '#c9a961' ? '#ecd9a6' : '#e8ecf0');
-  s += ptxt(bx + 1.6, ly + 11.4, 'DIGITAL AUDIO', 1.6, F_BARC, 600, d.paper ? '#f0e4cc' : d.label === '#c9a961' ? '#e2cd94' : '#c8d2de') + '</g>';
+  s += '<g data-deco="1">' + ptxt(bx + 1.6, ly + 4.6, d.brand, 2.5, F_ARCH, 700, d.bandInk || (d.paper ? '#f6f0e2' : d.label === '#c9a961' ? '#ecd9a6' : '#e8ecf0'), ' letter-spacing=".12"');
+  s += ptxt(bx + 1.6, ly + 8.2, d.type, 2.6, F_BARC, 600, d.bandInk || (d.paper ? '#f6f0e2' : d.label === '#c9a961' ? '#ecd9a6' : '#e8ecf0'));
+  s += ptxt(bx + 1.6, ly + 11.4, 'DIGITAL AUDIO', 1.6, F_BARC, 600, d.bandInk || (d.paper ? '#f0e4cc' : d.label === '#c9a961' ? '#e2cd94' : '#c8d2de')) + '</g>';
   // a writing rule under the title lines
   s += `<line x1="${lx + 2}" y1="${r2(ly + lh - 1.2)}" x2="${r2(bx - 2)}" y2="${r2(ly + lh - 1.2)}" stroke="${d.ink2}" stroke-opacity=".3" stroke-width=".2"/>`;
   // "A" and the arrow that says which way it loads, moulded into the shell
@@ -1714,34 +1720,72 @@ const DTR = { w: 560, h: 250 };
 /* TECHNIX DTR-90, the glass machine. One sheet of black glass, dead until lit: behind it on the left the tape transport
    itself under its own lamp (the DAT cassette, the chrome head drum, the guide posts that pull the tape out and wrap it
    round the drum), on the right the display that rises out of the dark. A brushed metal strip below carries the keys */
-const DG = { win: [14, 14, 206, 140], cx: 117, casK: 1.2, casY: 20, drum: [117, 118, 22], disp: [232, 38, 314, 120], glassH: 168 };
-// the guide posts: each runs in a curved slot from the cassette's mouth down past the drum (a quadratic curve)
-const DG_POST = [[[93, 88], [76, 100], [89, 125]], [[141, 88], [158, 100], [145, 125]]];
-const DG_EXIT = [[77, 84], [157, 84]], DG_CAP = [155, 104];
+const DG = { win: [14, 14, 206, 140], cx: 117, casK: 1.2, casY: 20, drum: [117, 118, 18], disp: [232, 38, 314, 120], glassH: 168 };
+// the guide posts: each rises in the cassette's mouth behind the tape and runs in a curved slot to its place beside the
+// drum (a quadratic curve), ending where the tape wraps exactly 90 degrees of the drum, as on every DAT deck
+const DG_POST = [[[93, 81], [80, 97], [90.3, 119.7]], [[141, 81], [158, 94], [143.7, 119.7]]];
+const DG_EXIT = [[77, 84], [157, 84]], DG_CAP = [142.5, 103];      // the cassette's mouth; the capstan
 const qb = (P, t) => { const u = 1 - t; return [u * u * P[0][0] + 2 * u * t * P[1][0] + t * t * P[2][0], u * u * P[0][1] + 2 * u * t * P[1][1] + t * t * P[2][1]]; };
-// the tape's path for a loading position t (0: in the cassette, 1: wrapped round the drum), as an SVG path
-function datTape(t) {
-  const [dx, dy, r] = DG.drum, A = qb(DG_POST[0], t), B = qb(DG_POST[1], t), [L, R] = DG_EXIT, rr = r + 2.3;
-  const tan = (P, side) => {       // the tangent point on the drum's upper side, seen from a post
-    const vx = P[0] - dx, vy = P[1] - dy, d = Math.hypot(vx, vy), a = Math.atan2(vy, vx), b = Math.acos(Math.min(1, rr / d));
-    const p1 = [dx + rr * Math.cos(a + b), dy + rr * Math.sin(a + b)], p2 = [dx + rr * Math.cos(a - b), dy + rr * Math.sin(a - b)];
-    return side < 0 ? (p1[0] < p2[0] ? p1 : p2) : (p1[0] > p2[0] ? p1 : p2);
-  };
-  const f = (p) => `${r2(p[0])} ${r2(p[1])}`;
-  // the run between the posts: straight while it clears the drum, then pressed round its top
-  const my = (A[1] + B[1]) / 2;
-  const capOn = t > .92 ? `L${f([DG_CAP[0] - 2.4, DG_CAP[1]])} ` : '';
-  if (my <= dy - rr) return `M${f(L)} L${f(A)} L${f(B)} ${capOn}L${f(R)}`;
-  const a = tan(A, -1), b = tan(B, 1);
-  return `M${f(L)} L${f(A)} L${f(a)} A${rr} ${rr} 0 0 1 ${f(b)} L${f(B)} ${capOn}L${f(R)}`;
+const vsub = (a, b) => [a[0] - b[0], a[1] - b[1]], vlen = (a) => Math.hypot(a[0], a[1]), vnorm = (a) => { const l = vlen(a) || 1; return [a[0] / l, a[1] / l]; };
+// where the tape lies against a round part it is bent round: the part's centre pushed outwards by its radius
+const bend = (c, rad, p, n) => { const u = vnorm(vsub(p, c)), v = vnorm(vsub(n, c)), o = vnorm([-(u[0] + v[0]), -(u[1] + v[1])]); return [c[0] + o[0] * rad, c[1] + o[1] * rad]; };
+// the point where a line from p touches a circle, on its left (-1) or right (+1) side
+function touch(p, c, rad, side) {
+  const v = vsub(p, c), d = Math.max(rad + .01, vlen(v)), a = Math.atan2(v[1], v[0]), b = Math.acos(rad / d);
+  const p1 = [c[0] + rad * Math.cos(a + b), c[1] + rad * Math.sin(a + b)], p2 = [c[0] + rad * Math.cos(a - b), c[1] + rad * Math.sin(a - b)];
+  return p1[1] < p2[1] ? p1 : p2;      // the drum's upper side: the side the tape is pulled round
 }
-// what moves in the transport: the tape, the two guide posts, the pinch roller (drawn in the window's own frame)
-function datMech(t) {
-  const [wx, wy] = DG.win, A = qb(DG_POST[0], t), B = qb(DG_POST[1], t), pr = t > .92 ? [163, 106] : [169, 110];
+// the tape for a threading position t (0: in the cassette, 1: wrapped round the drum) and the pinch roller pin (0-1).
+// It is worked out, not keyframed: pulled taut over whatever is in its way, so it meets the posts and the drum the
+// moment they reach it. The capstan stands just inside the run back to the cassette, clear of it; the pinch roller
+// swings in from outside and presses the tape onto it, which is what makes the tape move.
+function datPinch(t, pin) {
+  const B = qb(DG_POST[1], t), R = DG_EXIT[1], RC = 2.6, v = vnorm(vsub(R, B)), n = [-v[1], v[0]];      // n: the run's outer side
+  const c = vsub(DG_CAP, B), k = c[0] * v[0] + c[1] * v[1], Q = [B[0] + v[0] * k, B[1] + v[1] * k];
+  const nn = n[0] * (DG_CAP[0] - Q[0]) + n[1] * (DG_CAP[1] - Q[1]) > 0 ? [-n[0], -n[1]] : n;            // pointing away from the capstan
+  const C = [DG_CAP[0] + nn[0] * (RC + .3), DG_CAP[1] + nn[1] * (RC + .3)], e = pin * pin * (3 - 2 * pin);
+  const T = [Q[0] + (C[0] - Q[0]) * e, Q[1] + (C[1] - Q[1]) * e];                                         // where the roller holds the tape
+  const on = [C[0] + nn[0] * 6.6, C[1] + nn[1] * 6.6], off = [on[0] + nn[0] * 10, on[1] + nn[1] * 10];      // the arm swings it 8 mm out, clear of the post's path
+  return { T, roller: [off[0] + (on[0] - off[0]) * e, off[1] + (on[1] - off[1]) * e] };
+}
+function datTape(t, pin = 0) {
+  const [dx, dy, r] = DG.drum, D = [dx, dy], rr = r + 2.3, RP = 3.3, [L, R] = DG_EXIT;
+  const A0 = qb(DG_POST[0], t), B0 = qb(DG_POST[1], t);
+  // the posts start behind the tape in the cassette's mouth: they touch it only once they are past its line
+  const onA = A0[1] + RP > L[1], onB = B0[1] + RP > R[1];
+  if (!onA && !onB) return '';
+  const T = t >= .999 && pin > 0 ? datPinch(t, pin).T : null;
+  let A = onA ? [A0[0], A0[1] + RP] : null, B = onB ? [B0[0], B0[1] + RP] : null, a = null, b = null;
+  if (A && B) {
+    const ab = vsub(B, A), k = Math.max(0, Math.min(1, ((dx - A[0]) * ab[0] + (dy - A[1]) * ab[1]) / (ab[0] * ab[0] + ab[1] * ab[1]))), q = [A[0] + ab[0] * k, A[1] + ab[1] * k];
+    const yAt = A[1] + (B[1] - A[1]) * (dx - A[0]) / ((B[0] - A[0]) || 1e-6);
+    if (vlen(vsub(q, D)) < rr || yAt > dy) {      // the run between the posts is held off by the drum's top
+      for (let i = 0; i < 3; i++) { a = touch(A, D, rr, -1); b = touch(B, D, rr, 1); A = bend(A0, RP, L, a); B = bend(B0, RP, b, T || R); }
+      a = touch(A, D, rr, -1); b = touch(B, D, rr, 1);
+    } else { A = bend(A0, RP, L, B); B = bend(B0, RP, A, T || R); }
+  } else if (A) A = bend(A0, RP, L, R); else B = bend(B0, RP, L, R);
+  const f = (p) => `${r2(p[0])} ${r2(p[1])}`;
+  let d = `M${f(L)}`;
+  if (A) d += ` L${f(A)}`;
+  if (a) d += ` L${f(a)} A${rr} ${rr} 0 0 1 ${f(b)}`;
+  if (B) d += ` L${f(B)}`;
+  if (T) d += ` L${f(T)}`;
+  return d + ` L${f(R)}`;
+}
+// the tape's length outside the cassette at threading position t (window units), for the reel that pays it out
+const datTapeLen = (t) => { const d = datTape(t); if (!d) return 0; const n = d.match(/-?\d+(\.\d+)?/g).map(Number); let len = 0, px = n[0], py = n[1]; const parts = d.split(/(?=[LA])/).slice(1);
+  for (const pt of parts) { const v = pt.slice(1).trim().split(/\s+/).map(Number); const x = v[v.length - 2], y = v[v.length - 1];
+    if (pt[0] === 'A') { const ch = Math.hypot(x - px, y - py), rad = v[0]; len += 2 * rad * Math.asin(Math.min(1, ch / (2 * rad))); } else len += Math.hypot(x - px, y - py); px = x; py = y; }
+  return len - (DG_EXIT[1][0] - DG_EXIT[0][0]); };
+// what moves in the transport: the tape, the two guide posts and the pinch roller (pin: 0 off, 1 pressing the tape on
+// the capstan), drawn in the window's own frame
+function datMech(t, pin = 0) {
+  const [wx, wy] = DG.win, A = qb(DG_POST[0], t), B = qb(DG_POST[1], t), pr = datPinch(1, t >= .999 ? pin : 0).roller;      // the roller's arm is fixed to the deck: it waits beside the capstan
   let s = `<g transform="translate(${-wx} ${-wy})">`;
-  if (t > .002) { const d = datTape(t); s += `<path d="${d}" fill="none" stroke="#2a1a0e" stroke-width="2.2" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#a37a4c" stroke-width=".5" stroke-opacity=".55" stroke-linejoin="round"/>`; }
+  const d = t > .002 ? datTape(t, pin) : '';
+  if (d) s += `<path d="${d}" fill="none" stroke="#2a1a0e" stroke-width="2.2" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#a37a4c" stroke-width=".5" stroke-opacity=".55" stroke-linejoin="round"/>`;
   s += [A, B].map(([x, y]) => `<circle cx="${r2(x)}" cy="${r2(y + .8)}" r="4.2" fill="#000" opacity=".45"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3.8" fill="#4d5359"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3" fill="#c4cbd1"/><circle cx="${r2(x - .9)}" cy="${r2(y - 1)}" r="1.1" fill="#fff" opacity=".85"/>`).join('');
-  s += `<circle cx="${pr[0]}" cy="${pr[1] + .8}" r="6.4" fill="#000" opacity=".4"/><circle cx="${pr[0]}" cy="${pr[1]}" r="6" fill="#141414"/><circle cx="${pr[0]}" cy="${pr[1]}" r="5.2" fill="none" stroke="#2c2c2e" stroke-width=".8"/><circle cx="${pr[0]}" cy="${pr[1]}" r="2" fill="#6a6c70"/>`;
+  s += `<circle cx="${r2(pr[0])}" cy="${r2(pr[1] + .8)}" r="6.4" fill="#000" opacity=".4"/><circle cx="${r2(pr[0])}" cy="${r2(pr[1])}" r="6" fill="#141414"/><circle cx="${r2(pr[0])}" cy="${r2(pr[1])}" r="5.2" fill="none" stroke="#2c2c2e" stroke-width=".8"/><circle cx="${r2(pr[0])}" cy="${r2(pr[1])}" r="2" fill="#6a6c70"/>`;
   return s + '</g>';
 }
 // the head drum's spinning parts: two head chips and the lead's line; the runtime turns it
@@ -1760,26 +1804,49 @@ function specStill(lv) {
   const base = Math.max(-30, (lv[0] + lv[1]) / 2);
   return Array.from({ length: SPEC_N }, (_, i) => Math.max(0, Math.min(SPEC_S, Math.round((base + 30) / 33 * SPEC_S + 1.6 * Math.sin(i * 1.7) + (i < 5 ? 1.2 : 0) - i * .14))));
 }
-const SPEC_C = (L, j) => (j >= 8 ? [255, 176, 84] : j >= 6 ? [242, 251, 255] : L);
-function specSvg(P, L, w, h, hs) {
+/* the display's colour, the owner's choice: each is a real phosphor of the time. L: the main light; hi: the spectrum's
+   upper segments; pk: its top two and the tape's format words */
+const SCREENS = {
+  own: { name: 'Original' },      // each player's own light: Ice for Technix
+  ice: { name: 'Ice', L: [190, 226, 255], hi: [242, 251, 255], pk: [255, 176, 84] },
+  aqua: { name: 'Aqua', L: [94, 238, 208], hi: [214, 255, 244], pk: [255, 176, 84] },
+  green: { name: 'Green', L: [132, 255, 128], hi: [226, 255, 196], pk: [255, 196, 84] },
+  amber: { name: 'Amber', L: [255, 178, 84], hi: [255, 226, 170], pk: [255, 104, 64] },
+  red: { name: 'Red', L: [255, 122, 100], hi: [255, 198, 178], pk: [255, 236, 210] },
+};
+const screenOf = (k) => (SCREENS[k] && SCREENS[k].L ? SCREENS[k] : SCREENS.ice);
+const scrL = (k, def) => (SCREENS[k] && SCREENS[k].L) || def;      // a chosen display colour, or the player's own
+const SPEC_C = (C, j) => (j >= 8 ? C.pk : j >= 6 ? C.hi : C.L);
+function specSvg(P, C, w, h, hs) {
   const pw = w / SPEC_N, bw = pw - 3, sh = h / SPEC_S, g = sh - .8;
   let lit = '';
-  hs.forEach((n, i) => { for (let j = 0; j < n; j++) { const c = SPEC_C(L, j); lit += `<rect x="${r2(i * pw + 1.5)}" y="${r2(h - (j + 1) * sh + .4)}" width="${r2(bw)}" height="${r2(g)}" fill="${rgba(c, 1)}"/>`; } });
+  hs.forEach((n, i) => { for (let j = 0; j < n; j++) { const c = SPEC_C(C, j); lit += `<rect x="${r2(i * pw + 1.5)}" y="${r2(h - (j + 1) * sh + .4)}" width="${r2(bw)}" height="${r2(g)}" fill="${rgba(c, 1)}"/>`; } });
   return `<g filter="url(#${P}b1)" opacity=".55">${lit}</g>${lit}`;
 }
 // a key in the metal strip: the strip's own brushed metal, a bevel, the symbol printed in the strip's ink
-function stripKey(P, SM, L, w, h, icon, state, lit) {
-  const down = state === 'down', locked = state === 'locked', t = down ? 1 : 0, g = U(P), capH = h - 2.2, ic = softIc(capH), k = SM.key;
-  const sym = icon === 'power' ? `<g transform="translate(${r2(w / 2 - ic / 2)} ${r2(capH / 2 - ic / 2)}) scale(${Math.round(ic / 24 * 1e4) / 1e4})"><path d="M12 3.5v8" stroke="${k.icon}" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M7.2 6.4a7.6 7.6 0 1 0 9.6 0" stroke="${k.icon}" stroke-width="2.6" stroke-linecap="round" fill="none"/></g>`
-    : `<g transform="translate(${r2(w / 2 - ic / 2)} ${r2(capH / 2 - ic / 2)}) scale(${Math.round(ic / 24 * 1e4) / 1e4})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${k.iconHi}" transform="translate(0 .9)"/><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : k.icon}"/></g>`;
-  return `<rect x=".3" y="1.4" width="${w - .6}" height="${h - .6}" rx="2.4" fill="#000" opacity=".5" filter="url(#${P}b1)"/>
-  <rect x="0" y="${1 + t}" width="${w}" height="${h - 1 - t}" rx="2.4" fill="#000" opacity=".6"/>
+function stripKey(P, SM, L, w, h, icon, state, lit, worn = 0) {
+  // a solid metal key standing out of the strip: its side shows below the cap (less of it when pressed), the cap has a
+  // chamfered edge that catches the light, a shallow dish and an engraved symbol or word. Worn: rubbed bright where a
+  // thumb lands, the engraving a little worn down.
+  const down = state === 'down', locked = state === 'locked', t = down ? 1.2 : 0, g = U(P), capH = h - 2.6, k = SM.key, txt = icon[0] === '#';
+  const ic = softIc(capH), io = (locked ? .3 : 1) * (txt ? 1 : 1 - worn * 1.6);      // printed words stay whole (only a symbol's engraving wears)
+  const pos = `translate(${r2(w / 2 - ic / 2)} ${r2(capH / 2 - ic / 2)}) scale(${Math.round(ic / 24 * 1e4) / 1e4})`;
+  const sym = txt ? `<filter id="${g}e" x="-5%" y="-20%" width="110%" height="150%"><feDropShadow dx="0" dy=".7" stdDeviation="0" flood-color="${k.iconHi}"/></filter><text x="${r2(w / 2)}" y="${r2(capH / 2 + 2.7)}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="middle" fill="${k.icon}" opacity="${io}" filter="url(#${g}e)">${icon.slice(1)}</text>`
+    : icon === 'power' ? `<g transform="${pos}" opacity="${io}"><path d="M12 3.5v8M7.2 6.4a7.6 7.6 0 1 0 9.6 0" stroke="${k.iconHi}" stroke-width="2.6" stroke-linecap="round" fill="none" transform="translate(0 .9)"/><path d="M12 3.5v8M7.2 6.4a7.6 7.6 0 1 0 9.6 0" stroke="${k.icon}" stroke-width="2.6" stroke-linecap="round" fill="none"/></g>`
+    : `<g transform="${pos}" opacity="${io}"><path d="${ICON[icon]}" fill="${k.iconHi}" transform="translate(0 .9)"/><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : k.icon}"/></g>`;
+  const rub = worn ? (() => { const r = U(P); return `<radialGradient id="${r}" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#fff" stop-opacity="${worn}"/><stop offset=".6" stop-color="#fff" stop-opacity="${r2(worn * .4)}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><ellipse cx="${r2(w / 2)}" cy="${r2(capH * .55)}" rx="${r2(w * .36)}" ry="${r2(capH * .4)}" fill="url(#${r})"/>`; })() : '';
+  return `<rect x=".3" y="1.6" width="${w - .6}" height="${h - .8}" rx="2.4" fill="#000" opacity="${down ? .3 : .5}" filter="url(#${P}b1)"/>
+  <rect x="0" y="${r2(1 + t)}" width="${w}" height="${r2(h - 1 - t)}" rx="2.4" fill="url(#${P}t_${k.tex})"/><rect x="0" y="${r2(1 + t)}" width="${w}" height="${r2(h - 1 - t)}" rx="2.4" fill="#000" opacity=".5"/>
+  <rect x=".4" y="${r2(h - 1.1)}" width="${w - .8}" height=".7" rx=".35" fill="#fff" opacity=".1"/>
   <g transform="translate(0 ${t})">
-  <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${down ? .06 : .24}"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${down ? .26 : .16}"/></linearGradient>
+  <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${down ? .05 : .2}"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${down ? .24 : .12}"/></linearGradient>
+  <radialGradient id="${g}d" cx=".5" cy=".3" r=".7"><stop offset="0" stop-color="#000" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
   <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${P}t_${k.tex})"/>
   <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${g})"/>
-  <rect x=".6" y=".35" width="${w - 1.2}" height=".6" rx=".3" fill="#fff" opacity="${down ? .15 : .55}"/>
-  <rect x=".2" y="${capH - .9}" width="${w - .4}" height=".9" rx=".45" fill="#000" opacity=".4"/>${sym}</g>`;
+  <rect x="1.6" y="1.4" width="${w - 3.2}" height="${r2(capH - 2.8)}" rx="1.4" fill="url(#${g}d)"/>${rub}
+  <rect x=".5" y=".5" width="${w - 1}" height="${r2(capH - 1)}" rx="1.8" fill="none" stroke="#fff" stroke-opacity="${down ? .06 : .14}" stroke-width=".6"/>
+  <rect x=".6" y=".3" width="${w - 1.2}" height=".6" rx=".3" fill="#fff" opacity="${down ? .14 : .55}"/>
+  <rect x=".2" y="${r2(capH - .8)}" width="${w - .4}" height=".8" rx=".4" fill="#000" opacity=".35"/>${sym}</g>`;
 }
 // a lamp behind the glass, above its key
 function glassLed(c, on) {
@@ -1789,7 +1856,7 @@ function dat(o) {
   UID = 0; useFace('dat'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const CWY = cwOf('dat', o.cw);
   DAT_ID = DAT_FOR.dat[CW.dat.indexOf(CWY)] || DAT_FOR.dat[0];
-  const m = mergeMat(DATM, CWY.m), SM = CWY.strip, L = SKIN.dat.L, AMB = [255, 176, 84], RED = [255, 96, 72], GRN = [96, 255, 150], st = o.state, px = o.px || 2, P = o.prefix || 'dt', W = DTR.w, H = DTR.h;
+  const SC = screenOf(o.screen), m = mergeMat(DATM, CWY.m), SM = CWY.strip, L = SC.L, AMB = SC.pk, RED = [255, 96, 72], GRN = [96, 255, 150], st = o.state, px = o.px || 2, P = o.prefix || 'dt', W = DTR.w, H = DTR.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const GH = DG.glassH, [wx, wy, ww, wh] = DG.win, [dx, dy, dr] = DG.drum, [vx, vy, vw, vh] = DG.disp, ledY = 174.2, keyY = 182, keyH = 22, rowY = 222, gid = U(P);
@@ -1856,15 +1923,15 @@ function dat(o) {
   }
   addDat.pending();
   /* ---- the transport's moving parts */
-  add('datMech', 'part', wx, wy, ww, wh, datMech(load), { label: true });
+  add('datMech', 'part', wx, wy, ww, wh, datMech(load, st.datPin == null ? (st.playing && load >= 1 ? 1 : 0) : st.datPin), { label: true });
   add('drumBlur', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, datBlur(dr), { origin: [dr, dr] });
   add('drumHeads', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, datHeads(dr), { origin: [dr, dr] });
   // the drum's rim and the light on it stay where they are while the drum turns under them
   add('drumGloss', 'still', dx - dr - 3, dy - dr - 3, 2 * dr + 6, 2 * dr + 6, `<linearGradient id="${gid}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".3" stop-color="#9aa3ab"/><stop offset=".52" stop-color="#e8ecef"/><stop offset=".75" stop-color="#6c747c"/><stop offset="1" stop-color="#c9d0d6"/></linearGradient>
     <circle cx="${dr + 3}" cy="${dr + 3}" r="${dr}" fill="none" stroke="url(#${gid}r)" stroke-width="1.6"/><circle cx="${dr + 3}" cy="${dr + 3}" r="5.4" fill="#7e868e"/><circle cx="${dr + 3}" cy="${dr + 3}" r="2.4" fill="#2a2e32"/>
-    <path d="M${r2(dr + 3 - 15)} ${r2(dr + 3 - 11)} A18 18 0 0 1 ${r2(dr + 3 + 4)} ${r2(dr + 3 - 18)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>`);
+    <path d="M${r2(dr + 3 - dr * .68)} ${r2(dr + 3 - dr * .5)} A${r2(dr * .82)} ${r2(dr * .82)} 0 0 1 ${r2(dr + 3 + dr * .18)} ${r2(dr + 3 - dr * .82)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>`);
   // the transport's own lamp: LOAD lights while the tape is threaded
-  add('loadLed', 'part', wx + ww - 42, wy + 6, 34, 8, `<circle cx="3" cy="4" r="2" fill="${load >= 1 ? rgba(GRN, 1) : load > 0 ? rgba(AMB, 1) : '#1a1c1e'}"/>${load > 0 ? `<circle cx="3" cy="4" r="3" fill="${rgba(load >= 1 ? GRN : AMB, .5)}" filter="url(#${P}b1)"/>` : ''}<text data-deco="1" x="9" y="6.4" font-family="${FONT}" font-size="6.4" font-weight="600" letter-spacing="1.1" fill="#7d858c">LOAD</text>`);
+  add('loadLed', 'part', wx + ww - 42, wy + 6, 34, 8, `<circle cx="3" cy="4" r="2" fill="${load >= 1 ? rgba(GRN, 1) : load > 0 ? rgba([255, 176, 84], 1) : '#1a1c1e'}"/>${load > 0 ? `<circle cx="3" cy="4" r="3" fill="${rgba(load >= 1 ? GRN : [255, 176, 84], .5)}" filter="url(#${P}b1)"/>` : ''}<text data-deco="1" x="9" y="6.4" font-family="${FONT}" font-size="6.4" font-weight="600" letter-spacing="1.1" fill="#7d858c">LOAD</text>`);
   // the window's glass: the reflection the transport is seen through (the cassette comes forward behind it on Eject)
   add('door', 'still', wx, wy, ww, wh, glassOver(P, ww, wh, 5, 1.1) + `<rect x=".5" y=".5" width="${ww - 1}" height="${wh - 1}" rx="5" fill="none" stroke="#000" stroke-opacity=".6"/>`, { door: true });
   /* ---- the display, lit through the dead glass */
@@ -1895,10 +1962,10 @@ function dat(o) {
   const ghost = specRects(sx, sy), ghostL = specRects(sx - vx, sy - vy);
   const fq = [['31', 0], ['63', 2], ['125', 4], ['250', 6], ['500', 8], ['1k', 10], ['2k', 12], ['4k', 14], ['8k', 16], ['16k', 19]];
   let fs = '';
-  fq.forEach(([t, i]) => { fs += `<text data-scale="1" x="${r2(sx + (i + .5) * sw / SPEC_N)}" y="${sy + sh + 8.5}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(L, .62)}">${t}</text>`; });
+  fq.forEach(([t, i]) => { fs += `<text data-scale="1" x="${r2(sx + (i + .5) * sw / SPEC_N)}" y="${sy + sh + 8.5}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(L, r2(Math.min(1, .62 * Math.max(1, lumOf([190, 226, 255]) / lumOf(L)))))}">${t}</text>`; });      // a darker colour is printed a little stronger, to read as well
   add('specBed', 'still', 0, 0, W, GH, `<g fill="${rgba(L, .028)}">${ghost}</g>${fs}`, { label: true });
   const lv = st.levels || [-8, -9];
-  add('spec', 'part', sx, sy, sw, sh, specSvg(P, L, sw, sh, specStill(lv)), { spec: L });
+  add('spec', 'part', sx, sy, sw, sh, specSvg(P, SC, sw, sh, specStill(lv)), { spec: SC });
   // every segment at once: the test a deck runs when it is switched on (the runtime shows it for a moment)
   let all = `<g filter="url(#${P}b1)" opacity=".5"><g fill="${rgba(L, 1)}">${ghostL}</g></g><g fill="${rgba(tintW(L, .3), 1)}">${ghostL}</g>`;
   all += [...lg.map(([t, , x]) => [t, x + 4, 10]), ...sc.map(([t, , i]) => [t, 230, 26 + i * 11])].map(([t, x, y]) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${rgba(tintW(L, .3), 1)}">${t}</text>`).join('');
@@ -1915,18 +1982,19 @@ function dat(o) {
   /* ---- the keys and their lamps */
   TK.forEach(([n, w], i) => {
     const on = (n === 'play' && playing) || (n === 'pause' && paused) || (n === 'heart' && st.liked) || n === 'power';
-    const c = n === 'power' ? RED : n === 'play' ? GRN : n === 'pause' ? AMB : n === 'heart' ? [255, 128, 64] : L;
+    const c = n === 'power' ? RED : n === 'play' ? GRN : n === 'pause' ? [255, 176, 84] : n === 'heart' ? [255, 128, 64] : L;
     if (n !== 'eject' && n !== 'rew' && n !== 'ff' && n !== 'stop') add('led_' + n, 'part', r2(kxs[i] + w / 2 - 2.6), ledY, 5.2, 5.2, glassLed(c, on).replace('url(#b1x)', `url(#${P}b1)`));
     const icon = n === 'heart' ? (st.liked ? 'heart' : 'heartO') : n;
     const state = st.locked && st.locked.includes(n) ? 'locked' : (on && n !== 'heart' && n !== 'power') ? 'down' : 'up';
-    add('key_' + n, 'part', kxs[i], keyY, w, keyH, stripKey(P, SM, L, w, keyH, icon, state, n === 'heart' && st.liked), { act: n === 'power' ? 'close' : 'key:' + n });
+    const worn = COND === 'lived' ? ({ play: .12, stop: .09, pause: .09, rew: .06, ff: .07, eject: .04 })[n] || 0 : 0;      // rubbed by the thumb: the keys used most, most
+    add('key_' + n, 'part', kxs[i], keyY, w, keyH, stripKey(P, SM, L, w, keyH, icon, state, n === 'heart' && st.liked, worn), { act: n === 'power' ? 'close' : 'key:' + n });
   });
   // the function keys, each with its own small lamp
   const FK = [['SHUFFLE', 'switch:shuffle', !!st.shuffle], ['REPEAT', 'switch:repeat', !!st.repeat], ['REMAIN', 'counter', left], ['DISPLAY', 'info', false]];
   FK.forEach(([t, act, on], i) => {
     const x = 16 + i * 64;
     add('fled' + i, 'part', x, rowY + 4.4, 5.2, 5.2, glassLed(L, on).replace('url(#b1x)', `url(#${P}b1)`));
-    add('fkey' + i, 'part', x + 9, rowY, 50, 14, pushBtn(P, SM, L, t, 50, false).replace(/<circle[^>]*\/>/g, '').replace(`x="${50 / 2 - 3.5}"`, 'x="25"'), { act });
+    add('fkey' + i, 'part', x + 9, rowY, 50, 14, stripKey(P, SM, L, 50, 14, '#' + t, on && i < 2 ? 'down' : 'up', false), { act });
   });
   const R = knob[2] / 2, ang = -135 + 270 * (st.vol == null ? .6 : st.vol);
   add('knobSkirt', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobSkirt(P, SM, R), { origin: [R, R], rotate: ang });
@@ -2107,9 +2175,9 @@ function recolor(D, map) {
   for (const l of D.layers) if (l.svg) l.svg = l.svg.replace(re, (h) => lower[h.toLowerCase()] || h);
   return D;
 }
-function skinOf(md, i) {
+function skinOf(md, i, scr) {
   const base = SKIN[md], cw = cwOf(md, i);
-  return Object.assign({}, base, { m: mergeMat(base.m, cw.m), L: cw.L || base.L, meter: cw.meter, dialText: cw.dial, cw });
+  return Object.assign({}, base, { m: mergeMat(base.m, cw.m), L: md === 'dat' ? screenOf(scr).L : md === 'bauhaus' ? cw.L || base.L : scrL(scr, cw.L || base.L), meter: cw.meter, dialText: cw.dial, cw });
 }
 
 /* ================================================================== the Pocket (S) and the Tuner (L) of each player
@@ -2248,7 +2316,7 @@ const PKT = { w: 452, h: 106 };
 function pocketOf(md) {
   return function (o) {
     UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint'; AGE_Y = false;      // (the yellowed body is drawn on the deck only)
-    const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'ps', W = PKT.w, H = PKT.h;
+    const sk = skinOf(md, o.cw, o.screen), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'ps', W = PKT.w, H = PKT.h;
     const layers = [], pend = [];
     // parts made while the body is still being drawn go on top of it
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
@@ -2319,7 +2387,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned) {
 function tunerOf(md) {
   return function (o) {
     UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint'; AGE_Y = false;      // (the yellowed body is drawn on the deck only)
-    const sk = skinOf(md, o.cw), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'tl', W = TUN.w, H = TUN.h;
+    const sk = skinOf(md, o.cw, o.screen), m = sk.m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'tl', W = TUN.w, H = TUN.h;
     const layers = [], pend = [];
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
     well.n = 0;
@@ -2449,5 +2517,5 @@ function legibilityList() {
   });
   return out;
 }
-G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, datMech, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);
