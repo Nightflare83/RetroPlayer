@@ -2520,11 +2520,11 @@ function legibilityList() {
 /* ================================================================== the feet each player stands on
    Seen from the front, two of its four feet, under the body's corners, each in its own era's way:
    Ozaki     turned aluminium feet with a black rubber sole, in the deck's own metal (1979)
-   Vectonic  low, wide moulded feet in the body's plastic, a rubber pad under each (1984)
-   Lohr      slim polished steel legs with an enamel foot cap, after Rams (the radios stood a little off the table)
-   Technix   audiophile isolation cones in the strip's metal, each on its small spike shoe (1989)
+   Vectonic  short round feet of satin moulded plastic, a rubber pad under each (1984)
+   Lohr      no feet to see: a base set back under the body, in shadow, as on the Braun units it follows
+   Technix   wide flat feet in the strip's metal on a black rubber damping ring (1989)
    Drawn in a band of its own below the body (h units tall), with the soft shadow each foot casts where it stands. */
-const LEG_H = { silver: 15, black84: 11, bauhaus: 22, dat: 19 };
+const LEG_H = { silver: 15, black84: 12, bauhaus: 9, dat: 13 };
 function legs(model, cw, w, cond) {
   const h = LEG_H[model] || 14, c = cwOf(model, cw), id = 'lg' + model, lived = cond === 'lived';
   const base = hexRgb(model === 'dat' ? c.bg : c.bg), lt = (t) => rgb(mix(base, [255, 255, 255], t)), dk = (t) => rgb(mix(base, [0, 0, 0], t));
@@ -2540,20 +2540,27 @@ function legs(model, cw, w, cond) {
       <rect x="${x}" y="2.4" width="${fw}" height="8.6" fill="url(#${id}m)"/><rect x="${x}" y="2.4" width="${fw}" height=".5" fill="#fff" opacity=".35"/><rect x="${x}" y="6.6" width="${fw}" height=".35" fill="#000" opacity=".14"/>
       <rect x="${x + 1.2}" y="11" width="${fw - 2.4}" height="2" rx=".6" fill="#111"/>${under(x + 1, fw - 2)}`;
   } else if (model === 'black84') {
-    fw = 44; const pl = c.id === 'silver84' ? [154, 158, 163] : [30, 31, 34], P = (t) => rgb(mix(pl, t > 0 ? [255, 255, 255] : [0, 0, 0], Math.abs(t)));
-    defs += `<linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P(.16)}"/><stop offset=".5" stop-color="${P(0)}"/><stop offset="1" stop-color="${P(-.35)}"/></linearGradient>`;
-    foot = (x) => `${ground(x + fw / 2, fw, h - 1.4)}<path d="M${x} 0 H${x + fw} L${x + fw - 4} 7.6 H${x + 4} Z" fill="url(#${id}p)"/><path d="M${x + .6} .4 H${x + fw - .6}" stroke="#fff" stroke-opacity=".22" stroke-width=".6"/>
-      <path d="M${x + fw - 4} 7.6 L${x + fw} 0" stroke="#000" stroke-opacity=".3" stroke-width=".6"/><rect x="${x + 6}" y="7.6" width="${fw - 12}" height="1.6" rx=".5" fill="#0c0c0d"/>${under(x, fw)}`;
+    // a short round foot of satin moulded plastic, its lower edge rounded off, a rubber pad under it
+    fw = 36; const pl = c.id === 'silver84' ? [150, 154, 159] : [24, 25, 27], P = (t) => rgb(mix(pl, t > 0 ? [255, 255, 255] : [0, 0, 0], Math.abs(t)));
+    defs += `<linearGradient id="${id}p" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${P(-.6)}"/><stop offset=".2" stop-color="${P(-.1)}"/><stop offset=".38" stop-color="${P(c.id === 'silver84' ? .3 : .16)}"/><stop offset=".56" stop-color="${P(0)}"/><stop offset=".85" stop-color="${P(-.35)}"/><stop offset="1" stop-color="${P(-.65)}"/></linearGradient>
+      <linearGradient id="${id}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>`;
+    foot = (x) => `${ground(x + fw / 2, fw, h - 1.4)}<path d="M${x} 0 H${x + fw} V6.4 Q${x + fw} 8.6 ${x + fw - 2.2} 8.6 H${x + 2.2} Q${x} 8.6 ${x} 6.4 Z" fill="url(#${id}p)"/>
+      <path d="M${x} 0 H${x + fw} V6.4 Q${x + fw} 8.6 ${x + fw - 2.2} 8.6 H${x + 2.2} Q${x} 8.6 ${x} 6.4 Z" fill="url(#${id}v)"/><rect x="${x + 3}" y="8.6" width="${fw - 6}" height="1.5" rx=".5" fill="#0b0b0c"/>`;
   } else if (model === 'bauhaus') {
-    fw = 10; const steel = (g) => `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d6064"/><stop offset=".3" stop-color="#f4f6f7"/><stop offset=".5" stop-color="#a9adb1"/><stop offset=".8" stop-color="#6f7378"/><stop offset="1" stop-color="#3c3f42"/></linearGradient>`;
-    defs += steel(id + 's') + `<radialGradient id="${id}c" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="${lt(.35)}"/><stop offset="1" stop-color="${dk(.18)}"/></radialGradient>`;
-    foot = (x) => { const cx = x + fw / 2; return `${ground(cx, 16, h - 1.6)}<rect x="${cx - 2.2}" y="0" width="4.4" height="${h - 7}" fill="url(#${id}s)"/><rect x="${cx - 2.2}" y="0" width="4.4" height="1.6" fill="#000" opacity=".35"/>
-      <ellipse cx="${cx}" cy="${h - 5.4}" rx="5" ry="2.6" fill="url(#${id}c)"/><ellipse cx="${cx}" cy="${h - 4.6}" rx="5" ry="2.4" fill="${dk(.28)}" opacity=".5"/><ellipse cx="${cx}" cy="${h - 6}" rx="3.2" ry="1" fill="#fff" opacity="${c.dark ? .14 : .4}"/>`; };
+    // no feet to see: the body stands on a base set well back under it, in shadow, so it seems to float a little
+    const g = id + 'k', sh = c.dark ? [22, 22, 21] : [52, 51, 49];
+    defs += `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(mix(sh, [0, 0, 0], .55))}"/><stop offset=".6" stop-color="${rgb(sh)}"/><stop offset="1" stop-color="${rgb(mix(sh, [255, 255, 255], .08))}"/></linearGradient>
+      <linearGradient id="${g}e" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".08" stop-color="#000" stop-opacity="0"/><stop offset=".92" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>`;
+    const x0 = Math.round(w * .07), x1 = w - x0;
+    return { h, svg: `<defs>${defs}${dithDef('lg')}</defs><rect x="${x0 + 4}" y="${h - 3.4}" width="${x1 - x0 - 8}" height="2.6" rx="1.3" fill="#000" opacity=".3" filter="url(#${id}b)"/>
+      <rect x="${x0}" y="0" width="${x1 - x0}" height="${h - 2.6}" rx="1.4" fill="url(#${g})"/><rect x="${x0}" y="0" width="${x1 - x0}" height="${h - 2.6}" rx="1.4" fill="url(#${g}e)" filter="url(#lgdith)"/>
+      <rect x="${x0}" y="0" width="${x1 - x0}" height="1.6" fill="#000" opacity=".4"/>` };
   } else {
-    fw = 30; defs += metal(id + 'm', .8);
-    foot = (x) => { const cx = x + fw / 2; return `${ground(cx, 20, h - 1.4)}<rect x="${x}" y="0" width="${fw}" height="6.4" fill="url(#${id}m)"/><rect x="${x}" y="5.9" width="${fw}" height=".5" fill="#000" opacity=".35"/>
-      <path d="M${x + 3} 6.4 H${x + fw - 3} L${cx + 1} ${h - 6.2} H${cx - 1} Z" fill="url(#${id}m)"/><path d="M${x + 3} 6.4 L${cx - 1} ${h - 6.2}" stroke="#000" stroke-opacity=".25" stroke-width=".5"/>
-      <rect x="${cx - 9}" y="${h - 6.2}" width="18" height="3.2" rx="1.2" fill="url(#${id}m)"/><rect x="${cx - 9}" y="${h - 6.2}" width="18" height=".5" fill="#fff" opacity=".3"/>${under(x, fw)}`; };
+    // a wide, flat foot in the strip's metal on a black rubber damping ring, as on the big decks of the late 80s
+    fw = 40; defs += metal(id + 'm', .7);
+    foot = (x) => `${ground(x + fw / 2, fw, h - 1.4)}<rect x="${x + 1.5}" y="0" width="${fw - 3}" height="2" fill="#0d0d0e"/>
+      <rect x="${x}" y="2" width="${fw}" height="6.6" rx=".6" fill="url(#${id}m)"/><rect x="${x}" y="2" width="${fw}" height=".45" fill="#fff" opacity=".3"/><rect x="${x}" y="5.1" width="${fw}" height=".4" fill="#000" opacity=".22"/>
+      <rect x="${x + 2}" y="8.6" width="${fw - 4}" height="1.8" rx=".6" fill="#0e0e0f"/>${under(x + 1.5, fw - 3)}`;
   }
   const inset = model === 'bauhaus' ? Math.round(w * .1) : Math.round(w * .055);
   return { h, svg: `<defs>${defs}</defs>${foot(inset)}${foot(w - inset - fw)}` };

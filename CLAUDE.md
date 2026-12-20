@@ -27,7 +27,8 @@ in plain words, never assume he can read code, and never leave him a step he has
   SOUND: key sounds, motion, speakers.
 - Feet (`legs()`/`LEG_H` in engine.js; `S.legs`, `legsOn`, `fullH` in runtime.js): under M and L only, and only in the
   Mac app (the floating Chrome window can't be see-through). Drawn in a clear band below the body (and below the
-  drawer when it is out). Ozaki turned aluminium, Vectonic moulded plastic, Lohr slim steel legs, Technix cones.
+  drawer when it is out). Ozaki turned aluminium feet, Vectonic round satin plastic feet with rubber pads, Lohr no feet but a
+  dark set-back plinth (Braun style, the body seems to float), Technix wide flat metal feet on a rubber damping ring.
 - v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
   A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
   build further units until he says which comes next.
