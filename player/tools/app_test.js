@@ -64,6 +64,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const v3 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
   ok(v3 && await w.evaluate(() => window.__retro.isOpen()), 'and shows it again');
   await w.screenshot({ path: process.env.OUT || '/tmp/rp_app.png' });
+  // the meters and the scrolling title keep going through every change of form and size, on every player
+  const alive = () => w.evaluate(async () => {
+    const st = window.__retro._internals.stage;
+    const sig = () => Object.entries(st.parts).filter(([n]) => /bars|needle|levelPointer/.test(n)).map(([n, p]) => { if (p.el.tagName === 'CANVAS') { const d = p.el.getContext('2d').getImageData(0, 0, p.el.width, p.el.height).data; let t = 0; for (let i = 3; i < d.length; i += 4) t += d[i]; return t; } return p.el.style.transform; }).join(';');
+    const a = sig(); await new Promise((r) => setTimeout(r, 700)); const b = sig();
+    const mq = Object.values(st.parts).filter((p) => p.anim && p.l && p.l.marquee);
+    return { meters: st.D && window.__retro.settings.form !== 'S' ? a !== b && a !== '' : true, scroll: mq.length > 0 && mq.every((p) => p.anim.playState === 'running') };
+  });
+  const bad = [];
+  for (const md of ['silver', 'black84', 'bauhaus']) {
+    await w.evaluate((md) => window.__retro.setLook({ model: md, size: 1.2 }), md); await sleep(1500);
+    for (const step of ['form:L', 'form:M', 'form:S', 'form:M', 'size:1.6', 'size:1', 'size:1.2']) {
+      await w.evaluate((s) => { const [k, v] = s.split(':'); return k === 'form' ? window.__retro._internals.act(s) : window.__retro.setLook({ size: +v }); }, step);
+      await sleep(1800);
+      const r = await alive(); if (!r.meters || !r.scroll) bad.push([md, step, r]);
+    }
+  }
+  ok(bad.length === 0, 'Meters and scrolling title keep going through every change of form and size (3 players)', bad.slice(0, 4));
+  // and if they ever freeze, they are set going again within a second or two, and the app notes it in its log
+  await w.evaluate(() => { const I = window.__retro._internals; for (const p of Object.values(I.stage.parts)) if (p.anim && p.l && p.l.marquee) p.anim.pause(); });
+  await sleep(2500);
+  const back = await alive();
+  ok(back.meters && back.scroll, 'A stopped scroll is set going again', back);
+  const logged = fs.existsSync(S + '/home/.config/Retro Player/retroplayer.log') ? fs.readFileSync(S + '/home/.config/Retro Player/retroplayer.log', 'utf8') : '';
+  ok(/rescued: scroll/.test(logged), 'and the rescue is written to the app log', logged.split('\n').filter((l) => /rescued/.test(l)).slice(-1));
   // drag the player by its body with the mouse
   const g0 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
   const iw = await w.evaluate(() => [innerWidth, innerHeight]);

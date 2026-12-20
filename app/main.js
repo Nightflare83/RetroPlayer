@@ -2,7 +2,7 @@
 // other windows. Spotify is reached through the Retro Player extension inside Spotify, which connects to the small
 // server here (this computer only, Spotify's pages only).
 'use strict';
-const { app, BrowserWindow, ipcMain, screen, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Menu, powerSaveBlocker } = require('electron');
 const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -15,6 +15,13 @@ function log(...a) { try { fs.appendFileSync(LOG, new Date().toISOString() + ' '
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 app.setAsDefaultProtocolClient('retroplayer');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// the player is always on screen while it is shown: macOS must never decide it is covered or idle and stop drawing it
+// (the meters and the scrolling title froze after a change of size)
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+let napBlock = null;      // and no App Nap while it is shown
+const awake = (on) => { try { if (on && napBlock == null) napBlock = powerSaveBlocker.start('prevent-app-suspension'); else if (!on && napBlock != null) { powerSaveBlocker.stop(napBlock); napBlock = null; } } catch (e) {} };
 
 let win = null, ready = false, wantShow = false;
 // opened at login, the app waits out of sight until the player is asked for
@@ -33,7 +40,14 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'index.html'));
   win.on('moved', () => sendBounds());
   // the window's shadow follows the player's own outline, drawer and all
-  win.on('resize', () => { sendBounds(); if (process.platform === 'darwin') try { win.invalidateShadow(); } catch (e) {} });
+  // after a change of size the whole page is drawn again at once (a see-through window on macOS can otherwise keep
+  // showing its last picture), and the window's shadow follows the player's own outline, drawer and all
+  win.on('resize', () => {
+    sendBounds();
+    try { win.webContents.invalidate(); } catch (e) {}
+    setTimeout(() => { try { if (!win.isDestroyed()) win.webContents.invalidate(); } catch (e) {} }, 120);
+    if (process.platform === 'darwin') try { win.invalidateShadow(); } catch (e) {}
+  });
   // Cmd+W and the red-button equivalents hide the player; Cmd+Q quits
   win.on('close', (e) => { if (!app.quitting) { e.preventDefault(); hideWindow(); } });
   win.webContents.on('render-process-gone', (e, d) => { log('renderer gone', d.reason); setTimeout(() => { if (!app.quitting) win.reload(); }, 1000); });
@@ -46,7 +60,7 @@ function showPlayer() { wantShow = true; if (ready) win.webContents.send('rp', {
 function togglePlayer() { if (ready) win.webContents.send('rp', { t: 'toggle' }); else wantShow = true; }
 function hideWindow() {
   if (!win || !win.isVisible()) return;
-  win.hide(); if (app.dock) app.dock.hide();
+  win.hide(); if (app.dock) app.dock.hide(); awake(false);
   win.webContents.send('rp', { t: 'hidden' });
   spotifySend({ t: 'want', on: false });
 }
@@ -79,7 +93,7 @@ ipcMain.on('rp', (e, m) => {
     win.__placed = true;
     win.setBounds({ x, y, width: w, height: h });
     if (app.dock) app.dock.show();
-    win.show(); win.focus();
+    win.show(); win.focus(); awake(true);
     spotifySend({ t: 'want', on: true });
   }
   else if (m.t === 'hide') hideWindow();

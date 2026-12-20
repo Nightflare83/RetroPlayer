@@ -50,6 +50,11 @@ case "${1:-help}" in
 		say "Version 2 is back in place. \"retroplayer update\" returns to the newest."
 		spice_apply
 		;;
+	report)
+		L="$HOME/Library/Application Support/Retro Player/retroplayer.log"
+		say "Retro Player $(cat "$HOME_DIR/installed-version" 2>/dev/null || echo '?'), macOS $(sw_vers -productVersion 2>/dev/null), $(uname -m)"
+		if [[ -f "$L" ]]; then say "The app's log, last 40 lines:"; tail -n 40 "$L"; else say "The app has written no log yet."; fi
+		;;
 	uninstall)
 		bash "$KIT/uninstall.sh"
 		;;
@@ -66,6 +71,7 @@ retroplayer <command>
   revert       go back to Retro Player version 2
   uninstall    remove Retro Player from Spotify
   version      the installed version
+  report       what the app noticed (paste it to Claude when something goes wrong)
 
 The Retro Player app (~/Applications) shows the player in a window of its own. Spotify's cassette icon opens and
 hides it; Cmd+W hides it; it starts by itself at login.

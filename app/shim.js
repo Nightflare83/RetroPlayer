@@ -96,6 +96,7 @@
     onHidden: (f) => handlers.hidden.push(f), onToggle: (f) => handlers.toggle.push(f), onShow: (f) => handlers.show.push(f),
     started: () => A.send({ t: 'started' }),
     linked: () => linked,
+    log: (t) => A.send({ t: 'log', s: String(t) }),
   };
 
   /* ---- start: the first time, take the settings Spotify's copy of the player already has ---- */

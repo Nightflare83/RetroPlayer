@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.0.0';
+  const VERSION = '4.0.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1858,14 +1858,28 @@
       if (gen !== pollGen) return;
       lastPoll = performance.now();
       if (!visible) { pollOn = false; return; }
-      const hidden = doc.visibilityState === 'hidden';
+      const hidden = !APP && doc.visibilityState === 'hidden';      // the app's window is on screen whenever the player is
       if (!hidden) refresh(false);
       try { (doc.defaultView || window).setTimeout(loop, hidden ? 1500 : view('playing') || drag.active ? 250 : 900); } catch (e) { window.setTimeout(loop, 250); }
     };
     loop();
   }
   function pollWatch(w) {
-    try { w.setInterval(() => { if (visible && performance.now() - lastPoll > 2000) pollStart(true); }, 1000); } catch (e) {}
+    try { w.setInterval(() => { if (visible && performance.now() - lastPoll > 2000) pollStart(true); safe('frame watch', frameWatch); }, 1000); } catch (e) {}
+  }
+  /* the meters and the scrolling title must never stay frozen: once a second, a frame loop that should be running but
+     has not ticked for over a second is started again, and a long title whose scroll has stopped is set going again.
+     In the app, each such rescue is written to its log (retroplayer report) */
+  const FWATCH = { last: 0 };
+  function frameWatch() {
+    if (!visible || !stage || looking) return;
+    const now = performance.now(), why = [];
+    if (wantFrames() && now - lastTick > 1200) { why.push('frames ' + Math.round(now - lastTick) + ' ms'); rafOn = false; kick(); }
+    for (const n of MARQUEES) {
+      const p = stage.parts[n];
+      if (p && p.anim && p.anim.playState !== 'running') { why.push('scroll ' + n + ' ' + p.anim.playState); p.mq = null; marqueeOf(p); }
+    }
+    if (why.length && APP && now - FWATCH.last > 5000) { FWATCH.last = now; APP.log('rescued: ' + why.join(', ') + ' | form ' + S.form + ' size ' + scale() + ' model ' + S.model + ' visibility ' + doc.visibilityState + ' errors ' + errors.slice(-3).join(' / ')); }
   }
   /* frame watch, shown in the diagnostics (Shift+D): every screen frame of the player's window is timed while it is open */
   const FW = { on: false, last: 0, dropped: 0, worst: 0, since: 0, asked: 0, fps: 0, cnt: 0, t0: 0 };
