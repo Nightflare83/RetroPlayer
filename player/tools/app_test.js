@@ -28,8 +28,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const vis = await app.evaluate(({ BrowserWindow }) => { const b = BrowserWindow.getAllWindows()[0]; return { v: b.isVisible(), b: b.getBounds(), top: b.isAlwaysOnTop() }; });
   const inner = await w.evaluate(() => [innerWidth, innerHeight]);
   ok(vis.v && vis.top, 'Window shown, above other windows', vis);
-  const dims = await w.evaluate(() => { const s = window.__retro._internals.stage; return [Math.round(s.D.w * s.sc), Math.round(s.D.h * s.sc)]; });
-  ok(Math.abs(inner[0] - dims[0]) <= 1 && Math.abs(inner[1] - dims[1]) <= 1, 'Window is exactly the player', { inner, dims });
+  // the player is its body and, in the app, the feet it stands on (in a clear band below it)
+  const dims = await w.evaluate(() => { const s = window.__retro._internals.stage, f = s.legsEl ? s.legsEl.getBoundingClientRect().height : 0; return [Math.round(s.D.w * s.sc), Math.round(s.D.h * s.sc + f), f > 0]; });
+  ok(Math.abs(inner[0] - dims[0]) <= 1 && Math.abs(inner[1] - dims[1]) <= 1 && dims[2], 'Window is exactly the player, feet included', { inner, dims });
   await sleep(800);
   const t = await w.evaluate(() => window.__retro._internals.live.track.title);
   ok(/Windowlicker/.test(t || ''), 'Shows what Spotify plays', t);

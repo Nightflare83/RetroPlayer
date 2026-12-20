@@ -2517,5 +2517,47 @@ function legibilityList() {
   });
   return out;
 }
-G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+/* ================================================================== the feet each player stands on
+   Seen from the front, two of its four feet, under the body's corners, each in its own era's way:
+   Ozaki     turned aluminium feet with a black rubber sole, in the deck's own metal (1979)
+   Vectonic  low, wide moulded feet in the body's plastic, a rubber pad under each (1984)
+   Lohr      slim polished steel legs with an enamel foot cap, after Rams (the radios stood a little off the table)
+   Technix   audiophile isolation cones in the strip's metal, each on its small spike shoe (1989)
+   Drawn in a band of its own below the body (h units tall), with the soft shadow each foot casts where it stands. */
+const LEG_H = { silver: 15, black84: 11, bauhaus: 22, dat: 19 };
+function legs(model, cw, w, cond) {
+  const h = LEG_H[model] || 14, c = cwOf(model, cw), id = 'lg' + model, lived = cond === 'lived';
+  const base = hexRgb(model === 'dat' ? c.bg : c.bg), lt = (t) => rgb(mix(base, [255, 255, 255], t)), dk = (t) => rgb(mix(base, [0, 0, 0], t));
+  // a turned metal part seen from the front: light down one side, dark at the edges (lived-in: a little duller)
+  const metal = (g, k = 1) => `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${dk(.55)}"/><stop offset=".16" stop-color="${dk(.12)}"/><stop offset=".36" stop-color="${lt((lived ? .42 : .6) * k)}"/><stop offset=".52" stop-color="${lt(.08)}"/><stop offset=".82" stop-color="${dk(.32)}"/><stop offset="1" stop-color="${dk(.6)}"/></linearGradient>`;
+  const shadowF = `<filter id="${id}b" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter>`;
+  const ground = (cx, fw, y) => `<ellipse cx="${cx}" cy="${y}" rx="${r2(fw * .62)}" ry="1.6" fill="#000" opacity=".34" filter="url(#${id}b)"/>`;
+  const under = (x, fw) => `<rect x="${x}" y="0" width="${fw}" height="2.2" fill="#000" opacity=".38"/>`;      // the body's own shadow on the top of the foot
+  let defs = shadowF, foot = '', fw = 0;
+  if (model === 'silver') {
+    fw = 34; defs += metal(id + 'm');
+    foot = (x) => `${ground(x + fw / 2, fw, h - 1.6)}<rect x="${x + 1}" y="0" width="${fw - 2}" height="2.4" fill="#141414"/>
+      <rect x="${x}" y="2.4" width="${fw}" height="8.6" fill="url(#${id}m)"/><rect x="${x}" y="2.4" width="${fw}" height=".5" fill="#fff" opacity=".35"/><rect x="${x}" y="6.6" width="${fw}" height=".35" fill="#000" opacity=".14"/>
+      <rect x="${x + 1.2}" y="11" width="${fw - 2.4}" height="2" rx=".6" fill="#111"/>${under(x + 1, fw - 2)}`;
+  } else if (model === 'black84') {
+    fw = 44; const pl = c.id === 'silver84' ? [154, 158, 163] : [30, 31, 34], P = (t) => rgb(mix(pl, t > 0 ? [255, 255, 255] : [0, 0, 0], Math.abs(t)));
+    defs += `<linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P(.16)}"/><stop offset=".5" stop-color="${P(0)}"/><stop offset="1" stop-color="${P(-.35)}"/></linearGradient>`;
+    foot = (x) => `${ground(x + fw / 2, fw, h - 1.4)}<path d="M${x} 0 H${x + fw} L${x + fw - 4} 7.6 H${x + 4} Z" fill="url(#${id}p)"/><path d="M${x + .6} .4 H${x + fw - .6}" stroke="#fff" stroke-opacity=".22" stroke-width=".6"/>
+      <path d="M${x + fw - 4} 7.6 L${x + fw} 0" stroke="#000" stroke-opacity=".3" stroke-width=".6"/><rect x="${x + 6}" y="7.6" width="${fw - 12}" height="1.6" rx=".5" fill="#0c0c0d"/>${under(x, fw)}`;
+  } else if (model === 'bauhaus') {
+    fw = 10; const steel = (g) => `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d6064"/><stop offset=".3" stop-color="#f4f6f7"/><stop offset=".5" stop-color="#a9adb1"/><stop offset=".8" stop-color="#6f7378"/><stop offset="1" stop-color="#3c3f42"/></linearGradient>`;
+    defs += steel(id + 's') + `<radialGradient id="${id}c" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="${lt(.35)}"/><stop offset="1" stop-color="${dk(.18)}"/></radialGradient>`;
+    foot = (x) => { const cx = x + fw / 2; return `${ground(cx, 16, h - 1.6)}<rect x="${cx - 2.2}" y="0" width="4.4" height="${h - 7}" fill="url(#${id}s)"/><rect x="${cx - 2.2}" y="0" width="4.4" height="1.6" fill="#000" opacity=".35"/>
+      <ellipse cx="${cx}" cy="${h - 5.4}" rx="5" ry="2.6" fill="url(#${id}c)"/><ellipse cx="${cx}" cy="${h - 4.6}" rx="5" ry="2.4" fill="${dk(.28)}" opacity=".5"/><ellipse cx="${cx}" cy="${h - 6}" rx="3.2" ry="1" fill="#fff" opacity="${c.dark ? .14 : .4}"/>`; };
+  } else {
+    fw = 30; defs += metal(id + 'm', .8);
+    foot = (x) => { const cx = x + fw / 2; return `${ground(cx, 20, h - 1.4)}<rect x="${x}" y="0" width="${fw}" height="6.4" fill="url(#${id}m)"/><rect x="${x}" y="5.9" width="${fw}" height=".5" fill="#000" opacity=".35"/>
+      <path d="M${x + 3} 6.4 H${x + fw - 3} L${cx + 1} ${h - 6.2} H${cx - 1} Z" fill="url(#${id}m)"/><path d="M${x + 3} 6.4 L${cx - 1} ${h - 6.2}" stroke="#000" stroke-opacity=".25" stroke-width=".5"/>
+      <rect x="${cx - 9}" y="${h - 6.2}" width="18" height="3.2" rx="1.2" fill="url(#${id}m)"/><rect x="${cx - 9}" y="${h - 6.2}" width="18" height=".5" fill="#fff" opacity=".3"/>${under(x, fw)}`; };
+  }
+  const inset = model === 'bauhaus' ? Math.round(w * .1) : Math.round(w * .055);
+  return { h, svg: `<defs>${defs}</defs>${foot(inset)}${foot(w - inset - fw)}` };
+}
+
+G.RPE = { legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);

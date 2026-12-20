@@ -409,9 +409,13 @@ async def new_features(b):
     for f in ["M", "S", "L", "Z"]:
         await p.ev(f"__retro.setLook({{form:'{f}'}})"); await pg.wait_for_timeout(600)
         await p.click("drawer", 600)
-        # every row inside the drawer's visible box, top and bottom: content centred in too small a box spills out of both ends
-        fit = await p.ev("(()=>{const d=document.querySelector('.rp-dr'), D=d.parentNode.getBoundingClientRect(); const rows=[...d.querySelectorAll('.rp-g')].map(g=>g.getBoundingClientRect()); return [d.scrollWidth<=d.clientWidth+1, rows.every(r=>r.top>=D.top-.5 && r.bottom<=D.bottom+.5 && r.right<=D.right+.5)]})()")
-        rep(f"Drawer fits without cutting anything off ({f})", fit == [True, True], str(fit))
+        # every row of every tab inside the drawer's visible box, top and bottom: content centred in too small a box spills out of both ends
+        fits = []
+        for t in ["look", "tape", "sound"]:
+            await p.click("tab:" + t, 300)
+            fits.append(await p.ev("(()=>{const d=document.querySelector('.rp-dr'), D=d.parentNode.getBoundingClientRect(); const rows=[...d.querySelectorAll('.rp-g')].map(g=>g.getBoundingClientRect()); return d.scrollWidth<=d.clientWidth+1 && rows.every(r=>r.top>=D.top-.5 && r.bottom<=D.bottom+.5 && r.right<=D.right+.5)})()"))
+        fit = fits
+        rep(f"Drawer fits without cutting anything off, every tab ({f})", fit == [True, True, True], str(fit))
         await pg.keyboard.press("Escape") if False else await p.click("drawer", 500)
     await p.ev("__retro.setLook({form:'S'})"); await pg.wait_for_timeout(700)
     w = await p.where("seek")
@@ -473,6 +477,7 @@ async def features2(b):
     names = await p.ev("__retro._internals.stations().map(s=>s.name)")
     rep("Radio position offers song, artist, album and playlist radio", await p.ev("__retro.settings.source") == 3 and "Song radio" in names, str(names))
     await p.click("drawer", 1500)
+    await p.click("tab:sound", 400)      # the speakers and key sounds have their own tab
     h = await p.ev("document.querySelector('.rp-dr').innerText")
     rep("Drawer lists the speakers", "MacBook Pro" in h and "Living room TV" in h, h.replace("\n", " | ")[:120])
     w = await p.where("dev:d2")

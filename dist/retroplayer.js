@@ -2519,7 +2519,49 @@ function legibilityList() {
   });
   return out;
 }
-G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+/* ================================================================== the feet each player stands on
+   Seen from the front, two of its four feet, under the body's corners, each in its own era's way:
+   Ozaki     turned aluminium feet with a black rubber sole, in the deck's own metal (1979)
+   Vectonic  low, wide moulded feet in the body's plastic, a rubber pad under each (1984)
+   Lohr      slim polished steel legs with an enamel foot cap, after Rams (the radios stood a little off the table)
+   Technix   audiophile isolation cones in the strip's metal, each on its small spike shoe (1989)
+   Drawn in a band of its own below the body (h units tall), with the soft shadow each foot casts where it stands. */
+const LEG_H = { silver: 15, black84: 11, bauhaus: 22, dat: 19 };
+function legs(model, cw, w, cond) {
+  const h = LEG_H[model] || 14, c = cwOf(model, cw), id = 'lg' + model, lived = cond === 'lived';
+  const base = hexRgb(model === 'dat' ? c.bg : c.bg), lt = (t) => rgb(mix(base, [255, 255, 255], t)), dk = (t) => rgb(mix(base, [0, 0, 0], t));
+  // a turned metal part seen from the front: light down one side, dark at the edges (lived-in: a little duller)
+  const metal = (g, k = 1) => `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${dk(.55)}"/><stop offset=".16" stop-color="${dk(.12)}"/><stop offset=".36" stop-color="${lt((lived ? .42 : .6) * k)}"/><stop offset=".52" stop-color="${lt(.08)}"/><stop offset=".82" stop-color="${dk(.32)}"/><stop offset="1" stop-color="${dk(.6)}"/></linearGradient>`;
+  const shadowF = `<filter id="${id}b" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter>`;
+  const ground = (cx, fw, y) => `<ellipse cx="${cx}" cy="${y}" rx="${r2(fw * .62)}" ry="1.6" fill="#000" opacity=".34" filter="url(#${id}b)"/>`;
+  const under = (x, fw) => `<rect x="${x}" y="0" width="${fw}" height="2.2" fill="#000" opacity=".38"/>`;      // the body's own shadow on the top of the foot
+  let defs = shadowF, foot = '', fw = 0;
+  if (model === 'silver') {
+    fw = 34; defs += metal(id + 'm');
+    foot = (x) => `${ground(x + fw / 2, fw, h - 1.6)}<rect x="${x + 1}" y="0" width="${fw - 2}" height="2.4" fill="#141414"/>
+      <rect x="${x}" y="2.4" width="${fw}" height="8.6" fill="url(#${id}m)"/><rect x="${x}" y="2.4" width="${fw}" height=".5" fill="#fff" opacity=".35"/><rect x="${x}" y="6.6" width="${fw}" height=".35" fill="#000" opacity=".14"/>
+      <rect x="${x + 1.2}" y="11" width="${fw - 2.4}" height="2" rx=".6" fill="#111"/>${under(x + 1, fw - 2)}`;
+  } else if (model === 'black84') {
+    fw = 44; const pl = c.id === 'silver84' ? [154, 158, 163] : [30, 31, 34], P = (t) => rgb(mix(pl, t > 0 ? [255, 255, 255] : [0, 0, 0], Math.abs(t)));
+    defs += `<linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P(.16)}"/><stop offset=".5" stop-color="${P(0)}"/><stop offset="1" stop-color="${P(-.35)}"/></linearGradient>`;
+    foot = (x) => `${ground(x + fw / 2, fw, h - 1.4)}<path d="M${x} 0 H${x + fw} L${x + fw - 4} 7.6 H${x + 4} Z" fill="url(#${id}p)"/><path d="M${x + .6} .4 H${x + fw - .6}" stroke="#fff" stroke-opacity=".22" stroke-width=".6"/>
+      <path d="M${x + fw - 4} 7.6 L${x + fw} 0" stroke="#000" stroke-opacity=".3" stroke-width=".6"/><rect x="${x + 6}" y="7.6" width="${fw - 12}" height="1.6" rx=".5" fill="#0c0c0d"/>${under(x, fw)}`;
+  } else if (model === 'bauhaus') {
+    fw = 10; const steel = (g) => `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d6064"/><stop offset=".3" stop-color="#f4f6f7"/><stop offset=".5" stop-color="#a9adb1"/><stop offset=".8" stop-color="#6f7378"/><stop offset="1" stop-color="#3c3f42"/></linearGradient>`;
+    defs += steel(id + 's') + `<radialGradient id="${id}c" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="${lt(.35)}"/><stop offset="1" stop-color="${dk(.18)}"/></radialGradient>`;
+    foot = (x) => { const cx = x + fw / 2; return `${ground(cx, 16, h - 1.6)}<rect x="${cx - 2.2}" y="0" width="4.4" height="${h - 7}" fill="url(#${id}s)"/><rect x="${cx - 2.2}" y="0" width="4.4" height="1.6" fill="#000" opacity=".35"/>
+      <ellipse cx="${cx}" cy="${h - 5.4}" rx="5" ry="2.6" fill="url(#${id}c)"/><ellipse cx="${cx}" cy="${h - 4.6}" rx="5" ry="2.4" fill="${dk(.28)}" opacity=".5"/><ellipse cx="${cx}" cy="${h - 6}" rx="3.2" ry="1" fill="#fff" opacity="${c.dark ? .14 : .4}"/>`; };
+  } else {
+    fw = 30; defs += metal(id + 'm', .8);
+    foot = (x) => { const cx = x + fw / 2; return `${ground(cx, 20, h - 1.4)}<rect x="${x}" y="0" width="${fw}" height="6.4" fill="url(#${id}m)"/><rect x="${x}" y="5.9" width="${fw}" height=".5" fill="#000" opacity=".35"/>
+      <path d="M${x + 3} 6.4 H${x + fw - 3} L${cx + 1} ${h - 6.2} H${cx - 1} Z" fill="url(#${id}m)"/><path d="M${x + 3} 6.4 L${cx - 1} ${h - 6.2}" stroke="#000" stroke-opacity=".25" stroke-width=".5"/>
+      <rect x="${cx - 9}" y="${h - 6.2}" width="18" height="3.2" rx="1.2" fill="url(#${id}m)"/><rect x="${cx - 9}" y="${h - 6.2}" width="18" height=".5" fill="#fff" opacity=".3"/>${under(x, fw)}`; };
+  }
+  const inset = model === 'bauhaus' ? Math.round(w * .1) : Math.round(w * .055);
+  return { h, svg: `<defs>${defs}</defs>${foot(inset)}${foot(w - inset - fw)}` };
+}
+
+G.RPE = { legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Retro Player: the running player. Uses the drawing engine (RPE) for every pixel.
@@ -2528,7 +2570,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.3.0';
+  const VERSION = '4.4.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -2548,7 +2590,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', tapePick: {}, screen: 'own', condition: 'mint' };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', tapePick: {}, screen: 'own', condition: 'mint', legs: true };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -2566,6 +2608,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
   if (!['matched', 'random', 'pick'].includes(S.tape)) S.tape = 'matched';
   if (!S.tapePick || typeof S.tapePick !== 'object') S.tapePick = {};
   if (!RPE.SCREENS[S.screen]) S.screen = 'own';
+  S.legs = S.legs !== false;
   if (!['mint', 'lived'].includes(S.condition)) S.condition = 'mint';
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
@@ -3191,12 +3234,22 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
   .rp-drawer::before{content:'';position:absolute;left:0;right:0;top:0;height:1.2em;z-index:2;background:linear-gradient(rgba(0,0,0,.85),rgba(0,0,0,0));pointer-events:none}
   .rp-tray{position:absolute;left:0;right:0;top:0;bottom:0;background-color:#1c1d20;background-size:100% 100%,100% 100%,cover;transform:translateY(-100%);transition:transform .24s cubic-bezier(.55,0,.8,.2);will-change:transform}
   .rp-tray::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.4em;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.03) 30%,rgba(0,0,0,.6));pointer-events:none}
+  .rp-root.legs:not(.drawer-in) .rp-drawer{background:transparent}
   .rp-root.drawer-in .rp-tray{transform:none;transition:transform .42s cubic-bezier(.18,.9,.3,1.04)}
   .rp-root.calm .rp-tray{transition:none!important}
-  .rp-dr{font-family:var(--dr-font);position:absolute;left:0;right:0;top:0;bottom:0;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-auto-rows:1.45em;align-content:start;align-items:center;row-gap:.42em;column-gap:1.6em;padding:.7em 1.5em;color:#c9c4ba}
-  .rp-g{display:flex;align-items:center;flex-wrap:wrap;gap:.3em;min-width:0}
+  .rp-dr{font-family:var(--dr-font);position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;gap:.62em;padding:.75em 1.7em .9em;color:#c9c4ba}
+  .rp-dr.narrow{gap:.5em;padding:.7em 1.1em .9em}
+  .rp-tabs{display:flex;gap:1.6em;height:1.75em;align-items:stretch;margin-bottom:.5em;box-shadow:inset 0 -.07em 0 rgba(255,255,255,.08),0 .07em 0 rgba(0,0,0,.45)}
+  .rp-dr.narrow .rp-tabs{gap:1em}
+  .rp-tab{pointer-events:auto;cursor:pointer;display:flex;align-items:center;font-size:.7em;font-weight:600;letter-spacing:.14em;white-space:nowrap;color:var(--dr-label);border-bottom:.2em solid transparent;transition:color .15s}
+  .rp-tab:hover{color:var(--dr-text)}
+  .rp-tab.on{color:var(--dr-text);border-bottom-color:var(--lit);text-shadow:0 0 .6em color-mix(in srgb,var(--lit) 45%,transparent)}
+  .rp-root[data-tone="light"] .rp-tab.on{border-bottom-color:var(--accent,#e0771f);text-shadow:none}
+  .rp-g{display:flex;align-items:center;flex-wrap:wrap;gap:.3em;min-width:0;min-height:1.75em}
   .rp-g b{flex:0 0 9.4em;white-space:nowrap;font-weight:600;font-size:.7em;letter-spacing:.12em;color:var(--dr-label)}
-  .rp-g.wide{grid-column:1/-1}
+  .rp-dr.narrow .rp-g{row-gap:.3em}
+  .rp-root .rp-dr.narrow .rp-g b{flex-basis:100%}
+  .rp-name{min-width:9em}
   .rp-seg{display:flex;border-radius:.26em;box-shadow:0 0 0 .07em var(--dr-edge),0 .16em .26em rgba(0,0,0,.5);overflow:hidden}
   .rp-seg .rp-btn{border-radius:0;box-shadow:inset 0 .09em 0 rgba(255,255,255,.22),inset -.07em 0 0 rgba(0,0,0,.6);letter-spacing:.06em}
   .rp-seg .rp-btn.on{box-shadow:inset 0 .1em .22em rgba(0,0,0,.8)}
@@ -3216,6 +3269,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
   .rp-root[data-tone="light"]{--dr-label:#4a4d52;--dr-text:#26282b;--dr-btn:linear-gradient(#fbfbfc,#e3e5e8 45%,#cdd0d4 80%,#b9bdc2);--dr-btn-ink:#2a2c2f;--dr-btn-on:linear-gradient(#c3c6ca,#d3d6da);--dr-on-ink:#1d1f22;--dr-edge:#7d8288}
   .rp-root[data-model="bauhaus"][data-tone="light"]{--dr-label:#5f5d58;--dr-text:#2e2e2d;--dr-btn:linear-gradient(#f6f5f1,#e6e4de 60%,#d9d6cf);--dr-btn-ink:#3b3b3a;--dr-btn-on:linear-gradient(#d2cfc7,#dcd9d2);--dr-edge:#b5b1a6}
   .rp-root[data-model="bauhaus"] .rp-g b,.rp-root[data-model="bauhaus"] .rp-btn{text-transform:lowercase;letter-spacing:.02em}
+  .rp-root[data-model="bauhaus"] .rp-tab{text-transform:lowercase;letter-spacing:.04em;font-size:.76em;font-weight:500}
   .rp-root[data-model="bauhaus"] .rp-g b{font-size:.74em;font-weight:500;flex-basis:8.2em}
   .rp-root[data-model="black84"] .rp-g b,.rp-root[data-model="dat"] .rp-g b{font-size:.74em;letter-spacing:.1em}
   .rp-root[data-model="black84"] .rp-btn,.rp-root[data-model="dat"] .rp-btn{font-size:.78em;letter-spacing:.06em}
@@ -3248,12 +3302,19 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
   const scale = () => S.size[S.form];
   /* the drawer is as tall as its rows: fixed rows of 1.45 em, gaps of .42 em, .7 em above and below (1 em = 12 units).
      One setting per row on the narrow forms, two on the wide ones (player, colour and speakers take a whole row) */
+  // the feet: only where the window can be cut to the player's shape (the Mac app), and only under the deck and the
+  // tuner (the pocket player and the slim strip have none)
+  const legsOn = () => !!(S.legs && (APP || window.__rpLegsAnywhere) && (S.form === 'M' || S.form === 'L'));
+  const legsH = () => (legsOn() ? RPE.LEG_H[S.model] || 0 : 0);
+  const fullH = (D) => D.h + (S.drawer ? drawerH() : 0) + legsH();      // the body, the drawer when out, the feet
+  function placeLegs() { if (stage && stage.legsEl) stage.legsEl.style.top = (stage.D.h + (S.drawer ? drawerH() : 0)) * stage.sc + 'px'; }
   function drawerH() {
     const narrow = S.form === 'Z' || S.form === 'S';
-    let rows;
-    if (ui.library) rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4));
-    else { const h = drawerHTML(), all = (h.match(/class="rp-g/g) || []).length, wide = (h.match(/class="rp-g wide/g) || []).length; rows = narrow ? all : wide + Math.ceil((all - wide) / 2); }
-    return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42));
+    if (ui.library) { const rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4)); return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42)); }
+    // the tabs, then the longest tab's rows: on a narrow player each label sits over its row, and the speakers may wrap
+    const n = Math.max(...DR_TABS.map(([k]) => drawerRows(k).length));
+    const row = narrow ? 2.5 : 1.75, gap = narrow ? .5 : .62;
+    return Math.round(12 * (1.55 + 1.75 + .5 + n * row + (n - 1) * gap + (narrow ? 1.6 : .9)));
   }
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
@@ -3290,8 +3351,9 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
     gen++;
     const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root' + (calm() ? ' calm' : ''); r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
-    r.style.width = D.w * sc + 'px'; r.style.height = (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px';
-    r.style.background = cwNow().bg;
+    r.style.width = D.w * sc + 'px'; r.style.height = fullH(D) * sc + 'px';
+    // the body's colour behind the player and the drawer, never behind the feet (the window is clear there)
+    r.style.background = `linear-gradient(${cwNow().bg},${cwNow().bg}) 0 0/100% calc(100% - ${legsH() * sc}px) no-repeat`;
     // the drawer takes the player's own material: light or dark from the colourway, texture from the panel
     const bgc = cwNow().bg, lum = (h) => { const n = parseInt(h.slice(1), 16); return .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255); };
     r.dataset.model = S.model; r.dataset.tone = lum(bgc) > 140 ? 'light' : 'dark';
@@ -3339,11 +3401,19 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
       tray.style.backgroundBlendMode = tex ? `normal,normal,${light ? 'multiply' : 'luminosity'}` : 'normal';
     }
     tray.innerHTML = drawerHTML(); dr.appendChild(tray); r.appendChild(dr);
+    let legsEl = null;
+    if (legsOn()) {
+      const lg = RPE.legs(S.model, S.cw[S.model] || 0, D.w, S.condition);
+      legsEl = doc.createElement('div'); legsEl.className = 'rp-legs';
+      Object.assign(legsEl.style, { position: 'absolute', left: '0', top: (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px', width: D.w * sc + 'px', height: lg.h * sc + 'px', pointerEvents: 'none' });
+      legsEl.innerHTML = `<svg viewBox="0 0 ${D.w} ${lg.h}" width="${D.w * sc}" height="${lg.h * sc}" style="display:block">${lg.svg}</svg>`;
+      r.appendChild(legsEl); r.classList.add('legs');
+    }
     r.style.setProperty('--lit', `rgb(${RPE.LIGHTS[S.light].c.join(',')})`);
     if (S.drawer) r.classList.add('drawer-in');
     const diag = doc.createElement('div'); diag.className = 'rp-diag'; diag.style.display = ui.diag ? 'block' : 'none'; r.appendChild(diag);
     await Promise.all(bakes);
-    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, diagEl: diag, sig: '', drums: {}, anim: {} };
+    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, legsEl, diagEl: diag, sig: '', drums: {}, anim: {} };
     if (ui.doorOpen) doorAnim(true, st0, true);
     return st0;
   }
@@ -3355,6 +3425,34 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
       'knob:vol': 'Volume (drag or scroll)', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
+  /* the settings, in three tabs so that no row is crowded: how it looks, the tape and what the display shows, sound */
+  const DR_TABS = [['look', 'LOOK'], ['tape', 'TAPE & DISPLAY'], ['sound', 'SOUND']];
+  const legsRow = () => !!(APP || window.__rpLegsAnywhere);      // the feet need the Mac app's see-through window
+  function drawerRows(tab, h = null) {
+    // without helpers it only counts: the drawer's height is that of its longest tab, so it never jumps between tabs
+    const k = h || { seg: () => '', esc: (t) => t, chips: '', devs: '', narrow: false };
+    const { seg, esc } = k;
+    if (tab === 'look') return [
+      ['PLAYER', k.narrow ? `${k.chips}<span class="rp-val" style="min-width:0;text-align:left">${MODELS[S.model].name}</span>` : seg(MODEL_ORDER.map((m) => [m, MODELS[m].name, 'model:' + m]), S.model, 'Player')],
+      ['COLOUR', seg(RPE.CW[S.model].map((c, i) => [i, c.name, 'cw:' + i]), S.cw[S.model] || 0, 'Colour')],
+      ...(S.model === 'bauhaus' ? [] : [['SCREEN', seg(Object.entries(RPE.SCREENS).map(([v, o]) => [v, o.name, 'opt:screen:' + v]), S.screen, 'Display and lamp colour (Original: the player\'s own)')]]),
+      ['LIVED-IN', seg([['mint', 'Off', 'opt:condition:mint'], ['lived', 'On', 'opt:condition:lived']], S.condition, 'Off: as new. On: the marks of years of use')],
+      ...(legsRow() ? [['FEET', seg([[false, 'Off', 'opt:legs:off'], [true, 'On', 'opt:legs:on']], !!S.legs, 'The feet it stands on (the deck and the tuner)')]] : []),
+      ['SIZE', `<div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div>`],
+    ];
+    if (tab === 'tape') return [
+      ['TAPE', seg([['matched', 'Matched', 'opt:tape:matched'], ['random', 'Random', 'opt:tape:random']], S.tape, 'Tape: made for this player, or a different one for each song')],
+      ['CHOOSE TAPE', `<div class="rp-seg"><div class="rp-btn" data-act="opt:tapepick:-1" title="Previous tape">‹</div><div class="rp-btn rp-name${S.tape === 'pick' ? ' on' : ''}" data-act="opt:tapepick:0" title="Load this tape">${h ? esc(tapeName()) : ''}</div><div class="rp-btn" data-act="opt:tapepick:1" title="Next tape">›</div></div>`],
+      ['DISPLAY', seg([[false, 'Song facts', 'opt:display:facts'], [true, 'Lyrics', 'opt:display:lyrics']], !!S.lyrics, 'Second line shows')],
+      ['COUNTER', seg([[false, 'Played', 'opt:counter:played'], [true, 'Left', 'opt:counter:left']], !!S.counterLeft, 'Time shown')],
+      ['SCROLL TITLE', seg([['off', 'Off', 'opt:scroll:off'], ['slow', 'Slow', 'opt:scroll:slow'], ['normal', 'Normal', 'opt:scroll:normal'], ['fast', 'Fast', 'opt:scroll:fast']], S.scroll, 'Long titles scroll')],
+    ];
+    return [
+      ['KEY SOUNDS', seg([[0, 'Off', 'opt:sound:0'], [.45, 'Quiet', 'opt:sound:.45'], [1, 'Full', 'opt:sound:1']], S.soundVol, 'Key sounds')],
+      ['MOTION', seg([['full', 'Full', 'opt:motion:full'], ['calm', 'Calm', 'opt:motion:calm']], S.motion, 'Animations')],
+      ['SPEAKERS', k.devs],
+    ];
+  }
   function drawerHTML() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
     const SW = { silver: `background-image:url(${A.tex.alu})`, black84: `background:radial-gradient(circle at 70% 35%,#5eeed0 0 12%,transparent 16%),url(${A.tex.anod}) 0 0/cover`,
@@ -3365,22 +3463,11 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
     if (ui.library) return `<div class="rp-dr" style="grid-auto-rows:auto"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
     const seg = (opts, cur, tip) => `<div class="rp-seg">${opts.map(([v, t, act]) => `<div class="rp-btn${v === cur ? ' on' : ''}" data-act="${act}" title="${esc(tip + ': ' + t)}">${esc(t)}</div>`).join('')}</div>`;
-    const narrow = S.form === 'S' || S.form === 'Z';
-    const players = narrow ? `${chips}<span class="rp-val" style="min-width:0;text-align:left">${MODELS[S.model].name}</span>`
-      : seg(MODEL_ORDER.map((k) => [k, MODELS[k].name, 'model:' + k]), S.model, 'Player');
-    return `<div class="rp-dr" style="--cols:${narrow ? 1 : 2}">
-      <div class="rp-g wide"><b>PLAYER</b>${players}</div>
-      <div class="rp-g wide"><b>COLOUR</b>${seg(RPE.CW[S.model].map((c, i) => [i, c.name, 'cw:' + i]), S.cw[S.model] || 0, 'Colour')}</div>
-      <div class="rp-g"><b>SCROLL TITLE</b>${seg([['off', 'Off', 'opt:scroll:off'], ['slow', 'Slow', 'opt:scroll:slow'], ['normal', 'Normal', 'opt:scroll:normal'], ['fast', 'Fast', 'opt:scroll:fast']], S.scroll, 'Long titles scroll')}</div>
-      <div class="rp-g"><b>DISPLAY</b>${seg([[false, 'Song facts', 'opt:display:facts'], [true, 'Lyrics', 'opt:display:lyrics']], !!S.lyrics, 'Second line shows')}</div>
-      <div class="rp-g"><b>COUNTER</b>${seg([[false, 'Played', 'opt:counter:played'], [true, 'Left', 'opt:counter:left']], !!S.counterLeft, 'Time shown')}</div>
-      <div class="rp-g"><b>KEY SOUNDS</b>${seg([[0, 'Off', 'opt:sound:0'], [.45, 'Quiet', 'opt:sound:.45'], [1, 'Full', 'opt:sound:1']], S.soundVol, 'Key sounds')}</div>
-      <div class="rp-g wide"><b>TAPE</b>${seg([['matched', 'Matched', 'opt:tape:matched'], ['random', 'Random', 'opt:tape:random']], S.tape, 'Tape: made for this player, or a different one for each song')}<div class="rp-seg"><div class="rp-btn" data-act="opt:tapepick:-1" title="Previous tape">‹</div><div class="rp-btn${S.tape === 'pick' ? ' on' : ''}" data-act="opt:tapepick:0" title="Load this tape">${esc(tapeName())}</div><div class="rp-btn" data-act="opt:tapepick:1" title="Next tape">›</div></div></div>
-      ${S.model === 'bauhaus' ? '' : `<div class="rp-g wide"><b>SCREEN</b>${seg(Object.entries(RPE.SCREENS).map(([k, v]) => [k, v.name, 'opt:screen:' + k]), S.screen, 'Display and lamp colour (Original: the player\'s own)')}</div>`}
-      <div class="rp-g"><b>LIVED-IN</b>${seg([['mint', 'Off', 'opt:condition:mint'], ['lived', 'On', 'opt:condition:lived']], S.condition, 'Off: as new. On: the marks of years of use')}</div>
-      <div class="rp-g"><b>MOTION</b>${seg([['full', 'Full', 'opt:motion:full'], ['calm', 'Calm', 'opt:motion:calm']], S.motion, 'Animations')}</div>
-      <div class="rp-g"><b>SIZE</b><div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div></div>
-      <div class="rp-g wide"><b>SPEAKERS</b>${devs}</div>
+    const narrow = S.form === 'S' || S.form === 'Z', tab = DR_TABS.some(([k]) => k === ui.drTab) ? ui.drTab : 'look';
+    const rows = drawerRows(tab, { seg, esc, chips, devs, narrow });
+    return `<div class="rp-dr${narrow ? ' narrow' : ''}">
+      <div class="rp-tabs">${DR_TABS.map(([k, t]) => `<div class="rp-tab${k === tab ? ' on' : ''}" data-act="tab:${k}" title="${t}">${t}</div>`).join('')}</div>
+      ${rows.map(([label, html]) => `<div class="rp-g"><b>${label}</b>${html}</div>`).join('')}
 </div>`;
   }
 
@@ -3815,11 +3902,13 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
         else if (what === 'tape') { S.tape = val; refresh(true); }
         else if (what === 'tapepick') { const L = tapeList(); let i = L.indexOf(tapeNow()); i = (i + +val + L.length) % L.length; S.tapePick[S.model] = L[i]; S.tape = 'pick'; refresh(true); }
         else if (what === 'screen') { S.screen = val; save(); setLook({}); }
-        else if (what === 'condition') { S.condition = val; save(); setLook({}); }      // wear is its own layer: the player is rebuilt
+        else if (what === 'condition') { S.condition = val; save(); setLook({}); }
+        else if (what === 'legs') { S.legs = val === 'on'; save(); setLook({}, true); }      // the window grows or shrinks by the feet      // wear is its own layer: the player is rebuilt
         save(); sound('small');
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
         return;
       }
+      case 'tab': ui.drTab = v; if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML(); return;
       case 'switch': { const pv = a.split(':')[2]; return switchAct(v, ev, pv != null ? +pv : null); }      // a latching button names its position
       case 'mat': return setLook({ mat: v });
       case 'model': if (!MODELS[v] || v === S.model) { closeShowroom(); return; } return setLook({ model: v }, true);
@@ -4208,7 +4297,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
   }
   function dims(st) {
     const D = (st || stage) && (st || stage).D; if (!D) return [0, 0];
-    const sc = (st || stage).sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)];
+    const sc = (st || stage).sc; return [Math.round(D.w * sc), Math.round(fullH(D) * sc)];
   }
   /* the largest size the floating window can take: Chrome keeps such a window within 80 % of the screen's width and
      height. The app's window may take the whole screen; inside Spotify any size goes */
@@ -4225,7 +4314,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
     // Chrome also keeps a floating window below a size of its own choosing, and says nothing when it clamps one:
     // once a resize made with a click falls short, that window size is the real limit on this screen
     const cl = ui.clamp && ui.clamp[2] === Wd && ui.clamp[3] === Hd ? ui.clamp : null;
-    const [cw, ch] = chrome(), [w, h] = baseDims(form, S.model), k = APP ? 1 : .8,
+    const [cw, ch] = chrome(), [w, h0] = baseDims(form, S.model), h = h0 + (S.legs && APP && (form === 'M' || form === 'L') ? RPE.LEG_H[S.model] || 0 : 0), k = APP ? 1 : .8,
       z = Math.min((Math.min(Wd * k, cl ? cl[0] : 1e9) - cw) / w, (Math.min(Hd * k, cl ? cl[1] : 1e9) - ch) / h);
     return SIZES.filter((v) => v <= z + 1e-6).pop() || SIZES[0];
   }
@@ -4261,7 +4350,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
   function runAfterResize() { cancel(afterResizeTimer); const f = afterResizeFn; afterResizeFn = null; safe('snap', snapPip); if (f) safe('after resize', f); later(fitCheck, 60); later(() => safe('snap', snapPip), 160); }
   function fitCheck() {
     if (!pip || !stage || looking) return;
-    const D = stage.D, sc = stage.sc, w = Math.round(D.w * sc), h = Math.round(D.h * sc);
+    const D = stage.D, sc = stage.sc, w = Math.round(D.w * sc), h = Math.round((D.h + legsH()) * sc);
     if (pip.innerWidth >= w - 2 && pip.innerHeight >= h - 2) return;     // the drawer has its own way out
     // the window is smaller than the player. If the screen really can't hold this size, step down to the largest that
     // fits (worked out from the screen, never remembered). Otherwise the system only turned the resize away (it needs a
@@ -4306,7 +4395,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
     if (afterResizeFn) return;          // our own resize is still on its way
     expected = null;
     // the user dragged the window's edge: preview by scaling, then settle on the nearest size
-    const D = stage.D, hh = D.h + (S.drawer ? drawerH() : 0);
+    const D = stage.D, hh = fullH(D);
     const z = clamp(Math.min(pip.innerWidth / D.w, pip.innerHeight / hh), SIZES[0], SIZES[SIZES.length - 1]);
     root.style.transformOrigin = '0 0'; root.style.transform = `scale(${z / stage.sc})`;
     cancel(userResizeTimer);
@@ -4420,16 +4509,16 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
   async function toggleDrawer() {
     S.drawer = !S.drawer;
     if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('door', 'close'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
-    const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round((D.h + (S.drawer ? drawerH() : 0)) * sc)]; })();
+    const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round(fullH(D) * sc)]; })();
     const dr = stage.drawerBox;
     if (S.drawer) {
-      stage.drawerEl.innerHTML = drawerHTML(); dr.style.height = drawerH() * stage.sc + 'px';
+      ui.drTab = 'look'; stage.drawerEl.innerHTML = drawerHTML(); dr.style.height = drawerH() * stage.sc + 'px';
       sound('drawer', 'open');
       loadDevices(); cancel(DEV.timer); const tick = () => { if (!S.drawer || !visible) return; loadDevices(); DEV.timer = later(tick, 8000); }; DEV.timer = later(tick, 8000);
       ui.drawerFrom = pip ? [pip.screenX, pip.screenY] : null;
       dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
       resizeThen(w, h, () => {
-        root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
+        root.style.height = h + 'px'; placeLegs(); if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
         if (pip && pip.innerHeight < h - 2) {       // the system wouldn't make the window taller: the drawer comes up over the keys
           const vis = pip.innerHeight; root.style.height = vis + 'px';
           dr.style.top = Math.max(0, vis - drawerH() * stage.sc) + 'px'; dr.style.boxShadow = '0 -6px 14px rgba(0,0,0,.6)';
@@ -4440,7 +4529,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
       root.classList.remove('drawer-in'); sound('drawer', 'close');
       later(() => resizeThen(w, h, () => {
         dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
-        root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
+        root.style.height = h + 'px'; placeLegs(); if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
         const f = ui.drawerFrom; ui.drawerFrom = null;      // go back to where it was before the drawer opened
         if (pip && f && (pip.screenY !== f[1] || pip.screenX !== f[0])) try { pip.moveTo(f[0], f[1]); keepOnScreen(); } catch (e) {}
       }), calm() ? 0 : 250);
@@ -4450,7 +4539,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech
 
   async function openFloating() {
     const D = RPE[formFn(S.form, S.model)]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'x' });
-    const sc = scale(), w = Math.round(D.w * sc), h = Math.round(D.h * sc);
+    const sc = scale(), w = Math.round(D.w * sc), h = Math.round(fullH(D) * sc);
     const pw = APP ? window : await window.documentPictureInPicture.requestWindow({ width: w, height: h, disallowReturnToOpener: true });
     if (APP) APP.showWindow(w, h, S.pipPos);
     pip = pw; doc = pw.document;

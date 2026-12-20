@@ -13,8 +13,7 @@ in plain words, never assume he can read code, and never leave him a step he has
   - `bauhaus` = **Lohr** (Stone, Anthracite, Sage), Braun-like enamel, orange accent
   - `dat` = **Technix** DTR-90 (strip finishes Titanium, Champagne, Bronze), 1989 DAT deck, "the glass machine": one
     sheet of black glass, dead until lit. Left: the transport under its own lamp (DAT cassette, chrome head drum, guide
-    posts that thread the tape round the drum on PLAY, then the drum spins up; on pause it keeps spinning 8 s, then
-    unwinds). Right: ice-white display (time, dot title, 20-band spectrum, power-on test of every segment). A brushed
+    posts, capstan and pinch roller; on pause the drum keeps spinning 8 s, then the tape unwinds). Right: ice-white display (time, dot title, 20-band spectrum, power-on test of every segment). A brushed
     metal strip below carries the keys. DAT tapes (`DATD`: Kisaragi, Novex, Ansei matched to the colours, plus Hoshi
     and Meridian; random and picked tapes stay DATs). Screen colours (`SCREENS`: Original, Ice, Aqua, Green, Amber,
     Red) also tint Ozaki's and Vectonic's lights; Lohr has an unlit LCD and keeps its own. Transport order as on a real
@@ -22,9 +21,13 @@ in plain words, never assume he can read code, and never leave him a step he has
     (`DATS.pin`); pause/skip/stop lift the roller first. Drum is to scale (30 mm, 1.2 units per mm like the cassette).
     The name is his choice. Engine: `datMech`, `DG`, `DAT_STRIP`; runtime: `DATS`, `frameDat`, `drawSpec`
 - Four forms: `S` pocket, `M` deck (the main, most detailed one), `L` tuner, `Z` slim strip.
-- Settings drawer: player, colour, scroll title, counter, tape (Matched/Random/a chosen one with ‹ ›, kept per player
-  in `S.tapePick`), screen colour (Technix only), motion (Full/Calm), display,
-  key sounds, Lived-in (Off/On), size (80 to 200 %).
+- Settings drawer, three tabs (`DR_TABS`, rows in `drawerRows`; opens on LOOK; height = the longest tab):
+  LOOK: player, colour, screen (not Lohr), Lived-in, feet (only in the Mac app), size (80 to 200 %).
+  TAPE & DISPLAY: tape (Matched/Random), choose tape (‹ ›, kept per player in `S.tapePick`), display, counter, scroll.
+  SOUND: key sounds, motion, speakers.
+- Feet (`legs()`/`LEG_H` in engine.js; `S.legs`, `legsOn`, `fullH` in runtime.js): under M and L only, and only in the
+  Mac app (the floating Chrome window can't be see-through). Drawn in a clear band below the body (and below the
+  drawer when it is out). Ozaki turned aluminium, Vectonic moulded plastic, Lohr slim steel legs, Technix cones.
 - v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
   A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
   build further units until he says which comes next.
