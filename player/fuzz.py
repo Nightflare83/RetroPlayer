@@ -19,7 +19,7 @@ async def main():
             st = await pg.evaluate("[__retro.settings.model, __retro.settings.scroll, __retro.settings.soundVol, JSON.stringify(__retro.settings.snap)]")
             res.append(('old settings ' + old['form'], st))
             if old['form'] == 'Z': await pg.evaluate("__retro._internals.act('unshade')"); await pg.wait_for_timeout(800)
-            for md in ['silver', 'black84', 'bauhaus']:
+            for md in ['silver', 'black84', 'bauhaus', 'dat']:
                 await pg.evaluate(f"__retro._internals.act('model:{md}')"); await pg.wait_for_timeout(700)
                 for f in ['M', 'S', 'L']:
                     await pg.evaluate(f"__retro._internals.act('form:{f}')"); await pg.wait_for_timeout(900)

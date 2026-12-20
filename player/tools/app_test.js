@@ -73,7 +73,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     return { meters: st.D && window.__retro.settings.form !== 'S' ? a !== b && a !== '' : true, scroll: mq.length > 0 && mq.every((p) => p.anim.playState === 'running') };
   });
   const bad = [];
-  for (const md of ['silver', 'black84', 'bauhaus']) {
+  for (const md of ['silver', 'black84', 'bauhaus', 'dat']) {
     await w.evaluate((md) => window.__retro.setLook({ model: md, size: 1.2 }), md); await sleep(1500);
     for (const step of ['form:L', 'form:M', 'form:S', 'form:M', 'size:1.6', 'size:1', 'size:1.2']) {
       await w.evaluate((s) => { const [k, v] = s.split(':'); return k === 'form' ? window.__retro._internals.act(s) : window.__retro.setLook({ size: +v }); }, step);

@@ -5,7 +5,7 @@ FORMS = sys.argv[1:] or ['M','S','L','Z']
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        for md in ['silver','black84','bauhaus']:
+        for md in ['silver','black84','bauhaus','dat']:
           for form in FORMS:
             ctx = await b.new_context(viewport={"width":1300,"height":800}); pg = await ctx.new_page()
             await pg.add_init_script("Object.defineProperty(window,'documentPictureInPicture',{value:undefined,configurable:true})")

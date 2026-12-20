@@ -142,7 +142,7 @@ async def inside_deck(b):
     await p.click("drawer", 500)
     rep("Settings drawer opens below the player", await p.ev("document.querySelector('.rp-root').classList.contains('drawer-in')"))
     rect = await p.ev("(()=>{const r=document.querySelector('.rp-root');return [r.offsetWidth,r.offsetHeight]})()")
-    for m in ["black84", "bauhaus", "silver"]:
+    for m in ["black84", "bauhaus", "dat", "silver"]:
         await p.click("model:" + m, 1100)
     rep("Every player can be chosen", await p.ev("__retro.settings.model") == "silver" and not [e for e in errs])
     await p.click("model:black84", 1100)
@@ -423,7 +423,7 @@ async def new_features(b):
     await pg.mouse.click(w[0] - w[2] / 2 + 4 + 6 + (w[2] - 20) * 0.5, w[1]); await pg.wait_for_timeout(500)
     pos = await p.ev("Spicetify.Player.data.positionAsOfTimestamp / 367000")
     rep("Tuner: the position fader seeks", 0.45 < pos < 0.55, f"{pos:.2f}")
-    missing = await p.ev("""(async()=>{const out=[];for(const f of ['M','S','L','Z']){for(const m of ['silver','black84','bauhaus']){
+    missing = await p.ev("""(async()=>{const out=[];for(const f of ['M','S','L','Z']){for(const m of ['silver','black84','bauhaus','dat']){
         const pr=__retro.setLook({form:f, model:m});
         for(let k=0;k<6;k++){ await new Promise(r=>setTimeout(r,25)); __retro._internals.refresh(true);
           const root=document.querySelector('.rp-root'); for(const s of root.querySelectorAll('.rp-l>svg')){ for(const mm of s.innerHTML.matchAll(/url\\(#([^)]+)\\)/g)){ if(!root.querySelector('[id="'+mm[1]+'"]')) out.push(f+m+':'+mm[1]); } } }
@@ -655,15 +655,23 @@ async def keeps_reading(b):
 async def tapes(b):
     """Nine tapes: each player and colour has its own; random mode puts any of them in any player, one per song."""
     seen = {}
-    for md in ["silver", "black84", "bauhaus"]:
+    for md in ["silver", "black84", "bauhaus", "dat"]:
         for i in range(3):
             ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80], "model": md, "cw": {md: i}})
             await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(1200)
-            seen[(md, i)] = await pg.evaluate("RPE.CAS_FOR[__retro.settings.model][__retro.settings.cw[__retro.settings.model]||0]")
+            seen[(md, i)] = await pg.evaluate("(RPE.CAS_FOR[__retro.settings.model]||RPE.DAT_FOR[__retro.settings.model])[__retro.settings.cw[__retro.settings.model]||0]")
             if (md, i) == ("bauhaus", 2):
                 rep("Each tape's label lines are on the stage", await pg.evaluate("!!__retro._internals.stage.parts.casTitle"))
             await ctx.close()
-    rep("Every player and colour loads its own tape (nine different ones)", len(set(seen.values())) == 9, str(sorted(set(seen.values()))))
+    rep("Every player and colour loads its own tape (twelve different ones: nine cassettes, three DATs)", len(set(seen.values())) == 12, str(sorted(set(seen.values()))))
+    ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80], "model": "dat", "tape": "random"})
+    await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(1200)
+    dg = []
+    for k in range(3):
+        dg.append(await pg.evaluate("__retro._internals.stage.parts.cassette.svg.includes('DIGITAL AUDIO')"))
+        await pg.evaluate("Spicetify.Player.next()"); await pg.wait_for_timeout(900)
+    rep("Random tape in the DAT deck: always a DAT, never a compact cassette", all(dg) and not errs, str(dg))
+    await ctx.close()
     ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80], "model": "black84", "tape": "random"})
     await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(1200)
     got = []
@@ -679,7 +687,7 @@ async def tapes(b):
 
 async def wear(b):
     """Lived-in: its own on/off switch; it adds wear to the hardware and never touches a text layer."""
-    for md in ["silver", "black84", "bauhaus"]:
+    for md in ["silver", "black84", "bauhaus", "dat"]:
         ctx, pg, errs = await open_inside(b, {"form": "M", "inPos": [40, 80], "model": md})
         await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(1200)
         T = "JSON.stringify(Object.entries(__retro._internals.stage.parts).filter(([k,p])=>k!=='base'&&!/^(cas|vfdLegends|vfdTime)/.test(k)&&/<text|data-text/.test(p.svg||'')).map(([k,p])=>k+(p.svg||'').replace(/rp[01]u\\d+/g,'ID').replace(/rp[01]/g,'rp')))"

@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.0.1';
+  const VERSION = '4.1.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -16,14 +16,15 @@
     silver:  { name: 'Ozaki', mat: 'alu', light: 'amber', bg: '#c4c8cc', snd: 1 },
     black84: { name: 'Vectonic', mat: 'anod', light: 'mint', bg: '#2c2e31', snd: .6, soft: true },
     bauhaus: { name: 'Lohr', mat: 'enamel', light: 'pearl', bg: '#ecebe6', snd: .5, soft: true },
+    dat: { name: 'Technix', mat: 'anod', light: 'mint', bg: '#26272a', snd: .55, soft: true },
   };
-  const MODEL_ORDER = ['silver', 'black84', 'bauhaus'];
+  const MODEL_ORDER = ['silver', 'black84', 'bauhaus', 'dat'];
   const TAPE_MM_S = 47.6;
   const calm = () => RM || S.motion === 'calm';       // the player's own "calm motion" setting, or the system's
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', condition: 'mint' };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', condition: 'mint' };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -33,7 +34,7 @@
   delete S.maxSize;            // the old remembered limit (it could be set by a refused resize, not by the screen)
   if (!Array.isArray(S.snap) || S.snap.length !== 2) S.snap = [null, null];
   if (!['full', 'calm'].includes(S.motion)) S.motion = 'full';
-  S.cw = Object.assign({ silver: 0, black84: 0, bauhaus: 0 }, typeof S.cw === 'object' && S.cw || {});
+  S.cw = Object.assign({ silver: 0, black84: 0, bauhaus: 0, dat: 0 }, typeof S.cw === 'object' && S.cw || {});
   delete S.cw.glass;
   for (const k in S.cw) S.cw[k] = Math.max(0, Math.min(2, S.cw[k] | 0));
   const cwNow = () => RPE.CW[S.model][S.cw[S.model] || 0];
@@ -424,6 +425,9 @@
     // closing is a push by hand: a faint hinge swish, then the latch catches as the door arrives
     doorClose_silver: [[0, 's', 1100, .6, .2, .025, .05], [.235, 'm', 160, .05, .28], [.235, 'n', 1100, .9, .015, .2], [.243, 'n', 3400, 3, .006, .22], [.243, 'm', 3000, .04, .04]],
     doorClose_black84: [[0, 's', 700, .5, .3, .045, .08], [.33, 'm', 140, .05, .14], [.33, 'n', 2800, 2.5, .005, .14]],
+    // Technix: the flap is lowered and raised by a small motor through a gear train: a thin whine over a low grind, a soft stop
+    doorOpen_dat: [[0, 'n', 3000, 2, .004, .1], [.02, 's', 340, 1.2, .74, .07, .05], [.02, 's', 960, 7, .74, .035, .06], [.78, 'm', 150, .04, .08], [.78, 'n', 1200, 1, .01, .05]],
+    doorClose_dat: [[0, 's', 340, 1.2, .7, .065, .05], [0, 's', 900, 7, .7, .032, .06], [.72, 'm', 130, .05, .11], [.72, 'n', 2600, 2.5, .005, .11]],
     doorClose_bauhaus: [[0, 's', 1300, .6, .16, .02, .04], [.19, 'n', 1500, 1, .012, .28], [.19, 'm', 480, .03, .14], [.194, 'm', 1300, .015, .06]],
     // the settings drawer: runners slide, then it meets its stop
     // lived-in: an old key's looser fit rattles once as it lands; a dry hinge creaks as the door swings
@@ -495,16 +499,17 @@
   function sound(kind, what) {
     try {
       if (!soundReady()) return;
-      const md = S.model;
+      const md = S.model, soft = md === 'black84' || md === 'dat';      // the two players with soft-touch keys
       if (kind === 'press') {
         if (md === 'silver') sfx(what === 'play' || what === 'playpause' ? 'pianoPlay' : 'pianoDown');
         else if (md === 'black84') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart') sfx('solenoid', .075, what === 'play' ? 1 : .8); }
+        else if (md === 'dat') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart' && what !== 'eject') sfx('solenoid', .06, what === 'play' ? .6 : .45); }
         else sfx('flushDown');
-      } else if (kind === 'release') sfx(md === 'silver' ? 'pianoUp' : md === 'black84' ? 'softUp' : 'flushUp');
-      else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : md === 'black84' ? 'softDown' : 'latch');
-      else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'softDown', 0, md === 'black84' ? .6 : 1);
-      else if (kind === 'door') { sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver')); if (S.condition === 'lived' && md !== 'black84') sfx('creak', .01, .8); }
-      if (kind === 'press' && S.condition === 'lived') sfx('rattle', md === 'silver' ? .02 : .012, md === 'black84' ? .4 : .7);
+      } else if (kind === 'release') sfx(md === 'silver' ? 'pianoUp' : soft ? 'softUp' : 'flushUp');
+      else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : soft ? 'softDown' : 'latch');
+      else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'softDown', 0, soft ? .6 : 1);
+      else if (kind === 'door') { sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver')); if (S.condition === 'lived' && !soft) sfx('creak', .01, .8); }
+      if (kind === 'press' && S.condition === 'lived') sfx('rattle', md === 'silver' ? .02 : .012, soft ? .4 : .7);
       else if (kind === 'drawer') sfx(what === 'close' ? 'drawerClose' : 'drawerOpen');
       else if (kind === 'dial') sfx('dial');
       else sfx('small');
@@ -616,7 +621,7 @@
     const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
     const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
     // the tape in the deck: the one made for this player and colour, or any of the nine, a new one for each song
-    if (S.tape === 'random') { const L = RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
+    if (S.tape === 'random') { const L = S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
@@ -658,23 +663,23 @@
   /* the drawer belongs to the player it slides out of: its material, lettering and keys */
   .rp-root{--dr-font:Jost,'IBM Plex Sans Arabic',sans-serif;--dr-label:#a29d93;--dr-text:#e8e3d8;--dr-btn:linear-gradient(#55565b,#3a3b3f 45%,#2a2b2e 78%,#1c1d1f);--dr-btn-ink:#d9d5cc;--dr-btn-on:linear-gradient(#232427,#2c2d30);--dr-on-ink:var(--lit);--dr-edge:#08080a}
   .rp-root[data-model="silver"]{--dr-font:Archivo,Jost,'IBM Plex Sans Arabic',sans-serif}
-  .rp-root[data-model="black84"]{--dr-font:'Barlow Condensed',Jost,'IBM Plex Sans Arabic',sans-serif}
+  .rp-root[data-model="black84"],.rp-root[data-model="dat"]{--dr-font:'Barlow Condensed',Jost,'IBM Plex Sans Arabic',sans-serif}
   .rp-root[data-model="bauhaus"]{--dr-font:'Hanken Grotesk',Jost,'IBM Plex Sans Arabic',sans-serif}
   .rp-root[data-tone="light"]{--dr-label:#4a4d52;--dr-text:#26282b;--dr-btn:linear-gradient(#fbfbfc,#e3e5e8 45%,#cdd0d4 80%,#b9bdc2);--dr-btn-ink:#2a2c2f;--dr-btn-on:linear-gradient(#c3c6ca,#d3d6da);--dr-on-ink:#1d1f22;--dr-edge:#7d8288}
   .rp-root[data-model="bauhaus"][data-tone="light"]{--dr-label:#5f5d58;--dr-text:#2e2e2d;--dr-btn:linear-gradient(#f6f5f1,#e6e4de 60%,#d9d6cf);--dr-btn-ink:#3b3b3a;--dr-btn-on:linear-gradient(#d2cfc7,#dcd9d2);--dr-edge:#b5b1a6}
   .rp-root[data-model="bauhaus"] .rp-g b,.rp-root[data-model="bauhaus"] .rp-btn{text-transform:lowercase;letter-spacing:.02em}
   .rp-root[data-model="bauhaus"] .rp-g b{font-size:.74em;font-weight:500;flex-basis:8.2em}
-  .rp-root[data-model="black84"] .rp-g b{font-size:.74em;letter-spacing:.1em}
-  .rp-root[data-model="black84"] .rp-btn{font-size:.78em;letter-spacing:.06em}
+  .rp-root[data-model="black84"] .rp-g b,.rp-root[data-model="dat"] .rp-g b{font-size:.74em;letter-spacing:.1em}
+  .rp-root[data-model="black84"] .rp-btn,.rp-root[data-model="dat"] .rp-btn{font-size:.78em;letter-spacing:.06em}
   .rp-root[data-tone="light"] .rp-btn.on{text-shadow:none}
   .rp-root[data-tone="light"] .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,#e0771f);box-shadow:0 0 .35em var(--accent,#e0771f)}
   .rp-root[data-tone="light"] .rp-drawer::before{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
   .rp-show{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgba(8,8,10,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .18s ease;pointer-events:auto;cursor:default;font-family:var(--dr-font)}
   .rp-show.in{opacity:1}
   .rp-root.calm .rp-show{transition:none}
-  .rp-show-row{display:flex;gap:1.1em;padding:0 1.2em;transform:translateY(.5em);transition:transform .22s cubic-bezier(.2,.9,.3,1)}
+  .rp-show-row{display:flex;gap:1em;padding:0 1em;max-width:100%;box-sizing:border-box;transform:translateY(.5em);transition:transform .22s cubic-bezier(.2,.9,.3,1)}
   .rp-show.in .rp-show-row{transform:none}
-  .rp-card{width:13.4em;pointer-events:auto;cursor:pointer;text-align:center;color:#e8e3d8}
+  .rp-card{flex:0 1 13.4em;min-width:0;pointer-events:auto;cursor:pointer;text-align:center;color:#e8e3d8}
   .rp-card img{display:block;width:100%;border-radius:.3em;box-shadow:0 .5em 1.2em rgba(0,0,0,.6),0 0 0 .06em rgba(255,255,255,.12);transition:transform .16s ease}
   .rp-card:hover img{transform:translateY(-.15em)}
   .rp-card.on img{box-shadow:0 .5em 1.2em rgba(0,0,0,.6),0 0 0 .14em var(--lit)}
@@ -742,7 +747,7 @@
     // the drawer takes the player's own material: light or dark from the colourway, texture from the panel
     const bgc = cwNow().bg, lum = (h) => { const n = parseInt(h.slice(1), 16); return .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255); };
     r.dataset.model = S.model; r.dataset.tone = lum(bgc) > 140 ? 'light' : 'dark';
-    r.style.setProperty('--accent', { silver: '#e0771f', black84: '#5eeed0', bauhaus: '#e8562a' }[S.model] || '#e0771f');
+    r.style.setProperty('--accent', { silver: '#e0771f', black84: '#5eeed0', bauhaus: '#e8562a', dat: '#d2b67e' }[S.model] || '#e0771f');
     // shared filters and patterns for the live vector parts
     const defsSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
@@ -798,14 +803,15 @@
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
       'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
       'cw:next': 'Next colour (key C)',
-      showroom: 'Choose a player and its colour (keys 1 to 3, T, C)',
+      showroom: `Choose a player and its colour (keys 1 to ${MODEL_ORDER.length}, T, C)`,
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
       'knob:vol': 'Volume (drag or scroll)', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
   function drawerHTML() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
     const SW = { silver: `background-image:url(${A.tex.alu})`, black84: `background:radial-gradient(circle at 70% 35%,#5eeed0 0 12%,transparent 16%),url(${A.tex.anod}) 0 0/cover`,
-      bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6' };
+      bauhaus: 'background:radial-gradient(circle at 68% 60%,#e8562a 0 13%,transparent 17%),#ecebe6',
+      dat: `background:radial-gradient(circle at 30% 65%,#d2b67e 0 13%,transparent 17%),radial-gradient(circle at 72% 35%,#60def0 0 9%,transparent 13%),url(${A.tex.anod}) 0 0/cover` };
     const chips = MODEL_ORDER.map((k) => `<div class="rp-chip${S.model === k ? ' on' : ''}" data-act="model:${k}" title="${MODELS[k].name}" style="${SW[k]}"></div>`).join('');
     const lib = ui.library ? stations().slice(0, 8).map((st, i) => `<div class="rp-btn rp-dev" data-act="tape:${i}" title="Play ${esc(st.name)}">${esc(st.name.length > 16 ? st.name.slice(0, 15) + '…' : st.name)}</div>`).join('') || '<span class="rp-val" style="min-width:0">loading your playlists…</span>' : '';
     if (ui.library) return `<div class="rp-dr" style="grid-auto-rows:auto"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
@@ -1229,6 +1235,7 @@
     silver: { deg: 24, open: '.42s cubic-bezier(.18,1.32,.42,1)', close: '.24s cubic-bezier(.55,0,.85,.35)' },
     black84: { deg: 21, open: '1.05s cubic-bezier(.32,.06,.25,1)', close: '.34s cubic-bezier(.5,0,.8,.4)' },
     bauhaus: { deg: 27, open: '.3s cubic-bezier(.25,1.55,.45,1)', close: '.2s cubic-bezier(.55,0,.85,.35)' },
+    dat: { deg: 22, open: '.8s cubic-bezier(.4,.12,.4,1)', close: '.74s cubic-bezier(.4,.12,.4,1)' },      // a motor both ways: steady, no bounce
   };
   function doorAnim(open, st = stage, now = false) {
     ui.doorOpen = !!open;
@@ -1323,7 +1330,7 @@
       return;
     }
     if (k === 'key') { if (live.locked.includes(v)) return; drag.kind = 'key'; ui.pressed = v; sync(); sound('press', v); return; }
-    drag.kind = 'button'; sound(k === 'vol' && S.model === 'black84' ? 'press' : 'small', v);      // the window and drawer buttons are small tactile switches; Vectonic's volume keys are soft keys
+    drag.kind = 'button'; sound(k === 'vol' && (S.model === 'black84' || S.model === 'dat') ? 'press' : 'small', v);      // the window and drawer buttons are small tactile switches; Vectonic's volume keys are soft keys
   }
   function onMove(ev) {
     if (!drag.active || ev.pointerId !== drag.id) return;
@@ -1689,7 +1696,7 @@
     looking = false;
     if (lookQueued) { const q = lookQueued; lookQueued = null; setLook(q); }
   }
-  /* ------------------------------------------------------------------ the showroom: the maker's name opens the three players,
+  /* ------------------------------------------------------------------ the showroom: the maker's name opens the four players,
      each drawn as it is now (same song, same size form) in its own colours; one click swaps */
   const THUMB = new Map();
   function thumbFor(md, cw) {

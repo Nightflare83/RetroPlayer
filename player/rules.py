@@ -10,7 +10,7 @@ const fs = require('fs'), vm = require('vm');
 const sb = { console, Math, JSON }; sb.window = sb; vm.createContext(sb); vm.runInContext(fs.readFileSync(__dirname + '/engine.js', 'utf8'), sb);
 const R = sb.RPE, out = [];
 const st = { title: 'Carrier Wave (Extended Night Mix)', artist: 'Delta Nine', posS: 103, durS: 367, dur: '6:07', playing: true, levels: [-8, -9], facts: '126 BPM · A minor', factsShort: '126 BPM', stations: ['Liked Songs', 'Discover Weekly', 'Warp Classics', 'Late Night'], tuned: 2 };
-for (const md of ['silver', 'black84', 'bauhaus']) for (let cw = 0; cw < 3; cw++) for (const f of ['', 'S', 'L', 'Z']) {
+for (const md of ['silver', 'black84', 'bauhaus', 'dat']) for (let cw = 0; cw < 3; cw++) for (const f of ['', 'S', 'L', 'Z']) {
   const D = R[md + f]({ cw, state: Object.assign({}, st), px: 2, prefix: 'x' });
   out.push({ md, cw, f: f || 'M', w: D.w, h: D.h, layers: D.layers.map((l) => ({ name: l.name, kind: l.kind, x: l.x, y: l.y, w: l.w, h: l.h, act: l.act || '', svg: l.svg })) });
 }
@@ -24,9 +24,9 @@ os.remove(HERE + '/.rules_dump.js')
 eng = open(HERE + '/engine.js').read()
 TS = {k: float(v) for k, v in re.findall(r'^\s+(\w+): ([\d.]+),', eng[eng.index('const TS = {'):eng.index('};', eng.index('const TS = {'))], re.M)}
 for k, v in re.findall(r'(model|modelLC|modelNo): ([\d.]+)', eng[eng.index('const TS = {'):eng.index('};', eng.index('const TS = {'))]): TS[k] = float(v)
-SZF = {'silver': 1.0, 'black84': 1.06, 'bauhaus': 1.0}
+SZF = {'silver': 1.0, 'black84': 1.06, 'bauhaus': 1.0, 'dat': 1.06}
 EXEMPT_LAYERS = re.compile(r'^(drum\d|cassette|casTitle|casArtist|hitMaker|time|vfdTime|vfdTitle)$')
-BRAND = {'OZAKI', 'VECTONIC', 'LOHR'}
+BRAND = {'OZAKI', 'VECTONIC', 'LOHR', 'TECHNIX'}
 probs = []
 def P(c, msg): probs.append(f"{c['md']}-{c['f']} cw{c['cw']}: {msg}")
 # --- type roles

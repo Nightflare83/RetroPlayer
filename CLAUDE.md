@@ -7,15 +7,18 @@ rounded corners). The owner, Tarek, is not a programmer: he directs, you build. 
 in plain words, never assume he can read code, and never leave him a step he has to do in code himself.
 
 ## Players and forms
-- Three players, each with three colourways (`CW` in `player/engine.js`), each with its own tape:
+- Four players, each with three colourways (`CW` in `player/engine.js`), each with its own tape:
   - `silver` = **Ozaki** (Silver, Champagne, Gunmetal), brushed aluminium, VU meters with lamps
   - `black84` = **Vectonic** (Graphite, Silver '84, Wine), 1984, VFD display. His favourite
   - `bauhaus` = **Lohr** (Stone, Anthracite, Sage), Braun-like enamel, orange accent
+  - `dat` = **Technix** DTR-90 (Titanium, Champagne, Espresso), 1989 DAT deck, VFD display, gold output knob, a DAT
+    tape (`DATD`: Kisaragi, Novex, Ansei; random tape mode picks only DATs for it). The name is his choice
 - Four forms: `S` pocket, `M` deck (the main, most detailed one), `L` tuner, `Z` slim strip.
 - Settings drawer: player, colour, scroll title, counter, tape (Matched/Random), motion (Full/Calm), display,
   key sounds, Lived-in (Off/On), size (80 to 200 %).
-- A fourth player is undecided (concepts: field recorder, in-car player, broadcast cart). Do not build one until
-  he chooses.
+- v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
+  A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
+  build further units until he says which comes next.
 
 ## Code
 - `player/engine.js`: everything drawn. SVG layer builders per player (M) and skins (S/L/Z). Layers: `still`

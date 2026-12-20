@@ -85,12 +85,12 @@ async def main():
         # the maker's name opens the showroom; a card or a colour in it picks the player; keys pick one too; the old look fades out and is gone
         await model('silver')
         seq = []
-        for k in ['black84', 'bauhaus', 'silver']:
+        for k in ['black84', 'bauhaus', 'dat', 'silver']:
             await click('showroom'); await pg.wait_for_timeout(500)
             shown = await pg.evaluate("document.querySelectorAll('.rp-show .rp-card').length")
             card = await pg.evaluate(f"(()=>{{const e=document.querySelector('.rp-card[data-act^=\"look:{k}:\"] img');const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()")
             await pg.mouse.click(card[0], card[1]); await pg.wait_for_timeout(900); seq.append((shown, await pg.evaluate("__retro.settings.model")))
-        check("The maker's name opens the showroom, and a card picks the player", seq == [(3, 'black84'), (3, 'bauhaus'), (3, 'silver')], seq)
+        check("The maker's name opens the showroom, and a card picks the player", seq == [(4, 'black84'), (4, 'bauhaus'), (4, 'dat'), (4, 'silver')], seq)
         await click('showroom'); await pg.wait_for_timeout(500)
         sw = await pg.evaluate("(()=>{const e=document.querySelector('.rp-sw[data-act=\"look:bauhaus:2\"]');const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()")
         await pg.mouse.click(sw[0], sw[1]); await pg.wait_for_timeout(900)
