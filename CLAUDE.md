@@ -1,0 +1,52 @@
+# Retro Player
+
+A Spicetify extension for Spotify on Mac: a retro cassette deck / Walkman / tuner that mostly lives in a floating
+window (Chrome Document Picture-in-Picture). The owner, Tarek, is not a programmer: he directs, you build. Explain
+in plain words, never assume he can read code, and never leave him a step he has to do in code himself.
+
+## Players and forms
+- Three players, each with three colourways (`CW` in `player/engine.js`), each with its own tape:
+  - `silver` = **Ozaki** (Silver, Champagne, Gunmetal), brushed aluminium, VU meters with lamps
+  - `black84` = **Vectonic** (Graphite, Silver '84, Wine), 1984, VFD display. His favourite
+  - `bauhaus` = **Lohr** (Stone, Anthracite, Sage), Braun-like enamel, orange accent
+- Four forms: `S` pocket, `M` deck (the main, most detailed one), `L` tuner, `Z` slim strip.
+- Settings drawer: player, colour, scroll title, counter, tape (Matched/Random), motion (Full/Calm), display,
+  key sounds, Lived-in (Off/On), size (80 to 200 %).
+- A fourth player is undecided (concepts: field recorder, in-car player, broadcast cart). Do not build one until
+  he chooses.
+
+## Code
+- `player/engine.js`: everything drawn. SVG layer builders per player (M) and skins (S/L/Z). Layers: `still`
+  (baked to canvas once), `part` (live SVG, moved by transforms), `label`, `hit`. Cassettes: `CASD` (nine tape
+  designs), `CAS_FOR` (player to tape), `CAS_AGE` (Lived-in tape wear). Colours: `CW`, textures/finish recipes.
+  Lived-in (`COND === 'lived'`) adds a `wear` still layer and per-part details.
+- `player/runtime.js`: state `S`, window/resize logic (`maxSize`, `tryResize`, `fitCheck`), door/reel animation,
+  sounds (`R` recipes, `sfx()`), polling Spotify, the drawer. `VERSION` lives here.
+- `python3 player/build.py` writes `dist/retroplayer.js` and `dist/assets.js` (fonts in `player/tex`, OFL).
+
+## Checks (all must pass before shipping)
+Run from `player/`. The audit is long: run it in two halves.
+- `python3 audit.py deck pocket tuner fall float perf new`
+- `python3 audit.py feat fix3 fix4 cap tape read wear`
+- `python3 collection_test.py`, `python3 rules.py` (type/size/spacing rules), `python3 fuzz.py`
+- `STATE=long|arabic|empty CW=0|1|2 [COND=lived] python3 legib.py` (text contrast ≥ 4.5) and `layout.py`
+- Visual: `python3 tools/play.py [n]` renders every player × colour × mint/lived to `/tmp/pl_*.png`
+  (`OUT=dir` to change). `tools/sfx.py` measures sound levels, `tools/reels.py` reel spin-up/wow, `tools/prof.py`
+  playing cost. Measure performance A/B alternately (old, new, old, new): timing drifts.
+- The audit cannot see. After any visual change, look at full-resolution renders in every colour, with Lived-in
+  on and off and the door open, zoomed in. Defects found before: dashed-looking lines, speckle noise, dark blots,
+  soft effects with hard edges, gradient banding, marks floating on nothing, clipped text.
+
+## Shipping
+Once the checks pass, don't ask: bump `VERSION` in `player/runtime.js` and `kit/VERSION`, rebuild, commit, push to
+`main` (github.com/Nightflare83/RetroPlayer), then give him the update command:
+
+    ~/.local/bin/retroplayer update
+
+## Taste and rules he has set
+- Physical authenticity; each player keeps its era and identity; no regressions; fix causes, not symptoms.
+- He spots gradient banding instantly: every wide or faint gradient must be dithered (see `dithDef` in engine.js).
+- Lived-in must look like real ageing, never like old Photoshop filters: no speckle noise, no fingerprint rings,
+  no blots. Wear goes where hands, dirt and light really reach. Subtle beats visible.
+- Ask questions only when truly necessary, as separate clear questions; otherwise decide and say what you decided.
+- Metric units only. Keep replies short and plain; no changelogs inside the app.
