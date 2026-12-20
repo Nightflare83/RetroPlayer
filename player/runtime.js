@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.1.0';
+  const VERSION = '4.1.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1974,7 +1974,13 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
       let settings = null; try { settings = localStorage.getItem(LSK); } catch (e) {}
       linkSend({ t: 'hello', version: VERSION, settings });
       linkState(true);
-      if (LINK.opening) { LINK.opening = false; if (visible) hide(); linkSend({ t: 'show' }); }
+      // the app takes over: Spotify's own floating window (opened as a stand-in while the app was starting, or before
+      // the app was there) closes, and the player opens in the app instead. Never two players at once
+      if (LINK.opening || visible) {
+        LINK.opening = false;
+        const handOver = () => { if (opening) { window.setTimeout(handOver, 150); return; } if (visible) hide(); };
+        handOver(); linkSend({ t: 'show' });
+      }
     };
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -1998,8 +2004,11 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
     if (LINK.seen && !visible && !LINK.opening) {
       LINK.opening = true;
       try { const a = document.createElement('a'); a.href = 'retroplayer://open'; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {}
+      if (LINK.ws && !LINK.ok) { try { LINK.ws.onclose = null; LINK.ws.close(); } catch (e) {} LINK.ws = null; }      // a try that never got an answer starts afresh
       LINK.wait = 500; linkConnect();
-      setTimeout(() => { if (LINK.opening) { LINK.opening = false; toggle(); } }, 3500);
+      // a cold start of the app can take a few seconds; past that, Spotify's floating window stands in (and closes
+      // again the moment the app answers)
+      setTimeout(() => { if (LINK.opening) { LINK.opening = false; toggle(); } }, 4500);
       return;
     }
     toggle();

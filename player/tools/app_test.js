@@ -107,6 +107,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sp2.waitForFunction(() => window.__retro && window.__retro.link().ok, null, { timeout: 30000 }); await sleep(800);
   ok(/Windowlicker/.test(await w.evaluate(() => window.__retro._internals.live.track.title) || ''), 'and picks Spotify up again when it is back');
   ok(errs.length === 0, 'No script errors in the app', errs.slice(0, 5));
+  // opened a second time while it runs: the second copy hands over and the first keeps the player
+  const { spawnSync } = require('child_process');
+  const t2s = Date.now(); const r2 = spawnSync(ELECTRON, ['--no-sandbox', S + '/appt'], { env: { ...process.env, HOME: S + '/home' }, timeout: 20000 });
+  ok(r2.status === 0 && Date.now() - t2s < 15000 && await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), 'A second copy hands over to the running one and closes', { status: r2.status, ms: Date.now() - t2s });
+  // the app is not running when Spotify's icon is pressed, and starts slowly: Spotify's floating window stands in,
+  // then closes the moment the app answers. Never two players
+  await app.close(); await sleep(1500);
+  await sp2.click('#fakeapp'); await sleep(5000);
+  const stoodIn = await sp2.evaluate(() => window.__retro.isOpen());
+  const app2 = await _electron.launch({ executablePath: ELECTRON, args: ['--no-sandbox', S + '/appt'], env: { ...process.env, RETROPLAYER_TEST_ORIGIN: 'http://localhost:8765', HOME: S + '/home' } });
+  const w2 = await app2.firstWindow();
+  await w2.waitForFunction(() => window.__retro && window.__retro.isOpen() && window.__retro._internals.stage, null, { timeout: 30000 }); await sleep(2500);
+  const both = { standIn: stoodIn, spotifyStillOpen: await sp2.evaluate(() => window.__retro.isOpen()), app: await app2.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((b) => b.isVisible()).length) };
+  ok(both.standIn && !both.spotifyStillOpen && both.app === 1, 'A slow app start: Spotify\'s stand-in window closes when the app opens', both);
+  await app2.close();
   console.log(out.join('\n')); const nf = out.filter((l) => l.startsWith('FAIL')).length; console.log(`\n${out.length - nf}/${out.length} passed`); process.exitCode = nf ? 1 : 0;
-  await app.close(); await br.close(); srv.close();
+  await br.close(); srv.close();
 })().catch((e) => { console.error('ERR', e); process.exit(1); });

@@ -74,7 +74,7 @@ retroplayer <command>
   report       what the app noticed (paste it to Claude when something goes wrong)
 
 The Retro Player app (~/Applications) shows the player in a window of its own. Spotify's cassette icon opens and
-hides it; Cmd+W hides it; it starts by itself at login.
+hides it; Cmd+W or Cmd+Q hides it (Option+Cmd+Q quits it); it starts by itself at login.
 
 In Spotify: the cassette icon in the top bar opens and closes Retro Player.
 HELP

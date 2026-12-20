@@ -12,7 +12,10 @@ const PORT = 47391;
 const LOG = path.join(app.getPath('userData'), 'retroplayer.log');
 function log(...a) { try { fs.appendFileSync(LOG, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch (e) {} }
 
-if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+log('start', app.getVersion(), process.argv.slice(1).join(' '));
+// a second copy (opened again while one is already running) only wakes the first one, which shows the player
+if (!app.requestSingleInstanceLock()) { log('already running: handed over to it'); app.quit(); return; }
+process.on('uncaughtException', (e) => log('error', e && e.stack || e));
 app.setAsDefaultProtocolClient('retroplayer');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // the player is always on screen while it is shown: macOS must never decide it is covered or idle and stop drawing it
@@ -36,7 +39,9 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false },
   });
   win.setAlwaysOnTop(true, 'floating');
-  win.setVisibleOnAllWorkspaces(true);      // on every desktop, as Chrome's floating window is
+  // on every desktop, as Chrome's floating window is (and without Electron's habit of switching the Dock icon on
+  // here, which fought the hidden start at login)
+  win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
   win.loadFile(path.join(__dirname, 'index.html'));
   win.on('moved', () => sendBounds());
   // the window's shadow follows the player's own outline, drawer and all
@@ -48,7 +53,7 @@ function createWindow() {
     setTimeout(() => { try { if (!win.isDestroyed()) win.webContents.invalidate(); } catch (e) {} }, 120);
     if (process.platform === 'darwin') try { win.invalidateShadow(); } catch (e) {}
   });
-  // Cmd+W and the red-button equivalents hide the player; Cmd+Q quits
+  // Cmd+W and Cmd+Q hide the player; Option+Cmd+Q (or the menu) quits
   win.on('close', (e) => { if (!app.quitting) { e.preventDefault(); hideWindow(); } });
   win.webContents.on('render-process-gone', (e, d) => { log('renderer gone', d.reason); setTimeout(() => { if (!app.quitting) win.reload(); }, 1000); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -161,15 +166,20 @@ function listen(host) {
 }
 
 // ---- the app ----
-app.on('second-instance', (e, argv) => showPlayer());
-app.on('open-url', (e, url) => { e.preventDefault(); if (app.isReady()) showPlayer(); else wantShow = true; });
+app.on('second-instance', (e, argv) => { log('opened again'); showPlayer(); });
+app.on('open-url', (e, url) => { e.preventDefault(); log('asked by Spotify to open'); if (app.isReady()) showPlayer(); else wantShow = true; });
 const t0 = Date.now();
-app.on('activate', () => { if (!(atLogin() && Date.now() - t0 < 4000)) showPlayer(); });
-app.on('before-quit', () => { app.quitting = true; });
+app.on('activate', () => { if (!(atLogin() && Date.now() - t0 < 4000)) { log('opened from the Dock or Finder'); showPlayer(); } });
+app.on('before-quit', () => { app.quitting = true; log('quit'); });
+app.on('child-process-gone', (e, d) => log('helper gone', d.type, d.reason, d.exitCode));
 app.whenReady().then(() => {
   listen('127.0.0.1'); listen('::1');
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Retro Player', submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Hide Player', accelerator: 'CmdOrCtrl+W', click: () => hideWindow() }, { role: 'quit' }] },
+    // Cmd+Q hides the player too: the app keeps waiting out of sight, so Spotify's cassette icon always finds it at
+    // once (Cmd+Q meant for Spotify while the player had the focus used to close the app itself)
+    { label: 'Retro Player', submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Hide Player', accelerator: 'CmdOrCtrl+W', click: () => hideWindow() },
+      { label: 'Hide Player', accelerator: 'CmdOrCtrl+Q', visible: false, acceleratorWorksWhenHidden: true, click: () => hideWindow() },
+      { type: 'separator' }, { label: 'Quit Retro Player', accelerator: 'Alt+CmdOrCtrl+Q', click: () => app.quit() }] },
     { role: 'editMenu' },
   ]));
   createWindow();
