@@ -67,7 +67,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // the meters and the scrolling title keep going through every change of form and size, on every player
   const alive = () => w.evaluate(async () => {
     const st = window.__retro._internals.stage;
-    const sig = () => Object.entries(st.parts).filter(([n]) => /bars|needle|levelPointer/.test(n)).map(([n, p]) => { if (p.el.tagName === 'CANVAS') { const d = p.el.getContext('2d').getImageData(0, 0, p.el.width, p.el.height).data; let t = 0; for (let i = 3; i < d.length; i += 4) t += d[i]; return t; } return p.el.style.transform; }).join(';');
+    const sig = () => Object.entries(st.parts).filter(([n]) => /bars|needle|levelPointer|^spec$/.test(n)).map(([n, p]) => { if (p.el.tagName === 'CANVAS') { const d = p.el.getContext('2d').getImageData(0, 0, p.el.width, p.el.height).data; let t = 0; for (let i = 3; i < d.length; i += 4) t += d[i]; return t; } return p.el.style.transform; }).join(';');
     const a = sig(); await new Promise((r) => setTimeout(r, 700)); const b = sig();
     const mq = Object.values(st.parts).filter((p) => p.anim && p.l && p.l.marquee);
     return { meters: st.D && window.__retro.settings.form !== 'S' ? a !== b && a !== '' : true, scroll: mq.length > 0 && mq.every((p) => p.anim.playState === 'running') };

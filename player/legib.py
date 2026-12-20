@@ -32,6 +32,7 @@ COLLECT = r"""() => {
       const txt = t.textContent.trim(); if (!txt) continue;
       let a = 1, e = t; while (e && e.tagName !== 'svg') { const o = e.getAttribute && e.getAttribute('opacity'); if (o != null) a *= parseFloat(o); const fo = e.getAttribute && e.getAttribute('fill-opacity'); if (fo != null) a *= parseFloat(fo); e = e.parentNode; }
       const fill = parse(t.getAttribute('fill') || '#000'); a *= fill[3];
+      if (a === 0) continue;      // hidden until the player shows it (the power-on test): not read as it stands
       // what is visible: the text's box, cut by any clip on the way up
       let r = t.getBoundingClientRect(); let box = [r.left, r.top, r.right, r.bottom];
       let g = t.parentNode;

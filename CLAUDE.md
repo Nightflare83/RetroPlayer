@@ -11,8 +11,12 @@ in plain words, never assume he can read code, and never leave him a step he has
   - `silver` = **Ozaki** (Silver, Champagne, Gunmetal), brushed aluminium, VU meters with lamps
   - `black84` = **Vectonic** (Graphite, Silver '84, Wine), 1984, VFD display. His favourite
   - `bauhaus` = **Lohr** (Stone, Anthracite, Sage), Braun-like enamel, orange accent
-  - `dat` = **Technix** DTR-90 (Titanium, Champagne, Espresso), 1989 DAT deck, VFD display, gold output knob, a DAT
-    tape (`DATD`: Kisaragi, Novex, Ansei; random tape mode picks only DATs for it). The name is his choice
+  - `dat` = **Technix** DTR-90 (strip finishes Titanium, Champagne, Bronze), 1989 DAT deck, "the glass machine": one
+    sheet of black glass, dead until lit. Left: the transport under its own lamp (DAT cassette, chrome head drum, guide
+    posts that thread the tape round the drum on PLAY, then the drum spins up; on pause it keeps spinning 8 s, then
+    unwinds). Right: ice-white display (time, dot title, 20-band spectrum, power-on test of every segment). A brushed
+    metal strip below carries the keys. DAT tapes (`DATD`: Kisaragi, Novex, Ansei; random tape mode picks only DATs).
+    The name is his choice. Engine: `datMech`, `DG`, `DAT_STRIP`; runtime: `DATS`, `frameDat`, `drawSpec`
 - Four forms: `S` pocket, `M` deck (the main, most detailed one), `L` tuner, `Z` slim strip.
 - Settings drawer: player, colour, scroll title, counter, tape (Matched/Random), motion (Full/Calm), display,
   key sounds, Lived-in (Off/On), size (80 to 200 %).

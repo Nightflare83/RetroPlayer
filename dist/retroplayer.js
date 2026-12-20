@@ -63,6 +63,8 @@ let TEX = {};          // name -> url (data: in pictures, blob: in the player)
 const TEXV = {
   alu_champ: ['alu', [['#d3b27a', .62, 'multiply'], ['#fff2d4', .24, 'screen']]],
   alu_gun: ['alu', [['#41444a', .88, 'multiply'], ['#9a9ea4', .11, 'screen']]],
+  alu_ti: ['alu', [['#5a5d61', .86, 'multiply'], ['#a9acb0', .14, 'screen']]],
+  alu_bronze: ['alu', [['#76583c', .84, 'multiply'], ['#d8b08a', .12, 'screen']]],
   alu_gunKey: ['alu', [['#5c6067', .84, 'multiply'], ['#b6b9be', .17, 'screen']]],
   alu_pale: ['alu', [['#e8ecf0', .25, 'screen']]],
   anod_wine: ['anod', [['#4a1219', .78, 'color'], ['#5a4246', .64, 'multiply'], ['#2a0d11', .1, 'screen']]],
@@ -178,7 +180,13 @@ function screw(p, m, x, y, rr = 3.1, ang = 30) {
 /* ------------------------------------------------------------------ face / case */
 function face(p, m, L, x, y, w, h, px) {
   let s = '';
-  if (m.face.glass) {
+  if (m.face.glass && m.face.tone === 'black') {
+    // Technix: neutral black glass, a faint diagonal reflection, the top edge catching the light
+    s += `<linearGradient id="${p}gl0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17181b"/><stop offset=".5" stop-color="#0b0c0e"/><stop offset="1" stop-color="#060607"/></linearGradient>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}gl0)"/>
+    <path d="M${x + w * .58} ${y} L${x + w * .64} ${y} L${x + w * .44} ${y + h} L${x + w * .38} ${y + h}Z" fill="#fff" opacity=".025"/>
+    <rect x="${x}" y="${y + 1}" width="${w}" height=".9" fill="#fff" opacity=".2"/>`;
+  } else if (m.face.glass) {
     s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#050b16"/>
     <linearGradient id="${p}gl0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2c4a"/><stop offset=".5" stop-color="#0a1528"/><stop offset="1" stop-color="#040913"/></linearGradient>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${p}gl0)"/>
@@ -1602,7 +1610,7 @@ const DATD = {
   // Champagne: a smoked, see-through shell, a gold foil label
   novex: { name: 'Novex PRO 90', brand: 'NOVEX', type: 'PRO 90', year: 1991, tape: 'metal', hub: 'clear', shell: [46, 44, 42], op: .78, clear: true,
     label: '#c9a961', labelHi: '#ecd9a6', ink: '#241d12', ink2: '#33291b', accent: '#2a2216', text: { font: F_ARCH, w1: 600, w2: 500 } },
-  // Espresso: a dark brown shell, a cream paper label with a typed title, a red maker's band
+  // Bronze: a dark brown shell, a cream paper label with a typed title, a red maker's band
   ansei: { name: 'Ansei R-124', brand: 'ANSEI', type: 'R-124', year: 1988, tape: 'metal', hub: 'white', shell: [40, 30, 25], op: 1,
     label: '#e9dfc8', labelHi: '#f6f0e2', ink: '#33261a', ink2: '#3c2c1e', accent: '#a8322a', text: { font: F_TYPE, w1: 400, w2: 400 }, paper: true },
 };
@@ -1705,106 +1713,229 @@ function addDat(add0, P, L, st, x, y, k, light) {
 }
 
 const DTR = { w: 560, h: 250 };
+/* TECHNIX DTR-90, the glass machine. One sheet of black glass, dead until lit: behind it on the left the tape transport
+   itself under its own lamp (the DAT cassette, the chrome head drum, the guide posts that pull the tape out and wrap it
+   round the drum), on the right the display that rises out of the dark. A brushed metal strip below carries the keys */
+const DG = { win: [14, 14, 206, 140], cx: 117, casK: 1.2, casY: 20, drum: [117, 118, 22], disp: [232, 38, 314, 120], glassH: 168 };
+// the guide posts: each runs in a curved slot from the cassette's mouth down past the drum (a quadratic curve)
+const DG_POST = [[[93, 88], [76, 100], [89, 125]], [[141, 88], [158, 100], [145, 125]]];
+const DG_EXIT = [[77, 84], [157, 84]], DG_CAP = [155, 104];
+const qb = (P, t) => { const u = 1 - t; return [u * u * P[0][0] + 2 * u * t * P[1][0] + t * t * P[2][0], u * u * P[0][1] + 2 * u * t * P[1][1] + t * t * P[2][1]]; };
+// the tape's path for a loading position t (0: in the cassette, 1: wrapped round the drum), as an SVG path
+function datTape(t) {
+  const [dx, dy, r] = DG.drum, A = qb(DG_POST[0], t), B = qb(DG_POST[1], t), [L, R] = DG_EXIT, rr = r + 2.3;
+  const tan = (P, side) => {       // the tangent point on the drum's upper side, seen from a post
+    const vx = P[0] - dx, vy = P[1] - dy, d = Math.hypot(vx, vy), a = Math.atan2(vy, vx), b = Math.acos(Math.min(1, rr / d));
+    const p1 = [dx + rr * Math.cos(a + b), dy + rr * Math.sin(a + b)], p2 = [dx + rr * Math.cos(a - b), dy + rr * Math.sin(a - b)];
+    return side < 0 ? (p1[0] < p2[0] ? p1 : p2) : (p1[0] > p2[0] ? p1 : p2);
+  };
+  const f = (p) => `${r2(p[0])} ${r2(p[1])}`;
+  // the run between the posts: straight while it clears the drum, then pressed round its top
+  const my = (A[1] + B[1]) / 2;
+  const capOn = t > .92 ? `L${f([DG_CAP[0] - 2.4, DG_CAP[1]])} ` : '';
+  if (my <= dy - rr) return `M${f(L)} L${f(A)} L${f(B)} ${capOn}L${f(R)}`;
+  const a = tan(A, -1), b = tan(B, 1);
+  return `M${f(L)} L${f(A)} L${f(a)} A${rr} ${rr} 0 0 1 ${f(b)} L${f(B)} ${capOn}L${f(R)}`;
+}
+// what moves in the transport: the tape, the two guide posts, the pinch roller (drawn in the window's own frame)
+function datMech(t) {
+  const [wx, wy] = DG.win, A = qb(DG_POST[0], t), B = qb(DG_POST[1], t), pr = t > .92 ? [163, 106] : [169, 110];
+  let s = `<g transform="translate(${-wx} ${-wy})">`;
+  if (t > .002) { const d = datTape(t); s += `<path d="${d}" fill="none" stroke="#2a1a0e" stroke-width="2.2" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#a37a4c" stroke-width=".5" stroke-opacity=".55" stroke-linejoin="round"/>`; }
+  s += [A, B].map(([x, y]) => `<circle cx="${r2(x)}" cy="${r2(y + .8)}" r="4.2" fill="#000" opacity=".45"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3.8" fill="#4d5359"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3" fill="#c4cbd1"/><circle cx="${r2(x - .9)}" cy="${r2(y - 1)}" r="1.1" fill="#fff" opacity=".85"/>`).join('');
+  s += `<circle cx="${pr[0]}" cy="${pr[1] + .8}" r="6.4" fill="#000" opacity=".4"/><circle cx="${pr[0]}" cy="${pr[1]}" r="6" fill="#141414"/><circle cx="${pr[0]}" cy="${pr[1]}" r="5.2" fill="none" stroke="#2c2c2e" stroke-width=".8"/><circle cx="${pr[0]}" cy="${pr[1]}" r="2" fill="#6a6c70"/>`;
+  return s + '</g>';
+}
+// the head drum's spinning parts: two head chips and the lead's line; the runtime turns it
+function datHeads(r) {
+  return `<rect x="${r - 2.2}" y="1.4" width="4.4" height="3.6" rx=".8" fill="#17191c"/><rect x="${r - 2.2}" y="${2 * r - 5}" width="4.4" height="3.6" rx=".8" fill="#17191c"/>
+  <rect x="${r - .9}" y="1.6" width="1.8" height="1" fill="#d8b46a" opacity=".8"/><rect x="${r - .9}" y="${2 * r - 2.6}" width="1.8" height="1" fill="#d8b46a" opacity=".8"/>
+  <line x1="${r}" y1="6" x2="${r}" y2="${2 * r - 6}" stroke="#fff" stroke-opacity=".14" stroke-width=".8"/>`;
+}
+// spinning at speed, the heads are only a soft dark band where they pass
+function datBlur(r) {
+  return `<circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#1a1d20" stroke-width="3.6" opacity=".34"/><circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#d8b46a" stroke-width=".5" opacity=".18"/>`;
+}
+// a band's height in segments (0-10), for a picture drawn without the runtime (renders, the showroom)
+const SPEC_N = 20, SPEC_S = 10;
+function specStill(lv) {
+  const base = Math.max(-30, (lv[0] + lv[1]) / 2);
+  return Array.from({ length: SPEC_N }, (_, i) => Math.max(0, Math.min(SPEC_S, Math.round((base + 30) / 33 * SPEC_S + 1.6 * Math.sin(i * 1.7) + (i < 5 ? 1.2 : 0) - i * .14))));
+}
+const SPEC_C = (L, j) => (j >= 8 ? [255, 176, 84] : j >= 6 ? [242, 251, 255] : L);
+function specSvg(P, L, w, h, hs) {
+  const pw = w / SPEC_N, bw = pw - 3, sh = h / SPEC_S, g = sh - .8;
+  let lit = '';
+  hs.forEach((n, i) => { for (let j = 0; j < n; j++) { const c = SPEC_C(L, j); lit += `<rect x="${r2(i * pw + 1.5)}" y="${r2(h - (j + 1) * sh + .4)}" width="${r2(bw)}" height="${r2(g)}" fill="${rgba(c, 1)}"/>`; } });
+  return `<g filter="url(#${P}b1)" opacity=".55">${lit}</g>${lit}`;
+}
+// a key in the metal strip: the strip's own brushed metal, a bevel, the symbol printed in the strip's ink
+function stripKey(P, SM, L, w, h, icon, state, lit) {
+  const down = state === 'down', locked = state === 'locked', t = down ? 1 : 0, g = U(P), capH = h - 2.2, ic = softIc(capH), k = SM.key;
+  const sym = icon === 'power' ? `<g transform="translate(${r2(w / 2 - ic / 2)} ${r2(capH / 2 - ic / 2)}) scale(${Math.round(ic / 24 * 1e4) / 1e4})"><path d="M12 3.5v8" stroke="${k.icon}" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M7.2 6.4a7.6 7.6 0 1 0 9.6 0" stroke="${k.icon}" stroke-width="2.6" stroke-linecap="round" fill="none"/></g>`
+    : `<g transform="translate(${r2(w / 2 - ic / 2)} ${r2(capH / 2 - ic / 2)}) scale(${Math.round(ic / 24 * 1e4) / 1e4})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="${k.iconHi}" transform="translate(0 .9)"/><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : k.icon}"/></g>`;
+  return `<rect x=".3" y="1.4" width="${w - .6}" height="${h - .6}" rx="2.4" fill="#000" opacity=".5" filter="url(#${P}b1)"/>
+  <rect x="0" y="${1 + t}" width="${w}" height="${h - 1 - t}" rx="2.4" fill="#000" opacity=".6"/>
+  <g transform="translate(0 ${t})">
+  <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${down ? .06 : .24}"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${down ? .26 : .16}"/></linearGradient>
+  <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${P}t_${k.tex})"/>
+  <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${g})"/>
+  <rect x=".6" y=".35" width="${w - 1.2}" height=".6" rx=".3" fill="#fff" opacity="${down ? .15 : .55}"/>
+  <rect x=".2" y="${capH - .9}" width="${w - .4}" height=".9" rx=".45" fill="#000" opacity=".4"/>${sym}</g>`;
+}
+// a lamp behind the glass, above its key
+function glassLed(c, on) {
+  return `<circle cx="2.6" cy="2.6" r="1.9" fill="${on ? rgba(c, 1) : '#16171a'}"/>${on ? `<circle cx="2.6" cy="2.6" r="2.6" fill="${rgba(c, .55)}" filter="url(#b1x)"/><circle cx="2.1" cy="2.1" r=".55" fill="#fff" opacity=".8"/>` : '<circle cx="2.6" cy="2.6" r="1.9" fill="none" stroke="#fff" stroke-opacity=".05" stroke-width=".4"/>'}`;
+}
 function dat(o) {
   UID = 0; useFace('dat'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const CWY = cwOf('dat', o.cw);
   DAT_ID = DAT_FOR.dat[CW.dat.indexOf(CWY)] || DAT_FOR.dat[0];
-  const m = mergeMat(DATM, CWY.m), L = CWY.L || SKIN.dat.L, HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'dt', W = DTR.w, H = DTR.h;
+  const m = mergeMat(DATM, CWY.m), SM = CWY.strip, L = SKIN.dat.L, AMB = [255, 176, 84], RED = [255, 96, 72], GRN = [96, 255, 150], st = o.state, px = o.px || 2, P = o.prefix || 'dt', W = DTR.w, H = DTR.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
-  const door = [18, 42, 168, 110], vfd = [202, 42, 250, 110], keysY = 170, fnY = 214, knob = [507, 100, 66], gold = m.ink;
-  let s = face(P, m, L, 0, 0, W, H, px) + hairCatch(P, W, H, SEED.dat + (o.cw | 0));
-  // a hairline rule under the name, and the panel's lower lip
-  s += `<rect x="0" y="32" width="${W}" height=".6" fill="#000" opacity=".55"/><rect x="0" y="32.6" width="${W}" height=".5" fill="#fff" opacity="${m.engraved ? .55 : .18}"/>`;
-  s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".2"/>`;
-  makerHit(add, 'dat', 20, 25);
-  const mx = r2(20 + makerW('dat') + 14);
-  s += makerLogo('dat', P, m, 20, 25) + txt(P, m, mx, 24.5, 'DTR-90', { size: 9.5, weight: 600, ls: 1.2 });
-  s += txt(P, m, r2(mx + textW('DTR-90', 9.5 * SZF[FACEK], 600) + 9 * LSF[FACEK] + 12), 24.5, 'DIGITAL AUDIO TAPE DECK', { size: 7.6, weight: 600, ls: 1.4, op: .85 });
-  s += buttonWells(P, m, [W - 32 - FB_W, 14]);
-  // the cassette bay behind a motorised smoked flap
-  s += well(P, m, ...door, 4, '#060607') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="${gold}" stroke-opacity=".3" stroke-width=".7"/>`;
-  const k = CAS_K, cw = DAT.W * k, ch = DAT.H * k, cx = r2(door[0] + (door[2] - cw) / 2), cy = r2(door[1] + (door[3] - ch) / 2 + 1);
-  s += addDat(add, P, L, st, cx, cy, k, [255, 246, 226]);
-  // the open/close key and the format printed under the bay
-  s += txt(P, m, door[0] + 72, keysY + 13, 'OPEN / CLOSE', { size: 7.6, ls: 1, op: .85 });
-  s += txt(P, m, door[0] + 72, fnY + 10.2, 'POWER', { size: 7.6, ls: 1, op: .85 });
-  // the fluorescent display
-  s += vfdWindow(P, m, ...vfd);
-  const [vx, vy, vw, vh] = vfd, bx0 = vx + 22, bw = 196, nseg = 30, sw = bw / nseg, by = vy + 72;
-  [0, 1].forEach((r) => {
-    s += `<text x="${vx + 8}" y="${r2(by + 6.8 + r * 11)}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" fill="${rgba(L, .62)}">${r ? 'R' : 'L'}</text>`;
-    for (let i = 0; i < nseg; i++) s += `<rect x="${r2(bx0 + i * sw)}" y="${by + r * 11}" width="${r2(sw - 1.3)}" height="6" fill="${rgba(i >= 25 ? HOT : L, .07)}"/>`;
-  });
-  [['-30', 2], ['-20', 8], ['-10', 15], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text data-scale="1" x="${r2(bx0 + i * sw - .65)}" y="${by + 26}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? HOT : L, .62)}">${t}</text>`; });
-  s += `<text x="${vx + vw - 8}" y="${by + 26}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="end" fill="${rgba(L, .62)}" data-scale="1">dB</text>`;
-  // transport keys, a lamp above each, in one recess
-  const TK = [['rew', 35], ['ff', 35], ['stop', 35], ['play', 49], ['pause', 35], ['heart', 28]];
-  let kx = vx + 4;
-  const kxs = TK.map(([, w]) => { const x0 = kx; kx += w + 5; return x0; });
-  s += well(P, m, vx, keysY - 10, vw, 34, 3, '#0b0c0d');
-  // the output level knob, with its scale
-  s += knobStatic(P, m, knob[0], knob[1], knob[2], true) + txt(P, m, knob[0], knob[1] + knob[2] / 2 + 18, 'OUTPUT LEVEL', { size: 7.6, anchor: 'middle', ls: 1.2 });
-  // the headphone socket under the knob
-  const jk = [knob[0], fnY + 1];
-  s += `<circle cx="${jk[0]}" cy="${jk[1]}" r="6.2" fill="${m.lipDark}"/><circle cx="${jk[0]}" cy="${jk[1] + .4}" r="6" fill="${m.lip}" opacity=".5"/><circle cx="${jk[0]}" cy="${jk[1]}" r="5.6" fill="#b9a678"/><circle cx="${jk[0]}" cy="${jk[1]}" r="4.4" fill="#d8c79c"/><circle cx="${jk[0]}" cy="${jk[1]}" r="2.6" fill="#050506"/><circle cx="${jk[0] - 1.6}" cy="${jk[1] - 1.8}" r="1.2" fill="#fff" opacity=".45"/>`;
-  s += txt(P, m, jk[0], jk[1] + 17, 'PHONES', { size: 7.6, anchor: 'middle', ls: 1.2 });
+  const GH = DG.glassH, [wx, wy, ww, wh] = DG.win, [dx, dy, dr] = DG.drum, [vx, vy, vw, vh] = DG.disp, ledY = 174.2, keyY = 182, keyH = 22, rowY = 222, gid = U(P);
+  const lit = (on, c = L) => (on ? rgba(tintW(c, .3), 1) : rgba(c, .06));
+  const load = st.datLoad == null ? (st.playing ? 1 : 0) : st.datLoad;
+  /* ---- the body: black glass over the top, a brushed strip below */
+  let s = `<rect width="${W}" height="${H}" fill="#050506"/>
+  <linearGradient id="${gid}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17181b"/><stop offset=".5" stop-color="#0b0c0e"/><stop offset="1" stop-color="#060607"/></linearGradient>
+  <rect width="${W}" height="${GH}" fill="url(#${gid}g)"/>`;
+  // the strip: brushed metal, its top edge catching the light, a dark seam where it meets the glass
+  s += `<rect x="0" y="${GH + 2}" width="${W}" height="${H - GH - 2}" fill="url(#${P}t_${SM.face.tex})"/>
+  <linearGradient id="${gid}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".25" stop-color="#fff" stop-opacity=".04"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+  <rect x="0" y="${GH + 2}" width="${W}" height="${H - GH - 2}" fill="url(#${gid}s)" filter="url(#${P}dith)"/>
+  <linearGradient id="${gid}h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#fff" stop-opacity=".12"/><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".72" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <rect x="0" y="${GH + 2}" width="${W}" height="${H - GH - 2}" fill="url(#${gid}h)" filter="url(#${P}dith)"/>
+  <rect x="0" y="${GH}" width="${W}" height="2" fill="#000"/><rect x="0" y="${GH + 2}" width="${W}" height=".9" fill="#fff" opacity=".55"/>`;
+  s += dithDef(P);
+  /* ---- the transport behind its window: a dark plate under a cool lamp, the slots the guide posts run in */
+  const wid = U(P);
+  s += `<clipPath id="${wid}"><rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" rx="5"/></clipPath><g clip-path="url(#${wid})">
+  <linearGradient id="${wid}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d31"/><stop offset="1" stop-color="#141619"/></linearGradient>
+  <rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="url(#${wid}p)"/>
+  <radialGradient id="${wid}l" cx=".5" cy=".12" r=".9"><stop offset="0" stop-color="#d9ecff" stop-opacity=".34"/><stop offset=".45" stop-color="#6f8aa6" stop-opacity=".1"/><stop offset="1" stop-color="#0a0c0e" stop-opacity="0"/></radialGradient>
+  <rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="url(#${wid}l)" filter="url(#${P}dith)"/>`;
+  // the plate's fixings and its print, small and grey, as on a real transport
+  s += [[wx + 8, wy + 8], [wx + ww - 8, wy + 8], [wx + 8, wy + wh - 8], [wx + ww - 8, wy + wh - 8]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#1a1c1f"/><circle cx="${x}" cy="${y}" r="2" fill="#3a3e43"/><rect x="${x - 1.4}" y="${y - .3}" width="2.8" height=".6" fill="#16181a" transform="rotate(${[30, 75, 120, 10][i]} ${x} ${y})"/>`).join('');
+  s += DG_POST.map((p) => `<path d="M${p[0][0]} ${p[0][1]} Q${p[1][0]} ${p[1][1]} ${p[2][0]} ${p[2][1]}" fill="none" stroke="#0c0d0f" stroke-width="5.4" stroke-linecap="round"/><path d="M${p[0][0]} ${p[0][1] + .8} Q${p[1][0]} ${p[1][1] + .8} ${p[2][0]} ${p[2][1] + .8}" fill="none" stroke="#fff" stroke-opacity=".06" stroke-width="5.4" stroke-linecap="round"/>`).join('');
+  s += `<g data-deco="1"><text x="${wx + ww / 2}" y="${wy + wh - 5}" font-family="${FONT}" font-size="6.4" font-weight="600" letter-spacing="1.1" text-anchor="middle" fill="#7d858c">ROTARY HEAD · 30 mm · 2000 rpm</text>
+  <text x="${wx + 6}" y="${wy + 62}" font-family="${FONT}" font-size="6.4" font-weight="600" letter-spacing="1" fill="#6c737a" transform="rotate(-90 ${wx + 6} ${wy + 62})">DIRECT DRIVE</text>
+  <text x="${wx + ww - 6}" y="${wy + 40}" font-family="${FONT}" font-size="6.4" font-weight="600" letter-spacing="1" fill="#6c737a" transform="rotate(90 ${wx + ww - 6} ${wy + 40})">4 MOTORS</text></g>`;
+  // the capstan, a polished steel pin
+  s += `<circle cx="${DG_CAP[0]}" cy="${DG_CAP[1] + .6}" r="3.2" fill="#000" opacity=".5"/><circle cx="${DG_CAP[0]}" cy="${DG_CAP[1]}" r="2.6" fill="#d4dade"/><circle cx="${DG_CAP[0] - .7}" cy="${DG_CAP[1] - .7}" r=".8" fill="#fff"/>`;
+  // the head drum: a dark base ring, the chrome upper drum, its centre boss
+  s += `<circle cx="${dx}" cy="${dy + 3}" r="${dr + 4}" fill="#000" opacity=".55" filter="url(#${P}b4)"/><circle cx="${dx}" cy="${dy}" r="${dr + 2.2}" fill="#26292d"/>
+  <radialGradient id="${wid}c" cx=".38" cy=".32" r=".72"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#b6bec5"/><stop offset="1" stop-color="#58606a"/></radialGradient>
+  <circle cx="${dx}" cy="${dy}" r="${dr}" fill="url(#${wid}c)"/></g>`;
+  const k = DG.casK, cw = DAT.W * k, cx = r2(DG.cx - cw / 2), cy = DG.casY;
+  s += addDat(add, P, L, st, cx, cy, k, [226, 238, 255]);
+  /* ---- printed on the glass: the maker, the model, what it is */
+  makerHit(add, 'dat', vx + 4, 28);
+  s += makerLogo('dat', P, m, vx + 4, 28);
+  s += txt(P, m, vx + vw - 2, 28, 'DTR-90', { size: 9.5, weight: 600, ls: 1.4, anchor: 'end' });
+  s += txt(P, m, r2(vx + vw - 2 - textW('DTR-90', 9.5 * SZF[FACEK], 600) - 6 * 1.4 * LSF[FACEK] - 10), 28, 'DIGITAL AUDIO TAPE DECK', { size: 7.6, weight: 600, ls: 1.4, anchor: 'end', op: .8 });
+  // the lamps along the glass's lower edge, one over each key
+  /* ---- the strip: labels under the keys, the headphone socket and the output knob */
+  const TK = [['power', 30, 'POWER'], ['eject', 30, 'EJECT'], ['rew', 38, 'REW'], ['ff', 38, 'FF'], ['stop', 38, 'STOP'], ['play', 52, 'PLAY'], ['pause', 38, 'PAUSE'], ['heart', 34, 'LIKE']];
+  let kx = 16; const kxs = TK.map(([n, w], i) => { const x0 = kx; kx += w + (i === 1 ? 14 : 5); return x0; });
+  TK.forEach(([n, w, t], i) => { s += txt(P, SM, r2(kxs[i] + w / 2), keyY + keyH + 11, t, { size: 7.6, ls: 1.2, anchor: 'middle' }); });
+  const jk = [462, keyY + 12], knob = [514, keyY + 12, 40];
+  s += `<circle cx="${jk[0]}" cy="${jk[1]}" r="7.6" fill="#000" opacity=".35"/><circle cx="${jk[0]}" cy="${jk[1]}" r="7" fill="#7d6230"/>
+  <radialGradient id="${gid}j" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#f6e2a8"/><stop offset=".6" stop-color="#c9a35a"/><stop offset="1" stop-color="#7d6230"/></radialGradient>
+  <circle cx="${jk[0]}" cy="${jk[1]}" r="6.4" fill="url(#${gid}j)"/><circle cx="${jk[0]}" cy="${jk[1]}" r="3" fill="#060606"/><circle cx="${jk[0] - 1.8}" cy="${jk[1] - 2}" r="1" fill="#fff" opacity=".6"/>`;
+  s += txt(P, SM, jk[0], keyY + keyH + 11, 'PHONES', { size: 7.6, ls: 1.2, anchor: 'middle' });
+  s += knobStatic(P, SM, knob[0], knob[1], knob[2], false) + txt(P, SM, knob[0], keyY + 12 + 20 + 11, 'OUTPUT', { size: 7.6, ls: 1.2, anchor: 'middle' });
+  s += buttonWells(P, SM, [286, rowY]);
   add('base', 'still', 0, 0, W, H, s);
-  // lived-in: dust along the lower edge and under the bay, dirt in the seams, the knob's champagne face rubbed by thumbs
-  if (COND === 'lived') add('wear', 'still', 0, 0, W, H, dithDef(P) + grime(P, [[...door, 4], [vx, keysY - 10, vw, 34, 3]], 1.1) +
-    dust(P, [[6, H - 12, W - 12, 10, 160], [door[0] + 9, door[1] + door[3] - 14, 26, 5, 45], [door[0] + door[2] - 35, door[1] + door[3] - 14, 26, 5, 45], [vx, keysY + 26, vw, 4, 40]], SEED.dat + 7) +
-    rubbed(P, knob[0] - knob[2] * .45, knob[1] - knob[2] * .45, knob[2] * .9, knob[2] * .9, .06) + rubbed(P, vx, keysY + 22, kx - vx, 14, .1));
+  /* ---- lived-in: dust on the strip's lower edge and where the glass meets it, dirt in the keys' seams, the metal
+     rubbed bright under the transport keys, a cloth's faint marks in the glass where the light catches them */
+  if (COND === 'lived') {
+    let w = dithDef(P) + dust(P, [[6, H - 14, W - 12, 12, 150], [wx + 8, wy + wh - 16, ww - 16, 12, 40], [0, GH - 8, W, 7, 90]], SEED.dat + 7) +
+      grime(P, TK.map(([, w], i) => [kxs[i], keyY, w, keyH, 2.4]), .9) + rubbed(P, kxs[2], keyY - 2, kx - kxs[2], keyH + 6, .09) + rubbed(P, knob[0] - 22, knob[1] - 22, 44, 44, .05);
+    w += `<g opacity=".8">${swirls(P, W, GH, SEED.dat + 3)}</g>`;
+    add('wear', 'still', 0, 0, W, H, w);
+  }
   addDat.pending();
-  // the flap: smoked acrylic in a thin frame; it lowers by motor
-  add('door', 'still', ...door, doorPanel(P, door[2], door[3], { swirl: SEED.dat + 3, frameScratch: 6, printK: .7, frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#36383c"/><stop offset="1" stop-color="#1d1e21"/>', frameTex: `url(#${P}t_${m.face.tex})`, frameTexOp: .55, edgeHi: .3, tint: '#0c1110', tintOp: .22, pin: '#57595e', clip: '#141416' }), { door: true });
-  // the display: what the deck is doing on the top line, the song, the time, the levels
-  const legends = [['PLAY', !!st.playing], ['PAUSE', !st.playing && st.posS > 0], ['SHUFFLE', !!st.shuffle], ['REPEAT', !!st.repeat], ['ONE', st.repeat === 2], ['START ID', false], ['SKIP ID', false]];
-  let lx = 8, ls = '', glow = '';
-  legends.forEach(([t, on]) => {
-    const tt = `<text x="${lx}" y="9" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${rgba(on ? tintW(L, .15) : L, on ? (COND === 'lived' ? r2(1 - (t.length % 3) * .06) : 1) : COND === 'lived' && t === 'PLAY' ? .34 : .2)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`;
-    ls += tt; if (on) glow += tt; lx += textW(t, 7.6, 700) + t.length * .8 + 10;
-  });
-  add('vfdLegends', 'part', vx, vy + 5, vw, 12, `<g filter="url(#${P}b1)" opacity=".45">${glow}</g>${ls}`, { label: true });
-  const dm = dotMask(P, vw, 22);
+  /* ---- the transport's moving parts */
+  add('datMech', 'part', wx, wy, ww, wh, datMech(load), { label: true });
+  add('drumBlur', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, datBlur(dr), { origin: [dr, dr] });
+  add('drumHeads', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, datHeads(dr), { origin: [dr, dr] });
+  // the drum's rim and the light on it stay where they are while the drum turns under them
+  add('drumGloss', 'still', dx - dr - 3, dy - dr - 3, 2 * dr + 6, 2 * dr + 6, `<linearGradient id="${gid}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".3" stop-color="#9aa3ab"/><stop offset=".52" stop-color="#e8ecef"/><stop offset=".75" stop-color="#6c747c"/><stop offset="1" stop-color="#c9d0d6"/></linearGradient>
+    <circle cx="${dr + 3}" cy="${dr + 3}" r="${dr}" fill="none" stroke="url(#${gid}r)" stroke-width="1.6"/><circle cx="${dr + 3}" cy="${dr + 3}" r="5.4" fill="#7e868e"/><circle cx="${dr + 3}" cy="${dr + 3}" r="2.4" fill="#2a2e32"/>
+    <path d="M${r2(dr + 3 - 15)} ${r2(dr + 3 - 11)} A18 18 0 0 1 ${r2(dr + 3 + 4)} ${r2(dr + 3 - 18)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>`);
+  // the transport's own lamp: LOAD lights while the tape is threaded
+  add('loadLed', 'part', wx + ww - 42, wy + 6, 34, 8, `<circle cx="3" cy="4" r="2" fill="${load >= 1 ? rgba(GRN, 1) : load > 0 ? rgba(AMB, 1) : '#1a1c1e'}"/>${load > 0 ? `<circle cx="3" cy="4" r="3" fill="${rgba(load >= 1 ? GRN : AMB, .5)}" filter="url(#${P}b1)"/>` : ''}<text data-deco="1" x="9" y="6.4" font-family="${FONT}" font-size="6.4" font-weight="600" letter-spacing="1.1" fill="#7d858c">LOAD</text>`);
+  // the window's glass: the reflection the transport is seen through (the cassette comes forward behind it on Eject)
+  add('door', 'still', wx, wy, ww, wh, glassOver(P, ww, wh, 5, 1.1) + `<rect x=".5" y=".5" width="${ww - 1}" height="${wh - 1}" rx="5" fill="none" stroke="#000" stroke-opacity=".6"/>`, { door: true });
+  /* ---- the display, lit through the dead glass */
+  const left = !!st.counterLeft, playing = !!st.playing, paused = !playing && st.posS > 0, loading = load > 0 && load < 1;
+  const lg = [['ABS TIME', !left, 0], ['REMAIN', left, 44], ['SHUFFLE', !!st.shuffle, 90], ['REPEAT', !!st.repeat, 138], ['ONE', st.repeat === 2, 180]];
+  let leg = '', glow = '';
+  lg.forEach(([t, on, x]) => { const tt = !on ? '' : `<text x="${x}" y="8" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${lit(on)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
+  // (under black glass an unlit word is not there at all: the display is dead until it lights)
+  // the transport's state, and what the tape carries: 44.1 kHz is what Spotify plays; START ID is written for the first nine seconds of a song
+  const sc = [['PLAY', playing, 0], ['PAUSE', paused, 1], ['LOADING', loading, 2]], rc = [['44.1K', true, 0], ['SP  16 BIT', true, 1], ['START ID', playing && (st.posS || 0) < 9, 2]];
+  sc.forEach(([t, on, i]) => { const tt = !on ? '' : `<text x="226" y="${24 + i * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${lit(on)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
+  rc.forEach(([t, on, i]) => { const c = i < 2 ? AMB : L, tt = !on ? '' : `<text x="${vw - 8}" y="${24 + i * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${lit(on, c)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
+  add('vfdLegends', 'part', vx + 4, vy + 2, vw - 8, 52, `<g filter="url(#${P}b1)" opacity=".5">${glow}</g>${leg}`, { label: true });
+  add('vfdTime', 'part', vx + 4, vy + 14, 110, 32, segTime(P, L, 2, 2, left ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 28), { label: true, act: 'counter' });
+  // the tape's position, a thin line under the time
+  const pw = vw - 8, pf = r2(pw * (st.prog || 0));
+  add('vfdSeek', 'part', vx + 4, vy + 51, pw, 4, `<rect width="${pw}" height="1.4" y="1.3" fill="${rgba(L, .08)}"/><rect width="${pf}" height="1.4" y="1.3" fill="${rgba(tintW(L, .2), 1)}"/><rect x="${r2(pf - 1.2)}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .45), 1)}"/>`);
+  add('hitSeek', 'hit', vx, vy + 46, vw, 14, '', { act: 'seek', seek: { x0: vx + 4, w: pw } });
+  // the song, in dots
   const title = st.volShow ? `LEVEL  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
-  const vfdT = dotOK(title) ? dotText(P, L, 0, 16, title, 15.5) : `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="${fz(15.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .2), 1)}">${esc(title.toUpperCase())}</text></g><g filter="url(#${P}b1)" opacity=".5" mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="${fz(15.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(L, 1)}">${esc(title.toUpperCase())}</text></g>`;
-  add('vfdTitle', 'part', vx + 8, vy + 20, vw - 16, 22, vfdT, { clip: [0, 0, vw - 16, 22], label: true, marquee: { textW: dotOK(title) ? dotW(title, 15.5) : textW(title, 15.5, 700) * 1.08, viewW: vw - 16 } });
-  // the time and what it counts, and the sampling rate the tape is running at (Spotify plays at 44.1 kHz)
-  const left = !!st.counterLeft;
-  add('vfdTime', 'part', vx + 8, vy + 45, 112, 24, `<text x="0" y="8" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${rgba(tintW(L, .15), 1)}">${left ? 'REMAIN' : 'ABS TIME'}</text>` + segTime(P, L, 46, 1, left ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 19), { label: true, act: 'counter' });
-  const rates = [['48K', false], ['44.1K', true], ['32K', false], ['SP', true], ['LP', false]];
-  let rx = vw - 8, rs = '';
-  [...rates].reverse().forEach(([t, on]) => { rs += `<text x="${r2(rx)}" y="9" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".6" text-anchor="end" fill="${rgba(on ? tintW(L, .15) : L, on ? 1 : .24)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; rx -= textW(t, 7.6, 700) + t.length * .6 + 9; });
-  add('vfdRate', 'still', vx, vy + 46, vw, 12, rs, { label: true });
-  const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3];
-  add('bars', 'part', bx0, by, bw, 17, b84Bars(P, lv, pk, L), { bars: L });
-  const pw = vw - 20, pf = r2(pw * (st.prog || 0));
-  add('vfdSeek', 'part', vx + 10, vy + vh - 7, pw, 4, `<rect width="${pw}" height="2" y="1" fill="${rgba(L, .1)}"/><rect width="${pf}" height="2" y="1" fill="${rgba(tintW(L, .15), 1)}"/><rect x="${pf - 1.2}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .4), 1)}"/>`);
-  add('hitSeek', 'hit', vx + 6, vy + vh - 14, pw + 8, 14, '', { act: 'seek', seek: { x0: vx + 10, w: pw } });
-  add('vfdGlass', 'still', vx, vy, vw, vh, vfdMesh(P, vw, vh) + `<rect width="${vw}" height="${vh}" rx="3" fill="${CWY.glass || '#0d2a2c'}" opacity=".18"/>` + glassOver(P, vw, vh, 3));
-  add('hitInfo', 'hit', vx + 8, vy + 20, vw - 16, 22, '', { act: 'info' });
+  const dm = dotMask(P, vw - 8, 18);
+  const vfdT = dotOK(title) ? dotText(P, L, 0, 14, title, 13.5) : `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="14" font-family="${FONT}" font-size="${fz(13.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .3), 1)}">${esc(title.toUpperCase())}</text></g>`;
+  add('vfdTitle', 'part', vx + 4, vy + 58, vw - 8, 18, vfdT, { clip: [0, 0, vw - 8, 18], label: true, marquee: { textW: dotOK(title) ? dotW(title, 13.5) : textW(title, 13.5, 700) * 1.08, viewW: vw - 8 } });
+  add('hitInfo', 'hit', vx + 4, vy + 58, vw - 8, 18, '', { act: 'info' });
+  // the spectrum analyser: twenty bands of ten segments, blue, white near the top, amber at the very top
+  const sx = vx + 4, sy = vy + 80, sw = vw - 8, sh = 30;
+  const specRects = (ox, oy) => { let g = ''; for (let i = 0; i < SPEC_N; i++) for (let j = 0; j < SPEC_S; j++) g += `<rect x="${r2(ox + i * sw / SPEC_N + 1.5)}" y="${r2(oy + sh - (j + 1) * sh / SPEC_S + .4)}" width="${r2(sw / SPEC_N - 3)}" height="${r2(sh / SPEC_S - .8)}"/>`; return g; };
+  const ghost = specRects(sx, sy), ghostL = specRects(sx - vx, sy - vy);
+  const fq = [['31', 0], ['63', 2], ['125', 4], ['250', 6], ['500', 8], ['1k', 10], ['2k', 12], ['4k', 14], ['8k', 16], ['16k', 19]];
+  let fs = '';
+  fq.forEach(([t, i]) => { fs += `<text data-scale="1" x="${r2(sx + (i + .5) * sw / SPEC_N)}" y="${sy + sh + 8.5}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(L, .62)}">${t}</text>`; });
+  add('specBed', 'still', 0, 0, W, GH, `<g fill="${rgba(L, .028)}">${ghost}</g>${fs}`, { label: true });
+  const lv = st.levels || [-8, -9];
+  add('spec', 'part', sx, sy, sw, sh, specSvg(P, L, sw, sh, specStill(lv)), { spec: L });
+  // every segment at once: the test a deck runs when it is switched on (the runtime shows it for a moment)
+  let all = `<g filter="url(#${P}b1)" opacity=".5"><g fill="${rgba(L, 1)}">${ghostL}</g></g><g fill="${rgba(tintW(L, .3), 1)}">${ghostL}</g>`;
+  all += [...lg.map(([t, , x]) => [t, x + 4, 10]), ...sc.map(([t, , i]) => [t, 230, 26 + i * 11])].map(([t, x, y]) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${rgba(tintW(L, .3), 1)}">${t}</text>`).join('');
+  all += rc.map(([t, , i]) => `<text x="${vw - 4}" y="${26 + i * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${rgba(tintW(i < 2 ? AMB : L, .3), 1)}">${t}</text>`).join('');
+  const cond0 = COND; COND = 'mint';      // every segment at full light: no burn-in to show
+  all += `<g transform="translate(6 16)">${segTime(P, L, 0, 0, 5288, 28).replace(/rgba\([^)]*,\.08\)/g, rgba(tintW(L, .3), 1))}</g>`;
+  COND = cond0;
+  add('datTest', 'part', vx, vy, vw, vh, `<g opacity="0" data-test="1">${all}</g>`);
+  // the mesh in front of the display, and the glass over everything
+  { const mid = U(P); add('vfdGlass', 'still', vx - 2, vy - 2, vw + 4, vh + 4, `<pattern id="${mid}" width="1.25" height="1.25" patternUnits="userSpaceOnUse"><path d="M0 .3H1.25M.3 0V1.25" stroke="#000" stroke-width=".22"/></pattern><rect width="${vw + 4}" height="${vh + 4}" fill="url(#${mid})" opacity=".5"/>`); }      // the control grid in front of the segments: black on black, seen only over the light
+  const ref = U(P);
+  add('glassTop', 'still', 0, 0, W, GH, `<linearGradient id="${ref}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".06"/><stop offset=".28" stop-color="#fff" stop-opacity=".02"/><stop offset=".29" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".025"/></linearGradient>${dithDef(P)}
+    <rect width="${W}" height="${GH}" fill="url(#${ref})" filter="url(#${P}dith)"/><rect x="0" y="1" width="${W}" height=".9" fill="#fff" opacity=".22"/><rect x="0" y="${GH - 1.2}" width="${W}" height="1.2" fill="#fff" opacity=".06"/>`);
+  /* ---- the keys and their lamps */
   TK.forEach(([n, w], i) => {
-    const on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0) || (n === 'heart' && st.liked);
+    const on = (n === 'play' && playing) || (n === 'pause' && paused) || (n === 'heart' && st.liked) || n === 'power';
+    const c = n === 'power' ? RED : n === 'play' ? GRN : n === 'pause' ? AMB : n === 'heart' ? [255, 128, 64] : L;
+    if (n !== 'eject' && n !== 'rew' && n !== 'ff' && n !== 'stop') add('led_' + n, 'part', r2(kxs[i] + w / 2 - 2.6), ledY, 5.2, 5.2, glassLed(c, on).replace('url(#b1x)', `url(#${P}b1)`));
     const icon = n === 'heart' ? (st.liked ? 'heart' : 'heartO') : n;
-    add('led_' + n, 'part', kxs[i] + w / 2 - 3.5, keysY - 6, 7, 2.4, softLed(P, n === 'heart' ? HOT : L, on));
-    add('key_' + n, 'part', kxs[i], keysY, w, 20, softKey(P, m, L, w, 20, icon, st.locked && st.locked.includes(n) ? 'locked' : (on && n !== 'heart') ? 'down' : 'up', n === 'heart' && st.liked), { act: 'key:' + n });
+    const state = st.locked && st.locked.includes(n) ? 'locked' : (on && n !== 'heart' && n !== 'power') ? 'down' : 'up';
+    add('key_' + n, 'part', kxs[i], keyY, w, keyH, stripKey(P, SM, L, w, keyH, icon, state, n === 'heart' && st.liked), { act: n === 'power' ? 'close' : 'key:' + n });
   });
-  add('key_eject', 'part', door[0], keysY + 3, 64, 14, softKey(P, m, L, 64, 14, 'eject', 'up', false), { act: 'key:eject' });
-  // power: puts the deck away (the player hides)
-  add('key_power', 'part', door[0], fnY, 64, 14, `<rect x="0" y="0" width="64" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="63.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="64" height="1.2" rx=".6" fill="#000" opacity=".5"/><circle cx="32" cy="6.8" r="3" fill="none" stroke="#d6d9dd" stroke-width="1.1"/><rect x="31.4" y="2.6" width="1.2" height="4" fill="#1b1c1f"/><rect x="31.45" y="2.4" width="1.1" height="3.8" rx=".5" fill="#d6d9dd"/>`, { act: 'close' });
   // the function keys, each with its own small lamp
   const FK = [['SHUFFLE', 'switch:shuffle', !!st.shuffle], ['REPEAT', 'switch:repeat', !!st.repeat], ['REMAIN', 'counter', left], ['DISPLAY', 'info', false]];
   FK.forEach(([t, act, on], i) => {
-    const x = vx + i * 62;
-    add('fled' + i, 'part', x, fnY + 5.8, 7, 2.4, softLed(P, L, on));
-    add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
+    const x = 16 + i * 64;
+    add('fled' + i, 'part', x, rowY + 4.4, 5.2, 5.2, glassLed(L, on).replace('url(#b1x)', `url(#${P}b1)`));
+    add('fkey' + i, 'part', x + 9, rowY, 50, 14, pushBtn(P, SM, L, t, 50, false).replace(/<circle[^>]*\/>/g, '').replace(`x="${50 / 2 - 3.5}"`, 'x="25"'), { act });
   });
   const R = knob[2] / 2, ang = -135 + 270 * (st.vol == null ? .6 : st.vol);
-  add('knobSkirt', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobSkirt(P, m, R), { origin: [R, R], rotate: ang });
-  add('knobFace', 'still', knob[0] - R, knob[1] - R, knob[2], knob[2], knobFace(P, m, R, L));
-  add('knobPointer', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobPointer(P, m, R), { origin: [R, R], rotate: ang });
+  add('knobSkirt', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobSkirt(P, SM, R), { origin: [R, R], rotate: ang });
+  add('knobFace', 'still', knob[0] - R, knob[1] - R, knob[2], knob[2], knobFace(P, SM, R, L));
+  add('knobPointer', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobPointer(P, SM, R), { origin: [R, R], rotate: ang });
   add('hitKnob', 'hit', knob[0] - R - 6, knob[1] - R - 6, knob[2] + 12, knob[2] + 12, '', { act: 'knob:vol' });
-  formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'dat' }));
+  formButtons(add, P, SM, L, [286, rowY], Object.assign({}, st, { form: 'M', model: 'dat' }));
   return recolor({ form: 'M', model: 'dat', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: br(RADIUS.dat) }, CWY.map);
 }
 
@@ -1926,8 +2057,15 @@ function mergeMat(base, over) {
   for (const k of ['face', 'key', 'knob', 'slider']) if (over[k]) out[k] = Object.assign({}, base[k], over[k]);
   return out;
 }
-/* Technix: black titanium printed in champagne gold, a champagne knob face, a cyan display */
-const DATM = mergeMat(MATS.anod, { ink: '#cdb27c', etched: false, knob: { skirt: 'knurl', skirtC: ['#121214', '#4a4c50'], face: 'spun_brass', pointer: '#2a2116' } });
+/* Technix: one sheet of black glass, printed in the strip's tone; a black knob. The colourway is the metal strip below */
+const DATM = mergeMat(MATS.glass, { name: 'Black glass', face: { glass: true, tone: 'black' }, ink: '#b7b1a4', legendGlow: null, lip: 'rgba(255,255,255,.1)', lipDark: 'rgba(0,0,0,.75)',
+  key: { acrylic: true, icon: '#d8dde2' }, knob: { skirt: 'smooth', skirtC: ['#0c0d0e', '#3a3c40'], face: 'cap', capC: ['#4a4c50', '#141517'], pointer: '#e8e2d4' } });
+const DATK = { skirt: 'smooth', skirtC: ['#0c0d0e', '#3a3c40'], face: 'cap', capC: ['#4a4c50', '#141517'], pointer: '#e8e2d4' };
+const DAT_STRIP = {
+  titanium: { metal: true, face: { tex: 'alu_ti' }, key: { tex: 'alu_ti', icon: '#eceae6', iconHi: 'rgba(0,0,0,.45)' }, ink: '#eceae6', hi: null, engraved: false, edge: .5, lip: 'rgba(255,255,255,.3)', lipDark: 'rgba(0,0,0,.45)', knob: DATK },
+  champagne: { metal: true, face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#2b241a', iconHi: 'rgba(255,248,230,.6)' }, ink: '#2e2619', hi: null, engraved: false, edge: .8, lip: 'rgba(255,248,232,.8)', lipDark: 'rgba(40,24,8,.3)', knob: DATK },
+  bronze: { metal: true, face: { tex: 'alu_bronze' }, key: { tex: 'alu_bronze', icon: '#f3e9da', iconHi: 'rgba(0,0,0,.45)' }, ink: '#f3e9da', hi: null, engraved: false, edge: .5, lip: 'rgba(255,240,220,.3)', lipDark: 'rgba(0,0,0,.45)', knob: DATK },
+};
 const CW = {
   silver: [
     { id: 'silver', name: 'Silver', bg: '#c4c8cc' },
@@ -1956,13 +2094,9 @@ const CW = {
       map: { '#ecebe6': '#b3bca5', '#f7f6f2': '#e2e7da', '#f6f5f1': '#c0c9b3', '#dddbd5': '#9fa891', '#cfcdc7': '#969f88', '#c9c7c1': '#99a28b', '#f1f0ec': '#cfd7c3', '#dcdad4': '#b5bea7', '#d9d7d1': '#b0b9a2', '#bdbab3': '#939c84', '#c4c2bc': '#919a82', '#d8d6d0': '#a9b29b', '#ffffff': '#e5ecdc', '#5f5d58': '#3b4432', '#615f5a': '#3b4432', '#9b9993': '#78816c', '#8f8d87': '#6e7760', '#e9e3d6': '#d8dfcd' } },
   ],
   dat: [
-    { id: 'titanium', name: 'Titanium', bg: '#26272a' },
-    { id: 'champagne', name: 'Champagne', bg: '#cdb995', L: [130, 214, 255], glass: '#0d2230',
-      m: { metal: true, face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#3d3426', iconHi: 'rgba(255,248,230,.7)' }, slider: { tex: 'alu_champ' }, ink: '#3d3426', hi: 'rgba(255,248,230,.65)', engraved: true, etched: false, edge: .8, lip: 'rgba(255,248,232,.8)', lipDark: 'rgba(40,24,8,.3)', knob: { skirtC: ['#3a2e1c', '#a8915e'], face: 'spun_brass', pointer: '#2e2414' } },
-      map: { '#36383c': '#e2d2ae', '#1d1e21': '#b49c6e', '#57595e': '#8a7550' } },
-    { id: 'espresso', name: 'Espresso', bg: '#2a1d17', L: [255, 176, 84], glass: '#2a1a0c',
-      m: { face: { tex: 'anod_brown' }, key: { tex: 'anod_brown' }, slider: { tex: 'anod_brown' }, ink: '#e2c592', knob: { skirtC: ['#1c120c', '#5e4636'], face: 'spun_brass', pointer: '#2a1d10' } },
-      map: { '#36383c': '#3d2a20', '#1d1e21': '#20140e', '#57595e': '#6a5242' } },
+    { id: 'titanium', name: 'Titanium', bg: '#5a5d61', strip: DAT_STRIP.titanium },
+    { id: 'champagne', name: 'Champagne', bg: '#cdbb94', m: { ink: '#d4c4a0' }, strip: DAT_STRIP.champagne },
+    { id: 'bronze', name: 'Bronze', bg: '#6e5238', m: { ink: '#cfac86' }, strip: DAT_STRIP.bronze },
   ],
 };
 const cwOf = (md, i) => CW[md][Math.max(0, Math.min(CW[md].length - 1, i | 0))];
@@ -1988,7 +2122,7 @@ const SKIN = {
   silver: { id: 'silver', m: MATS.alu, L: LIGHTS.amber.c, name: 'RS-780', pocket: 'PORTABLE STEREO  RQ-78', tuner: 'STEREO TUNER  ST-780', disp: 'amber', keys: 'piano', knob: 'metal', meters: 'vu', tint: .2, upper: true },
   black84: { id: 'black84', m: MATS.anod, L: [94, 238, 208], name: 'TC-K84', pocket: 'PERSONAL STEREO  PX-84', tuner: 'SYNTHESIZER  ST-S84', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
   bauhaus: { id: 'bauhaus', m: BAUM, L: [244, 238, 226], name: 'tc 600', pocket: 't 6  pocket radio', tuner: 'rt 600  radio tuner', disp: 'lcd', keys: 'flush', knob: 'disc', meters: 'pointer', upper: false },
-  dat: { id: 'dat', m: DATM, L: [96, 222, 240], name: 'DTR-90', pocket: 'PORTABLE DAT  DT-P9', tuner: 'DIGITAL TUNER  ST-D90', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
+  dat: { id: 'dat', m: DATM, L: [190, 226, 255], name: 'DTR-90', pocket: 'PORTABLE DAT  DT-P9', tuner: 'DIGITAL TUNER  ST-D90', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
 };
 const ORANGE = [232, 86, 40], BGREEN = [52, 168, 96], B84HOT2 = [255, 128, 64];
 
@@ -2317,7 +2451,7 @@ function legibilityList() {
   });
   return out;
 }
-G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, datMech, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Retro Player: the running player. Uses the drawing engine (RPE) for every pixel.
@@ -2326,7 +2460,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.1.1';
+  const VERSION = '4.2.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -2571,6 +2705,9 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
 
   /* ------------------------------------------------------------------ meter data: Spotify's song analysis when it is offered */
   const VIS = { uri: '', analysis: null, lv: [-20, -20], tg: [-20, -20], last: 0, powerOn: -1e9 };
+  // Technix's transport: how far the tape is threaded round the drum (0-1), how fast the drum turns (0-1)
+  const DATS = { load: 0, spin: 0, ang: 0, cat: -1, idleAt: 0, lastLoad: -1 };
+  const easeIO = (x) => (x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
   const ANA = new Map();          // the last few songs' analysis, so going back costs nothing
   async function loadAnalysis(uri) {
     VIS.uri = uri; VIS.analysis = ANA.get(uri) || null;
@@ -2750,6 +2887,11 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
     // Technix: the flap is lowered and raised by a small motor through a gear train: a thin whine over a low grind, a soft stop
     doorOpen_dat: [[0, 'n', 3000, 2, .004, .1], [.02, 's', 340, 1.2, .74, .07, .05], [.02, 's', 960, 7, .74, .035, .06], [.78, 'm', 150, .04, .08], [.78, 'n', 1200, 1, .01, .05]],
     doorClose_dat: [[0, 's', 340, 1.2, .7, .065, .05], [0, 's', 900, 7, .7, .032, .06], [.72, 'm', 130, .05, .11], [.72, 'n', 2600, 2.5, .005, .11]],
+    // Technix's transport: the loading motor threads the tape round the drum (a low grind, a thin gear whine, a soft stop),
+    // then the head drum runs up to speed with a rising whine, and runs down again on Stop
+    datLoad: [[0, 's', 300, 1.4, 1.3, .055, .08], [0, 's', 1150, 8, 1.3, .026, .1], [0, 'w', 92, 118, 1.3, .02, .1], [1.32, 'm', 140, .05, .12], [1.32, 'n', 2600, 2.5, .005, .1]],
+    datSpinUp: [[0, 'w', 140, 1250, 1.25, .011, .25], [0, 'w', 70, 625, 1.25, .008, .25]],
+    datSpinDown: [[0, 'w', 1250, 110, 1.5, .01, .02], [0, 'w', 625, 55, 1.5, .007, .02]],
     doorClose_bauhaus: [[0, 's', 1300, .6, .16, .02, .04], [.19, 'n', 1500, 1, .012, .28], [.19, 'm', 480, .03, .14], [.194, 'm', 1300, .015, .06]],
     // the settings drawer: runners slide, then it meets its stop
     // lived-in: an old key's looser fit rattles once as it lands; a dry hinge creaks as the door swings
@@ -2762,13 +2904,18 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
   const LEVEL = { detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 1.7, doorOpen_black84: 1.7, small: .9 };
   function renderSfx(c, id) {
     const parts = R[id], sr = c.sampleRate;
-    let len = 0; for (const p of parts) len = Math.max(len, p[0] + (p[1] === 's' ? p[4] + .02 : p[1] === 'n' ? p[4] * 1.2 + (p[7] || 0) : p[3] * 1.1));
+    let len = 0; for (const p of parts) len = Math.max(len, p[0] + (p[1] === 's' || p[1] === 'w' ? p[4] + .02 : p[1] === 'n' ? p[4] * 1.2 + (p[7] || 0) : p[3] * 1.1));
     const n = Math.ceil((len + .01) * sr), d = new Float32Array(n);
     let seed = id.length * 9301 + 49297;
     const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 * 2 - 1; };
     for (const p of parts) {
       const s0 = Math.floor(p[0] * sr);
-      if (p[1] === 'm') {
+      if (p[1] === 'w') {
+        // a motor's whine: a tone sliding from one pitch to another, eased, faded in and out
+        const [, , f0, f1, dur, amp, at] = p, N = Math.floor(dur * sr), A = Math.max(1, Math.floor(at * sr));
+        let ph = 0;
+        for (let i = 0; i < N && s0 + i < n; i++) { const x = i / N, f = f0 + (f1 - f0) * (1 - Math.pow(1 - x, 2)); ph += 2 * Math.PI * f / sr; d[s0 + i] += Math.sin(ph) * amp * Math.min(1, i / A) * Math.min(1, (1 - x) / .3); }
+      } else if (p[1] === 'm') {
         const [, , f, dec, amp] = p, w = 2 * Math.PI * f / sr, k = Math.exp(-6.9 / (dec * sr)), att = Math.max(1, Math.floor(.0004 * sr));
         let a = amp;
         for (let i = 0; s0 + i < n && a > 1e-5; i++) { d[s0 + i] += (i < att ? i / att : 1) * a * Math.sin(w * i); a *= k; }
@@ -2823,6 +2970,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
       if (!soundReady()) return;
       const md = S.model, soft = md === 'black84' || md === 'dat';      // the two players with soft-touch keys
       if (kind === 'press') {
+        SFX.pressAt = performance.now();
         if (md === 'silver') sfx(what === 'play' || what === 'playpause' ? 'pianoPlay' : 'pianoDown');
         else if (md === 'black84') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart') sfx('solenoid', .075, what === 'play' ? 1 : .8); }
         else if (md === 'dat') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart' && what !== 'eject') sfx('solenoid', .06, what === 'play' ? .6 : .45); }
@@ -2830,6 +2978,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
       } else if (kind === 'release') sfx(md === 'silver' ? 'pianoUp' : soft ? 'softUp' : 'flushUp');
       else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : soft ? 'softDown' : 'latch');
       else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'softDown', 0, soft ? .6 : 1);
+      else if (kind === 'dat') { sfx(what, 0, S.soundVol < .8 ? .7 : 1); return; }
       else if (kind === 'door') { sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver')); if (S.condition === 'lived' && !soft) sfx('creak', .01, .8); }
       if (kind === 'press' && S.condition === 'lived') sfx('rattle', md === 'silver' ? .02 : .012, soft ? .4 : .7);
       else if (kind === 'drawer') sfx(what === 'close' ? 'drawerClose' : 'drawerOpen');
@@ -2944,6 +3093,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
     const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
     // the tape in the deck: the one made for this player and colour, or any of the nine, a new one for each song
     if (S.tape === 'random') { const L = S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
+    if (S.model === 'dat') st.datLoad = easeIO(DATS.load);
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
@@ -3031,7 +3181,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
   }
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
-  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
+  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer)|spec|datMech|drumHeads|drumBlur|datTest)$/;
   const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText', 'casTitle', 'casArtist'];
 
   const PIP_CORNER = 13;
@@ -3210,7 +3360,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
     if (!stage || S.form !== 'M' || stage.D.form !== 'M') return;
     const dur = live.durMs, prog = dur ? clamp(posNow() / dur, 0, 1) : 0;
     const [rl, rr] = RPE.packRadii(prog);
-    const playing = view('playing') || !!ui.wind;
+    const playing = (view('playing') && (S.model !== 'dat' || (DATS.load >= 1 && DATS.spin > .5 && !ui.doorOpen))) || !!ui.wind;
     [['reelLHub', rl], ['reelRHub', rr]].forEach(([n, r]) => {
       const p = stage.parts[n]; if (!p || !p.anim) return;
       let rate = (TAPE_MM_S / r) / (2 * Math.PI);       // turns per second at constant tape speed
@@ -3306,7 +3456,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
 
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
-  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5) || !!(VIS.dl && VIS.dl.some((v) => v > -32))) || ST.mode !== 'rest' || !!ui.wind); }
+  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5) || !!(VIS.dl && VIS.dl.some((v) => v > -32))) || ST.mode !== 'rest' || !!ui.wind || datBusy()); }
   /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
      it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
   let loopWin = null, loopId = 0, lastTick = 0;
@@ -3324,6 +3474,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
         const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000); lastFrame = now; frames++;
         if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
         safe('meters', () => frameMeters(now, dt));
+        safe('dat', () => frameDat(now, dt));
         safe('dial', () => frameDial(now, dt));
         safe('wind', () => frameWind(now, dt));
         if (now - (FW.wow || 0) > 150) { FW.wow = now; safe('wow', wowTick); }
@@ -3358,6 +3509,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
       if (VIS.dl[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.dl[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
     }
     if (bars) drawBars(bars, dt);
+    if (stage.parts.spec) drawSpec(stage.parts.spec, now, dt);
     if (ptr && ptr.l.pointer) {
       const f = clamp((Math.max(VIS.lv[0], VIS.lv[1]) + 30) / 33, 0, 1), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
       if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
@@ -3399,6 +3551,89 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
       }
     }
     g.shadowBlur = 0;
+  }
+
+  /* ------------------------------------------------------------------ Technix: the tape transport behind the glass
+     PLAY sets off the sequence a real DAT deck runs: the loading motor pulls the tape out of the cassette and wraps it round
+     the head drum (1.4 s), the drum runs up to speed (1.2 s), then the reels turn and the music shows. On pause the drum
+     keeps spinning for a while, as real decks did, then runs down and the tape is wound back; Stop and Eject do that at once */
+  const datOn = () => !!stage && S.model === 'dat' && S.form === 'M' && stage.D.form === 'M' && !!stage.parts.datMech;
+  function datGoal() {
+    const playing = view('playing') && !ui.doorOpen, stopped = !view('playing') && posNow() < 800;
+    return { playing, hold: !playing && !ui.doorOpen && !stopped && performance.now() - DATS.idleAt < 8000 };
+  }
+  function datBusy() {
+    if (!datOn()) return false;
+    const g = datGoal();
+    return performance.now() - VIS.powerOn < 1000 || DATS.spin > 0 || (g.playing ? DATS.load < 1 : DATS.load > 0);
+  }
+  function frameDat(now, dt) {
+    if (!datOn()) return;
+    const p = stage.parts, g = datGoal(), heard = now - (SFX.pressAt || 0) < 1500, was = [DATS.load, DATS.spin];
+    if (view('playing') || ui.doorOpen) DATS.idleAt = now;
+    if (calm()) { DATS.load = g.playing || g.hold ? 1 : 0; DATS.spin = g.playing || g.hold ? 1 : 0; }
+    else if (g.playing) {
+      if (DATS.load < 1) { if (DATS.load === 0 && heard) sound('dat', 'datLoad'); DATS.load = Math.min(1, DATS.load + dt / 1.4); DATS.spin = 0; }
+      else if (DATS.spin < 1) { if (DATS.spin === 0 && heard) sound('dat', 'datSpinUp'); DATS.spin = Math.min(1, DATS.spin + dt / 1.2); }
+    } else if (!g.hold) {
+      const fast = ui.doorOpen ? 2.4 : 1;
+      if (DATS.spin > 0) { if (DATS.spin === 1 && heard) sound('dat', 'datSpinDown'); DATS.spin = Math.max(0, DATS.spin - fast * dt / 1.5); }
+      else if (DATS.load > 0) { if (DATS.load === 1 && heard) sound('dat', 'datLoad'); DATS.load = Math.max(0, DATS.load - fast * dt / 1.4); }
+    }
+    // the tape and the posts
+    const ld = easeIO(DATS.load), key = Math.round(ld * 400);
+    if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld); p.datMech.el.innerHTML = svg; p.datMech.svg = svg; }
+    // the drum: its heads turn, and at speed blur into a soft band
+    DATS.ang = (DATS.ang + DATS.spin * DATS.spin * 1440 * dt) % 360;
+    const hd = p.drumHeads, bl = p.drumBlur;
+    if (hd) { if (!hd.orig) { hd.el.style.transformOrigin = `${hd.l.origin[0] * stage.sc}px ${hd.l.origin[1] * stage.sc}px`; hd.orig = 1; } hd.el.style.transform = `rotate(${DATS.ang.toFixed(1)}deg)`; hd.el.style.opacity = (1 - .82 * DATS.spin).toFixed(2); }
+    if (bl) bl.el.style.opacity = DATS.spin.toFixed(2);
+    // switched on: every segment lights for a moment
+    const t = p.datTest && p.datTest.el.querySelector('[data-test]');
+    if (t) { const on = !calm() && now - VIS.powerOn < 900; if (t.getAttribute('opacity') !== (on ? '1' : '0')) t.setAttribute('opacity', on ? '1' : '0'); }
+    // the lamps and words that follow the transport (LOAD, LOADING) and the reels change only at the steps between
+    const cat = DATS.load <= 0 ? 0 : DATS.load < 1 ? 1 : DATS.spin < 1 ? 2 : 3;
+    if (cat !== DATS.cat || (was[1] > .5) !== (DATS.spin > .5)) { DATS.cat = cat; sync(); updateReels(); }
+  }
+  // the spectrum analyser: twenty bands from the music's level, its loudness in each pitch and its brightness
+  const SPN = 20, SPS = 10, SPEC = { v: new Float32Array(SPN).fill(-40), pk: new Float32Array(SPN).fill(-40), pkT: new Float32Array(SPN), n: new Float32Array(SPN) };
+  function specTargets(now) {
+    const on = view('playing') && (!datOn() || DATS.spin >= 1), out = new Float32Array(SPN).fill(-40);
+    if (!on) return out;
+    const base = (VIS.dl[0] + VIS.dl[1]) / 2, t = posNow() / 1000;
+    let pit = null, tim = null;
+    if (VIS.analysis) { const sg = segAt(t); pit = sg.pitches; tim = sg.timbre; }
+    for (let i = 0; i < SPN; i++) {
+      const f = i / (SPN - 1), tilt = 1 - 14 * Math.pow(f, 1.2);       // music has most of its energy low down
+      const vary = pit ? (pit[(i * 5 + 2) % 12] - .45) * 9 + (tim ? (tim[1] || 0) * .035 * (f - .4) : 0) : 4.5 * Math.sin(now / (150 + i * 31) + i * 1.9) + 2.5 * Math.sin(now / (61 + i * 7));
+      SPEC.n[i] += (Math.random() - .5) * 2.4 - SPEC.n[i] * .3;            // a little flicker of its own, band by band
+      out[i] = base - 4 + tilt + vary + SPEC.n[i];
+    }
+    return out;
+  }
+  function drawSpec(p, now, dt) {
+    const l = p.l, sc = stage.sc, dpr = stage.dpr, L = Array.isArray(l.spec) ? l.spec : [190, 226, 255];
+    if (!p.cv) {
+      p.cv = doc.createElement('canvas'); p.cv.width = Math.round(l.w * sc * dpr); p.cv.height = Math.round(l.h * sc * dpr);
+      Object.assign(p.cv.style, { position: 'absolute', left: '0', top: '0', width: l.w * sc + 'px', height: l.h * sc + 'px' });
+      p.el.replaceWith(p.cv); p.el = p.cv; p.lum = new Float32Array(SPN * SPS);
+    }
+    const tg = specTargets(now), fade = Math.exp(-dt / .04), k = sc * dpr, pw = l.w / SPN, sh = l.h / SPS, g = p.cv.getContext('2d');
+    g.clearRect(0, 0, p.cv.width, p.cv.height);
+    const seg = (db) => Math.max(0, Math.min(SPS, Math.round((db + 30) / 33 * SPS)));
+    for (let i = 0; i < SPN; i++) {
+      SPEC.v[i] = tg[i] > SPEC.v[i] ? tg[i] : Math.max(tg[i], SPEC.v[i] - 30 * dt);      // rises at once, falls back steadily
+      if (SPEC.v[i] >= SPEC.pk[i]) { SPEC.pk[i] = SPEC.v[i]; SPEC.pkT[i] = now; } else if (now - SPEC.pkT[i] > 900) SPEC.pk[i] -= 20 * dt;      // the peak dot holds, then drops
+      const on = seg(SPEC.v[i]), pk = seg(SPEC.pk[i]);
+      for (let j = 0; j < SPS; j++) {
+        const q = i * SPS + j, want = j < on || (j === pk - 1 && pk > on && pk > 1);
+        p.lum[q] = want ? 1 : p.lum[q] * fade;
+        const a = p.lum[q]; if (a < .03) continue;
+        const c = j >= 8 ? [255, 176, 84] : j >= 6 ? [242, 251, 255] : L, x = (i * pw + 1.5) * k, y = (l.h - (j + 1) * sh + .4) * k, w = (pw - 3) * k, h = (sh - .8) * k;
+        g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(.22 * a).toFixed(3)})`; g.fillRect(x - 1.1 * k, y - 1.1 * k, w + 2.2 * k, h + 2.2 * k);      // the glow it throws on the glass
+        g.fillStyle = `rgba(${Math.min(255, c[0] + 30)},${Math.min(255, c[1] + 16)},${Math.min(255, c[2] + 10)},${a.toFixed(3)})`; g.fillRect(x, y, w, h);
+      }
+    }
   }
 
   /* ------------------------------------------------------------------ the Tuner: drag, fling, settle, play */
@@ -3564,6 +3799,20 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
     if (!st || st.look.form !== 'M') return;
     const p = st.parts, door = p.door; if (!door) return;
     const fast = now || calm(), mech = DOOR_MECH[st.look.model] || DOOR_MECH.silver, sc = st.sc, l = door.l;
+    if (st.look.model === 'dat') {
+      // Technix: the tape is wound back into the cassette first, then the tray brings it forward behind the glass
+      const c = p.cassette; if (!c) return;
+      const cx = (c.l.x + c.l.w / 2) * sc, cy = (c.l.y + c.l.h / 2) * sc, delay = open && !fast && DATS.load > 0 ? (.2 + .6 * DATS.load) : 0;
+      for (const n of DOOR_PARTS) {
+        const q = p[n]; if (!q) continue;
+        const x = parseFloat(q.wrap.style.left) || 0, y = parseFloat(q.wrap.style.top) || 0;
+        q.wrap.style.transformOrigin = `${(cx - x).toFixed(1)}px ${(cy - y).toFixed(1)}px`;
+        q.wrap.style.transition = fast ? 'none' : `transform ${open ? mech.open : mech.close} ${delay}s, filter ${open ? mech.open : mech.close} ${delay}s`;
+        q.wrap.style.transform = open ? `translateY(${(-2.5 * sc).toFixed(1)}px) scale(1.07)` : '';
+        if (n === 'cassette') q.wrap.style.filter = open ? 'brightness(1.12)' : '';
+      }
+      kick(); return;
+    }
     const hx = (l.x + l.w / 2) * sc, hy = (l.y + l.h) * sc, persp = Math.round(900 * sc);      // the hinge line, and the eye in front
     const tr = fast ? 'none' : `transform ${open ? mech.open : mech.close}, filter ${open ? mech.open : mech.close}`;
     const swing = (q, dim) => {
@@ -4151,6 +4400,7 @@ G.RPE = { CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, legibilityL
   function powerOn() {
     if (RM || !stage) return;
     VIS.powerOn = performance.now(); VIS.lv = [-20, -20];
+    if (S.model === 'dat' && !calm()) { DATS.load = 0; DATS.spin = 0; DATS.cat = -1; DATS.lastLoad = -1; }
     for (const [n, p] of Object.entries(stage.parts)) if (/^lamp/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-in' });
     kick();
   }

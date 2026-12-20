@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.1.1';
+  const VERSION = '4.2.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -249,6 +249,9 @@
 
   /* ------------------------------------------------------------------ meter data: Spotify's song analysis when it is offered */
   const VIS = { uri: '', analysis: null, lv: [-20, -20], tg: [-20, -20], last: 0, powerOn: -1e9 };
+  // Technix's transport: how far the tape is threaded round the drum (0-1), how fast the drum turns (0-1)
+  const DATS = { load: 0, spin: 0, ang: 0, cat: -1, idleAt: 0, lastLoad: -1 };
+  const easeIO = (x) => (x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
   const ANA = new Map();          // the last few songs' analysis, so going back costs nothing
   async function loadAnalysis(uri) {
     VIS.uri = uri; VIS.analysis = ANA.get(uri) || null;
@@ -428,6 +431,11 @@
     // Technix: the flap is lowered and raised by a small motor through a gear train: a thin whine over a low grind, a soft stop
     doorOpen_dat: [[0, 'n', 3000, 2, .004, .1], [.02, 's', 340, 1.2, .74, .07, .05], [.02, 's', 960, 7, .74, .035, .06], [.78, 'm', 150, .04, .08], [.78, 'n', 1200, 1, .01, .05]],
     doorClose_dat: [[0, 's', 340, 1.2, .7, .065, .05], [0, 's', 900, 7, .7, .032, .06], [.72, 'm', 130, .05, .11], [.72, 'n', 2600, 2.5, .005, .11]],
+    // Technix's transport: the loading motor threads the tape round the drum (a low grind, a thin gear whine, a soft stop),
+    // then the head drum runs up to speed with a rising whine, and runs down again on Stop
+    datLoad: [[0, 's', 300, 1.4, 1.3, .055, .08], [0, 's', 1150, 8, 1.3, .026, .1], [0, 'w', 92, 118, 1.3, .02, .1], [1.32, 'm', 140, .05, .12], [1.32, 'n', 2600, 2.5, .005, .1]],
+    datSpinUp: [[0, 'w', 140, 1250, 1.25, .011, .25], [0, 'w', 70, 625, 1.25, .008, .25]],
+    datSpinDown: [[0, 'w', 1250, 110, 1.5, .01, .02], [0, 'w', 625, 55, 1.5, .007, .02]],
     doorClose_bauhaus: [[0, 's', 1300, .6, .16, .02, .04], [.19, 'n', 1500, 1, .012, .28], [.19, 'm', 480, .03, .14], [.194, 'm', 1300, .015, .06]],
     // the settings drawer: runners slide, then it meets its stop
     // lived-in: an old key's looser fit rattles once as it lands; a dry hinge creaks as the door swings
@@ -440,13 +448,18 @@
   const LEVEL = { detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 1.7, doorOpen_black84: 1.7, small: .9 };
   function renderSfx(c, id) {
     const parts = R[id], sr = c.sampleRate;
-    let len = 0; for (const p of parts) len = Math.max(len, p[0] + (p[1] === 's' ? p[4] + .02 : p[1] === 'n' ? p[4] * 1.2 + (p[7] || 0) : p[3] * 1.1));
+    let len = 0; for (const p of parts) len = Math.max(len, p[0] + (p[1] === 's' || p[1] === 'w' ? p[4] + .02 : p[1] === 'n' ? p[4] * 1.2 + (p[7] || 0) : p[3] * 1.1));
     const n = Math.ceil((len + .01) * sr), d = new Float32Array(n);
     let seed = id.length * 9301 + 49297;
     const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 * 2 - 1; };
     for (const p of parts) {
       const s0 = Math.floor(p[0] * sr);
-      if (p[1] === 'm') {
+      if (p[1] === 'w') {
+        // a motor's whine: a tone sliding from one pitch to another, eased, faded in and out
+        const [, , f0, f1, dur, amp, at] = p, N = Math.floor(dur * sr), A = Math.max(1, Math.floor(at * sr));
+        let ph = 0;
+        for (let i = 0; i < N && s0 + i < n; i++) { const x = i / N, f = f0 + (f1 - f0) * (1 - Math.pow(1 - x, 2)); ph += 2 * Math.PI * f / sr; d[s0 + i] += Math.sin(ph) * amp * Math.min(1, i / A) * Math.min(1, (1 - x) / .3); }
+      } else if (p[1] === 'm') {
         const [, , f, dec, amp] = p, w = 2 * Math.PI * f / sr, k = Math.exp(-6.9 / (dec * sr)), att = Math.max(1, Math.floor(.0004 * sr));
         let a = amp;
         for (let i = 0; s0 + i < n && a > 1e-5; i++) { d[s0 + i] += (i < att ? i / att : 1) * a * Math.sin(w * i); a *= k; }
@@ -501,6 +514,7 @@
       if (!soundReady()) return;
       const md = S.model, soft = md === 'black84' || md === 'dat';      // the two players with soft-touch keys
       if (kind === 'press') {
+        SFX.pressAt = performance.now();
         if (md === 'silver') sfx(what === 'play' || what === 'playpause' ? 'pianoPlay' : 'pianoDown');
         else if (md === 'black84') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart') sfx('solenoid', .075, what === 'play' ? 1 : .8); }
         else if (md === 'dat') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart' && what !== 'eject') sfx('solenoid', .06, what === 'play' ? .6 : .45); }
@@ -508,6 +522,7 @@
       } else if (kind === 'release') sfx(md === 'silver' ? 'pianoUp' : soft ? 'softUp' : 'flushUp');
       else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : soft ? 'softDown' : 'latch');
       else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'softDown', 0, soft ? .6 : 1);
+      else if (kind === 'dat') { sfx(what, 0, S.soundVol < .8 ? .7 : 1); return; }
       else if (kind === 'door') { sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver')); if (S.condition === 'lived' && !soft) sfx('creak', .01, .8); }
       if (kind === 'press' && S.condition === 'lived') sfx('rattle', md === 'silver' ? .02 : .012, soft ? .4 : .7);
       else if (kind === 'drawer') sfx(what === 'close' ? 'drawerClose' : 'drawerOpen');
@@ -622,6 +637,7 @@
     const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
     // the tape in the deck: the one made for this player and colour, or any of the nine, a new one for each song
     if (S.tape === 'random') { const L = S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
+    if (S.model === 'dat') st.datLoad = easeIO(DATS.load);
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
@@ -709,7 +725,7 @@
   }
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
-  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer))$/;
+  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer)|spec|datMech|drumHeads|drumBlur|datTest)$/;
   const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText', 'casTitle', 'casArtist'];
 
   const PIP_CORNER = 13;
@@ -888,7 +904,7 @@
     if (!stage || S.form !== 'M' || stage.D.form !== 'M') return;
     const dur = live.durMs, prog = dur ? clamp(posNow() / dur, 0, 1) : 0;
     const [rl, rr] = RPE.packRadii(prog);
-    const playing = view('playing') || !!ui.wind;
+    const playing = (view('playing') && (S.model !== 'dat' || (DATS.load >= 1 && DATS.spin > .5 && !ui.doorOpen))) || !!ui.wind;
     [['reelLHub', rl], ['reelRHub', rr]].forEach(([n, r]) => {
       const p = stage.parts[n]; if (!p || !p.anim) return;
       let rate = (TAPE_MM_S / r) / (2 * Math.PI);       // turns per second at constant tape speed
@@ -984,7 +1000,7 @@
 
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
-  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5) || !!(VIS.dl && VIS.dl.some((v) => v > -32))) || ST.mode !== 'rest' || !!ui.wind); }
+  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || VIS.lv.some((v) => v > -20.5) || !!(VIS.dl && VIS.dl.some((v) => v > -32))) || ST.mode !== 'rest' || !!ui.wind || datBusy()); }
   /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
      it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
   let loopWin = null, loopId = 0, lastTick = 0;
@@ -1002,6 +1018,7 @@
         const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000); lastFrame = now; frames++;
         if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
         safe('meters', () => frameMeters(now, dt));
+        safe('dat', () => frameDat(now, dt));
         safe('dial', () => frameDial(now, dt));
         safe('wind', () => frameWind(now, dt));
         if (now - (FW.wow || 0) > 150) { FW.wow = now; safe('wow', wowTick); }
@@ -1036,6 +1053,7 @@
       if (VIS.dl[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.dl[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
     }
     if (bars) drawBars(bars, dt);
+    if (stage.parts.spec) drawSpec(stage.parts.spec, now, dt);
     if (ptr && ptr.l.pointer) {
       const f = clamp((Math.max(VIS.lv[0], VIS.lv[1]) + 30) / 33, 0, 1), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
       if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
@@ -1077,6 +1095,89 @@
       }
     }
     g.shadowBlur = 0;
+  }
+
+  /* ------------------------------------------------------------------ Technix: the tape transport behind the glass
+     PLAY sets off the sequence a real DAT deck runs: the loading motor pulls the tape out of the cassette and wraps it round
+     the head drum (1.4 s), the drum runs up to speed (1.2 s), then the reels turn and the music shows. On pause the drum
+     keeps spinning for a while, as real decks did, then runs down and the tape is wound back; Stop and Eject do that at once */
+  const datOn = () => !!stage && S.model === 'dat' && S.form === 'M' && stage.D.form === 'M' && !!stage.parts.datMech;
+  function datGoal() {
+    const playing = view('playing') && !ui.doorOpen, stopped = !view('playing') && posNow() < 800;
+    return { playing, hold: !playing && !ui.doorOpen && !stopped && performance.now() - DATS.idleAt < 8000 };
+  }
+  function datBusy() {
+    if (!datOn()) return false;
+    const g = datGoal();
+    return performance.now() - VIS.powerOn < 1000 || DATS.spin > 0 || (g.playing ? DATS.load < 1 : DATS.load > 0);
+  }
+  function frameDat(now, dt) {
+    if (!datOn()) return;
+    const p = stage.parts, g = datGoal(), heard = now - (SFX.pressAt || 0) < 1500, was = [DATS.load, DATS.spin];
+    if (view('playing') || ui.doorOpen) DATS.idleAt = now;
+    if (calm()) { DATS.load = g.playing || g.hold ? 1 : 0; DATS.spin = g.playing || g.hold ? 1 : 0; }
+    else if (g.playing) {
+      if (DATS.load < 1) { if (DATS.load === 0 && heard) sound('dat', 'datLoad'); DATS.load = Math.min(1, DATS.load + dt / 1.4); DATS.spin = 0; }
+      else if (DATS.spin < 1) { if (DATS.spin === 0 && heard) sound('dat', 'datSpinUp'); DATS.spin = Math.min(1, DATS.spin + dt / 1.2); }
+    } else if (!g.hold) {
+      const fast = ui.doorOpen ? 2.4 : 1;
+      if (DATS.spin > 0) { if (DATS.spin === 1 && heard) sound('dat', 'datSpinDown'); DATS.spin = Math.max(0, DATS.spin - fast * dt / 1.5); }
+      else if (DATS.load > 0) { if (DATS.load === 1 && heard) sound('dat', 'datLoad'); DATS.load = Math.max(0, DATS.load - fast * dt / 1.4); }
+    }
+    // the tape and the posts
+    const ld = easeIO(DATS.load), key = Math.round(ld * 400);
+    if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld); p.datMech.el.innerHTML = svg; p.datMech.svg = svg; }
+    // the drum: its heads turn, and at speed blur into a soft band
+    DATS.ang = (DATS.ang + DATS.spin * DATS.spin * 1440 * dt) % 360;
+    const hd = p.drumHeads, bl = p.drumBlur;
+    if (hd) { if (!hd.orig) { hd.el.style.transformOrigin = `${hd.l.origin[0] * stage.sc}px ${hd.l.origin[1] * stage.sc}px`; hd.orig = 1; } hd.el.style.transform = `rotate(${DATS.ang.toFixed(1)}deg)`; hd.el.style.opacity = (1 - .82 * DATS.spin).toFixed(2); }
+    if (bl) bl.el.style.opacity = DATS.spin.toFixed(2);
+    // switched on: every segment lights for a moment
+    const t = p.datTest && p.datTest.el.querySelector('[data-test]');
+    if (t) { const on = !calm() && now - VIS.powerOn < 900; if (t.getAttribute('opacity') !== (on ? '1' : '0')) t.setAttribute('opacity', on ? '1' : '0'); }
+    // the lamps and words that follow the transport (LOAD, LOADING) and the reels change only at the steps between
+    const cat = DATS.load <= 0 ? 0 : DATS.load < 1 ? 1 : DATS.spin < 1 ? 2 : 3;
+    if (cat !== DATS.cat || (was[1] > .5) !== (DATS.spin > .5)) { DATS.cat = cat; sync(); updateReels(); }
+  }
+  // the spectrum analyser: twenty bands from the music's level, its loudness in each pitch and its brightness
+  const SPN = 20, SPS = 10, SPEC = { v: new Float32Array(SPN).fill(-40), pk: new Float32Array(SPN).fill(-40), pkT: new Float32Array(SPN), n: new Float32Array(SPN) };
+  function specTargets(now) {
+    const on = view('playing') && (!datOn() || DATS.spin >= 1), out = new Float32Array(SPN).fill(-40);
+    if (!on) return out;
+    const base = (VIS.dl[0] + VIS.dl[1]) / 2, t = posNow() / 1000;
+    let pit = null, tim = null;
+    if (VIS.analysis) { const sg = segAt(t); pit = sg.pitches; tim = sg.timbre; }
+    for (let i = 0; i < SPN; i++) {
+      const f = i / (SPN - 1), tilt = 1 - 14 * Math.pow(f, 1.2);       // music has most of its energy low down
+      const vary = pit ? (pit[(i * 5 + 2) % 12] - .45) * 9 + (tim ? (tim[1] || 0) * .035 * (f - .4) : 0) : 4.5 * Math.sin(now / (150 + i * 31) + i * 1.9) + 2.5 * Math.sin(now / (61 + i * 7));
+      SPEC.n[i] += (Math.random() - .5) * 2.4 - SPEC.n[i] * .3;            // a little flicker of its own, band by band
+      out[i] = base - 4 + tilt + vary + SPEC.n[i];
+    }
+    return out;
+  }
+  function drawSpec(p, now, dt) {
+    const l = p.l, sc = stage.sc, dpr = stage.dpr, L = Array.isArray(l.spec) ? l.spec : [190, 226, 255];
+    if (!p.cv) {
+      p.cv = doc.createElement('canvas'); p.cv.width = Math.round(l.w * sc * dpr); p.cv.height = Math.round(l.h * sc * dpr);
+      Object.assign(p.cv.style, { position: 'absolute', left: '0', top: '0', width: l.w * sc + 'px', height: l.h * sc + 'px' });
+      p.el.replaceWith(p.cv); p.el = p.cv; p.lum = new Float32Array(SPN * SPS);
+    }
+    const tg = specTargets(now), fade = Math.exp(-dt / .04), k = sc * dpr, pw = l.w / SPN, sh = l.h / SPS, g = p.cv.getContext('2d');
+    g.clearRect(0, 0, p.cv.width, p.cv.height);
+    const seg = (db) => Math.max(0, Math.min(SPS, Math.round((db + 30) / 33 * SPS)));
+    for (let i = 0; i < SPN; i++) {
+      SPEC.v[i] = tg[i] > SPEC.v[i] ? tg[i] : Math.max(tg[i], SPEC.v[i] - 30 * dt);      // rises at once, falls back steadily
+      if (SPEC.v[i] >= SPEC.pk[i]) { SPEC.pk[i] = SPEC.v[i]; SPEC.pkT[i] = now; } else if (now - SPEC.pkT[i] > 900) SPEC.pk[i] -= 20 * dt;      // the peak dot holds, then drops
+      const on = seg(SPEC.v[i]), pk = seg(SPEC.pk[i]);
+      for (let j = 0; j < SPS; j++) {
+        const q = i * SPS + j, want = j < on || (j === pk - 1 && pk > on && pk > 1);
+        p.lum[q] = want ? 1 : p.lum[q] * fade;
+        const a = p.lum[q]; if (a < .03) continue;
+        const c = j >= 8 ? [255, 176, 84] : j >= 6 ? [242, 251, 255] : L, x = (i * pw + 1.5) * k, y = (l.h - (j + 1) * sh + .4) * k, w = (pw - 3) * k, h = (sh - .8) * k;
+        g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(.22 * a).toFixed(3)})`; g.fillRect(x - 1.1 * k, y - 1.1 * k, w + 2.2 * k, h + 2.2 * k);      // the glow it throws on the glass
+        g.fillStyle = `rgba(${Math.min(255, c[0] + 30)},${Math.min(255, c[1] + 16)},${Math.min(255, c[2] + 10)},${a.toFixed(3)})`; g.fillRect(x, y, w, h);
+      }
+    }
   }
 
   /* ------------------------------------------------------------------ the Tuner: drag, fling, settle, play */
@@ -1242,6 +1343,20 @@
     if (!st || st.look.form !== 'M') return;
     const p = st.parts, door = p.door; if (!door) return;
     const fast = now || calm(), mech = DOOR_MECH[st.look.model] || DOOR_MECH.silver, sc = st.sc, l = door.l;
+    if (st.look.model === 'dat') {
+      // Technix: the tape is wound back into the cassette first, then the tray brings it forward behind the glass
+      const c = p.cassette; if (!c) return;
+      const cx = (c.l.x + c.l.w / 2) * sc, cy = (c.l.y + c.l.h / 2) * sc, delay = open && !fast && DATS.load > 0 ? (.2 + .6 * DATS.load) : 0;
+      for (const n of DOOR_PARTS) {
+        const q = p[n]; if (!q) continue;
+        const x = parseFloat(q.wrap.style.left) || 0, y = parseFloat(q.wrap.style.top) || 0;
+        q.wrap.style.transformOrigin = `${(cx - x).toFixed(1)}px ${(cy - y).toFixed(1)}px`;
+        q.wrap.style.transition = fast ? 'none' : `transform ${open ? mech.open : mech.close} ${delay}s, filter ${open ? mech.open : mech.close} ${delay}s`;
+        q.wrap.style.transform = open ? `translateY(${(-2.5 * sc).toFixed(1)}px) scale(1.07)` : '';
+        if (n === 'cassette') q.wrap.style.filter = open ? 'brightness(1.12)' : '';
+      }
+      kick(); return;
+    }
     const hx = (l.x + l.w / 2) * sc, hy = (l.y + l.h) * sc, persp = Math.round(900 * sc);      // the hinge line, and the eye in front
     const tr = fast ? 'none' : `transform ${open ? mech.open : mech.close}, filter ${open ? mech.open : mech.close}`;
     const swing = (q, dim) => {
@@ -1829,6 +1944,7 @@
   function powerOn() {
     if (RM || !stage) return;
     VIS.powerOn = performance.now(); VIS.lv = [-20, -20];
+    if (S.model === 'dat' && !calm()) { DATS.load = 0; DATS.spin = 0; DATS.cat = -1; DATS.lastLoad = -1; }
     for (const [n, p] of Object.entries(stage.parts)) if (/^lamp/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-in' });
     kick();
   }
