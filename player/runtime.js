@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.5.0';
+  const VERSION = '4.5.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1875,8 +1875,9 @@
     if (!pip) return;
     const b = pip.document.body, bg = cwNow().bg, n = parseInt(bg.slice(1), 16), light = .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255) > 140;
     const tex = S.model === 'bauhaus' ? null : light ? A.tex.alu : A.tex.anod, sc = scale();
-    Object.assign(b.style, { margin: '0', height: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', backgroundColor: bg,
-      backgroundImage: tex ? `url(${tex})` : 'none', backgroundSize: `${720 * sc}px ${250 * sc}px`, backgroundBlendMode: tex ? (light ? 'multiply' : 'luminosity') : 'normal' });
+    // (not in the Mac app: its window is see-through round the player and between its feet, and must stay so)
+    Object.assign(b.style, { margin: '0', height: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', backgroundColor: APP ? 'transparent' : bg,
+      backgroundImage: tex && !APP ? `url(${tex})` : 'none', backgroundSize: `${720 * sc}px ${250 * sc}px`, backgroundBlendMode: tex ? (light ? 'multiply' : 'luminosity') : 'normal' });
   }
   function cleanup(st) {
     for (const p of Object.values(st.parts)) { if (p.anim) p.anim.cancel(); if (p.el.tagName.toLowerCase() === 'canvas') { p.el.width = p.el.height = 0; } }

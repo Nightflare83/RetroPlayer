@@ -35,7 +35,9 @@
     // a little more when the player stands on feet, as the light from above reaches round it
     const legs = root.querySelector('.rp-legs'), lh = legs ? legs.offsetHeight : 0, rr = root.getBoundingClientRect(), br = getComputedStyle(root).borderRadius;
     Object.assign(shadowEl.style, { display: 'block', left: rr.left + 'px', top: rr.top + 'px', width: rr.width + 'px', height: Math.max(0, rr.height - lh) + 'px', borderRadius: br,
-      boxShadow: `0 ${lh ? Math.round(lh * .8) + 6 : 8}px ${lh ? 22 : 18}px rgba(0,0,0,.34), 0 2px 5px rgba(0,0,0,.18)` });
+      // kept well inside the margin (22 px at the sides): a shadow reaching the window's edge is cut off there in a
+      // hard-edged grey box. Below a player on feet, the shade on the surface is drawn with the feet themselves
+      boxShadow: `0 3px 8px rgba(0,0,0,.3), 0 1px 2px rgba(0,0,0,.2)` });
   }
   // only when the player itself is put in or replaced (a change of look builds a new one): cheap, and once a frame at most
   let lq = 0; const soon = () => { if (!lq) lq = requestAnimationFrame(() => { lq = 0; layout(); }); };

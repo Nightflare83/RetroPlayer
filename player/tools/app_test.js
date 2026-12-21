@@ -113,6 +113,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const pg = await w.evaluate(() => { const r = document.querySelector('.rp-root').getBoundingClientRect(), c = document.querySelector('.rp-cast'); return { iw: innerWidth, ih: innerHeight, sx: screenX, sy: screenY, rl: r.left, rt: r.top, rw: r.width, rh: r.height, cast: !!c && c.style.display !== 'none' }; });
     ok(g.width === pg.iw + 44 && g.height === pg.ih + 34 && Math.abs(pg.rl - 22) < 1 && Math.abs(pg.rt) < 1 && Math.abs(pg.rw - pg.iw) < 1.5 && Math.abs(pg.rh - pg.ih) < 1.5 && pg.sx === g.x + 22 && pg.sy === g.y, 'Free-standing: the window is the player plus a see-through margin, and the page measures the player alone', { g, pg });
     ok(pg.cast && !(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hasShadow ? BrowserWindow.getAllWindows()[0].hasShadow() : false)), '...macOS\'s rectangle shadow is off and the player casts its own', pg.cast);
+    // nothing drawn reaches the window's own edge (a shadow cut off there shows as a hard-edged box)
+    // (seen on white: the capture here has no see-through, so the page is put on white and the edge must stay white)
+    await w.evaluate(() => { document.documentElement.style.background = '#fff'; }); await sleep(300);
+    const edge = await app.evaluate(async ({ BrowserWindow }) => { const b = BrowserWindow.getAllWindows()[0], im = await b.webContents.capturePage(), { width: W, height: H } = im.getSize(), px = im.toBitmap(); let min = 255;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (x > 1 && x < W - 2 && y < H - 2) continue; const i = (y * W + x) * 4; min = Math.min(min, px[i], px[i + 1], px[i + 2]); } return { min, W, H }; });
+    if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, Buffer.from(await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')), 'base64'));
+    await w.evaluate(() => { document.documentElement.style.background = ''; });
+    ok(edge.min > 248, '...nothing drawn reaches the edge of the window (no cut-off shadow)', edge);
     await w.mouse.move(8, pg.rh / 2); await sleep(300); await w.mouse.move(22 + pg.rw / 2, pg.rh / 3); await sleep(300);
     const ign = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].__ign);
     ok(ign.join() === 'true,false', '...the pointer over the margin lets clicks through, and back over the player takes them again', ign);
