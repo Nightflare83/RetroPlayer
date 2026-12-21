@@ -2522,46 +2522,61 @@ function legibilityList() {
    Lohr      no feet to see: a base set back under the body, in shadow, as on the Braun units it follows
    Technix   wide flat feet in the strip's metal on a black rubber damping ring (1989)
    Drawn in a band of its own below the body (h units tall), with the soft shadow each foot casts where it stands. */
-const LEG_AIR = 4, LEG_H = { silver: 19, black84: 16, bauhaus: 13, dat: 17 };      // the air under them: room for the shadow to fade out
+const LEG_H = { silver: 22, black84: 19, bauhaus: 15, dat: 20 };
 function legs(model, cw, w, cond) {
-  const h = (LEG_H[model] || 18) - LEG_AIR, c = cwOf(model, cw), id = 'lg' + model, lived = cond === 'lived';
+  // sized from life: the body is a 43 cm hi-fi unit, so k units make a millimetre
+  const h = LEG_H[model] || 18, c = cwOf(model, cw), id = 'lg' + model, lived = cond === 'lived', k = w / 430;
   const base = hexRgb(c.bg), lt = (t) => rgb(mix(base, [255, 255, 255], t)), dk = (t) => rgb(mix(base, [0, 0, 0], t));
-  // a turned metal part seen from the front: light down one side, dark at the edges (lived-in: a little duller)
-  const metal = (g, k = 1) => `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${dk(.55)}"/><stop offset=".16" stop-color="${dk(.12)}"/><stop offset=".36" stop-color="${lt((lived ? .42 : .6) * k)}"/><stop offset=".52" stop-color="${lt(.08)}"/><stop offset=".82" stop-color="${dk(.32)}"/><stop offset="1" stop-color="${dk(.6)}"/></linearGradient>`;
-  const shadowF = `<filter id="${id}b" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter>`;
-  const ground = (cx, fw, y) => `<ellipse cx="${cx}" cy="${y}" rx="${r2(fw * .62)}" ry="1.6" fill="#000" opacity=".34" filter="url(#${id}b)"/>`;
-  const under = (x, fw) => `<rect x="${x}" y="0" width="${fw}" height="2.2" fill="#000" opacity=".38"/>`;      // the body's own shadow on the top of the foot
-  let defs = shadowF, foot = '', fw = 0;
+  const blur = (n, sd) => `<filter id="${id}${n}" x="-30%" y="-300%" width="160%" height="700%"><feGaussianBlur stdDeviation="${sd}"/></filter>`;
+  let defs = blur('s', .9);
+  // the surface it stands on, in the body's shade: darkest deep under the body, fading out towards the front
+  // edge of that shade and at both ends. Short and steep (several steps of grey a pixel), so it cannot band: no dither,
+  // whose grain showed as speckle on a plain desktop
+  const shade = (x0, x1, top, depth, a) => {
+    const n = String(depth).replace('.', '_'), g = id + 'gv' + n, gh = id + 'gh' + n;
+    defs += `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="${a}"/><stop offset=".55" stop-color="#000" stop-opacity="${r2(a * .45)}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${gh}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".07" stop-color="#fff"/><stop offset=".93" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${gh}m"><rect x="${x0}" y="${top}" width="${x1 - x0}" height="${depth}" fill="url(#${gh})"/></mask>`;
+    return `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${depth}" fill="url(#${g})" mask="url(#${gh}m)"/>`;
+  };
+  const contact = (cx, fw, y) => `<ellipse cx="${r2(cx)}" cy="${r2(y)}" rx="${r2(fw * .56)}" ry="1.3" fill="#000" opacity=".55" filter="url(#${id}s)"/>`;
+  const lr = radiusOf(model, 'M'), lip = `<rect x="${lr}" y="0" width="${r2(w - 2 * lr)}" height="1.1" fill="#000" opacity=".55"/>`;     // the chassis' bottom edge, up to where its corners round off
+  // a turned or brushed metal part seen from the front: light down one side, dark at the rims
+  const metal = (g, col, hi) => `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${rgb(mix(col, [0, 0, 0], .55))}"/><stop offset=".14" stop-color="${rgb(mix(col, [0, 0, 0], .12))}"/><stop offset=".34" stop-color="${rgb(mix(col, [255, 255, 255], hi))}"/><stop offset=".5" stop-color="${rgb(mix(col, [255, 255, 255], .06))}"/><stop offset=".8" stop-color="${rgb(mix(col, [0, 0, 0], .3))}"/><stop offset="1" stop-color="${rgb(mix(col, [0, 0, 0], .62))}"/></linearGradient>`;
+  const vshade = (g, top, bot) => `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="${top}"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${bot}"/></linearGradient>`;
+  let fw, fh, foot, inset = Math.round(w * .07), ground = h - 2.2;
   if (model === 'silver') {
-    fw = 34; defs += metal(id + 'm');
-    foot = (x) => `${ground(x + fw / 2, fw, h - 1.6)}<rect x="${x + 1}" y="0" width="${fw - 2}" height="2.4" fill="#141414"/>
-      <rect x="${x}" y="2.4" width="${fw}" height="8.6" fill="url(#${id}m)"/><rect x="${x}" y="2.4" width="${fw}" height=".5" fill="#fff" opacity=".35"/><rect x="${x}" y="6.6" width="${fw}" height=".35" fill="#000" opacity=".14"/>
-      <rect x="${x + 1.2}" y="11" width="${fw - 2.4}" height="2" rx=".6" fill="#111"/>${under(x + 1, fw - 2)}`;
+    // turned aluminium cylinder, 40 × 15 mm: a bright chamfer at the top, fine turning rings, a black rubber ring below
+    fw = r2(40 * k); fh = Math.min(h - 3.5, r2(15 * k)); const col = mix(base, [200, 202, 204], .35), rub = r2(fh * .2);
+    defs += metal(id + 'm', col, lived ? .42 : .62) + vshade(id + 'v', .55, .25);
+    foot = (x) => `<rect x="${x}" y="0" width="${fw}" height="${r2(fh - rub)}" fill="url(#${id}m)"/><rect x="${x}" y="0" width="${fw}" height="${r2(fh - rub)}" fill="url(#${id}v)"/>
+      <rect x="${x + .4}" y="${r2(1.4)}" width="${r2(fw - .8)}" height=".45" fill="#fff" opacity="${lived ? .28 : .45}"/>
+      ${[.42, .55, .68].map((f) => `<rect x="${x}" y="${r2((fh - rub) * f)}" width="${fw}" height=".22" fill="#000" opacity=".12"/>`).join('')}
+      <rect x="${x + .6}" y="${r2(fh - rub)}" width="${r2(fw - 1.2)}" height="${rub}" rx=".5" fill="#141414"/><rect x="${x + .6}" y="${r2(fh - rub)}" width="${r2(fw - 1.2)}" height=".3" fill="#fff" opacity="${lived ? .05 : .1}"/>`;
   } else if (model === 'black84') {
-    // a short round foot of satin moulded plastic, its lower edge rounded off, a rubber pad under it
-    fw = 36; const pl = c.id === 'silver84' ? [150, 154, 159] : [24, 25, 27], P = (t) => rgb(mix(pl, t > 0 ? [255, 255, 255] : [0, 0, 0], Math.abs(t)));
-    defs += `<linearGradient id="${id}p" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${P(-.6)}"/><stop offset=".2" stop-color="${P(-.1)}"/><stop offset=".38" stop-color="${P(c.id === 'silver84' ? .3 : .16)}"/><stop offset=".56" stop-color="${P(0)}"/><stop offset=".85" stop-color="${P(-.35)}"/><stop offset="1" stop-color="${P(-.65)}"/></linearGradient>
-      <linearGradient id="${id}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>`;
-    foot = (x) => `${ground(x + fw / 2, fw, h - 1.4)}<path d="M${x} 0 H${x + fw} V6.4 Q${x + fw} 8.6 ${x + fw - 2.2} 8.6 H${x + 2.2} Q${x} 8.6 ${x} 6.4 Z" fill="url(#${id}p)"/>
-      <path d="M${x} 0 H${x + fw} V6.4 Q${x + fw} 8.6 ${x + fw - 2.2} 8.6 H${x + 2.2} Q${x} 8.6 ${x} 6.4 Z" fill="url(#${id}v)"/><rect x="${x + 3}" y="8.6" width="${fw - 6}" height="1.5" rx=".5" fill="#0b0b0c"/>`;
+    // moulded plastic, 42 × 13 mm, tapering a little towards the bottom; satin, a faint mould line; a rubber pad
+    fw = r2(42 * k); fh = Math.min(h - 3.5, r2(13 * k)); const pl = c.id === 'silver84' ? [150, 154, 159] : [27, 28, 30], tp = r2(fw * .06), pad = r2(fh * .14);
+    defs += metal(id + 'm', pl, c.id === 'silver84' ? .3 : .14) + vshade(id + 'v', .6, .3);
+    const shape = (x) => `M${x} 0 H${r2(x + fw)} L${r2(x + fw - tp)} ${r2(fh - pad)} H${r2(x + tp)} Z`;
+    foot = (x) => `<path d="${shape(x)}" fill="url(#${id}m)"/><path d="${shape(x)}" fill="url(#${id}v)"/>
+      <rect x="${r2(x + tp * .5)}" y="${r2((fh - pad) * .5)}" width="${r2(fw - tp)}" height=".25" fill="#fff" opacity=".07"/>
+      <rect x="${r2(x + tp + .6)}" y="${r2(fh - pad)}" width="${r2(fw - 2 * tp - 1.2)}" height="${pad}" rx=".5" fill="#0b0b0c"/>`;
   } else if (model === 'bauhaus') {
-    // no feet to see: the body stands on a base set well back under it, in shadow, so it seems to float a little
-    const g = id + 'k', sh = c.dark ? [22, 22, 21] : [52, 51, 49];
-    defs += `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(mix(sh, [0, 0, 0], .55))}"/><stop offset=".6" stop-color="${rgb(sh)}"/><stop offset="1" stop-color="${rgb(mix(sh, [255, 255, 255], .08))}"/></linearGradient>
-      <linearGradient id="${g}e" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".08" stop-color="#000" stop-opacity="0"/><stop offset=".92" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>`;
-    const x0 = Math.round(w * .07), x1 = w - x0;
-    return { h: h + LEG_AIR, svg: `<defs>${defs}${dithDef('lg')}</defs><rect x="${x0 + 4}" y="${h - 3.4}" width="${x1 - x0 - 8}" height="2.6" rx="1.3" fill="#000" opacity=".3" filter="url(#${id}b)"/>
-      <rect x="${x0}" y="0" width="${x1 - x0}" height="${h - 2.6}" rx="1.4" fill="url(#${g})"/><rect x="${x0}" y="0" width="${x1 - x0}" height="${h - 2.6}" rx="1.4" fill="url(#${g}e)" filter="url(#lgdith)"/>
-      <rect x="${x0}" y="0" width="${x1 - x0}" height="1.6" fill="#000" opacity=".4"/>` };
+    // no feet to see: a plinth set well back under the body, in deep shade, so the body seems to float
+    const x0 = Math.round(w * .09), x1 = w - x0, ph = h - 6, sh = c.dark ? [30, 30, 29] : [92, 90, 86], g = id + 'k';
+    defs += `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(mix(sh, [0, 0, 0], .6))}"/><stop offset=".75" stop-color="${rgb(sh)}"/><stop offset="1" stop-color="${rgb(mix(sh, [255, 255, 255], .12))}"/></linearGradient>`;
+    const floor = shade(x0 - 18, x1 + 18, ph - 1, 6, .42), deep = shade(x0, x1, 0, r2(ph * .6), .35);      // (before the defs are written out: each shade adds its own)
+    return { h, svg: `<defs>${defs}</defs>${floor}<rect x="${x0}" y="0" width="${x1 - x0}" height="${ph}" fill="url(#${g})"/>${deep}${lip}` };
   } else {
-    // a wide, flat foot in the strip's metal on a black rubber damping ring, as on the big decks of the late 80s
-    fw = 40; defs += metal(id + 'm', .7);
-    foot = (x) => `${ground(x + fw / 2, fw, h - 1.4)}<rect x="${x + 1.5}" y="0" width="${fw - 3}" height="2" fill="#0d0d0e"/>
-      <rect x="${x}" y="2" width="${fw}" height="6.6" rx=".6" fill="url(#${id}m)"/><rect x="${x}" y="2" width="${fw}" height=".45" fill="#fff" opacity=".3"/><rect x="${x}" y="5.1" width="${fw}" height=".4" fill="#000" opacity=".22"/>
-      <rect x="${x + 2}" y="8.6" width="${fw - 4}" height="1.8" rx=".6" fill="#0e0e0f"/>${under(x + 1.5, fw - 3)}`;
+    // a damping foot of the late 80s, 46 × 14 mm: a short metal cap on a thick rubber ring
+    fw = r2(46 * k); fh = Math.min(h - 3.5, r2(14 * k)); const cap = r2(fh * .55), col = mix(base, [190, 192, 196], .4);
+    defs += metal(id + 'm', col, .45) + vshade(id + 'v', .5, .2) + `<linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#050506"/><stop offset=".35" stop-color="#1f2022"/><stop offset=".6" stop-color="#121314"/><stop offset="1" stop-color="#050506"/></linearGradient>`;
+    foot = (x) => `<rect x="${x}" y="0" width="${fw}" height="${cap}" fill="url(#${id}m)"/><rect x="${x}" y="0" width="${fw}" height="${cap}" fill="url(#${id}v)"/><rect x="${x}" y=".9" width="${fw}" height=".35" fill="#fff" opacity=".35"/>
+      <rect x="${r2(x + 2.5)}" y="${cap}" width="${r2(fw - 5)}" height="${r2(fh - cap)}" rx="1.2" fill="url(#${id}r)"/>`;
   }
-  const inset = model === 'bauhaus' ? Math.round(w * .1) : Math.round(w * .055);
-  return { h: h + LEG_AIR, svg: `<defs>${defs}</defs>${foot(inset)}${foot(w - inset - fw)}` };
+  const xs = [inset, r2(w - inset - fw)];
+  // order: the shade on the surface, each foot's tight contact shadow, the feet, the chassis edge over them
+  const floor = shade(inset - 6, r2(w - inset + 6), 0, r2(ground), .32);      // (before the defs are written out: it adds its own)
+  return { h, svg: `<defs>${defs}</defs>${floor}${xs.map((x) => contact(x + fw / 2, fw, fh + .2)).join('')}${xs.map(foot).join('')}${lip}` };
 }
 
 G.RPE = { legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };

@@ -67,6 +67,14 @@ Run from `player/`. The audit is long: run it in two halves.
   on and off and the door open, zoomed in. Defects found before: dashed-looking lines, speckle noise, dark blots,
   soft effects with hard edges, gradient banding, marks floating on nothing, clipped text.
 
+## The Mac app's window
+- Free-standing by default (`app/main.js`, `app/shim.js`): the window is the player plus a see-through margin
+  (22 px each side, 34 px below, none on top), macOS's own shadow is off, the page draws the body's shadow
+  (`.rp-cast`), and the pointer over the margin or between the feet makes clicks pass through. The page only ever
+  sees the player's own rectangle (`bounds()` in main.js strips the margin; the shim reports `innerWidth` etc.).
+- The menu item Retro Player > Classic Window switches back to a window exactly the player's size with macOS's
+  shadow (saved in prefs.json). Tested for real in `tools/app_test.js` (Electron under xvfb).
+
 ## Shipping
 Once the checks pass, don't ask: bump `VERSION` in `player/runtime.js` and `kit/VERSION`, rebuild, commit, push to
 `main` (github.com/Nightflare83/RetroPlayer), then give him the update command:

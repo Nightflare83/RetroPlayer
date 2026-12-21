@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.4.2';
+  const VERSION = '4.5.2';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1886,7 +1886,7 @@
   /* the floating window's own background is the player's material, so any space the system adds reads as the same panel */
   function paintBody() {
     if (!pip) return;
-    if (APP) {      // the app's window is clear: only the player itself is painted, and the window's shadow follows its outline
+    if (APP) {      // the app's window is see-through round the player and between its feet: only the player itself is painted
       Object.assign(pip.document.body.style, { margin: '0', height: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', background: 'transparent' });
       APP.shape(); return;
     }
