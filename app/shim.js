@@ -16,8 +16,39 @@
   const def = (k, f) => Object.defineProperty(window, k, { configurable: true, get: f, set() {} });
   def('screenX', () => B.x); def('screenLeft', () => B.x); def('screenY', () => B.y); def('screenTop', () => B.y);
   def('outerWidth', () => B.w); def('outerHeight', () => B.h);
+  // the window may be larger than the player (a see-through margin for its shadow): the page sees the player's size
+  def('innerWidth', () => B.w); def('innerHeight', () => B.h);
   window.moveTo = (x, y) => { const b = A.move(x, y); if (b) Object.assign(B, b); };
   window.resizeTo = (w, h) => { const b = A.size(w, h); if (b) Object.assign(B, b); };
+
+  /* ---- standing free: the margin round the player, its own shadow, and clicks on nothing passing through ---- */
+  let shadowEl = null, through = false, roRoot = null;
+  const mg = () => B.m || [0, 0, 0, 0];
+  function layout() {
+    const [t, r, b, l] = mg(), free = (t + r + b + l) > 0;
+    document.body.style.padding = `${t}px ${r}px ${b}px ${l}px`; document.body.style.boxSizing = 'border-box';
+    const root = document.querySelector('.rp-root');
+    if (!free || !root) { if (shadowEl) shadowEl.style.display = 'none'; return; }
+    if (!shadowEl) { shadowEl = document.createElement('div'); shadowEl.className = 'rp-cast'; shadowEl.style.cssText = 'position:fixed;pointer-events:none;z-index:0'; document.body.prepend(shadowEl); }
+    if (roRoot !== root) { roRoot = root; new ResizeObserver(soon).observe(root); root.style.position = root.style.position || 'relative'; root.style.zIndex = 1; }
+    // the body's shadow on the surface it stands on: under the body only (the feet cast their own), soft, falling down
+    // a little more when the player stands on feet, as the light from above reaches round it
+    const legs = root.querySelector('.rp-legs'), lh = legs ? legs.offsetHeight : 0, rr = root.getBoundingClientRect(), br = getComputedStyle(root).borderRadius;
+    Object.assign(shadowEl.style, { display: 'block', left: rr.left + 'px', top: rr.top + 'px', width: rr.width + 'px', height: Math.max(0, rr.height - lh) + 'px', borderRadius: br,
+      boxShadow: `0 ${lh ? Math.round(lh * .8) + 6 : 8}px ${lh ? 22 : 18}px rgba(0,0,0,.34), 0 2px 5px rgba(0,0,0,.18)` });
+  }
+  // only when the player itself is put in or replaced (a change of look builds a new one): cheap, and once a frame at most
+  let lq = 0; const soon = () => { if (!lq) lq = requestAnimationFrame(() => { lq = 0; layout(); }); };
+  new MutationObserver(soon).observe(document.body, { childList: true });
+  window.addEventListener('resize', layout);
+  document.addEventListener('mousemove', (e) => {
+    if (e.buttons) return;      // never in the middle of a drag
+    const root = document.querySelector('.rp-root'); let on = true;
+    if (root) { const r = root.getBoundingClientRect(), legs = root.querySelector('.rp-legs'), lh = legs ? legs.offsetHeight : 0;
+      on = !(e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom - lh); }
+    if ((mg()[1] + mg()[3]) === 0) on = false;
+    if (on !== through) { through = on; A.send({ t: 'through', on }); }
+  });
 
   /* ---- Spotify ---- */
   function call(p, a) {
@@ -75,7 +106,7 @@
   /* ---- what the app tells the page ---- */
   let hello = null, helloWait = null;
   A.on((m) => {
-    if (m.t === 'bounds') Object.assign(B, m.b);
+    if (m.t === 'bounds') { Object.assign(B, m.b); layout(); }
     else if (m.t === 'nohello') { if (helloWait) helloWait(); }
     else if (m.t === 'link') { linked = !!m.on; if (!linked) for (const [id, q] of pending) { clearTimeout(q.t); q.rej(new Error('Spotify is not connected')); pending.delete(id); } }
     else if (m.t === 'hidden' || m.t === 'toggle' || m.t === 'show') for (const f of handlers[m.t]) try { f(); } catch (e) {}

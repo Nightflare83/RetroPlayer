@@ -107,6 +107,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const sp2 = await br.newPage(); await sp2.goto('http://localhost:8765/player/harness.html');
   await sp2.waitForFunction(() => window.__retro && window.__retro.link().ok, null, { timeout: 30000 }); await sleep(800);
   ok(/Windowlicker/.test(await w.evaluate(() => window.__retro._internals.live.track.title) || ''), 'and picks Spotify up again when it is back');
+  // standing free: a see-through margin round the player for its own shadow, clicks on the margin passing through
+  {
+    const g = await app.evaluate(({ BrowserWindow }) => { const b = BrowserWindow.getAllWindows()[0]; b.__ign = []; const f = b.setIgnoreMouseEvents.bind(b); b.setIgnoreMouseEvents = (on, o) => { b.__ign.push(on); return f(on, o); }; return b.getBounds(); });
+    const pg = await w.evaluate(() => { const r = document.querySelector('.rp-root').getBoundingClientRect(), c = document.querySelector('.rp-cast'); return { iw: innerWidth, ih: innerHeight, sx: screenX, sy: screenY, rl: r.left, rt: r.top, rw: r.width, rh: r.height, cast: !!c && c.style.display !== 'none' }; });
+    ok(g.width === pg.iw + 44 && g.height === pg.ih + 34 && Math.abs(pg.rl - 22) < 1 && Math.abs(pg.rt) < 1 && Math.abs(pg.rw - pg.iw) < 1.5 && Math.abs(pg.rh - pg.ih) < 1.5 && pg.sx === g.x + 22 && pg.sy === g.y, 'Free-standing: the window is the player plus a see-through margin, and the page measures the player alone', { g, pg });
+    ok(pg.cast && !(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hasShadow ? BrowserWindow.getAllWindows()[0].hasShadow() : false)), '...macOS\'s rectangle shadow is off and the player casts its own', pg.cast);
+    await w.mouse.move(8, pg.rh / 2); await sleep(300); await w.mouse.move(22 + pg.rw / 2, pg.rh / 3); await sleep(300);
+    const ign = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].__ign);
+    ok(ign.join() === 'true,false', '...the pointer over the margin lets clicks through, and back over the player takes them again', ign);
+    await app.evaluate(({ Menu }) => { const it = Menu.getApplicationMenu().items[0].submenu.items.find((i) => i.label === 'Classic Window'); it.click(); });
+    await sleep(800);
+    const c = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds()), cp = await w.evaluate(() => [innerWidth, innerHeight, screenX, screenY, document.querySelector('.rp-root').getBoundingClientRect().left]);
+    ok(c.width === cp[0] && c.height === cp[1] && c.x === cp[2] && cp[2] === pg.sx && cp[3] === pg.sy && Math.abs(cp[4]) < 1, 'Classic Window: exactly the player again, in the same place', { c, cp });
+    await app.evaluate(({ Menu }) => { const it = Menu.getApplicationMenu().items[0].submenu.items.find((i) => i.label === 'Classic Window'); it.click(); });
+    await sleep(800);
+    const f2 = await w.evaluate(() => [screenX, screenY, innerWidth]);
+    ok(f2[0] === pg.sx && f2[1] === pg.sy && f2[2] === pg.iw, '...and back to free-standing, nothing moved', f2);
+  }
   ok(errs.length === 0, 'No script errors in the app', errs.slice(0, 5));
   // opened a second time while it runs: the second copy hands over and the first keeps the player
   const { spawnSync } = require('child_process');

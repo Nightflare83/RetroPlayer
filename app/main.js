@@ -27,13 +27,22 @@ let napBlock = null;      // and no App Nap while it is shown
 const awake = (on) => { try { if (on && napBlock == null) napBlock = powerSaveBlocker.start('prevent-app-suspension'); else if (!on && napBlock != null) { powerSaveBlocker.stop(napBlock); napBlock = null; } } catch (e) {} };
 
 let win = null, ready = false, wantShow = false;
+// Free-standing (the default): the window is a little larger than the player, all of it see-through, so the player
+// casts its own shadow and stands on its feet with nothing round it. macOS's shadow (which traces the whole window
+// rectangle) is off, and clicks on the empty margin pass through to whatever is behind. "Classic Window" in the menu
+// brings back the window exactly the player's size, with macOS's own shadow.
+const PREFS = path.join(app.getPath('userData'), 'prefs.json');
+let prefs = {}; try { prefs = JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch (e) {}
+const savePrefs = () => { try { fs.writeFileSync(PREFS, JSON.stringify(prefs)); } catch (e) {} };
+const FREE_M = { t: 0, r: 22, b: 34, l: 22 };      // no top margin: macOS keeps a window below the menu bar
+const M = () => (prefs.classic ? { t: 0, r: 0, b: 0, l: 0 } : FREE_M);
 // opened at login, the app waits out of sight until the player is asked for
 // (the installer's login item, ~/Library/LaunchAgents/com.nightflare.retroplayer.plist, opens it with --hidden)
 const atLogin = () => process.argv.includes('--hidden');
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 600, height: 300, show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: true,
+    width: 600, height: 300, show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: !!prefs.classic,
     resizable: false, maximizable: false, fullscreenable: false, roundedCorners: false, alwaysOnTop: true,
     title: 'Retro Player', acceptFirstMouse: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false },
@@ -59,7 +68,15 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 }
-const bounds = () => { const b = win.getBounds(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+// the page only ever deals in the player's own rectangle; the margin round it is the app's business
+const bounds = () => { const b = win.getBounds(), m = M(); return { x: b.x + m.l, y: b.y + m.t, w: b.width - m.l - m.r, h: b.height - m.t - m.b, m: [m.t, m.r, m.b, m.l] }; };
+const setPlayer = (x, y, w, h) => { const m = M(); win.setBounds({ x: Math.round(x - m.l), y: Math.round(y - m.t), width: Math.round(w + m.l + m.r), height: Math.round(h + m.t + m.b) }); };
+function setClassic(on) {
+  const b = bounds(); prefs.classic = !!on; savePrefs();
+  try { win.setHasShadow(!!on); win.setIgnoreMouseEvents(false); } catch (e) {}
+  setPlayer(b.x, b.y, b.w, b.h); sendBounds();
+  log('classic window', !!on);
+}
 function sendBounds() { if (win && !win.isDestroyed()) win.webContents.send('rp', { t: 'bounds', b: bounds() }); }
 function showPlayer() { wantShow = true; if (ready) win.webContents.send('rp', { t: 'show' }); }
 function togglePlayer() { if (ready) win.webContents.send('rp', { t: 'toggle' }); else wantShow = true; }
@@ -75,8 +92,9 @@ ipcMain.on('rp-sync', (e, m) => {
   if (!win || e.sender !== win.webContents) { e.returnValue = null; return; }
   const b = win.getBounds();
   if (m.t === 'bounds') { e.returnValue = bounds(); return; }
-  if (m.t === 'move') win.setBounds({ x: Math.round(m.x), y: Math.round(m.y), width: b.width, height: b.height });
-  if (m.t === 'size') win.setBounds({ x: b.x, y: b.y, width: Math.max(40, Math.round(m.w)), height: Math.max(20, Math.round(m.h)) });
+  const p = bounds();
+  if (m.t === 'move') setPlayer(m.x, m.y, p.w, p.h);
+  if (m.t === 'size') setPlayer(p.x, p.y, Math.max(40, m.w), Math.max(20, m.h));
   e.returnValue = bounds();
 });
 ipcMain.on('rp', (e, m) => {
@@ -88,7 +106,7 @@ ipcMain.on('rp', (e, m) => {
   }
   else if (m.t === 'started') { ready = true; if (wantShow) win.webContents.send('rp', { t: 'show' }); }
   else if (m.t === 'show') {
-    const b = win.getBounds(), w = Math.round(m.w), h = Math.round(m.h);
+    const b = bounds(), w = Math.round(m.w), h = Math.round(m.h);
     let x = b.x, y = b.y;
     if (Array.isArray(m.at)) { x = m.at[0]; y = m.at[1]; }
     else if (!win.__placed) { const a = screen.getPrimaryDisplay().workArea; x = a.x + Math.round((a.width - w) / 2); y = a.y + Math.round((a.height - h) / 2); }
@@ -96,12 +114,14 @@ ipcMain.on('rp', (e, m) => {
     const a = screen.getDisplayMatching({ x, y, width: w, height: h }).workArea;
     x = Math.min(Math.max(x, a.x), a.x + a.width - Math.min(w, a.width)); y = Math.min(Math.max(y, a.y), a.y + a.height - Math.min(h, a.height));
     win.__placed = true;
-    win.setBounds({ x, y, width: w, height: h });
+    setPlayer(x, y, w, h);
     if (app.dock) app.dock.show();
     win.show(); win.focus(); awake(true);
     spotifySend({ t: 'want', on: true });
   }
   else if (m.t === 'hide') hideWindow();
+  // the pointer over the empty margin: clicks there go to the window behind (the pointer is still followed, to take them back)
+  else if (m.t === 'through') { try { win.setIgnoreMouseEvents(!!m.on && !prefs.classic, { forward: true }); } catch (e) {} }
   else if (m.t === 'spotify') spotifySend(m.m);
   else if (m.t === 'log') log('page:', String(m.s).slice(0, 2000));
 });
@@ -179,6 +199,7 @@ app.whenReady().then(() => {
     // once (Cmd+Q meant for Spotify while the player had the focus used to close the app itself)
     { label: 'Retro Player', submenu: [{ role: 'about' }, { type: 'separator' }, { label: 'Hide Player', accelerator: 'CmdOrCtrl+W', click: () => hideWindow() },
       { label: 'Hide Player', accelerator: 'CmdOrCtrl+Q', visible: false, acceleratorWorksWhenHidden: true, click: () => hideWindow() },
+      { type: 'separator' }, { label: 'Classic Window', type: 'checkbox', checked: !!prefs.classic, click: (it) => setClassic(it.checked) },
       { type: 'separator' }, { label: 'Quit Retro Player', accelerator: 'Alt+CmdOrCtrl+Q', click: () => app.quit() }] },
     { role: 'editMenu' },
   ]));
