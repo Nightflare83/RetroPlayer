@@ -12,6 +12,7 @@ const PORT = 47391;
 const LOG = path.join(app.getPath('userData'), 'retroplayer.log');
 function log(...a) { try { fs.appendFileSync(LOG, new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch (e) {} }
 
+try { if (fs.statSync(LOG).size > 512 * 1024) fs.writeFileSync(LOG, fs.readFileSync(LOG, 'utf8').slice(-64 * 1024)); } catch (e) {}      // the log keeps its recent part only
 log('start', app.getVersion(), process.argv.slice(1).join(' '));
 // a second copy (opened again while one is already running) only wakes the first one, which shows the player
 if (!app.requestSingleInstanceLock()) { log('already running: handed over to it'); app.quit(); return; }
@@ -44,20 +45,26 @@ function createWindow() {
   win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
   win.loadFile(path.join(__dirname, 'index.html'));
   win.on('moved', () => sendBounds());
-  // the window's shadow follows the player's own outline, drawer and all
   // after a change of size the whole page is drawn again at once (a see-through window on macOS can otherwise keep
   // showing its last picture), and the window's shadow follows the player's own outline, drawer and all
   win.on('resize', () => {
     sendBounds();
     try { win.webContents.invalidate(); } catch (e) {}
     setTimeout(() => { try { if (!win.isDestroyed()) win.webContents.invalidate(); } catch (e) {} }, 120);
-    if (process.platform === 'darwin') try { win.invalidateShadow(); } catch (e) {}
+    reshadow();
   });
   // Cmd+W and Cmd+Q hide the player; Option+Cmd+Q (or the menu) quits
   win.on('close', (e) => { if (!app.quitting) { e.preventDefault(); hideWindow(); } });
   win.webContents.on('render-process-gone', (e, d) => { log('renderer gone', d.reason); setTimeout(() => { if (!app.quitting) win.reload(); }, 1000); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+// the shadow is worked out from what the window shows, so it is worked out again once the new picture is really there
+let shT = [];
+function reshadow() {
+  if (process.platform !== 'darwin') return;
+  shT.forEach(clearTimeout);
+  shT = [0, 160, 600].map((ms) => setTimeout(() => { try { if (win && !win.isDestroyed()) win.invalidateShadow(); } catch (e) {} }, ms));
 }
 const bounds = () => { const b = win.getBounds(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
 function sendBounds() { if (win && !win.isDestroyed()) win.webContents.send('rp', { t: 'bounds', b: bounds() }); }
@@ -101,6 +108,7 @@ ipcMain.on('rp', (e, m) => {
     win.show(); win.focus(); awake(true);
     spotifySend({ t: 'want', on: true });
   }
+  else if (m.t === 'shape') reshadow();
   else if (m.t === 'hide') hideWindow();
   else if (m.t === 'spotify') spotifySend(m.m);
   else if (m.t === 'log') log('page:', String(m.s).slice(0, 2000));

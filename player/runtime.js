@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.4.1';
+  const VERSION = '4.4.2';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -668,7 +668,14 @@
   .rp-drawer::before{content:'';position:absolute;left:0;right:0;top:0;height:1.2em;z-index:2;background:linear-gradient(rgba(0,0,0,.85),rgba(0,0,0,0));pointer-events:none}
   .rp-tray{position:absolute;left:0;right:0;top:0;bottom:0;background-color:#1c1d20;background-size:100% 100%,100% 100%,cover;transform:translateY(-100%);transition:transform .24s cubic-bezier(.55,0,.8,.2);will-change:transform}
   .rp-tray::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.4em;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.03) 30%,rgba(0,0,0,.6));pointer-events:none}
-  .rp-root.legs:not(.drawer-in) .rp-drawer{background:transparent}
+  .rp-root:not(.drawer-in) .rp-drawer::before{visibility:hidden;transition:visibility 0s .22s}
+  .rp-back{height:var(--bodyh);transition:height .24s cubic-bezier(.55,0,.8,.2)}
+  .rp-legs{transition:transform .24s cubic-bezier(.55,0,.8,.2)}
+  .rp-root.drawer-in .rp-back{height:calc(var(--bodyh) + var(--drh));transition:height .42s cubic-bezier(.18,.9,.3,1.04)}
+  .rp-root.drawer-in .rp-legs{transform:translateY(var(--drh));transition:transform .42s cubic-bezier(.18,.9,.3,1.04)}
+  .rp-root.clear .rp-drawer{background:transparent}
+  .rp-root.calm .rp-back,.rp-root.calm .rp-legs{transition:none!important}
+  .rp-drawer,.rp-tray{border-radius:0 0 var(--rad,0) var(--rad,0)}
   .rp-root.drawer-in .rp-tray{transform:none;transition:transform .42s cubic-bezier(.18,.9,.3,1.04)}
   .rp-root.calm .rp-tray{transition:none!important}
   .rp-dr{font-family:var(--dr-font);position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;gap:.62em;padding:.75em 1.7em .9em;color:#c9c4ba}
@@ -710,7 +717,7 @@
   .rp-root[data-tone="light"] .rp-btn.on{text-shadow:none}
   .rp-root[data-tone="light"] .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,#e0771f);box-shadow:0 0 .35em var(--accent,#e0771f)}
   .rp-root[data-tone="light"] .rp-drawer::before{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
-  .rp-show{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgba(8,8,10,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .18s ease;pointer-events:auto;cursor:default;font-family:var(--dr-font)}
+  .rp-show{position:absolute;inset:0 0 var(--legs,0) 0;border-radius:var(--rad,0);z-index:6;display:grid;place-items:center;background:rgba(8,8,10,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .18s ease;pointer-events:auto;cursor:default;font-family:var(--dr-font)}
   .rp-show.in{opacity:1}
   .rp-root.calm .rp-show{transition:none}
   .rp-show-row{display:flex;gap:1em;padding:0 1em;max-width:100%;box-sizing:border-box;transform:translateY(.5em);transition:transform .22s cubic-bezier(.2,.9,.3,1)}
@@ -741,7 +748,6 @@
   const legsOn = () => !!(S.legs && (APP || window.__rpLegsAnywhere) && (S.form === 'M' || S.form === 'L'));
   const legsH = () => (legsOn() ? RPE.LEG_H[S.model] || 0 : 0);
   const fullH = (D) => D.h + (S.drawer ? drawerH() : 0) + legsH();      // the body, the drawer when out, the feet
-  function placeLegs() { if (stage && stage.legsEl) stage.legsEl.style.top = (stage.D.h + (S.drawer ? drawerH() : 0)) * stage.sc + 'px'; }
   function drawerH() {
     const narrow = S.form === 'Z' || S.form === 'S';
     if (ui.library) { const rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4)); return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42)); }
@@ -759,8 +765,9 @@
   function describe(look) {
     const st = viewState(); st.form = look.form;
     // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and draws its own border: there the
-    // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip ? PIP_CORNER / look.sc : null, bleed: !!pip, condition: S.condition, screen: S.screen });
+    // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear.
+    // the app's window is clear and cut by nobody: there the body keeps its own edge and corners
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip && !APP ? PIP_CORNER / look.sc : null, bleed: !!pip && !APP, condition: S.condition, screen: S.screen });
   }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
@@ -786,8 +793,13 @@
     const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root' + (calm() ? ' calm' : ''); r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = fullH(D) * sc + 'px';
-    // the body's colour behind the player and the drawer, never behind the feet (the window is clear there)
-    r.style.background = `linear-gradient(${cwNow().bg},${cwNow().bg}) 0 0/100% calc(100% - ${legsH() * sc}px) no-repeat`;
+    // the body's colour behind the player and the drawer, cut to the body's own corners. Never behind the feet, nor outside
+    // the corners: in the app the desktop shows there
+    const rad = (APP || legsOn() ? RPE.radiusOf(S.model, S.form) : 0) * sc, back = doc.createElement('div'); back.className = 'rp-back';
+    Object.assign(back.style, { position: 'absolute', left: '0', right: '0', top: '0', background: cwNow().bg, borderRadius: rad + 'px' });
+    r.appendChild(back); r.style.setProperty('--rad', rad + 'px'); r.style.setProperty('--legs', legsH() * sc + 'px');
+    r.style.setProperty('--bodyh', D.h * sc + 'px'); r.style.setProperty('--drh', drawerH() * sc + 'px');      // the feet and the body's colour travel with the drawer
+    if (APP || legsOn()) r.classList.add('clear');
     // the drawer takes the player's own material: light or dark from the colourway, texture from the panel
     const bgc = cwNow().bg, lum = (h) => { const n = parseInt(h.slice(1), 16); return .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255); };
     r.dataset.model = S.model; r.dataset.tone = lum(bgc) > 140 ? 'light' : 'dark';
@@ -807,6 +819,7 @@
       const box = l.clip ? { x: l.x + l.clip[0], y: l.y + l.clip[1], w: l.clip[2], h: l.clip[3] } : { x: l.x, y: l.y, w: l.w, h: l.h };
       const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || GLASS.test(l.name) ? ' clip' : '');
       Object.assign(wrap.style, { left: box.x * sc + 'px', top: box.y * sc + 'px', width: box.w * sc + 'px', height: box.h * sc + 'px' });
+      if (rad && box.x <= 0 && box.y <= 0 && box.w >= D.w && box.h >= D.h) { wrap.style.borderRadius = rad + 'px'; wrap.style.overflow = 'hidden'; }      // a layer over the whole body keeps to its corners
       if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
       let el;
       if (l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name)) {
@@ -839,9 +852,9 @@
     if (legsOn()) {
       const lg = RPE.legs(S.model, S.cw[S.model] || 0, D.w, S.condition);
       legsEl = doc.createElement('div'); legsEl.className = 'rp-legs';
-      Object.assign(legsEl.style, { position: 'absolute', left: '0', top: (D.h + (S.drawer ? drawerH() : 0)) * sc + 'px', width: D.w * sc + 'px', height: lg.h * sc + 'px', pointerEvents: 'none' });
+      Object.assign(legsEl.style, { position: 'absolute', left: '0', top: D.h * sc + 'px', width: D.w * sc + 'px', height: lg.h * sc + 'px', pointerEvents: 'none' });
       legsEl.innerHTML = `<svg viewBox="0 0 ${D.w} ${lg.h}" width="${D.w * sc}" height="${lg.h * sc}" style="display:block">${lg.svg}</svg>`;
-      r.appendChild(legsEl); r.classList.add('legs');
+      r.appendChild(legsEl);
     }
     r.style.setProperty('--lit', `rgb(${RPE.LIGHTS[S.light].c.join(',')})`);
     if (S.drawer) r.classList.add('drawer-in');
@@ -861,7 +874,7 @@
   }
   /* the settings, in three tabs so that no row is crowded: how it looks, the tape and what the display shows, sound */
   const DR_TABS = [['look', 'LOOK'], ['tape', 'TAPE & DISPLAY'], ['sound', 'SOUND']];
-  const legsRow = () => !!(APP || window.__rpLegsAnywhere);      // the feet need the Mac app's see-through window
+  const legsRow = () => !!((APP || window.__rpLegsAnywhere) && (S.form === 'M' || S.form === 'L'));      // the feet need the Mac app's see-through window; the pocket and the strip have none
   function drawerRows(tab, h = null) {
     // without helpers it only counts: the drawer's height is that of its longest tab, so it never jumps between tabs
     const k = h || { seg: () => '', esc: (t) => t, chips: '', devs: '', narrow: false };
@@ -1113,8 +1126,8 @@
     }
     if (bars) drawBars(bars, dt);
     if (stage.parts.spec) drawSpec(stage.parts.spec, now, dt);
-    if (ptr && ptr.l.pointer) {
-      const f = clamp((Math.max(VIS.lv[0], VIS.lv[1]) + 30) / 33, 0, 1), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
+    if (ptr && ptr.l.pointer) {      // from the meter's own stop at the left (-21.5) to +3
+      const f = clamp((Math.max(VIS.lv[0], VIS.lv[1]) + 21.5) / 24.5, 0, 1), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
       if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
     }
     for (let i = 0; i < 2; i++) {
@@ -1873,6 +1886,10 @@
   /* the floating window's own background is the player's material, so any space the system adds reads as the same panel */
   function paintBody() {
     if (!pip) return;
+    if (APP) {      // the app's window is clear: only the player itself is painted, and the window's shadow follows its outline
+      Object.assign(pip.document.body.style, { margin: '0', height: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', background: 'transparent' });
+      APP.shape(); return;
+    }
     const b = pip.document.body, bg = cwNow().bg, n = parseInt(bg.slice(1), 16), light = .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255) > 140;
     const tex = S.model === 'bauhaus' ? null : light ? A.tex.alu : A.tex.anod, sc = scale();
     Object.assign(b.style, { margin: '0', height: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', backgroundColor: bg,
@@ -1946,13 +1963,13 @@
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round(fullH(D) * sc)]; })();
     const dr = stage.drawerBox;
     if (S.drawer) {
-      ui.drTab = 'look'; stage.drawerEl.innerHTML = drawerHTML(); dr.style.height = drawerH() * stage.sc + 'px';
+      ui.drTab = 'look'; stage.drawerEl.innerHTML = drawerHTML(); dr.style.height = drawerH() * stage.sc + 'px'; root.style.setProperty('--drh', drawerH() * stage.sc + 'px');
       sound('drawer', 'open');
       loadDevices(); cancel(DEV.timer); const tick = () => { if (!S.drawer || !visible) return; loadDevices(); DEV.timer = later(tick, 8000); }; DEV.timer = later(tick, 8000);
       ui.drawerFrom = pip ? [pip.screenX, pip.screenY] : null;
       dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
       resizeThen(w, h, () => {
-        root.style.height = h + 'px'; placeLegs(); if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
+        root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
         if (pip && pip.innerHeight < h - 2) {       // the system wouldn't make the window taller: the drawer comes up over the keys
           const vis = pip.innerHeight; root.style.height = vis + 'px';
           dr.style.top = Math.max(0, vis - drawerH() * stage.sc) + 'px'; dr.style.boxShadow = '0 -6px 14px rgba(0,0,0,.6)';
@@ -1963,7 +1980,7 @@
       root.classList.remove('drawer-in'); sound('drawer', 'close');
       later(() => resizeThen(w, h, () => {
         dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
-        root.style.height = h + 'px'; placeLegs(); if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
+        root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
         const f = ui.drawerFrom; ui.drawerFrom = null;      // go back to where it was before the drawer opened
         if (pip && f && (pip.screenY !== f[1] || pip.screenX !== f[0])) try { pip.moveTo(f[0], f[1]); keepOnScreen(); } catch (e) {}
       }), calm() ? 0 : 250);

@@ -29,6 +29,8 @@ in plain words, never assume he can read code, and never leave him a step he has
   Mac app (the floating Chrome window can't be see-through). Drawn in a clear band below the body (and below the
   drawer when it is out). Ozaki turned aluminium feet, Vectonic round satin plastic feet with rubber pads, Lohr no feet but a
   dark set-back plinth (Braun style, the body seems to float), Technix wide flat metal feet on a rubber damping ring.
+  They travel with the drawer (`--drh`). In the app only the player is painted (`.rp-back`, cut to `radiusOf`); the page
+  behind it must stay transparent (`paintBody`). Playwright screenshots hide this: check the app with `capturePage()`.
 - v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
   A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
   build further units until he says which comes next.

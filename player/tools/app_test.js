@@ -31,6 +31,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // the player is its body and, in the app, the feet it stands on (in a clear band below it)
   const dims = await w.evaluate(() => { const s = window.__retro._internals.stage, f = s.legsEl ? s.legsEl.getBoundingClientRect().height : 0; return [Math.round(s.D.w * s.sc), Math.round(s.D.h * s.sc + f), f > 0]; });
   ok(Math.abs(inner[0] - dims[0]) <= 1 && Math.abs(inner[1] - dims[1]) <= 1 && dims[2], 'Window is exactly the player, feet included', { inner, dims });
+  // the window is clear wherever the player is not: under the body between the feet, and outside its corners; the feet go
+  // down with the drawer. Read from the window's own picture (Playwright's screenshots paint over what is clear)
+  const alpha = (pts) => app.evaluate(async ({ BrowserWindow }, pts) => { const im = await BrowserWindow.getAllWindows()[0].webContents.capturePage(), z = im.getSize(), b = im.toBitmap(); return pts.map(([x, y]) => b[(Math.floor(y < 0 ? z.height + y : y) * z.width + Math.floor(x < 1 && x > 0 ? x * z.width : x)) * 4 + 3]); }, pts);
+  for (const [model, r] of [['silver', 0], ['black84', 0], ['dat', 0], ['bauhaus', 3]]) {
+    await w.evaluate((m) => window.__retro.setLook({ form: 'M', model: m }), model); await sleep(700);
+    const under = model === 'bauhaus' ? 8 : .5, a = await alpha([[under, -8], [.5, 40], ...(r ? [[r, r]] : [])]);
+    ok(a[0] < 8 && a[1] === 255 && (!r || a[2] < 8), 'Clear under the body' + (r ? ' and outside its corners' : '') + ': ' + model, a);
+  }
+  const feet = () => w.evaluate(() => { const s = window.__retro._internals.stage, r = s.root.getBoundingClientRect(), f = s.legsEl.getBoundingClientRect(); return [Math.round(f.top - r.top), Math.round(s.D.h * s.sc), Math.round(f.bottom - innerHeight)]; });
+  const f0 = await feet(); await w.evaluate(() => window.__retro._internals.act('drawer')); await sleep(900);
+  const f1 = await feet(), a1 = await alpha([[8, -8], [.5, -40]]); await w.evaluate(() => window.__retro._internals.act('drawer')); await sleep(900);
+  const f2 = await feet();
+  ok(Math.abs(f0[0] - f0[1]) <= 1 && f1[0] > f0[0] + 100 && Math.abs(f1[2]) <= 1 && String(f2) === String(f0) && a1[0] < 8 && a1[1] === 255, 'The feet go down with the drawer and come back', { f0, f1, f2, a1 });
+  await w.evaluate(() => window.__retro.setLook({ form: 'M', model: 'silver' })); await sleep(300);
   await sleep(800);
   const t = await w.evaluate(() => window.__retro._internals.live.track.title);
   ok(/Windowlicker/.test(t || ''), 'Shows what Spotify plays', t);

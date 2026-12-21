@@ -435,6 +435,11 @@ async def new_features(b):
     rep("While the look changes, every live part finds its textures and filters", not missing, str(missing))
     await p.click("close", 600)
     rep("Close button closes the player", not await p.ev("__retro.isOpen()"))
+    # Lohr: at rest the level pointer lies on its stop, and the head carriage stays inside the cassette window
+    if not await p.ev("__retro.isOpen()"): await p.ev("document.querySelector('#fakeapp').click()"); await asyncio.sleep(1.2)
+    await p.ev("__retro.setLook({form:'M', model:'bauhaus'})"); await p.ev("Spicetify.Player.pause()"); await asyncio.sleep(1.8)
+    q = await p.ev("(()=>{const s=__retro._internals.stage, h=s.parts.heads.wrap.getBoundingClientRect(), d=s.parts.door.wrap.getBoundingClientRect(); return [new DOMMatrix(s.parts.levelPointer.el.style.transform).e/s.sc, h.bottom-d.bottom, getComputedStyle(s.parts.heads.wrap).overflow]})()")
+    rep("Lohr at rest: pointer on its stop, heads inside the window", q[0] < 4 and q[1] <= .6 and q[2] == 'hidden', str(q))
     rep("No script errors (new features)", not errs and not await p.ev("__retro.errors.length"), str(errs[:3]) + str(await p.ev("__retro.errors.slice(0,3)")))
     await ctx.close()
 

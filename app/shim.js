@@ -94,6 +94,7 @@
     showWindow: (w, h, at) => A.send({ t: 'show', w, h, at: Array.isArray(at) ? at : null }),
     hideWindow: () => A.send({ t: 'hide' }),
     onHidden: (f) => handlers.hidden.push(f), onToggle: (f) => handlers.toggle.push(f), onShow: (f) => handlers.show.push(f),
+    shape: () => A.send({ t: 'shape' }),
     started: () => A.send({ t: 'started' }),
     linked: () => linked,
     log: (t) => A.send({ t: 'log', s: String(t) }),
