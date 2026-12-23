@@ -3,7 +3,7 @@ import bpy, math, sys, os
 from math import pi, cos, sin, sqrt, atan2
 from mathutils import Vector, Matrix
 JOB=args.get('job','A'); SPP=int(args.get('spp',64)); SC=float(args.get('scale',2)); OUT=args['out']; CROP=args.get('crop'); CLS=args.get('cls','O1'); FLAVOUR=args.get('fl','white')
-U=.01; W,H=560,250
+U=.01; W,H=LAY.get('W',560),LAY.get('H',250)
 BODY=JOB in('gears','motor','A','B','mask','irr','knob','cap','G'); DOWN=JOB=='B'; DOOR=JOB=='B' or (JOB=='mask' and args.get('door'))
 PAINT={'w':(.8,)*3,'k':(0,0,0)}.get(args.get('paint'),(.8,)*3)      # a painted deck is rendered twice, its paint white and black
 bpy.ops.wm.read_factory_settings(use_empty=True)

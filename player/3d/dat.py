@@ -65,8 +65,9 @@ if BODY:
     lathe('drumi',X,Y,[(12.32,-6.3),(6.7,-6.3)],drumI,160,22,False); lathe('dhubr',X,Y,[(6.9,-6.4),(6.9,-4.9),(6.5,-4.4),(4.3,-4.3),(4.0,-4.7)],hubM,96,30,False)
     lathe('drumb',X,Y,[(4.05,-4.8),(3.9,-4.0),(3.5,-3.7),(2.0,-3.65),(1.8,-4.1),(1.8,-6)],brass('dbr',X,Y),64,30,False); lathe('dh',X,Y,[(1.9,-5.6),(.1,-5.6)],black0,32)
     # (the three screws of that disc turn with the heads: the engine draws them, datHeads)
-    # the capstan stands in its bearing: a blackened housing, a bronze sleeve, the ground shaft
-    X,Y=at(*DAT_CAP,-7); lathe('capb',X,Y,[(5.4,zP),(5.4,-19.4),(4.9,-18.8),(3.9,-18.7),(3.8,-19)],blued,64,30,False); lathe('capr',X,Y,[(3.85,-19),(3.7,-18.3),(2.6,-18.2)],brass('capbr',X,Y),64,30,False); lathe('capstan',X,Y,[(2.6,-19),(2.6,-7.2),(2.2,-6.7),(.2,-6.6)],spun('ground',X,Y,0,.34,.85,.62),64,30)
+    # the capstan stands in its bearing: a blackened housing, a bronze sleeve, the ground shaft. It stands outside the tape's
+    # loop, clear of the posts' slot, so the tape never has to pass it
+    X,Y=at(*DAT_CAP,-7); lathe('capb',X,Y,[(4.7,zP),(4.7,-19.4),(4.3,-18.8),(3.6,-18.7),(3.5,-19)],blued,64,30,False); lathe('capr',X,Y,[(3.55,-19),(3.4,-18.3),(2.6,-18.2)],brass('capbr',X,Y),64,30,False); lathe('capstan',X,Y,[(2.6,-19),(2.6,-7.2),(2.2,-6.7),(.2,-6.6)],spun('ground',X,Y,0,.34,.85,.62),64,30)
     # the inclined posts that stand beside the drum, small and fixed
     for x,y in ((91,136),(143,137)): X,Y=at(x,y,-12); lathe('fix',X,Y,[(2.4,zP),(2.4,-13.6),(2.1,-12.9),(1.2,-12.35),(.2,-12.15)],steel,40,40)
     # the loading gears: the large one, of dark moulded nylon, drives the posts' slides; the motor's brass pinion drives it
@@ -118,9 +119,10 @@ if JOB in('dshell','dshellT'):
     out=[(0,lidY)]+tl+top+[(dW,lidY)]
     plate('front',dm(out),[dm(rr(*wn,2.2)),dm(rr(lb[0]-.5,lb[1]-.5,lb[2]+1,lb[3]+1,1.3))],z-2,z,body,.45,4)
     plate('back',dm(rr(lb[0]-.6,lb[1]-.6,lb[2]+1.2,lb[3]+1.2,1.3)),[],z-1.5,z-.55,body,.1); plate('winp',dm(rr(wn[0]-.3,wn[1]-.3,wn[2]+.6,wn[3]+.6,2.4)),[],z-1.7,z-.7,poly,.2)
-    for x0,x1 in ((0,6.6),(dW-6.6,dW)): plate('cheek',dm(rr(x0,lidY,x1-x0,dH-lidY,1.4)),[],z-12,z-.2,body,.4,3)
-    for x in (4.4,dW-4.4): X,Y=dq(x,52); lathe('gp',X,Y,[(1.5,z-10),(1.5,z+.3),(1.1,z+.7),(.2,z+.75)],steel,32,40)
-    if not clearD: mesh('floor',[P(*dq(6,dH),z-11),P(*dq(dW-6,dH),z-11),P(*dq(dW-6,lidY-.4),z-11),P(*dq(6,lidY-.4),z-11)],[(0,1,2,3)],satin('mouth',(.004,.004,.0045),.8,.1))
+    # the side walls are thin at the mouth: the corner guides stand free in it, so the tape can run round them
+    for x0,x1 in ((0,2.3),(dW-2.3,dW)): plate('cheek',dm(rr(x0,lidY,x1-x0,dH-lidY,1.0)),[],z-12,z-.2,body,.4,3)
+    for x in (4.4,dW-4.4): X,Y=dq(x,52); lathe('gp',X,Y,[(2.3,z-9.6),(2.2,z-9.2),(1.5,z-9.0),(1.5,z-.2),(1.2,z+.2),(.5,z+.25),(.4,z-.1),(.1,z-.1)],steel,40,40)
+    if not clearD: mesh('floor',[P(*dq(2,dH),z-11),P(*dq(dW-2,dH),z-11),P(*dq(dW-2,lidY-.4),z-11),P(*dq(2,lidY-.4),z-11)],[(0,1,2,3)],satin('mouth',(.004,.004,.0045),.8,.1))
     if SHUT:
         plate('lid',dm(rr(.3,lidY+.15,dW-.6,dH-lidY-.3,1.6)),[],z-3,z+.55,body,.7,4)
         for i in range(11): box('ribs',*dq(20+i*3.3,lidY+3),.7,4.6,z+.4,z+.95,body,.2,.3)

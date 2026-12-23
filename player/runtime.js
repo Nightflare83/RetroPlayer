@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.9.2';
+  const VERSION = '4.10.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -118,7 +118,7 @@
     track() {
       const s = rawState(); const it = (s && s.item) || {}; const m = it.metadata || {};
       const artist = (it.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') || m.artist_name || '';
-      let img = m.image_url || m.image_large_url || '';
+      let img = m.image_xlarge_url || m.image_large_url || m.image_url || '';
       if (!img && it.images && it.images.length) img = (it.images.find((i) => /standard|small/i.test(i.label || '')) || it.images[0]).url || '';
       if (/^spotify:image:/.test(img)) img = 'https://i.scdn.co/image/' + img.split(':').pop();
       const uri = it.uri || '';
@@ -385,7 +385,7 @@
     }
     const changed = JSON.stringify(list || []) !== JSON.stringify(DEV.list);
     caps.speakers = !!list; DEV.list = list || []; DEV.busy = false;
-    if (changed && stage && S.drawer && !drag.active) stage.drawerEl.innerHTML = drawerHTML();
+    if (changed && stage && S.drawer && !drag.active) fillDrawer();
   }
   async function transferTo(id) {
     try { await timeout(API().ConnectAPI.transferPlayback(id, {}), 5000); return true; } catch (e) {}
@@ -407,6 +407,18 @@
     // Vectonic: a rubber-domed soft-touch key over a micro switch; released, the dome lifts it back
     softDown: [[0, 'n', 1400, .8, .01, .08, .003], [.008, 'n', 3900, 1.6, .004, .24], [.008, 'm', 5200, .006, .06], [.01, 'm', 210, .022, .13]],
     softUp: [[0, 'n', 4300, 1.6, .003, .12], [0, 'm', 5500, .005, .035], [.004, 'm', 260, .012, .04]],
+    // Technix: a solid aluminium cap on a short, firm switch: a dry tick, the metal answering high and very briefly, no rubber in it
+    capDown: [[0, 'n', 5200, 2.2, .003, .16], [0, 'm', 6400, .007, .05], [.006, 'n', 3400, 2, .004, .22], [.006, 'm', 4350, .016, .055], [.006, 'm', 2380, .012, .05], [.008, 'm', 250, .018, .12]],
+    capUp: [[0, 'n', 4700, 2, .003, .12], [0, 'm', 4650, .012, .04], [.002, 'm', 290, .01, .04]],
+    // Technix: the guide posts run into their V-blocks one after the other; the pinch roller is snapped onto the capstan by its solenoid, and let go
+    datSeat: [[0, 'n', 3300, 2.2, .003, .14], [0, 'm', 2700, .014, .06], [.03, 'n', 3000, 2.2, .003, .11], [.03, 'm', 2480, .014, .05], [.03, 'm', 190, .03, .06]],
+    datPinch: [[0, 'n', 1500, 1, .005, .16], [0, 'm', 170, .035, .13], [0, 'm', 1250, .012, .06], [.004, 'n', 3800, 2, .002, .06]],
+    datUnpinch: [[0, 'n', 2100, 1.2, .004, .11], [0, 'm', 230, .022, .07]],
+    // Lohr's record player: a relay and the platter's idler wheel taking hold; the needle finds the groove (a soft thump, then the run-in's crackle); it lifts out
+    platter: [[0, 'n', 1900, 1.2, .005, .14], [0, 'm', 330, .025, .09], [.05, 's', 210, 1.1, .85, .05, .2], [.05, 'w', 38, 75, .9, .05, .2]],
+    needleDown: [[0, 'm', 92, .06, .2], [0, 'n', 700, .7, .02, .12], [.004, 'n', 2600, 1, .006, .1], [.05, 's', 3600, .7, .75, .02, .04], [.13, 'n', 4800, 2, .001, .2], [.21, 'n', 3900, 2, .001, .12], [.34, 'n', 5200, 2, .001, .17], [.39, 'n', 3300, 2, .0012, .09], [.55, 'n', 4600, 2, .001, .11], [.71, 'n', 5000, 2, .001, .06]],
+    needleUp: [[0, 'n', 1700, 1, .006, .1], [0, 'm', 140, .03, .07], [.012, 'm', 900, .01, .04]],
+    armRest: [[0, 'n', 1300, .9, .008, .13], [0, 'm', 410, .02, .1], [.002, 'm', 1150, .01, .04]],
     // Vectonic: the logic-control mechanism answers a moment later: a solenoid pulls in, the head block slides up
     solenoid: [[0, 'm', 98, .055, .13], [0, 'm', 315, .035, .1], [0, 'n', 1150, .8, .03, .2], [0, 'm', 1850, .03, .06], [.034, 'n', 2400, 1.2, .012, .13], [.034, 'm', 640, .025, .05]],
     // Ozaki: a metal-capped piano key; the cap is touched, the latch catches on spring steel, the key bottoms on the chassis
@@ -453,7 +465,7 @@
     doorClose_dat: [[0, 's', 340, 1.2, .7, .065, .05], [0, 's', 900, 7, .7, .032, .06], [.72, 'm', 130, .05, .11], [.72, 'n', 2600, 2.5, .005, .11]],
     // Technix's transport: the loading motor threads the tape round the drum (a low grind, a thin gear whine, a soft stop),
     // then the head drum runs up to speed with a rising whine, and runs down again on Stop
-    datLoad: [[0, 's', 300, 1.4, 1.3, .055, .08], [0, 's', 1150, 8, 1.3, .026, .1], [0, 'w', 92, 118, 1.3, .02, .1], [1.32, 'm', 140, .05, .12], [1.32, 'n', 2600, 2.5, .005, .1]],
+    datLoad: [[0, 's', 300, 1.4, 1.3, .055, .08], [0, 's', 1150, 8, 1.3, .026, .1], [0, 'w', 92, 118, 1.3, .02, .1], [1.32, 'm', 140, .05, .07]],
     datSpinUp: [[0, 'w', 140, 1250, 1.25, .011, .25], [0, 'w', 70, 625, 1.25, .008, .25]],
     datSpinDown: [[0, 'w', 1250, 110, 1.5, .01, .02], [0, 'w', 625, 55, 1.5, .007, .02]],
     doorClose_bauhaus: [[0, 's', 1300, .6, .16, .02, .04], [.19, 'n', 1500, 1, .012, .28], [.19, 'm', 480, .03, .14], [.194, 'm', 1300, .015, .06]],
@@ -465,7 +477,7 @@
     drawerClose: [[0, 's', 560, .6, .2, .07, .06], [.2, 'm', 130, .05, .2], [.2, 'n', 1500, 1, .012, .08]],
   };
   // level of each sound against the others, as they would be heard at arm's length
-  const LEVEL = { flushDown: 1.9, doorOpen_bauhaus: 1.3, doorClose_bauhaus: 1.3, knob: 2.6, pianoHold: 1.4, pianoFree: 1.2, flushFree: 1.7, detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 2.4, doorOpen_black84: 1.7, small: .9, creak: .32 };
+  const LEVEL = { capDown: 1.6, capUp: 1.7, datSeat: 1.2, datPinch: 1.1, datUnpinch: 1.1, needleDown: .75, needleUp: 1.2, platter: 1, armRest: 1.5, flushDown: 1.9, doorOpen_bauhaus: 1.3, doorClose_bauhaus: 1.3, knob: 2.6, pianoHold: 1.4, pianoFree: 1.2, flushFree: 1.7, detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 2.4, doorOpen_black84: 1.7, small: .9, creak: .32 };
   function renderSfx(c, id, take = 0) {
     // no key lands twice in the same way: each take strikes a little higher or lower, a little earlier or later
     let sj = take * 7919 + 17; const jt = (a) => { sj = (sj * 16807) % 2147483647; return take ? 1 + (sj / 2147483647 - .5) * 2 * a : 1; };
@@ -576,7 +588,7 @@
     } catch (e) {}
   }
   // where the tape is on the front, and where the pointer is: the ears follow the eyes, within reason
-  const doorPan = () => (S.form !== 'M' ? 0 : S.model === 'bauhaus' ? .04 : -.2);
+  const doorPan = () => (S.form === 'S' ? (S.model === 'black84' || S.model === 'bauhaus' ? 0 : -.2) : S.form !== 'M' ? (S.model === 'bauhaus' ? -.2 : 0) : S.model === 'bauhaus' ? .04 : -.2);
   const panAt = (ev) => { try { SFX.pan = clamp((localX(ev) / stage.D.w - .5) * .62, -.32, .32); } catch (e) { SFX.pan = 0; } };
   function soundReady() {
     if (!S.sound || !(S.soundVol > 0)) return false;
@@ -605,16 +617,16 @@
         SFX.pressAt = performance.now();
         if (md === 'silver') sfx(what === 'play' || what === 'playpause' ? 'pianoPlay' : 'pianoDown');
         else if (md === 'black84') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart') sfx('solenoid', .075, what === 'play' ? 1 : .8); }
-        else if (md === 'dat') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart' && what !== 'eject') sfx('solenoid', .06, what === 'play' ? .6 : .45); }
+        else if (md === 'dat') { sfx('capDown'); if (TRANSPORT.test(what) && what !== 'heart' && what !== 'eject') sfx('solenoid', .06, what === 'play' ? .6 : .45); }
         else sfx('flushDown');
         if (what === 'stop' && view('playing') && (md === 'silver' || md === 'bauhaus')) sfx(md === 'silver' ? 'pianoFree' : 'flushFree', .034, .8);      // STOP lets the PLAY key go
         if (S.condition === 'lived') sfx('rattle', md === 'silver' ? .02 : .012, soft ? .4 : .7);
       } else if (kind === 'release') {
         const held = what === 'play' || what === 'pause' && S.form === 'M' && view('playing');      // it stays down: only the finger leaves
-        sfx(md === 'silver' ? (held ? 'pianoHold' : 'pianoUp') : soft ? 'softUp' : 'flushUp', 0, held && md === 'bauhaus' ? .45 : 1);
-        if ((what === 'ff' || what === 'rew') && !drag.wound && S.form === 'M' && md !== 'dat' && view('playing') && !ui.doorOpen && !calm()) sfx('skip', .09, .8, doorPan());
+        sfx(md === 'silver' ? (held ? 'pianoHold' : 'pianoUp') : md === 'dat' ? 'capUp' : soft ? 'softUp' : 'flushUp', 0, held && md === 'bauhaus' ? .45 : 1);
+        if ((what === 'ff' || what === 'rew') && !drag.wound && stage && stage.parts.reelLHub && md !== 'dat' && view('playing') && !ui.doorOpen && !calm()) sfx('skip', .09, .8, doorPan());
       }
-      else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : soft ? 'softDown' : 'latch');
+      else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : md === 'dat' ? 'capDown' : soft ? 'softDown' : 'latch');
       else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'knob');
       else if (kind === 'dat') sfx(what, 0, S.soundVol < .8 ? .7 : 1, doorPan());
       else if (kind === 'door') { sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver'), what !== 'close' && md === 'dat' && S.form === 'M' ? trayDelay() : 0, 1, doorPan()); if (S.condition === 'lived' && !soft) sfx('creak', .01, .8, doorPan()); }
@@ -650,12 +662,13 @@
   function artPalette(url) {
     if (ART.has(url) || !/^https:\/\/i\.scdn\.co\//.test(url)) return;
     ART.set(url, { loading: true });
-    if (ART.size > 60) ART.delete(ART.keys().next().value);
+    if (ART.size > 24) ART.delete(ART.keys().next().value);
     const img = new Image(); img.crossOrigin = 'anonymous'; img.decoding = 'async';
     img.onload = () => safe('art', () => {
       const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(img, 0, 0, 64, 64);
-      ART.set(url, { art: c.toDataURL('image/jpeg', .85), palette: coverPalette(g.getImageData(0, 0, 64, 64).data) });
+      const b = document.createElement('canvas'), n = Math.min(400, Math.max(64, img.naturalWidth || 64)); b.width = b.height = n; const bg = b.getContext('2d'); bg.imageSmoothingQuality = 'high'; bg.drawImage(img, 0, 0, n, n);      // large enough for a record's label and the Technix's cover
+      ART.set(url, { art: b.toDataURL('image/jpeg', .86), palette: coverPalette(g.getImageData(0, 0, 64, 64).data) });
       refresh(true);
     });
     img.onerror = () => ART.set(url, { failed: true });
@@ -799,6 +812,18 @@
   .rp-btn:active{transform:translateY(.1em);box-shadow:inset 0 .06em 0 rgba(255,255,255,.12),0 0 0 .07em #08080a,0 .05em .1em rgba(0,0,0,.7)}
   .rp-btn.on{color:var(--dr-on-ink);text-shadow:0 0 .5em color-mix(in srgb,var(--lit) 60%,transparent);background:var(--dr-btn-on);box-shadow:inset 0 .1em .22em rgba(0,0,0,.55),0 0 0 .07em var(--dr-edge),0 .04em 0 rgba(255,255,255,.08)}
   .rp-dev{max-width:9em;overflow:hidden;white-space:nowrap;letter-spacing:.04em}
+  .rp-metal{position:absolute;left:0;top:0;display:none}
+  .rp-root.d3 .rp-metal{display:block}
+  .rp-root.d3 .rp-tray{background:none!important}
+  .rp-root.d3 .rp-seg{padding:.125em;gap:.06em;box-shadow:none;overflow:visible;border-radius:0}
+  .rp-root.d3 .rp-g{gap:.5em}
+  .rp-root.d3 .rp-g b,.rp-root.d3 .rp-val,.rp-root.d3 .rp-tab.on{color:var(--d3-text)}
+  .rp-root.d3 .rp-tab{color:color-mix(in srgb,var(--d3-text) 82%,transparent)}
+  .rp-root.d3 .rp-btn,.rp-root.d3 .rp-btn:active{background:none;box-shadow:none;color:var(--d3-key);text-shadow:none}
+  .rp-root.d3 .rp-btn.on{background:none;box-shadow:none;color:var(--d3-on)}
+  .rp-root.d3.d3lit .rp-btn.on{text-shadow:0 0 .5em color-mix(in srgb,var(--lit) 55%,transparent)}
+  .rp-root.d3 .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,var(--d3-lamp,var(--lit)));box-shadow:0 0 .4em var(--accent,var(--d3-lamp,var(--lit))),inset 0 .06em .1em rgba(255,255,255,.55)}
+  .rp-root.d3 .rp-chip{border-radius:.2em;background-clip:content-box;padding:.13em;box-shadow:none}
   .rp-val{font-size:.74em;min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums;color:var(--dr-text)}
   /* the drawer belongs to the player it slides out of: its material, lettering and keys */
   .rp-root{--dr-font:Jost,'IBM Plex Sans Arabic',sans-serif;--dr-label:#bdb8ad;--dr-text:#e8e3d8;--dr-btn:linear-gradient(#55565b,#3a3b3f 45%,#2a2b2e 78%,#1c1d1f);--dr-btn-ink:#d9d5cc;--dr-btn-on:linear-gradient(#232427,#2c2d30);--dr-on-ink:var(--lit);--dr-edge:#08080a}
@@ -856,7 +881,7 @@
   }
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
-  const ANIMATED = /^(reel[LR]Hub|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer)|spec|datMech|drumHeads|drumBlur|datTest)$/;
+  const ANIMATED = /^(reel[LR]Hub|record|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer)|spec|datMech|drumHeads|drumBlur|datTest)$/;
   const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText', 'casTitle', 'casArtist'];
 
   const PIP_CORNER = 13;
@@ -870,16 +895,21 @@
   /* ------------------------------------------------------------------ the 3D mode (studio.js): every player's deck, in the Mac app.
      Its pictures are a file of their own, read only when the mode is on */
   const D3 = typeof RP3D !== 'undefined' ? RP3D : window.RP3D;
-  const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && D3.DECK[S.model] && S.form === 'M');
-  const d3Want = () => d3Can() && S.d3;
+  const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && D3.DECK[S.model]);
+  const D3_FORMS = window.__rp3dForms || 'MZ';      // the sizes that have been rendered so far
+  const d3Want = () => d3Can() && S.d3 && D3_FORMS.includes(S.form);
   const LIGHT0 = { silver: 'amber', black84: 'mint', bauhaus: 'pearl', dat: 'ice' };
+  // the light of a player's lamps and display: the screen colour that was picked, or its own
+  const lampL = (look) => { const md = look.model, c = RPE.CW[md][(typeof look.cw === 'number' ? look.cw : S.cw[md]) || 0], scr = RPE.SCREENS[S.screen] || {}; return (md !== 'bauhaus' && scr.L) || (md === 'dat' ? RPE.SCREENS.ice.L : c && c.L) || RPE.LIGHTS[LIGHT0[md]].c; };
+  const litCss = () => `rgb(${lampL(S).map(Math.round).join(',')})`;
   const lampsOf = (look) => {
-    const md = look.model, o = { model: md, cw: look.cw, aged: S.condition === 'lived' }; for (const k in LAMP) o[k] = LAMP[k][S.lamp[k]];
-    const c = RPE.CW[md][look.cw], scr = RPE.SCREENS[S.screen] || {}; o.L = (md !== 'bauhaus' && scr.L) || (md === 'dat' ? RPE.SCREENS.ice.L : c && c.L) || RPE.LIGHTS[LIGHT0[md]].c; return o;
+    const md = look.model, o = { model: md, form: look.form, cw: look.cw, aged: S.condition === 'lived' }; for (const k in LAMP) o[k] = LAMP[k][S.lamp[k]];
+    o.L = lampL(look); return o;
   };
+  const d3Id = (look) => D3.idOf(look || S);      // the decks go by their name, the smaller sizes by name and form
   async function d3Load() {
-    if (D3.has(S.model)) return true;
-    try { await D3.load(S.model, window.__rp3dSrc || '3d/', document); return true; }
+    if (D3.has(d3Id())) return true;
+    try { await D3.load(d3Id(), window.__rp3dSrc || '3d/', document); return true; }
     catch (e) { errors.push('3D: ' + e.message); S.d3 = false; save(); sp.notify('Retro Player: the 3D pictures are missing. Run the update command once more'); return false; }
   }
   const showPic = (el, pic) => { el.width = pic.width; el.height = pic.height; el.getContext('2d').drawImage(pic, 0, 0); };
@@ -891,9 +921,9 @@
   /* paints one of the studio's layers. Slow ones (the front, the door) are worked out beside the old picture and swapped
      in when done; a newer request makes an older one give up */
   async function paint3d(st, p, l, fade, hold) {
-    const look = st.look, q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, el = p.el, id = p.job = (p.job || 0) + 1, alive = () => p.job === id && D3.has(look.model), put = (f) => (hold ? hold.push(() => { if (p.job === id) f(); }) : f()), rect = [l.x, l.y, l.w, l.h];
+    const look = st.look, q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, el = p.el, id = p.job = (p.job || 0) + 1, alive = () => p.job === id && D3.has(d3Id(look)), put = (f) => (hold ? hold.push(() => { if (p.job === id) f(); }) : f()), rect = [l.x, l.y, l.w, l.h];
     const sized = (r) => put(() => { showPic(el, r.pic); el.style.width = r.w * look.sc + 'px'; el.style.height = r.h * look.sc + 'px'; });
-    if (!D3.has(look.model)) return;
+    if (!D3.has(d3Id(look))) return;
     if (d.kind === 'body') {
       const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return;
       const pic = await D3.body(o, q, ink, alive, d.cards); if (pic && alive()) put(() => showPic(el, pic));
@@ -910,7 +940,7 @@
     else if (d.kind === 'sprite') sized(D3.sprite(o, q, d.n, d.tint, d.flat));
     else if (d.kind === 'gears') { p.gt = l.turn || 0; const pic = D3.gears(o, q, rect, p.gt); put(() => showPic(el, pic)); }
     else if (d.kind === 'motor') { p.mk = null; p.at3 = p.at3 || 0; const n = p.at3, pic = D3.gears(o, q, rect, n, 'motor'); put(() => showPic(el, pic)); }
-    else if (d.kind === 'knob') { p.at3 = D3.knobAt(o, l.deg || 0); const pic = D3.knob(o, q, rect, p.at3, d.rad); put(() => showPic(el, pic)); }
+    else if (d.kind === 'knob') { p.at3 = D3.knobAt(o, l.deg || 0); const pic = D3.knob(o, q, rect, p.at3, d.rad, d.n); p.mk = null; put(() => showPic(el, pic)); }
     else if (d.kind === 'cell') {
       const pic = D3.cell(o, q, rect, d.down || !!p.held, d.lit, d.L);
       if (fade && !calm()) {      // the key is on its way: the two positions melt into each other, as fast as it travels
@@ -920,7 +950,7 @@
       } else put(() => showPic(el, pic));
     }
   }
-  const hubDeg = (p) => { const t = p.anim && p.anim.effect.getComputedTiming().progress; return (p.l.rotate || 0) - 360 * (t || 0); };
+  const hubDeg = (p) => { const t = p.anim ? p.anim.currentTime / 1000 : 0; return (p.l.rotate || 0) - 360 * (((t % 1) + 1) % 1); };
   function drawHubs(st, force) {
     if (!st || !st.d3door) return;
     ['reelLHub', 'reelRHub'].forEach((n, i) => {
@@ -933,7 +963,7 @@
   }
 /* every picture of a stage, one after another with room for a frame between them, then all shown at once */
   async function paintAll(st, still) {
-    const L = st.look, id = st.lit = (st.lit || 0) + 1, on = () => st.lit === id && still() && D3.has(L.model), hold = [];
+    const L = st.look, id = st.lit = (st.lit || 0) + 1, on = () => st.lit === id && still() && D3.has(d3Id(L)), hold = [];
     if (!on()) return; st.busy = id;
     await D3.warm(lampsOf(L), L.sc * L.dpr, on);
     for (const p of Object.values(st.parts)) {
@@ -944,7 +974,7 @@
     if (on()) for (const f of hold) f();
     if (st.busy === id) st.busy = 0;
   }
-  function relight() { const st = stage; if (st && st.look.d3) paintAll(st, () => stage === st); }
+  function relight() { const st = stage; if (st && st.look.d3) { paintAll(st, () => stage === st); repaintTray(); } }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
   function prewarm() {
@@ -980,7 +1010,7 @@
     // the drawer takes the player's own material: light or dark from the colourway, texture from the panel
     const bgc = cwNow().bg, lum = (h) => { const n = parseInt(h.slice(1), 16); return .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255); };
     r.dataset.model = S.model; r.dataset.tone = lum(bgc) > 140 ? 'light' : 'dark';
-    r.style.setProperty('--accent', { silver: '#e0771f', black84: '#5eeed0', bauhaus: '#e8562a', dat: '#d2b67e' }[S.model] || '#e0771f');
+    r.style.setProperty('--accent', S.model === 'bauhaus' ? '#e8562a' : S.model === 'silver' && S.screen === 'own' && lampL(S)[0] > lampL(S)[2] ? '#e0771f' : litCss());      // the drawer's lamps are the player's own lamps
     // shared filters and patterns for the live vector parts
     const defsSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
@@ -998,6 +1028,7 @@
       const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || GLASS.test(l.name) && !l.d3 ? ' clip' : '');
       Object.assign(wrap.style, { left: box.x * sc + 'px', top: box.y * sc + 'px', width: box.w * sc + 'px', height: box.h * sc + 'px' });
       if (rad && box.x <= 0 && box.y <= 0 && box.w >= D.w && box.h >= D.h) { wrap.style.borderRadius = rad + 'px'; wrap.style.overflow = 'hidden'; }      // a layer over the whole body keeps to its corners
+      if (l.fade) wrap.style.maskImage = wrap.style.webkitMaskImage = 'linear-gradient(90deg,transparent 1%,rgba(0,0,0,.7) 7%,#000 13%,#000 87%,rgba(0,0,0,.7) 93%,transparent 99%)';      // the dial's scale goes out of the light at both ends
       if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
       let el;
       if (l.d3) {      // a picture of the 3D mode
@@ -1036,7 +1067,7 @@
       // the panel's own texture, taking the colourway's colour (lighter metals and bronze multiply, dark ones lighten: that would make bronze look like wood)
       tray.style.backgroundBlendMode = tex ? `normal,normal,${light || tan ? 'multiply' : 'luminosity'}` : 'normal';
     }
-    tray.innerHTML = drawerHTML(); dr.appendChild(tray); r.appendChild(dr);
+    tray.innerHTML = `<canvas class="rp-metal"></canvas><div class="rp-in">${drawerHTML()}</div>`; dr.appendChild(tray); r.appendChild(dr);
     let legsEl = null;
     if (legsOn()) {
       const lg = RPE.legs(S.model, S.cw[S.model] || 0, D.w, S.condition);
@@ -1045,7 +1076,7 @@
       legsEl.innerHTML = `<svg viewBox="0 0 ${D.w} ${lg.h}" width="${D.w * sc}" height="${lg.h * sc}" style="display:block">${lg.svg}</svg>`;
       r.appendChild(legsEl);
     }
-    r.style.setProperty('--lit', `rgb(${RPE.LIGHTS[S.light].c.join(',')})`);
+    r.style.setProperty('--lit', litCss());
     if (S.drawer) r.classList.add('drawer-in');
     const diag = doc.createElement('div'); diag.className = 'rp-diag'; diag.style.display = ui.diag ? 'block' : 'none'; r.appendChild(diag);
     if (d3) bakes.push(paintAll(st3, () => true));
@@ -1055,15 +1086,16 @@
     return st0;
   }
   function tip(act) {
+    if (/^preset:/.test(act)) return 'Tune to station ' + (+act.slice(7) + 1);
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
       'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
       'cw:next': 'Next colour (key C)',
       showroom: `Choose a player and its colour (keys 1 to ${MODEL_ORDER.length}, T, C)`,
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
-      'knob:vol': 'Volume (drag or scroll)', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
+      'knob:vol': 'Volume (drag or scroll)', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'source:0': 'Your playlists', 'source:1': 'Your albums', 'source:2': 'Songs you liked', 'source:3': 'Radio', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
   /* the settings, in three tabs so that no row is crowded: how it looks, the tape and what the display shows, sound */
-  const DR_ALL = [['look', 'LOOK'], ['3d', '3D'], ['tape', 'TAPE & DISPLAY'], ['sound', 'SOUND']], drTabs = () => DR_ALL.filter(([k]) => k !== '3d' || d3Can());
+  const DR_ALL = [['look', 'LOOK'], ['3d', '3D'], ['tape', 'TAPE & DISPLAY'], ['sound', 'SOUND']], drTabs = () => DR_ALL.filter(([k]) => k !== '3d' || d3Can() && D3_FORMS.includes(S.form));
   const legsRow = () => !!((APP || window.__rpLegsAnywhere) && (S.form === 'M' || S.form === 'L'));      // the feet need the Mac app's see-through window; the pocket and the strip have none
   function drawerRows(tab, h = null) {
     // without helpers it only counts: the drawer's height is that of its longest tab, so it never jumps between tabs
@@ -1122,6 +1154,30 @@
 </div>`;
   }
 
+  /* The drawer in the 3D mode: under the living words and switches lies a picture of the player's own metal (or enamel)
+     with a well and a key for each of them, worked out by the studio from where the words stand (D3.tray) */
+  let trayT = null;
+  function fillDrawer() { if (!stage) return; stage.drawerEl.querySelector('.rp-in').innerHTML = drawerHTML(); safe('drawer', () => paintTray(stage)); }
+  function paintTray(st, press) {
+    const r = st.root, el = st.drawerEl, cv = el.querySelector('.rp-metal'), on = !!(st.look.d3 && D3 && D3.has(d3Id(st.look)) && D3.tray);
+    r.classList.toggle('d3', on); if (!on || !(S.drawer || press === 'warm')) return;
+    const sc = st.sc, dpr = st.dpr, w = Math.round(st.D.w * sc * dpr), h = Math.round(drawerH() * sc * dpr); if (!(w > 0 && h > 0)) return;
+    const o = el.getBoundingClientRect(), box = (e) => { const b = e.getBoundingClientRect(); return { x: (b.left - o.left) / sc, y: (b.top - o.top) / sc, w: b.width / sc, h: b.height / sc }; }, items = [], P = 1.5;
+    for (const g of el.querySelectorAll('.rp-seg, .rp-btn, .rp-chip')) {
+      if (g.classList.contains('rp-btn')) { const b = box(g); if (!g.parentElement.classList.contains('rp-seg')) items.push({ kind: 'well', x: b.x - P, y: b.y - P, w: b.w + 2 * P, h: b.h + 2 * P }); items.push(Object.assign(b, { kind: g.classList.contains('on') || g === press ? 'down' : 'up' })); }
+      else items.push(Object.assign(box(g), { kind: 'well' }));
+    }
+    const lk = lampsOf(st.look), res = D3.tray(lk, w / st.D.w, w, h, items);
+    cv.width = w; cv.height = h; cv.style.width = w / dpr + 'px'; cv.style.height = h / dpr + 'px'; cv.getContext('2d').drawImage(res.cv, 0, 0);
+    // the lettering in the ink that reads best on what the light makes of the metal
+    const con = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05), lum = (c) => { const v = c.map((x) => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const ink = (range, set) => { const l = Array.isArray(range) ? range : [range, range]; return set.map((c) => [Math.min(con(lum(c), l[0]), con(lum(c), l[1])), c]).sort((a, b) => b[0] - a[0])[0]; }, css = (c) => `rgb(${c.join(',')})`, set = (k, v) => r.style.setProperty(k, v);
+    const LT = [240, 238, 232], DK = [24, 25, 27];
+    set('--d3-text', css(ink(res.panel, [LT, DK])[1])); if (res.up) set('--d3-key', css(ink(res.up, [LT, DK])[1]));
+    if (res.down) { const L = lampL(st.look).map(Math.round), lit = ink(res.down, [L]); set('--d3-on', css(lit[0] >= 4.6 ? L : ink(res.down, [LT, DK])[1])); r.classList.toggle('d3lit', lit[0] >= 4.6); }
+    st.trayInfo = res;
+  }
+  const repaintTray = (ms = 0) => { cancel(trayT); trayT = later(() => { if (stage && S.drawer) paintTray(stage); }, ms); };
   /* apply a fresh description to the live stage: only what changed is redrawn */
   function sync() {
     if (!stage) return;
@@ -1140,7 +1196,7 @@
         }
       }
       p.l = l;
-      if (l.d3 && l.d3.kind === 'knob' && D3.has(stage.look.model) && D3.knobAt(lampsOf(stage.look), l.deg || 0) !== p.at3) paint3d(stage, p, l);
+      if (l.d3 && l.d3.kind === 'knob' && D3.has(d3Id(stage.look)) && D3.knobAt(lampsOf(stage.look), l.deg || 0) !== p.at3) paint3d(stage, p, l);
       if (!ANIMATED.test(l.name)) placePart(p, l);
     }
     stage.D = D;
@@ -1153,12 +1209,13 @@
   const depthOf = (t) => { const m = /<g transform="translate\(0 ([\d.]+)\)">/.exec(t || ''); return m ? +m[1] : 0; };
   function pressPart(el) {
     if (!stage || !el) return;
+    if (el.classList.contains('rp-btn') && stage.drawerEl.contains(el)) { if (root.classList.contains('d3')) { ui.trayDown = true; safe('drawer', () => paintTray(stage, el)); } return; }      // a key of the drawer
     const name = Object.keys(stage.parts).find((n) => stage.parts[n].wrap === el); let p = name && stage.parts[name], node = p && p.el;
     if (!p) {      // one button of a latching bank: the button itself, inside the bank's drawing
       const m = /^switch:(\w+):(\d)$/.exec(el.dataset.act || ''), bank = m && (stage.parts['latch_' + m[1]] || stage.parts['cell_latch_' + m[1] + '_0']); if (!bank) return;
       const c = stage.parts[`cell_latch_${m[1]}_${m[2]}`]; if (c) { if (ui.down) liftPart(); ui.down = { p: bank, c3: c }; c.held = true; paint3d(stage, c, c.l, 60); return; }
       node = bank.el.querySelectorAll(':scope > g')[+m[2]]; if (!node) return; node = node.firstElementChild && [...node.children].find((q) => q.tagName === 'g'); p = bank; if (!node) return;
-    } else if (!/^(key_|fkey|btn|vol\d)/.test(name)) return;
+    } else if (!/^(key_|pad_|fkey|btn|vol\d)/.test(name)) return;
     if (ui.down) liftPart();
     const c3 = stage.parts['cell_' + name];
     if (c3) {      // in 3D the key goes in, away from you: the pressed picture, and its symbol a touch smaller and darker
@@ -1171,6 +1228,7 @@
     node.style.translate = `0 ${d.toFixed(2)}px`; node.style.filter = 'brightness(.93)';
   }
   function liftPart() {
+    if (ui.trayDown) { ui.trayDown = false; repaintTray(60); }
     const q = ui.down; if (!q) return; ui.down = null;
     if (q.c3) { q.c3.held = false; if (stage && Object.values(stage.parts).includes(q.c3)) paint3d(stage, q.c3, q.c3.l, 120); if (!q.p.l.d3) { q.p.el.style.transition = calm() ? 'none' : 'scale 120ms, filter 120ms'; q.p.el.style.scale = ''; q.p.el.style.filter = ''; } return; }
     q.node.style.transition = calm() ? 'none' : `translate ${q.T.up}, filter 120ms`; q.node.style.translate = '0 0'; q.node.style.filter = '';
@@ -1203,16 +1261,17 @@
   }
   function placePart(p, l) {
     const sc = stage.sc; let t = '';
-    if (l.at) { p.el.style.transform = `translate(${(l.at[0] * sc).toFixed(2)}px, ${(l.at[1] * sc).toFixed(2)}px)`; return; }      // the Technix's posts and roller
+    if (l.at) { p.el.style.transform = `translate(${(l.at[0] * sc).toFixed(2)}px, ${(l.at[1] * sc).toFixed(2)}px)`; const cut = RPE.DG_LIDY - l.at[1] - l.y; p.el.style.clipPath = cut > 0 ? `inset(${(cut * sc).toFixed(1)}px 0 0 0)` : ''; return; }      // the Technix's posts and roller
     if (l.name === 'nip') { p.el.classList.toggle('rp-up', !!l.up); return; }      // the tape and its felt pad give way as the heads come up
     if (l.name === 'datLid' && l.d3) { p.el.style.opacity = ui.doorOpen ? '1' : '0'; return; }
-    if (l.name === 'datLid') { p.el.style.transformOrigin = '50% 0'; p.el.style.transform = ui.doorOpen ? 'none' : `translateY(${(-1 * RPE.DG.casK * sc).toFixed(2)}px) scaleY(${l.scaleY})`; return; }      // open in the deck, shut outside it
+    if (l.name === 'datLid') { p.el.style.transformOrigin = '50% 0'; p.el.style.transform = ui.doorOpen ? 'none' : `translateY(${(-1 * (l.k || RPE.DG.casK) * sc).toFixed(2)}px) scaleY(${l.scaleY})`; return; }      // open in the deck, shut outside it
     if (l.shiftX) t += `translateX(${(l.shiftX * sc).toFixed(2)}px) `;
     if (l.shiftY) t += `translateY(${(l.shiftY * sc).toFixed(2)}px) `;
     if (l.rotate) t += `rotate(${l.rotate.toFixed(2)}deg) `;
     if (l.scale) t += `scale(${l.scale.toFixed(4)}) `;
     if (l.origin) p.el.style.transformOrigin = `${l.origin[0] * sc}px ${l.origin[1] * sc}px`;
     if (/reel[LR]Pack/.test(l.name)) p.el.style.transition = 'transform 1.2s linear';
+    else if (l.name === 'arm') p.el.style.transition = calm() ? 'none' : 'transform 1.1s cubic-bezier(.45,.05,.35,1)';      // the tonearm swings over unhurried
     else if (/^sw\d$/.test(l.name)) p.el.style.transition = 'transform .14s cubic-bezier(.3,.7,.4,1)';
     else if (/(vol|knob)(Skirt|Pointer)$/.test(l.name) || l.name === 'disc') p.el.style.transition = ui.knob ? 'none' : 'transform .12s ease-out';
     else if (/^mode(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .18s cubic-bezier(.3,1.5,.5,1)';
@@ -1225,12 +1284,22 @@
   }
 
   /* ------------------------------------------------------------------ animations */
+  // a turning part's clock, with an animation's own words. (A real one, even with nothing to move, makes the browser draw sixty times a second; the studio's hubs need thirty)
+  function clockwork(at) {
+    let t0 = performance.now(), rate = 1, on = false;
+    const now = () => (on ? at + (performance.now() - t0) * rate : at), hold = () => { at = now(); t0 = performance.now(); };
+    return { get currentTime() { return now(); }, set currentTime(v) { at = v; t0 = performance.now(); }, get playState() { return on ? 'running' : 'paused'; }, get playbackRate() { return rate; }, set playbackRate(r) { hold(); rate = r; },
+      updatePlaybackRate(r) { hold(); rate = r; }, play() { hold(); on = true; }, pause() { hold(); on = false; }, cancel() { hold(); on = false; } };
+  }
   function startReels() {
+    if (stage.parts.record) {
+      const p = stage.parts.record; p.el.style.transformOrigin = '50% 50%'; p.anim = p.el.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 1000, iterations: Infinity });
+      p.anim.currentTime = Math.random() * 1000; p.anim.pause(); p.rate = 1;
+    }
     for (const n of ['reelLHub', 'reelRHub']) {
       const p = stage.parts[n]; if (!p) continue;
       if (p.l.d3) {      // the same clock, without an element to turn: the studio draws the hub at the angle it gives
-        const w = doc.defaultView || window; p.anim = new w.Animation(new w.KeyframeEffect(null, [], { duration: 1000, iterations: Infinity }), doc.timeline);
-        p.anim.currentTime = Math.random() * 1000; p.anim.pause(); p.rate = 1; continue;
+        p.anim = clockwork(Math.random() * 1000); p.rate = 1; continue;
       }
       p.el.style.transformOrigin = `${p.l.origin[0] * stage.sc}px ${p.l.origin[1] * stage.sc}px`;
       p.anim = p.el.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-360deg)' }], { duration: 1000, iterations: Infinity });
@@ -1238,20 +1307,33 @@
       p.anim.pause(); p.rate = 1;
     }
   }
+  // Lohr's record player: 45 turns a minute. The platter is heavy: it takes a second to come up to speed, and to come to rest
+  function spinRecord() {
+    const p = stage.parts.record, on = view('playing') || !!ui.wind; if (!p.anim) return;
+    // heard as it is seen: the motor takes hold, the arm swings over and the needle comes down; it lifts at once, and on Stop the arm goes back to its rest
+    if (p.heard !== on) {
+      const first = p.heard == null, away = !p.out; p.heard = on; cancel(p.needle);
+      if (!first && !calm()) { const say = (id, ms) => later(() => { if (stage && stage.parts.record === p && p.heard === on) sound('dat', id); }, ms); if (on) { sound('dat', 'platter'); p.needle = say('needleDown', away ? 1050 : 160); } else { sound('dat', 'needleUp'); if (posNow() < 1500) p.needle = say('armRest', 1050); } }
+    }
+    p.out = on || posNow() >= 1500;
+    if (on && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, .75, 1100); else if (!on && p.anim.playState === 'running' && p.goal !== 0) rampReel(p, 0, 1500);
+  }
   function updateReels() {
-    if (!stage || S.form !== 'M' || stage.D.form !== 'M') return;
+    if (!stage || stage.D.form !== S.form) return;
+    if (stage.parts.record) spinRecord();
+    if (!stage.parts.reelLHub) return;
     const dur = live.durMs, prog = dur ? clamp(posNow() / dur, 0, 1) : 0;
     const [rl, rr] = RPE.packRadii(prog);
     // Technix: the tape moves only while the pinch roller holds it on the capstan, or while it searches at speed
-    const dat = S.model === 'dat', search = dat && datSearch();
-    const playing = (view('playing') && !ui.doorOpen && (!dat || DATS.pin >= 1)) || !!ui.wind || search;
+    const dat = S.model === 'dat', thread = dat && S.form === 'M', search = thread && datSearch();
+    const playing = (view('playing') && !ui.doorOpen && (!thread || DATS.pin >= 1)) || !!ui.wind || search;
     [['reelLHub', rl], ['reelRHub', rr]].forEach(([n, r]) => {
       const p = stage.parts[n]; if (!p || !p.anim) return;
       // turns per second at constant tape speed: a compact cassette runs at 47.6 mm/s; DAT at 8.15 mm/s on reels about
       // half the size (the pack radius in DAT millimetres), so its hubs turn slowly, 6 to 13 turns a minute
       let rate = dat ? (8.15 / (r * RPE.DAT.DK)) / (2 * Math.PI) : (TAPE_MM_S / r) / (2 * Math.PI);
       if (ui.wind) rate *= ui.wind.dir * (dat ? 40 : 9);
-      else if (ui.cue && !dat) rate *= ui.cue.dir * 9;
+      else if (ui.cue && !thread) rate *= ui.cue.dir * (dat ? 40 : 9);
       else if (search) rate *= DATS.sdir * 40;
       if (playing && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, rate, ui.wind ? 180 : S.condition === 'lived' ? 560 : 380);      // (a tired belt slips a little longer)      // the motor and flywheel take a moment to bring it up to speed
       else if (!playing && p.anim.playState === 'running' && p.goal !== 0) rampReel(p, 0, 240);                      // the brake stops it a little faster
@@ -1344,7 +1426,8 @@
 
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
-  function wantFrames() { return !!stage && visible && (S.form !== 'S' && S.form !== 'Z' && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy()); }
+  const metered = () => S.form === 'M' || S.form === 'L' || !!(stage && (stage.parts.needle0 || stage.parts.bars));      // is there a meter to move (some of the small ones have one too)
+  function wantFrames() { return !!stage && visible && (metered() && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy()); }
   /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
      it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
   let loopWin = null, loopId = 0, lastTick = 0;
@@ -1353,12 +1436,13 @@
     const w = doc.defaultView || window;
     if (rafOn && loopWin === w && performance.now() - lastTick < 500) return;
     rafOn = true; loopWin = w; const id = ++loopId; lastTick = performance.now();
-    const tick = () => {
+    let shown = -1e9;      // the screen's own time of the last frame drawn: free of the jitter in when the code gets to run, so no refresh is wasted waiting for the next
+    const tick = (ts) => {
       if (id !== loopId) return;
       // one clock for everything: a floating window's own frame times count from when it opened, not from Spotify's start
       const now = performance.now(); lastTick = now;
       if (!wantFrames()) { rafOn = false; return; }
-      if (now - lastFrame >= 31) {          // 30 frames a second is plenty for needles
+      if (!(ts - shown < 28)) { shown = ts;          // 30 frames a second is plenty for needles
         const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000); lastFrame = now; frames++;
         if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
         safe('meters', () => frameMeters(now, dt));
@@ -1369,8 +1453,9 @@
         if (now - (FW.wow || 0) > 150) { FW.wow = now; safe('wow', wowTick); }
         if (now - lastPoll > 700 && now - (FW.backup || 0) > 300) { FW.backup = now; safe('reading', () => refresh(false)); }   // a second engine for the reading
       }
-      // 30 frames a second is all the needles need: wait out the rest of the slot instead of waking on every screen frame
-      const wait = 31 - (performance.now() - lastFrame) - 6;
+      // 30 frames a second is all the needles need. Ask for the next one just after the screen's second refresh from now: asked earlier, the
+      // browser hands out the refresh in between, which would be drawn for nothing
+      const lag = lastFrame - ts, wait = 33.5 - (lag > 0 && lag < 30 ? lag : 0) - (performance.now() - lastFrame);
       if (wait > 4) w.setTimeout(() => { if (id === loopId) w.requestAnimationFrame(tick); }, wait); else w.requestAnimationFrame(tick);
     };
     w.requestAnimationFrame(tick);
@@ -1383,7 +1468,7 @@
        1.2 s, and each segment's phosphor fades out over a few tens of milliseconds instead of switching off */
   const VU_W = 2 * Math.PI * 2.05, VU_Z = .82;
   function frameMeters(now, dt) {
-    if (!stage || S.form === 'S' || S.form === 'Z') return;
+    if (!stage || !metered()) return;
     const tg = meterTargets(now);
     const bars = stage.parts.bars, ptr = stage.parts.levelPointer;
     const live0 = view('playing') || now - VIS.powerOn < 520;
@@ -1428,21 +1513,21 @@
     q = { cv, pad }; if (GLOWS.size > 24) GLOWS.clear(); GLOWS.set(key, q); return q;
   }
   // the bar meter drawn segment by segment on its own canvas; the unlit segments are part of the panel underneath
-  const BAR_N = 30, BAR_HOT = 25;
-  const barSeg = (db) => Math.max(0, Math.min(BAR_N, Math.round((db + 33) / 39 * BAR_N)));
+  const BAR_N = 30;
+  const barSeg = (db, N) => Math.max(0, Math.min(N, Math.round((db + 33) / 39 * N)));
   function drawBars(p, dt) {
-    const l = p.l, sc = stage.sc, dpr = stage.dpr;
+    const l = p.l, N = l.segs || BAR_N, BAR_HOT = Math.round(N * 5 / 6), sc = stage.sc, dpr = stage.dpr;
     if (!p.cv) {
       p.cv = doc.createElement('canvas'); p.cv.width = Math.round(l.w * sc * dpr); p.cv.height = Math.round(l.h * sc * dpr);
       Object.assign(p.cv.style, { position: 'absolute', left: '0', top: '0', width: l.w * sc + 'px', height: l.h * sc + 'px' });
       p.el.replaceWith(p.cv); p.el = p.cv; p.lum = [new Float32Array(BAR_N), new Float32Array(BAR_N)];
     }
-    const g = p.cv.getContext('2d'), k = sc * dpr, sw = l.w / BAR_N, Lc = Array.isArray(l.bars) ? l.bars : [94, 238, 208], HOT = [255, 128, 64];
+    const g = p.cv.getContext('2d'), k = sc * dpr, sw = l.w / N, Lc = Array.isArray(l.bars) ? l.bars : [94, 238, 208], HOT = [255, 128, 64];
     const fade = Math.exp(-dt / .035);      // the phosphor's afterglow
     g.clearRect(0, 0, p.cv.width, p.cv.height);
     for (let r = 0; r < 2; r++) {
-      const on = barSeg(VIS.dl[r]), pk = barSeg(VIS.pk[r]), lum = p.lum[r];
-      for (let i = 0; i < BAR_N; i++) {
+      const on = barSeg(VIS.dl[r], N), pk = barSeg(VIS.pk[r], N), lum = p.lum[r];
+      for (let i = 0; i < N; i++) {
         const want = i < on || (i === pk - 1 && pk > on) ? 1 : 0;
         lum[i] = want ? 1 : lum[i] * fade;
         if (lum[i] < .02) continue;
@@ -1472,8 +1557,8 @@
   }
   /* The transport, in the order a real DAT deck runs it:
      PLAY   the drum spins up first (the heads ride on air, so the tape must never meet a still drum); as it comes up to
-            speed the posts pull the tape out and wrap it 90 degrees round the drum; then the pinch roller swings in,
-            presses the tape onto the capstan, and the tape moves.
+            speed the posts pull the tape out and wrap it 90 degrees round the drum; then the pinch roller, which came
+            out with them, presses the tape onto the capstan, and the tape moves.
      PAUSE  the roller lifts at once and the tape stops, still wrapped; the drum keeps spinning (8 s), ready to go on.
      STOP   (and EJECT, and a pause left too long) the roller lifts, the tape is unwrapped and wound back into the
             cassette while the drum still turns, and only then does the drum coast down. EJECT then brings the cassette out.
@@ -1494,10 +1579,11 @@
     if (calm()) { const on = g.playing || g.hold; DATS.load = DATS.spin = on ? 1 : 0; DATS.pin = g.playing && !search ? 1 : 0; }
     else if (g.playing) {
       if (DATS.spin < 1) { if (DATS.spin === 0 && heard) sound('dat', 'datSpinUp'); DATS.spin = Math.min(1, DATS.spin + dt / 1.2); }
-      if (DATS.spin > .55 && DATS.load < 1 && now >= (DATS.seatAt || 0)) { if (DATS.load === 0 && heard) sound('dat', 'datLoad'); DATS.load = Math.min(1, DATS.load + dt / 1.4); }
-      if (DATS.load >= 1 && DATS.spin >= 1 && !search) DATS.pin = Math.min(1, DATS.pin + dt / .22);
-      else DATS.pin = Math.max(0, DATS.pin - dt / .12);
+      if (DATS.spin > .55 && DATS.load < 1 && now >= (DATS.seatAt || 0)) { if (DATS.load === 0 && heard) sound('dat', 'datLoad'); DATS.load = Math.min(1, DATS.load + dt / 1.4); if (DATS.load === 1 && heard) sound('dat', 'datSeat'); }
+      if (DATS.load >= 1 && DATS.spin >= 1 && !search) { if (DATS.pin === 0 && heard) sound('dat', 'datPinch'); DATS.pin = Math.min(1, DATS.pin + dt / .22); }
+      else { if (DATS.pin === 1 && heard) sound('dat', 'datUnpinch'); DATS.pin = Math.max(0, DATS.pin - dt / .12); }
     } else {
+      if (DATS.pin === 1 && heard) sound('dat', 'datUnpinch');
       DATS.pin = Math.max(0, DATS.pin - dt / .12);
       if (!g.hold && DATS.pin === 0) {
         const fast = ui.doorOpen ? 2.4 : 1;
@@ -1506,8 +1592,8 @@
       }
     }
     // the tape, the posts and the roller
-    const ld = easeIO(DATS.load), key = Math.round(ld * 400) * 100 + Math.round(DATS.pin * 40);
-    if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin); p.datMech.el.innerHTML = svg; p.datMech.svg = svg;
+    const ld = easeIO(DATS.load), prog = live.durMs ? Math.round(clamp(posNow() / live.durMs, 0, 1) * 100) / 100 : 0, key = (Math.round(ld * 400) * 100 + Math.round(DATS.pin * 40)) * 1000 + prog * 100;
+    if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin, prog, !!p.post0); p.datMech.el.innerHTML = svg; p.datMech.svg = svg;
       if (p.post0) { const at = RPE.datPlaces(ld, DATS.pin); for (const n in at) { const q = p[n]; if (q) { q.l.at = at[n]; placePart(q, q.l); } }
         const g = p.gears, n = RPE.datGear(ld); if (g && g.gt !== n && !stage.busy) { g.l.turn = n; paint3d(stage, g, g.l); } } }
     turnMotor(p.motor, dt, search);
@@ -1572,7 +1658,7 @@
         const q = i * SPS + j, want = j < on || (j === pk - 1 && pk > on && pk > 1);
         p.lum[q] = want ? 1 : p.lum[q] * fade;
         const a = p.lum[q]; if (a < .03) continue;
-        const c = j >= 8 ? C.pk : j >= 6 ? C.hi : L, x = (i * pw + 1.5) * k, y = (l.h - (j + 1) * sh + .4) * k, w = (pw - 3) * k, h = (sh - .8) * k;
+        const c = j >= 8 ? C.pk : j >= 6 ? C.hi : L, x = (i * pw + Math.min(1.5, pw * .15)) * k, y = (l.h - (j + 1) * sh + .4) * k, w = (pw - Math.min(3, pw * .3)) * k, h = (sh - .8) * k;
         const s0 = segSprite(c, w, h, 1.1 * k); g.globalAlpha = a; g.drawImage(s0.cv, x - s0.pad, y - s0.pad);
       }
     }
@@ -1634,7 +1720,7 @@
       case 'key': return keyAct(v);
       case 'form': return setLook({ form: v });
       case 'drawer': return toggleDrawer();
-      case 'counter': S.counterLeft = !S.counterLeft; save(); if (S.drawer && stage && !ui.library) stage.drawerEl.innerHTML = drawerHTML(); return refresh(true);
+      case 'counter': S.counterLeft = !S.counterLeft; save(); if (S.drawer && stage && !ui.library) fillDrawer(); return refresh(true);
       case 'opt': {
         const [, what, val] = a.split(':');
         if (what === 'scroll') { S.scroll = val; if (stage) for (const n of MARQUEES) { const q = stage.parts[n]; if (q) q.mq = null; } updateMarquee(); }
@@ -1649,11 +1735,11 @@
         else if (what === 'd3') { S.d3 = val === 'on'; ui.fadeNext = true; save(); setLook({}); }
         else if (what === 'legs') { S.legs = val === 'on'; save(); setLook({}, true); }      // the window grows or shrinks by the feet      // wear is its own layer: the player is rebuilt
         save(); sound('small');
-        if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
+        if (stage && S.drawer) fillDrawer();
         return;
       }
-      case 'lamp': { const val = a.split(':')[2]; if (!LAMP[v] || !(val in LAMP[v])) return; S.lamp[v] = val; save(); sound('small'); relight(); if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML(); return; }
-      case 'tab': ui.drTab = v; if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML(); return;
+      case 'lamp': { const val = a.split(':')[2]; if (!LAMP[v] || !(val in LAMP[v])) return; S.lamp[v] = val; save(); sound('small'); relight(); if (stage && S.drawer) fillDrawer(); return; }
+      case 'tab': ui.drTab = v; if (stage && S.drawer) fillDrawer(); return;
       case 'switch': { const pv = a.split(':')[2]; return switchAct(v, ev, pv != null ? +pv : null); }      // a latching button names its position
       case 'mat': return setLook({ mat: v });
       case 'model': if (!MODELS[v] || v === S.model) { closeShowroom(); return; } return setLook({ model: v }, true);
@@ -1673,20 +1759,27 @@
       case 'shade': if (S.form !== 'Z') { S.shadeFrom = S.form; } return setLook({ form: 'Z' });
       case 'unshade': return setLook({ form: S.shadeFrom && S.shadeFrom !== 'Z' ? S.shadeFrom : 'M' });
       case 'knob': if (v === 'source') return nextSource(); return;
+      case 'source': return setSource(+v);
       case 'dial': return dialClick(ev);
-      case 'info': case 'lyrics': S.lyrics = !S.lyrics; save(); if (S.lyrics) loadLyrics(live.track.uri); if (S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); return refresh(true);
-      case 'sound': S.sound = !S.sound; save(); if (stage) stage.drawerEl.innerHTML = drawerHTML(); sound('small'); return;
+      case 'info': case 'lyrics': S.lyrics = !S.lyrics; save(); if (S.lyrics) loadLyrics(live.track.uri); if (S.drawer && stage) fillDrawer(); return refresh(true);
+      case 'sound': S.sound = !S.sound; save(); if (stage) fillDrawer(); sound('small'); return;
       case 'now': return nowAct();
+      case 'preset': if (+v < stations().length) glideTo(+v); return;
       case 'tune': return glideTo(nearest() + (v === '+' ? 1 : -1));
       case 'radio': return radioAct();
-      case 'dev': { const d = (DEV.list || []).find((x) => x.id === a.slice(4)); if (!d || d.active) return; transferTo(d.id).then((ok) => { if (!ok) sp.notify('Retro Player: Spotify did not switch to ' + d.name); later(loadDevices, 900); }); DEV.list.forEach((x) => (x.active = x.id === d.id)); if (stage) stage.drawerEl.innerHTML = drawerHTML(); return; }
+      case 'dev': { const d = (DEV.list || []).find((x) => x.id === a.slice(4)); if (!d || d.active) return; transferTo(d.id).then((ok) => { if (!ok) sp.notify('Retro Player: Spotify did not switch to ' + d.name); later(loadDevices, 900); }); DEV.list.forEach((x) => (x.active = x.id === d.id)); if (stage) fillDrawer(); return; }
     }
   }
   // Technix: a skip is a search at speed for the next start mark, heard and seen as a short whirr of the reels
   function datSkip(dir) { if (!datOn() || calm() || DATS.load < 1 || ui.doorOpen) return; DATS.searchUntil = performance.now() + 700; DATS.sdir = dir; updateReels(); kick(); }
   // a cassette deck does the same: the heads back off the tape, the reels spool for a moment, the heads go in again
   function casSkip(dir) {
-    if (S.form !== 'M' || S.model === 'dat' || calm() || ui.doorOpen || !view('playing')) return;
+    if (!stage || calm() || ui.doorOpen || !view('playing')) return;
+    if (stage.parts.record) {      // Lohr's record player: the arm lifts, swings to the other song's groove and comes down again
+      sound('dat', 'needleUp'); ui.cue = { dir, until: performance.now() + 1150 }; sync();
+      later(() => { if (ui.cue && performance.now() >= ui.cue.until - 20) { ui.cue = null; sync(); if (view('playing')) sound('dat', 'needleDown'); } }, 1170); return;
+    }
+    if (!stage.parts.reelLHub || S.form === 'M' && S.model === 'dat') return;
     ui.cue = { dir, until: performance.now() + 620 }; sync(); updateReels();
     later(() => { if (ui.cue && performance.now() >= ui.cue.until - 20) { ui.cue = null; sync(); updateReels(); } }, 640);
   }
@@ -1706,8 +1799,8 @@
         // a deck never opens on a moving tape: it stops first (the brake holds the reels, the heads drop), then the door goes
         const was = view('playing') && S.form === 'M';
         if (was) { setOpt('playing', false); sp.pause(); refresh(true); }
-        ui.library = true; ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
-        const go = () => { if (!ui.library) return; doorAnim(true); sound('door', 'open'); if (S.drawer) stage.drawerEl.innerHTML = drawerHTML(); else toggleDrawer(); };
+        ui.library = true; ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) fillDrawer(); });
+        const go = () => { if (!ui.library) return; doorAnim(true); sound('door', 'open'); if (S.drawer) fillDrawer(); else toggleDrawer(); };
         if (was && !calm() && S.model !== 'dat') later(go, 340); else go();      // (Technix runs its own order: unwind, then the tray)
         return;
       }
@@ -1781,7 +1874,7 @@
       if (lid) { lid.el.style.transition = fast ? 'none' : `${lid.l.d3 ? 'opacity' : 'transform'} .32s cubic-bezier(.4,0,.4,1) ${open ? delay + .12 : .36}s`; placePart(lid, lid.l); }
       // brought forward, the cassette hides the posts that stand in its mouth
       if (mech2) { mech2.el.style.transition = fast ? 'none' : `clip-path .01s linear ${open ? delay + .3 : .7}s`; mech2.el.style.clipPath = open ? `inset(${((RPE.DG.casY + RPE.DAT.H * RPE.DG.casK + .6 - RPE.DG.win[1]) * sc).toFixed(1)}px 0 0 0)` : 'inset(0 0 0 0)'; }
-      for (const n of ['post0', 'post1']) { const q = p[n]; if (q) { q.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? delay + .3 : .66}s`; q.wrap.style.opacity = open ? '0' : '1'; } }
+      for (const n of ['post0', 'post1', 'roller']) { const q = p[n]; if (q) { q.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? delay + .3 : .66}s`; q.wrap.style.opacity = open ? '0' : '1'; } }
       if (st.d3door) drawHubs(st, true);
       if (!open && !fast) DATS.seatAt = performance.now() + 800;      // the posts wait until the tray is down and the lid is up
       kick(); return;
@@ -1836,6 +1929,10 @@
   function nextSource() {
     let i = S.source;
     for (let k = 0; k < 4; k++) { i = (i + 1) % 4; if (sourceOk(i)) break; }
+    return setSource(i);
+  }
+  async function setSource(i) {      // a name on the dial, clicked
+    if (!sourceOk(i) || i === S.source) return;
     S.source = i; save(); ST.mode = 'rest'; ST.x = 0;
     sync(); ensureStations();
   }
@@ -2293,7 +2390,7 @@
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round(fullH(D) * sc)]; })();
     const dr = stage.drawerBox;
     if (S.drawer) {
-      ui.drTab = 'look'; stage.drawerEl.innerHTML = drawerHTML(); dr.style.height = drawerH() * stage.sc + 'px'; root.style.setProperty('--drh', drawerH() * stage.sc + 'px');
+      ui.drTab = 'look'; fillDrawer(); dr.style.height = drawerH() * stage.sc + 'px'; root.style.setProperty('--drh', drawerH() * stage.sc + 'px');
       sound('drawer', 'open');
       loadDevices(); cancel(DEV.timer); const tick = () => { if (!S.drawer || !visible) return; loadDevices(); DEV.timer = later(tick, 8000); }; DEV.timer = later(tick, 8000);
       ui.drawerFrom = pip ? [pip.screenX, pip.screenY] : null;
@@ -2601,6 +2698,7 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
       setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
       _internals: { sound, pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxChain: async (id, md, take = 0, pan = 0) => { const c = new OfflineAudioContext(2, 48000 * 2, 48000), s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.36; s.buffer = id === 'wind' ? windLoop(c, md) : renderSfx(c, id, take); if (id === 'wind') { s.loop = true; g.gain.value = WIND[md][5] * 1.36; } s.connect(g).connect(panner(c, pan)).connect(soundPath(c, md, c.destination)); s.start(); const b = await c.startRendering(); return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]; }, sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
         where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
+        turn(n) { const p = stage && stage.parts[n]; return p && (p.anim ? [p.anim.playState, +p.anim.playbackRate.toFixed(3)] : [p.el.style.transform]); },
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },
     };
     // fonts are warmed when Spotify is idle, so the first open is quick

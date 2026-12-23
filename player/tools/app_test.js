@@ -120,10 +120,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const m of ['silver', 'bauhaus', 'dat']) {
     await w.evaluate((m) => window.__retro._internals.act('model:' + m), m);
     const on = await w.waitForFunction((m) => { const s = window.__retro._internals.stage; return s.look.d3 && s.look.model === m && !s.busy; }, m, { timeout: 15000 }).then(() => true, () => false); await sleep(700);
-    const kept = await w.evaluate(() => Object.keys(RP3D.PACKS)); ok(on && kept.length === 2 && kept.includes(m), `...and ${m} has its own`, kept);
+    const kept = await w.evaluate(() => Object.keys(RP3D.PACKS)); const own = [m, m + 'U', m === 'dat' ? 'dtapes' : 'tapes'].sort().join(); ok(on && kept.sort().join() === own, `...and ${m} has its own: deck, drawer and tapes, nothing else`, kept);
     if (process.env.SHOT3D) fs.writeFileSync(process.env.SHOT3D.replace(/\.png$/, `_${m}.png`), Buffer.from(await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')), 'base64'));
   }
   await w.evaluate(() => window.__retro._internals.act('model:black84')); await sleep(1500);
+  await w.evaluate(() => window.__retro._internals.act('form:Z'));
+  const zz = await w.waitForFunction(() => { const s = window.__retro._internals.stage; return s.look.d3 && s.look.form === 'Z' && !s.busy && !!RP3D.PACKS.black84Z; }, null, { timeout: 15000 }).then(() => true, () => false); ok(zz, '...and the slim strip has its own');
+  await w.evaluate(() => window.__retro._internals.act('form:M')); await sleep(1500);
   await w.evaluate(() => window.__retro._internals.act('opt:d3:off')); await sleep(900);
   // drag the player by its body with the mouse
   const g0 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());

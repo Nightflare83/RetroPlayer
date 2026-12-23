@@ -5,7 +5,7 @@
 (function (G) {
 'use strict';
 const K = 1.72, CX = 33.656, CY = 63.132, CW_ = 100.4, CH_ = 63.8, HUBS = [[28.8, 27.6], [71.6, 27.6]];
-const EYE = 1600, CASR = [CX - 3, CY - 3, CW_ * K + 6, CH_ * K + 6], W = 560, H = 250;
+const EYE = 1600, CASR = [CX - 3, CY - 3, CW_ * K + 6, CH_ * K + 6];
 // the camera stands in front of the middle of the deck, 1600 units away: what lies deeper is drawn a little nearer the middle
 const deep = (z) => EYE / (EYE - z), px_ = (x, z) => 280 + (x - 280) * deep(z), py_ = (y, z) => 125 + (y - 125) * deep(z), HZ = -9.4, PZ = -10.2, RZ = -14, SZ = -5.5;
 const lin = (v) => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }, hex = (h) => [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16)));
@@ -37,6 +37,18 @@ const DECK = {
     { face: [.116, .092, .073], key: [.160, .128, .103], btn: [.18, .144, .116], grain: .055, open: 1, amb: .84, top: 1.3 },
     { face: [.0235, .0240, .0255], key: [.052, .053, .057], btn: [.066, .067, .072], grain: .11, open: 1.05, amb: 1.05 } ] },
 };
+/* the three smaller sizes: the same finishes on the forms of player/3d/forms.py. Each is an entry of its own (silverS ...),
+   with its own pictures and its own places of what takes a tint */
+const FORM_Z = { W: 410, H: 44, keys: [['playpause', 264, 13, 32, 18], ['ff', 299, 13, 22, 18]], beds: [[258, 4, 70, 38]], knobs: [] };
+for (const md of Object.keys(DECK)) for (const f of 'SLZ') {
+  const D = DECK[md], lohr = md === 'bauhaus', soft = md === 'black84', vf = soft || md === 'dat', X = G.RPE.FORMDEF[md + f] || FORM_Z, btn = [];
+  if (X.tools) { const [x, y] = X.tools; btn.push([x - 1, y - 1, 90.4, 16.4], [x + 98, y - 1, 42.6, 16.4]); } else btn.push([335, 14, 60, 16.4]);
+  if (X.tune) { const [x, y] = X.tune; btn.push(X.nowOnly ? [x + 43, y - 1, 102, 16.4] : [x - 1, y - 1, 146, 16.4]); }
+  const keys = soft ? [] : [...X.keys, ...(X.vol || [])].map(([n, x, y, w, h]) => [lohr && /^play/.test(n) ? 'play' : 'key', [f === 'Z' && md !== 'silver' && n === 'ff' ? x + 2 : x, f === 'Z' && vf ? y + 3 : y, w, h, 2]]);
+  DECK[md + f] = Object.assign({}, D, { W: X.W, H: X.H, door: null, out: null, hue: null, smoke: null, bed: 1, bay: 1, logo: soft && X.logo ? [X.logo[0] - 2, X.logo[1] - 13, 66, 17] : null, lowIn: X.beds.length ? ((B) => { const x = Math.min(...B.map((b) => b[0])), y = Math.min(...B.map((b) => b[1])); return [x, y, Math.max(...B.map((b) => b[0] + b[2])) - x, Math.max(...B.map((b) => b[1] + b[3])) - y]; })(X.beds) : null, sheetH: X.strip || X.H,
+    zones: [...btn.map((r) => ['btn', r]), ...keys, ...(md === 'dat' ? [] : X.knobs.map(([x, y, d]) => ['knob', [x, y, d / 2 + (lohr ? .3 : 1)]]))],
+    finish: D.finish.map((F) => Object.assign({}, F, soft ? { key: F.btn, knob: F.btn.map((v) => v * 1.7) } : null)) });
+}
 /* the cassettes: which moulding, the plastic's colour, how much light it lets through */
 const SHELL = {
   maruno: { cls: 'O1' }, umi: { cls: 'O1' }, nordIvory: { cls: 'O1' }, vecSAX: { cls: 'O2' }, nordBlack: { cls: 'O3' }, nordOrange: { cls: 'O3' }, nordGrey: { cls: 'O4' },
@@ -57,7 +69,7 @@ const DN = 128, DITH = new Float32Array(DN * DN);
 
 /* the picture packs: one for each deck, one for the compact cassettes, one for the DAT cassettes. A pack is read when it is
    first needed; only the deck on show and its cassettes are kept */
-const PACKS = {}, need = (md) => [md, md === 'dat' ? 'dtapes' : 'tapes'], has = (md) => need(md).every((n) => PACKS[n] && PACKS[n].img);
+const PACKS = {}, idOf = (o) => o.model + (o.form && o.form !== 'M' ? o.form : ''), need = (md) => (/[SLZ]$/.test(md) ? [md, md.slice(0, -1) + 'U'] : [md, md === 'dat' ? 'dtapes' : 'tapes', md + 'U']), has = (md) => need(md).every((n) => PACKS[n] && PACKS[n].img);
 function read(n, base, doc) {
   if (PACKS[n]) return PACKS[n].wait;
   const p = PACKS[n] = {};
@@ -70,13 +82,13 @@ function read(n, base, doc) {
       const g = /_(mask|t|a)$/.test(k) ? 1 : 2.4, lut = new Float32Array(256); for (let v = 0; v < 256; v++) lut[v] = Math.pow(v / 255, g) * max;
       img[k] = { i, r, lut };
     }));
-    Object.assign(p, { keys: P.keys, hub: P.hub, knob: P.knob, gears: P.gears, motor: P.motor, img });
+    Object.assign(p, { keys: P.keys, hub: P.hub, knob: P.knob, gears: P.gears, motor: P.motor, ui: P.ui, img });
   }).catch((e) => { delete PACKS[n]; throw e; });
 }
 const load = (md, base, doc) => Promise.all(need(md).map((n) => read(n, base, doc))).then(() => { for (const n in PACKS) if (PACKS[n].img && !need(md).includes(n)) delete PACKS[n]; VIEW.md = null; return true; });
 // one deck with its cassettes, for a whole job: a job that is still running when the player changes keeps its own pictures
 const VIEW = { md: null, x: null };
-function view(o) { if (VIEW.md === o.model) return VIEW.x; const [a, b] = need(o.model).map((n) => PACKS[n]); VIEW.md = o.model; return VIEW.x = { md: o.model, dk: DECK[o.model], img: Object.assign({}, b.img, a.img), keys: a.keys, knob: a.knob, gears: a.gears, motor: a.motor, hub: b.hub }; }
+function view(o) { const id = idOf(o); if (o.V) return o.V; if (VIEW.md === id) return VIEW.x; const [a, b] = need(id).map((n) => PACKS[n]), dk = DECK[id]; VIEW.md = id; return VIEW.x = { md: id, dk, W: dk.W || 560, H: dk.H || 250, img: Object.assign({}, b && b.img, a.img), keys: a.keys, knob: a.knob, gears: a.gears, motor: a.motor, hub: b && b.hub }; }
 // lets the page draw a frame between two pieces of work (a timer would be held back in a hidden window)
 const BR = [], CH = new MessageChannel(); CH.port1.onmessage = () => { const f = BR.shift(); if (f) f(); };
 const breathe = () => new Promise((r) => { BR.push(r); CH.port2.postMessage(0); });
@@ -87,7 +99,7 @@ let scratch = null;
 const PLANE = { V: null, q: 0, m: {}, br: [], t: null };
 const dropPlanes = () => { PLANE.V = null; PLANE.m = {}; PLANE.br = []; };
 async function warm(o, q, alive) {
-  const V = view(o), a = { L: 'L', C: 'C', R: 'R' }[o.from] || 'L', w = Math.round(W * q), h = Math.round(H * q);
+  const V = view(o), a = { L: 'L', C: 'C', R: 'R' }[o.from] || 'L', w = Math.round(V.W * q), h = Math.round(V.H * q);
   if (PLANE.V !== V || PLANE.q !== q) { dropPlanes(); PLANE.V = V; PLANE.q = q; }
   clearTimeout(PLANE.t); PLANE.t = setTimeout(dropPlanes, 4000);
   for (const n of ['b_amb', 'b_' + a, 'b_damb', 'b_d' + a, 'b_mask', 'b_vfd', 'i_amb', 'i_' + a, 'i_vfd']) {
@@ -125,7 +137,7 @@ function turnedLines(q) { if (RING && RING.q === q) return RING.l; const l = new
 /* the settings as lamps: [name, red, green, blue] */
 const mixT = (a, b, f, o) => { for (let i = 0; i < 3; i++) o[i] = a[i] + (b[i] - a[i]) * f; return o; };
 function lamps(o) {
-  const dk = DECK[o.model], F = dk.finish[o.cw] || dk.finish[0], w = { cool: -1, neutral: 0, warm: 1 }[o.warm] || 0, tone = (r, g, b) => [r * (1 + .085 * w), g * (1 + .012 * w), b * (1 - .13 * w)];
+  const dk = o.V ? o.V.dk : DECK[idOf(o)], F = dk.finish[o.cw] || dk.finish[0], w = { cool: -1, neutral: 0, warm: 1 }[o.warm] || 0, tone = (r, g, b) => [r * (1 + .085 * w), g * (1 + .012 * w), b * (1 - .13 * w)];
   const am = o.light * F.open * F.amb * 1.12, st = o.refl * F.open * Math.pow(o.light, .5) * (F.gloss || 1), s = tone(1, .996, .985), a = tone(1, .994, .982), ang = { L: 'L', C: 'C', R: 'R' }[o.from] || 'L', gl = o.L.map((v) => SRGB[v] * o.glow);
   return { F, dk, ang, amb: a.map((v) => v * am), strip: s.map((v) => v * st * .8), flat: s.map((v) => v * o.light * F.open * .55), sheen: .20, room: a.map((v) => v * am * .045), bay: (dk.lamp || [1, .90, .74]).map((v) => v * 3.1 * o.bay * (F.bay || 1) * (dk.bay || 1)), glow: gl, bulb: mixT(gl, [1, .60, .26].map((v) => v * o.glow), .45, [0, 0, 0]) };
 }
@@ -147,11 +159,11 @@ function area(V, o, q, LA, x0, y0, w, h, { src = 'b_', at = () => null, ink = nu
   const { F, dk } = LA, im = new ImageData(w, h), d = im.data, get = (n) => bytes(V, src + n, x0, y0, w, h, q, at(src + n)), two = dk.two, ga = F.grain * Math.min(1.15, .55 + q * .14), lg = dk.logo;
   const A = get('amb'), S = get(LA.ang), DA = two ? get('damb') : null, DS = two ? get('d' + LA.ang) : null, V_ = V.img.b_vfd && V.img[src + 'vfd'] ? get('vfd') : null, M = two ? null : bytes(V, 'b_mask', x0, y0, w, h, q), br = V.img.b_bay && V.img.b_bay.r, B = br && src === 'b_' && y0 + h > br[1] * q && y0 < (br[1] + br[3]) * q && x0 + w > br[0] * q && x0 < (br[0] + br[2]) * q ? bytes(V, 'b_bay', x0, y0, w, h, q) : src === 't_' || src === 'm_' ? get('bay') : null;
   const e = ink ? E(V, x0, y0, w, h, q, LA) : null, own = PLANE.V === V && PLANE.q === q ? PLANE.br : null, id = new Uint8Array(w), Z = zoning(dk, F), tmp = [0, 0, 0], N = lit && bytes(V, lit[0], x0, y0, w, h, q, lit[1]), LC = lit && lit[2], U = up && ['amb', LA.ang, ...(two ? ['damb', 'd' + LA.ang] : [])].map((n) => bytes(V, 'b_' + n, x0, y0, w, h, q));
-  const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [fr, fg, fb] = LA.flat, [gr, gg, gb] = LA.glow.map((v) => v * 70), [b0, b1, b2] = LA.bay.map((v) => v * (dk.bed || 1)), [r0, r1, r2] = LA.room, lc = LA.bulb, hue = dk.hue && [...dk.hue, ...(more || (dk.smoke ? rotor(0) : []))], ring = turned && ga ? turnedLines(q) : null, sm = dk.smoke, st = sm && sm[5], sheet = dk.pane2 && 168, fx = 3.5 * q, fy = 2 * q, mel = 1.8 * q, old = o.aged && two && !F.dark ? (F.tinted ? .4 : 1) : 0, dirt = o.aged ? (e ? e.a : bytes(V, 'i_amb', x0, y0, w, h, q)) : null;
+  const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [fr, fg, fb] = LA.flat, [gr, gg, gb] = LA.glow.map((v) => v * 70), [b0, b1, b2] = LA.bay.map((v) => v * (dk.bed || 1)), [r0, r1, r2] = LA.room, lc = LA.bulb, hue = dk.hue && [...dk.hue, ...(more || (dk.smoke ? rotor(0) : []))], ring = turned && ga ? turnedLines(q) : null, sm = dk.smoke, st = sm && sm[5], sheet = dk.pane2 && (V.md === 'dat' ? 168 : dk.sheetH || V.H), low = dk.low && (dk.lowIn || [0, 150, 1e3, 1e3]), inLow = (x, u) => u > low[1] && u < low[1] + low[3] && x > low[0] && x < low[0] + low[2], fx = 3.5 * q, fy = 2 * q, mel = 1.8 * q, old = o.aged && two && !F.dark ? (F.tinted ? .4 : 1) : 0, dirt = o.aged ? (e ? e.a : bytes(V, 'i_amb', x0, y0, w, h, q)) : null;
   for (let y = 0; y < h; y++) {
-    const Y = y0 + y, u = Y / q, ey = Math.min(1, (Math.min(y, h - 1 - y) + 1) / fy), inL = lg && u > lg[1] && u < lg[1] + lg[3], hues = hue && hue.filter((c) => Math.abs(u - c[1]) < c[2]), row = cards && cards.filter((c) => u >= c[1] && u < c[1] + c[3]), ye = old * (.26 - .16 * Math.min(1, u / 200)); let line = own ? own[Y] : LN0; if (ga && (!own || !line)) { const n = own ? Math.round(W * q) : x0 + w; line = new Float32Array(n); brushLine(line, 0, Y, n, q); if (own) own[Y] = line; } if (!line) line = LN0; Z.line(id, u, x0, w, q);
+    const Y = y0 + y, u = Y / q, ey = Math.min(1, (Math.min(y, h - 1 - y) + 1) / fy), inL = lg && u > lg[1] && u < lg[1] + lg[3], hues = hue && hue.filter((c) => Math.abs(u - c[1]) < c[2]), row = cards && cards.filter((c) => u >= c[1] && u < c[1] + c[3]), ye = old * (.26 - .16 * Math.min(1, u / 200)); let line = own ? own[Y] : LN0; if (ga && (!own || !line)) { const n = own ? Math.round(V.W * q) : x0 + w; line = new Float32Array(n); brushLine(line, 0, Y, n, q); if (own) own[Y] = line; } if (!line) line = LN0; Z.line(id, u, x0, w, q);
     for (let x = 0, i = y * w, k = i * 4; x < w; x++, i++, k += 4) {
-      const X = (x0 + x) / q; let a = A.l[A.d[i]], s = S.l[S.d[i]], da = 0, ds = 0, r, g, b, t = Z.T[id[x]]; const v = V_ ? V_.l[V_.d[i]] * (dk.low && u > 150 ? dk.low : 1) : 0, bv = B ? B.l[B.d[i]] : 0;
+      const X = (x0 + x) / q; let a = A.l[A.d[i]], s = S.l[S.d[i]], da = 0, ds = 0, r, g, b, t = Z.T[id[x]]; const v = V_ ? V_.l[V_.d[i]] * (low && inLow(X, u) ? dk.low : 1) : 0, bv = B ? B.l[B.d[i]] : 0;
       if (two) { da = DA.l[DA.d[i]]; ds = DS.l[DS.d[i]]; }
       if (U) { const f = Math.min(1, (Math.min(x, w - 1 - x) + .5) / mel) * Math.min(1, (Math.min(y, h - 1 - y) + .5) / mel); if (f < 1) { a += (U[0].l[U[0].d[i]] - a) * (1 - f); s += (U[1].l[U[1].d[i]] - s) * (1 - f); if (two) { da += (U[2].l[U[2].d[i]] - da) * (1 - f); ds += (U[3].l[U[3].d[i]] - ds) * (1 - f); } } }      // beside the key the well melts into the still picture
       if (two) {
@@ -160,8 +172,8 @@ function area(V, o, q, LA, x0, y0, w, h, { src = 'b_', at = () => null, ink = nu
         if (dirt && id[x] === 0) { const f = Math.min(1, Math.max(0, .86 - dirt.l[dirt.d[i]] / .66) * 1.35) * .3; r *= 1 - f * .62; g *= 1 - f * .74; b *= 1 - f; }
       } else {
         let m = M.d[i] / 255, lf = 1; const il = inL && X < lg[0] + lg[2] && X > lg[0]; if (il) { lf = Math.max(0, 2 * m - 1); t = mixT(F.logo, F.face, lf, LT); m = Math.min(1, m * 2); }
-        if (sheet && u < sheet) s *= dk.pane2; s *= 1 - m * (1 - LA.sheen); r = a * ar + s * sr + v * gr + bv * b0; g = a * ag + s * sg + v * gg + bv * b1; b = a * ab + s * sb + v * gb + bv * b2;
-        if (dk.low && u > 150 && m < .5) { const l = .2126 * r + .7152 * g + .0722 * b, e = l - .09; if (e > 0) { const f = (.09 + e / (1 + e / .17)) / l; r *= f; g *= f; b *= f; } }      // so do the rubber keys
+        if (sheet && u < sheet && m < .5) s *= dk.pane2; s *= 1 - m * (1 - LA.sheen); r = a * ar + s * sr + v * gr + bv * b0; g = a * ag + s * sg + v * gg + bv * b1; b = a * ab + s * sb + v * gb + bv * b2;
+        if (low && m < .5 && inLow(X, u)) { const l = .2126 * r + .7152 * g + .0722 * b, e = l - .09; if (e > 0) { const f = (.09 + e / (1 + e / .17)) / l; r *= f; g *= f; b *= f; } }      // so do the rubber keys
         if (m > 0) { const z = 1 - m; r += m * r0; g += m * r1; b += m * r2; const n = (1 + (dirt && id[x] ? ga * .55 : ga) * (ring ? .8 * ring[Math.min(ring.length - 1, Math.sqrt((X - turned[0]) ** 2 + (u - turned[1]) ** 2) * q * 2 | 0)] : line[x0 + x])) * (il ? 1 + (level(F, F.face, r, g, b) - 1) * lf : level(F, t, r, g, b)); r *= z + m * t[0] * 5 * n; g *= z + m * t[1] * 5 * n; b *= z + m * t[2] * 5 * n;
           if (dirt) { const face = id[x] === 0, c = face ? Math.min(1, Math.max(0, .86 - dirt.l[dirt.d[i]] / .62) * 1.35) : 0, f = m * (.05 + c * .55 * (1.12 - .24 * line[x0 + x] * (ga ? .5 : 0))); r *= 1 - f * .62; g *= 1 - f * .74; b *= 1 - f; } }
       }
@@ -183,7 +195,7 @@ const inside = (r, x, y) => { const a = Math.min(x - r[0], r[0] + r[2] - x), b =
 const behind = (LA) => { const t = LA.dk.smoke && LA.dk.smoke[5], m = (v) => v.map((x, i) => x * t[i]); return t ? Object.assign({}, LA, { amb: m(LA.amb), strip: m(LA.strip), bay: m(LA.bay), room: m(LA.room), flat: m(LA.flat) }) : LA; };
 /* the whole front. ink: a canvas of the same size with the lettering, or null; cards: where that is a card behind glass */
 async function body(o, q, ink, alive, cards) {
-  const V = view(o), LA = lamps(o), w = Math.round(W * q), h = Math.round(H * q), out = cvs(w, h), cx = out.getContext('2d'), BAND = Math.max(12, Math.round(5e4 / w));
+  const V = view(o), LA = lamps(o), w = Math.round(V.W * q), h = Math.round(V.H * q), out = cvs(w, h), cx = out.getContext('2d'), BAND = Math.max(12, Math.round(5e4 / w));
   for (let y0 = 0; y0 < h; y0 += BAND) {
     const bh = Math.min(BAND, h - y0); cx.putImageData(area(V, o, q, LA, 0, y0, w, bh, { ink: ink ? pixels(ink, 0, y0, w, bh) : null, cards }), 0, y0);
     if (alive) { await breathe(); if (!alive()) return null; }
@@ -204,9 +216,9 @@ function card(o, q, rect, ink) {
 /* the volume knob turned to deg: its knurls look the same again after one of them has passed, so a few positions are all
    there are; the light stays where it is */
 const knobAt = (o, deg) => { const [n, st] = view(o).knob; return ((Math.round(deg / (st / n)) % n) + n) % n; };
-function knob(o, q, rect, i, rad) {
+function knob(o, q, rect, i, rad, name = 'n_') {
   const V = view(o), LA = lamps(o), [x0, y0, w, h] = pxOf(rect, q), n = V.knob[0], out = cvs(w, h), c = out.getContext('2d');
-  c.putImageData(area(V, o, q, LA, x0, y0, w, h, { src: 'n_', turned: [rect[0] + rect[2] / 2, rect[1] + rect[3] / 2], at: (k) => { const r = V.img[k].r; return [r[0], r[1] - i * r[3] / n, r[2], r[3]]; } }), 0, 0);
+  c.putImageData(area(V, o, q, LA, x0, y0, w, h, { src: name, turned: [rect[0] + rect[2] / 2, rect[1] + rect[3] / 2], at: (k) => { const r = V.img[k].r; return [r[0], r[1] - i * r[3] / n, r[2], r[3]]; } }), 0, 0);
   c.globalCompositeOperation = 'destination-in'; c.beginPath(); c.arc((rect[0] + rect[2] / 2) * q - x0, (rect[1] + rect[3] / 2) * q - y0, rad * q, 0, 7); c.fill(); return out;
 }
 /* the Technix's loading gears (or, of: 'motor', its reel motor) in position i of all there are, with the plate behind them */
@@ -338,5 +350,48 @@ function heads(o, q, clipH) {
   for (let i = 0, k = 0; i < w * h; i++, k += 4) { const al = M.d[i]; if (!al) continue; const z = 255 / al * .86, a = A.l[A.d[i]] * z * rm, b = B.l[B.d[i]] * z; d[k] = film(a * LA.amb[0] + b * LA.bay[0]) + .5; d[k + 1] = film(a * LA.amb[1] + b * LA.bay[1]) + .5; d[k + 2] = film(a * LA.amb[2] + b * LA.bay[2]) + .5; d[k + 3] = al; }
   cx.putImageData(im, 0, 0); return { pic: c, x: r[0], y: r[1], w: w / q, h: h / q };
 }
-G.RP3D = { load, has, deep, at: (x, y, z) => [px_(x, z), py_(y, z)], SZ, RZ, body, cell, card, knob, knobAt, gears, sprite, glass, door, dcas, hub, heads, warm, breathe, DECK, SHELL, CASR, DR, K, CX, CY, film, PACKS, PLANE };
+/* the settings drawer: the player's own panel with wells and keys in it, w x h pixels. items: { x, y, w, h (units), kind:
+   'well', 'up' or 'down' }. The pieces are stretched round the words in nine slices (their edges keep their size) and take
+   the light of the place where they stand. Gives the picture and how bright (0 to 1) the panel and the keys came out */
+let TRAY = null;
+function floats(m) { if (!m.f) { const c = cvs(m.i.width, m.i.height), x = c.getContext('2d'); x.drawImage(m.i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; m.f = new Float32Array(c.width * c.height); for (let i = 0; i < m.f.length; i++) m.f[i] = m.lut[d[i * 4]]; m.fw = c.width; m.fh = c.height; } return m; }
+function tray(o, q, w, h, items) {
+  const dk = DECK[o.model], U = PACKS[o.model + 'U'], LA = lamps(Object.assign({}, o, { form: 'M', V: null })), { F, ang } = LA, two = dk.two, old = o.aged && two && !F.dark ? (F.tinted ? .4 : 1) * .12 : 0, V = { md: 'U', img: U.img };
+  const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [fr, fg, fb] = LA.flat, [r0, r1, r2] = LA.room, ga = F.grain * Math.min(1.15, .55 + q * .14), names = ['amb', ang, ...(two ? ['damb', 'd' + ang] : [])], n = names.length, line = new Float32Array(w), px = [0, 0, 0];
+  const shade = (m, t, v, x, y, d, k) => {      // the same sums as for the deck itself
+    let r, g, b; const a = v[0], s = v[1];
+    if (two) { const y1 = old; r = a * ar + s * sr + (v[2] * ar + v[3] * fr) * t[0] * (1 - y1 * .12); g = a * ag + s * sg + (v[2] * ag + v[3] * fg) * t[1] * (1 - y1 * .35); b = a * ab + s * sb + (v[2] * ab + v[3] * fb) * t[2] * (1 - y1 * 1.15); }
+    else { const s1 = s * (1 - m * (1 - LA.sheen)); r = a * ar + s1 * sr; g = a * ag + s1 * sg; b = a * ab + s1 * sb; if (m > 0) { r += m * r0; g += m * r1; b += m * r2; const z = 1 - m, l = m * 5 * (1 + ga * line[x]) * level(F, t, r, g, b); r *= z + l * t[0]; g *= z + l * t[1]; b *= z + l * t[2]; } }
+    const dt = DITH[(y & 127) * DN + (x & 127)] + .5; d[k] = film(r) + dt; d[k + 1] = film(g) + dt; d[k + 2] = film(b) + dt; d[k + 3] = 255; return px;
+  };
+  const key = [o.model, w, h, q, o.cw, o.light, o.refl, o.from, o.warm, o.aged].join();
+  if (!TRAY || TRAY.key !== key) {      // the bare panel, kept while only keys change
+    const P = names.map((k) => floats(U.img['p_' + k])), pw = P[0].fw, ph = P[0].fh, at = new Float32Array(n * w * 2), im = new ImageData(w, h), v = [0, 0, 0, 0], c = cvs(w, h);
+    const row = new Float32Array(n * w), lum = new Float32Array(n * w); // (the panel is lit from above, so only x matters to what stands in it)
+    for (let y = 0; y < h; y++) {
+      const fy = Math.min(ph - 1.001, (y + .5) / q / 170 * ph), y0 = fy | 0, ty = fy - y0; if (ga) brushLine(line, 0, y + 977, w, q);
+      for (let j = 0; j < n; j++) { const f = P[j].f; for (let x = 0; x < w; x++) { const fx = (x + .5) / w * (pw - 1.001), x0 = fx | 0, tx = fx - x0, i = y0 * pw + x0; row[j * w + x] = (f[i] * (1 - tx) + f[i + 1] * tx) * (1 - ty) + (f[i + pw] * (1 - tx) + f[i + pw + 1] * tx) * ty; } }
+      if (y === h >> 1) lum.set(row);
+      for (let x = 0; x < w; x++) { for (let j = 0; j < n; j++) v[j] = row[j * w + x]; shade(1, F.face, v, x, y, im.data, (y * w + x) * 4); }
+    }
+    c.getContext('2d').putImageData(im, 0, 0); TRAY = { key, c, lum, mid: names.map((k, j) => { let t = 0; for (let x = 0; x < w; x++) t += lum[j * w + x]; return t / w; }) };
+  }
+  const out = cvs(w, h), cx = out.getContext('2d'); cx.drawImage(TRAY.c, 0, 0);
+  const uw = Math.round(220 * q), uh = Math.round(44 * q), src = U.q === q && U.src && U.srcA === ang ? U.src : names.map((k) => bytes(V, 'u_' + k, 0, 0, uw, uh, q)), M = two ? null : U.q === q && U.srcM || bytes(V, 'u_mask', 0, 0, uw, uh, q); U.q = q; U.src = src; U.srcA = ang; U.srcM = M;
+  const map = (D, S0, S, m) => { const r = new Int32Array(D), e = Math.min(m, D / 2 | 0); for (let i = 0; i < D; i++) r[i] = Math.round(S0 + (i < e ? i : i >= D - e ? S - (D - i) : m + (i - e) * (S - 2 * m) / Math.max(1, D - 2 * e))); return r; };
+  const v = [0, 0, 0, 0], lumOf = (im) => { let t = 0; for (let i = 0; i < im.data.length; i += 4) t += .2126 * SRGB[im.data[i]] + .7152 * SRGB[im.data[i + 1]] + .0722 * SRGB[im.data[i + 2]]; return t / (im.data.length / 4); };
+  for (const it of items) {
+    const g = it.kind === 'well' ? .5 : .2, R = it.kind === 'well' ? U.ui.well[0] : U.ui.key[it.kind === 'down' ? 1 : 0], X = Math.round((it.x - g) * q), Y = Math.round((it.y - g) * q), W = Math.round((it.w + 2 * g) * q), H = Math.round((it.h + 2 * g) * q);
+    const mx = map(W, (R[0] - g) * q, (R[2] + 2 * g) * q, Math.round(5 * q)), my = map(H, (R[1] - g) * q, (R[3] + 2 * g) * q, Math.round(5 * q)), t = it.kind === 'well' ? F.face : F.btn, im = new ImageData(W, H);
+    for (let y = 0; y < H; y++) { if (ga) brushLine(line, 0, y + Y + 977, w, q); for (let x = 0; x < W; x++) {
+      const i = my[y] * uw + mx[x], ax = Math.max(0, Math.min(w - 1, X + x)); for (let j = 0; j < n; j++) { const b = src[j]; v[j] = b.l[b.d[i]] * (.45 + .55 * TRAY.lum[j * w + ax] / (TRAY.mid[j] || 1)); }
+      shade(M ? M.d[i] / 255 : 1, t, v, ax, Y + y, im.data, (y * W + x) * 4);
+    } }
+    // the corners are round: what lies outside them is the panel, or the well, that is there already
+    const c = cvs(W, H), r = (it.kind === 'well' ? 3.4 : 2) * q; c.getContext('2d').putImageData(im, 0, 0); cx.save(); cx.beginPath(); cx.roundRect(X, Y, W, H, r); cx.clip(); cx.drawImage(c, X, Y); cx.restore();
+  }
+  const pick = (r) => lumOf(cx.getImageData(Math.max(0, Math.round(r[0] * q)), Math.max(0, Math.round(r[1] * q)), Math.max(1, Math.round(r[2] * q)), Math.max(1, Math.round(r[3] * q)))), first = (k) => { const l = items.filter((i) => i.kind === k).map((i) => pick([i.x + 2, i.y + 3, i.w - 4, i.h - 6])); return l.length ? [Math.min(...l), Math.max(...l)] : null; };
+  return { cv: out, panel: pick([4, 6, w / q - 8, 3]), up: first('up'), down: first('down') };
+}
+G.RP3D = { load, has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)], SZ, RZ, body, cell, card, knob, knobAt, gears, sprite, glass, door, dcas, hub, heads, warm, breathe, DECK, SHELL, CASR, DR, K, CX, CY, film, PACKS, PLANE };
 })(typeof window !== 'undefined' ? window : globalThis);

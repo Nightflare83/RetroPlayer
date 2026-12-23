@@ -7,7 +7,7 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter as blur
 from exr import load, rgb, grp, gray
 from layout import L as LAYOUT, DAT, DAT_RECT, DAT_POST
-R,MODEL,OUT=sys.argv[1].rstrip('/')+'/'+sys.argv[2]+'/',sys.argv[2],sys.argv[3]; LAY=LAYOUT.get(MODEL,{}); W,H=560,250
+R,MODEL,OUT=sys.argv[1].rstrip('/')+'/'+sys.argv[2]+'/',sys.argv[2],sys.argv[3]; LAY=LAYOUT.get(MODEL,{}); W,H=LAY.get('W',560),LAY.get('H',250); FORM='btn' in LAY
 pack={'v':2,'img':{}}; size=0; SC=None; LAMPS=(('amb',1.),('L',2.6),('C',2.6),('R',2.6))
 def enc(name,a,rect,mx=None,q=94,g=2.4):
     global size
@@ -43,6 +43,16 @@ if MODEL=='tapes':
     shells(('O1','O2','O3','O4','C1','C2','C3'),(('amb',.5),('C',.8),('bay',.5)),r,'s',False)
     for n in ('inO','inC'): c=load(R+n+'.exr'); [enc('%s_%s'%(n,g),gray(grp(c,g)),r,mx,q=93) for g,mx in (('amb',.6),('bay',.12))]
     sprite('pack','pack',(hub[0]-42,hub[1]-43,86,86),(('amb',None),('bay',None))); sprite('heads','heads',(CX+38,CY+(ch-6)*K,96,24),(('amb',1.4),('bay',.4))); turning('hub[0-9][0-9].exr','hub',(hub[0]-19,hub[1]-20,40,40),(('amb',1.4),('bay',.5)))
+elif MODEL[-1]=='U':
+    # the settings drawer: the pieces, and the plain panel (small: it is only light)
+    fs=['_w','_k'] if LAY.get('two') else ['']; SC=4; r=(0,0,LAY['W']*SC,LAY['H']*SC)
+    for pre,f,rc in (('u_','A',r),('p_','P',(0,0,664*SC,170*SC))):
+        c=[load(R+f+s+'.exr') for s in fs]
+        for g in ('amb','L','C','R'):
+            k=gray(grp(c[-1],g)); enc(pre+g,blur(k,2) if pre=='p_' else k,rc,q=95)
+            if len(fs)>1: d=np.maximum(gray(grp(c[0],g))-k,0)/.8; enc(pre+'d'+g,blur(d,2) if pre=='p_' else d,rc,q=95)
+    if len(fs)==1: enc('u_mask',gray(rgb(load(R+'mask.exr'),'Combined')),r,1.,g=1)
+    pack['ui']=dict(well=LAY['well'],key=LAY['key'])
 elif MODEL=='dtapes':
     SC=round(load(R+'sb_Dopen.exr')['Combined.A'].shape[1]/DAT_RECT[2]); r=box(DAT_RECT); c=load(R+'dirr.exr'); [enc('di_'+g,gray(grp(c,g))/.8,r,1.6,q=95) for g in ('amb','C','bay')]
     shells(('Dopen','Dshut','Copen','Cshut'),(('amb',.7),('C',.8),('bay',.7)),r,'ds',True); hx,hy=DAT['x']+DAT['hubs'][0][0]*DAT['K'],DAT['y']+DAT['hubs'][0][1]*DAT['K']; RD=lambda q:(hx-q,hy-q,2*q,2*q)
@@ -55,7 +65,7 @@ else:
         if TWO: k.update({'d'+g:np.maximum(gray(grp(c[0],g))-k[g],0)/.8 for g in lamps if g!='led'})
         return k,c[-1]
     LN=('amb','L','C','R','vfd','led','bay'); A,raw=lamps_of(['A'+s for s in sfx],LN); SC=A['amb'].shape[1]/W; full=(0,0,round(W*SC),round(H*SC)); pack['scale']=SC; mxof=dict(LAMPS)
-    if glob.glob(R+'B.exr'): B,_=lamps_of(['B'],LN)
+    if glob.glob(R+'B'+sfx[0]+'.exr'): B,_=lamps_of(['B'+s for s in sfx],LN)
     else:
         # only what the pressed keys and the closed door change was rendered: laid into a copy of the whole front
         B={g:v.copy() for g,v in A.items()}
@@ -66,7 +76,7 @@ else:
     for x,y,w,h in LAY['dark']:
         inv=(xx>x)&(xx<x+w)&(yy>y)&(yy<y+h)
         for s in (A,B): s['vfd'][inv]=0
-    vf=A['vfd'].max()>1e-4 and MODEL!='dat'; bay=A['bay'].max()>1e-4; two=['d'] if TWO else []
+    vf=A['vfd'].max()>1e-4 and MODEL[:3]!='dat'; bay=A['bay'].max()>1e-4; two=['d'] if TWO else []
     for s in (A,B): s['vfd']=blur(s['vfd'],.3*SC)
     for g,mx in LAMPS: [enc('b_'+p+g,A[p+g],full,mx if not p else {'amb':1.,}.get(g,1.6)) for p in ['']+two]
     if vf: enc('b_vfd',A['vfd'],full)
@@ -86,10 +96,13 @@ else:
         if bay: a,r=cut(B['bay'],DOOR); enc('d_bay',a,r,.09)
         if not TWO: m=load(R+'maskB.exr')['Combined.G']; a,r=(m,box(DOOR)) if m.shape[1]<full[2] else cut(m,DOOR); enc('d_mask',a,r,1.,g=1)
     # what light falls on a flat print: the face, a meter's card (smooth, so small)
-    c=load(R+'irr.exr'); [enc('i_'+g,blur(gray(grp(c,g))/.8,1.),full,mx,q=95) for g,mx in (('amb',1.6),('L',1.6),('C',1.6),('R',1.6))+((('vfd',None),) if vf and MODEL!='black84' else ())+((('bay',None),) if MODEL=='dat' else ())]
+    c=load(R+'irr.exr'); [enc('i_'+g,blur(gray(grp(c,g))/.8,1.),full,mx,q=95) for g,mx in (('amb',1.6),('L',1.6),('C',1.6),('R',1.6))+((('vfd',None),) if vf and MODEL in('silver','silverL') else ())+((('bay',None),) if MODEL=='dat' else ())]
     if 'knob' in LAY:
         n=LAY['knobN'][1]; fr=[lamps_of(['knob%s%02d'%(s,i) for s in sfx],('amb','L','C','R'))[0] for i in range(n)]; r=box(LAY['knob']); pack['knob']=[n,LAY['knobN'][0]]
         for g in fr[0]: enc('n_'+g,np.vstack([f[g] for f in fr]),(r[0],r[1],r[2],r[3]*n),pack['img']['b_'+g][1],q=93)
+    for j,k_ in enumerate(LAY.get('knobR',())):
+        n=LAY['knobN'][1] if TWO else 4; fr=[lamps_of(['knob%d%s%02d'%(j,s or '_',i) for s in sfx],('amb','L','C','R'))[0] for i in range(n)]; r=box(k_); pack['knob']=[n,LAY['knobN'][0]]
+        for g in fr[0]: enc('n%d_'%j+g,np.vstack([f[g] for f in fr]),(r[0],r[1],r[2],r[3]*n),pack['img']['b_'+g][1],q=93)
     if 'cap' in LAY:
         k,c=lamps_of(['cap'+s for s in sfx],('amb','L','C','R')); r=box(LAY['cap']); [enc('c_'+g,k[g],r,pack['img']['b_'+g][1]) for g in k]; enc('c_a',c['Combined.A'],r,1.,g=1)
     if MODEL=='dat':

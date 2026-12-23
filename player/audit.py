@@ -217,11 +217,11 @@ async def inside_tuner(b, q=""):
     at = x0
     rep("Tuner: dragging the tuning wheel up two notches moves two stations" + q, round(x / 118) == min(7, at + 2) and abs(x / 118 - round(x / 118)) < 0.01, f"from {at} to {x/118:.2f}")
     await p.click("dial", 2400, dx=-118 * 1 * 0)
-    await p.click("knob:source", 1400)
-    rep("Tuner: source knob switches to albums" + q, await p.ev("__retro.settings.source") == 1 and await p.ev("__retro._internals.stations().length") == 2)
-    await p.click("knob:source", 1200)
+    await p.click("source:1", 1400)
+    rep("Tuner: clicking ALBUMS switches to albums" + q, await p.ev("__retro.settings.source") == 1 and await p.ev("__retro._internals.stations().length") == 2)
+    await p.click("source:2", 1200)
     rep("Tuner: then liked songs" + q, await p.ev("__retro.settings.source") == 2 and await p.ev("__retro._internals.stations().length") == 3)
-    await p.click("knob:source", 1200)
+    await p.click("source:3", 1200)
     rep("Tuner: then radio" + q, await p.ev("__retro.settings.source") == 3)
     await p.drag("dial", -120, 0, steps=8); await pg.wait_for_timeout(5000)
     if "noradio" in q:
@@ -413,7 +413,7 @@ async def new_features(b):
         fits = []
         for t in ["look", "tape", "sound"]:
             await p.click("tab:" + t, 300)
-            fits.append(await p.ev("(()=>{const d=document.querySelector('.rp-dr'), D=d.parentNode.getBoundingClientRect(); const rows=[...d.querySelectorAll('.rp-g')].map(g=>g.getBoundingClientRect()); return d.scrollWidth<=d.clientWidth+1 && rows.every(r=>r.top>=D.top-.5 && r.bottom<=D.bottom+.5 && r.right<=D.right+.5)})()"))
+            fits.append(await p.ev("(()=>{const d=document.querySelector('.rp-dr'), D=d.closest('.rp-tray').getBoundingClientRect(); const rows=[...d.querySelectorAll('.rp-g')].map(g=>g.getBoundingClientRect()); return d.scrollWidth<=d.clientWidth+1 && rows.every(r=>r.top>=D.top-.5 && r.bottom<=D.bottom+.5 && r.right<=D.right+.5)})()"))
         fit = fits
         rep(f"Drawer fits without cutting anything off, every tab ({f})", fit == [True, True, True], str(fit))
         await pg.keyboard.press("Escape") if False else await p.click("drawer", 500)
@@ -477,8 +477,7 @@ async def features2(b):
     await p.click("radio", 1500)
     lg = await p.log()
     rep("RADIO starts a radio from the playing playlist", "radio seed spotify:playlist:p3" in lg and any("radio1" in l for l in lg))
-    for _ in range(3):
-        await p.click("knob:source", 900)
+    await p.click("source:3", 1500)
     names = await p.ev("__retro._internals.stations().map(s=>s.name)")
     rep("Radio position offers song, artist, album and playlist radio", await p.ev("__retro.settings.source") == 3 and "Song radio" in names, str(names))
     await p.click("drawer", 1500)
@@ -535,15 +534,15 @@ async def fixes3(b):
     await p.ev("__retro.setLook({form:'L'})"); await pg.wait_for_timeout(1200)
     leg = await p.ev("__retro._internals.stage.parts.srcLegend.svg")
     import re
-    rep("Tuner: the chosen source is lit and stands out", set(re.findall(r'font-weight="700"[^>]*>([A-Z]+)<', leg)) == {"PLAYLISTS"} and "filter=" in leg)
-    await p.click("knob:source", 1200)
+    rep("Tuner: the chosen source is lit and stands out", leg.count('data-unlit') == 3 and leg.index('PLAYLISTS') < leg.index('data-unlit') and "filter=" in leg)
+    await p.click("source:1", 1200)
     leg2 = await p.ev("__retro._internals.stage.parts.srcLegend.svg")
     import re
-    bold = re.findall(r'font-weight="700"[^>]*>([A-Z]+)<', leg2)
-    rep("Tuner: turning the source moves the light to ALBUMS", bold and bold[-1] == "ALBUMS", str(bold))
-    w = await p.where("knob:source")
+    names2 = [u for t, u in re.findall(r'<g( data-unlit="1")?>.*?>([A-Z]+)<', leg2) if not t]
+    rep("Tuner: choosing ALBUMS moves the light there", names2[:1] == ["ALBUMS"], str(names2))
+    w = await p.where("source:2")
     await pg.mouse.dblclick(w[0], w[1]); await pg.wait_for_timeout(900)
-    rep("Double-clicking the source knob doesn't minimise", await p.ev("document.querySelector('.rp-root').dataset.form") == "L")
+    rep("Double-clicking a source name doesn't minimise", await p.ev("document.querySelector('.rp-root').dataset.form") == "L")
     rep("No script errors (switch and source fixes)", not errs and not await p.ev("__retro.errors.length"), str(errs[:3]) + str(await p.ev("__retro.errors.slice(0,3)")))
     await ctx.close()
 
@@ -552,11 +551,13 @@ async def fixes4(b):
     ctx, pg, errs = await open_inside(b, {"form": "L", "inPos": [40, 80]})
     p = P(pg)
     await pg.click('#fakeapp'); await pg.wait_for_function("document.querySelector('.rp-root')", timeout=15000); await pg.wait_for_timeout(1200)
+    await p.ev("__retro._internals.act('model:black84')"); await pg.wait_for_timeout(1500)      # Vectonic has tuning buttons
     x0 = round(await p.ev("__retro._internals.ST.x") / 118)
     await p.click("tune:+", 1200)
     rep("Tuner: the ▶ button steps to the next station", round(await p.ev("__retro._internals.ST.x") / 118) == x0 + 1)
     await p.click("tune:-", 1200); await p.click("tune:-", 1200)
     rep("Tuner: the ◀ button steps back", round(await p.ev("__retro._internals.ST.x") / 118) == x0 - 1)
+    await p.ev("__retro._internals.act('model:silver')"); await pg.wait_for_timeout(1500)      # ...and Ozaki a wheel
     w = await p.where("knob:tune")
     await pg.mouse.click(w[0] + w[2] * 0.3, w[1]); await pg.wait_for_timeout(1200)
     rep("Tuner: clicking the wheel's right half steps forward", round(await p.ev("__retro._internals.ST.x") / 118) == x0)

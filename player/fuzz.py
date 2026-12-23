@@ -1,6 +1,6 @@
 """Every control of every player and size, pressed in turn, plus old saved settings: nothing may throw.
-   python3 fuzz.py"""
-import asyncio, os, random
+   python3 fuzz.py [1 2 3]   (three sets of old settings that can run side by side; none = all)"""
+import asyncio, os, random, sys
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 URL = "file://" + HERE + "/harness.html"
@@ -8,9 +8,10 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         res = []
-        for old in [{"form": "L", "mat": "walnut", "light": "ice", "size": {"S": 1.0, "M": 1.4, "L": 0.9, "Z": 1}, "inPos": [40, 80]},
+        for nr, old in enumerate([{"form": "L", "mat": "walnut", "light": "ice", "size": {"S": 1.0, "M": 1.4, "L": 0.9, "Z": 1}, "inPos": [40, 80]},
                     {"form": "S", "mat": "plastic", "drawer": True, "inPos": [40, 80], "lyrics": True, "sound": False},
-                    {"form": "Z", "model": "nonsense", "scroll": "weird", "soundVol": 7, "snap": "x", "inPos": [40, 80]}]:
+                    {"form": "Z", "model": "nonsense", "scroll": "weird", "soundVol": 7, "snap": "x", "inPos": [40, 80]}], 1):
+            if sys.argv[1:] and str(nr) not in sys.argv[1:]: continue
             ctx = await b.new_context(viewport={"width": 1400, "height": 900}); pg = await ctx.new_page()
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.add_init_script("Object.defineProperty(window,'documentPictureInPicture',{value:undefined,configurable:true})")

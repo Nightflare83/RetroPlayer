@@ -42,21 +42,17 @@ for c in data:
             if not fs: continue
             v = round(float(fs.group(1)), 2)
             if not any(abs(v - x) < .03 for x in allowed): P(c, f"text size {v} is no role size: {t[:28]!r} in {l['name']}")
-# --- keys of a kind share a height in each form (Deck keys are each deck's own)
-for f in 'SLZ':
-    hs = {}
-    for c in data:
-        if c['f'] != f or c['cw']: continue
-        hs[c['md']] = sorted({round(l['h'], 1) for l in c['layers'] if l['name'].startswith('key_')})
-    if len({tuple(v) for v in hs.values()}) > 1: probs.append(f"form {f}: transport key heights differ between players: {hs}")
-# --- each player keeps one key gap across its small, large and strip forms
-for md in SZF:
-    gaps = {}
-    for c in data:
-        if c['md'] != md or c['cw'] or c['f'] == 'M': continue
-        ks = sorted([l for l in c['layers'] if l['name'].startswith('key_')], key=lambda l: l['x'])
-        gaps[c['f']] = sorted({round(ks[i + 1]['x'] - ks[i]['x'] - ks[i]['w'], 1) for i in range(len(ks) - 1)})
-    if len({tuple(v) for v in gaps.values()}) > 1: probs.append(f"{md}: key gaps differ between forms: {gaps}")
+# --- on each small and large player the transport keys share one height, and the keys of a row one gap (each is its own machine)
+for c in data:
+    if c['f'] == 'M' or c['cw']: continue
+    rows = {}
+    for l in c['layers']:
+        if l['name'].startswith('key_'): rows.setdefault(round(l['y'], 1), []).append(l)
+    hs = {round(l['h'], 1) for r in rows.values() for l in r}
+    if len(hs) > 1: P(c, f"transport key heights differ: {sorted(hs)}")
+    for r in rows.values():
+        r.sort(key=lambda l: l['x']); gaps = {round(b['x'] - a['x'] - a['w'], 1) for a, b in zip(r, r[1:])}
+        if len(gaps) > 1: P(c, f"key gaps differ in a row: {sorted(gaps)}")
 # --- icons: 8-12.5 units
 for c in data:
     for l in c['layers']:

@@ -20,6 +20,9 @@ def link(ls,name,pred,state='INCLUDE'):
         if o.type in('MESH','FONT','CURVE') and not o.name.startswith('L_') and pred(o.name.split('.')[0]): c.objects.link(o)
     for x in c.collection_objects: x.light_linking.link_state=state
     for l in ls: l.light_linking.receiver_collection=c
+OX,OY=W*U/2-2.8,H*U/2-1.25      # the studio stands the same round every size: its middle is the front's middle
+_card=card
+def card(name,grp,loc,to,*a,**k): return _card(name,grp,(loc[0]+OX,loc[1]+OY,loc[2]),(to[0]+OX,to[1]+OY,to[2]),*a,**k)
 C=(2.8,1.25,0); GLS=('window','vfdglass','mglass','gsheet','front','back','headend','rim','winp','weld') if CLS[0]=='C' or BODY else ('window','vfdglass','winp')
 S=lambda n:n in GLS
 k1=card('L_key','amb',(1.4,8.2,7.2),C,8,3.0,20.,.4); k2=card('L_sheen','amb',(2.8,6.2,11.5),C,9,1.8,9.,.5); k3=card('L_low','amb',(2.8,-6.2,10),C,8,2.4,4.6,.5); MT=lambda n:n in globals().get('MECH',()); link([k2,k3],'nogl',lambda n:not S(n) and not MT(n))
@@ -60,13 +63,14 @@ if JOB=='cap':
         if o.type in('MESH','FONT','CURVE') and nm(o) not in('cap','capg') and not o.name.startswith('L_'): bpy.data.objects.remove(o)
 if JOB=='shellT': mesh('light',[P(*q(-6,ch+6),-27),P(*q(cw+6,ch+6),-27),P(*q(cw+6,-6),-27),P(*q(-6,-6),-27)],[(0,1,2,3)],emit('tl',(1,1,1),1.))
 # ------------------------------------------------ camera and render
-cd=bpy.data.cameras.new('c'); cam=bpy.data.objects.new('c',cd); col.objects.link(cam); cam.location=(2.8,1.25,16); cd.sensor_width=36; cd.lens=36*16/(W*U); cd.clip_end=100; sc.camera=cam
+cd=bpy.data.cameras.new('c'); cam=bpy.data.objects.new('c',cd); col.objects.link(cam); cam.location=(W*U/2,H*U/2,16); cd.sensor_width=36; cd.lens=36*16/(W*U); cd.clip_end=100; sc.camera=cam
 sc.render.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SPP; cy.use_adaptive_sampling=False; cy.use_denoising=False; cy.max_bounces=16; cy.transmission_bounces=14; cy.glossy_bounces=5; cy.diffuse_bounces=4; cy.transparent_max_bounces=24; cy.caustics_reflective=False; cy.caustics_refractive=False; cy.sample_clamp_indirect=6; cy.blur_glossy=.3
 sc.render.use_persistent_data=True; vl.cycles.denoising_store_passes=True
 sc.render.resolution_x=int(W*SC); sc.render.resolution_y=int(H*SC); sc.render.film_transparent=True
-if MODEL!='dat': CAS=(CX-3,CY-3,cw*K+6,ch*K+6); DEF={'shell':CAS,'shellT':CAS,'irrcas':CAS,'inside':CAS,'pack':(CX+28.8*K-42,CY+27.6*K-43,86,86),'hub':(CX+28.8*K-19,CY+27.6*K-20,40,40),'heads':(CX+38,CY+(ch-6)*K,96,24)}
-if BODY: DEF={'knob':LAY.get('knob'),'cap':LAY.get('cap'),'G':LAY.get('win'),'gears':LAY.get('gears'),'motor':LAY.get('motor')}
-if MODEL=='dat' and not BODY: DEF=DEFD
+if MODEL!='dat' and not FORM: CAS=(CX-3,CY-3,cw*K+6,ch*K+6); DEF={'shell':CAS,'shellT':CAS,'irrcas':CAS,'inside':CAS,'pack':(CX+28.8*K-42,CY+27.6*K-43,86,86),'hub':(CX+28.8*K-19,CY+27.6*K-20,40,40),'heads':(CX+38,CY+(ch-6)*K,96,24)}
+if FORM: kr_=LAY.get('knobR') or [None]; DEF={'knob':kr_[min(int(args.get('which',0)),len(kr_)-1)],'cap':LAY.get('cap')}
+elif BODY: DEF={'knob':LAY.get('knob'),'cap':LAY.get('cap'),'G':LAY.get('win'),'gears':LAY.get('gears'),'motor':LAY.get('motor')}
+if MODEL=='dat' and not BODY and not FORM: DEF=DEFD
 a=[float(v) for v in CROP.split(',')] if CROP else DEF.get(JOB)
 if a:
     # whole pixels, so that every crop lands exactly on the full picture's grid

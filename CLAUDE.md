@@ -19,7 +19,13 @@ in plain words, never assume he can read code, and never leave him a step he has
     deck (`frameDat`): drum spins up, tape threads (90° wrap, `datTape` worked out geometrically), pinch roller presses
     (`DATS.pin`); pause/skip/stop lift the roller first. Drum is to scale (30 mm, 1.2 units per mm like the cassette).
     The name is his choice. Engine: `datMech`, `DG`, `DAT_STRIP`; runtime: `DATS`, `frameDat`, `drawSpec`
-- Four forms: `S` pocket, `M` deck (the main, most detailed one), `L` tuner, `Z` slim strip.
+- Four forms: `S` small, `M` deck (the main, most detailed one), `L` large, `Z` slim strip (one shared shape).
+  S and L are eight machines of their own, after what each maker would have built (his idea): Ozaki field recorder and receiver,
+  Vectonic upright personal stereo and synthesizer tuner, Lohr pocket radio and "phonosuper" (record player and radio, the album's
+  cover as the record's label, the tonearm follows the song), Technix portable DAT and a tuner with cover and jog wheel under one glass.
+  Where everything lies stands once, in `FORMDEF` (engine.js, strict JSON between markers: `3d/layout.py` and `studio.js` read it too);
+  `formOf` draws it, `formWear` ages it. The three with a cassette use the deck's part names (`reelLHub`...), so the runtime turns them;
+  `spinRecord` turns the record. Before 3D pictures of S and L are rendered he looks at the 2D shapes (`D3_FORMS` in runtime.js says which forms have 3D)
 - Settings drawer, three tabs (`DR_TABS`, rows in `drawerRows`; opens on LOOK; height = the longest tab):
   LOOK: player, colour, screen (not Lohr), Lived-in, feet (only in the Mac app), size (80 to 200 %).
   TAPE & DISPLAY: tape (Matched/Random), choose tape (‹ ›, kept per player in `S.tapePick`), display, counter, scroll.
@@ -41,7 +47,7 @@ in plain words, never assume he can read code, and never leave him a step he has
   A dial's light stays still while the disc turns (`discLight`). Fluorescent windows take the tint of their own light.
 - Sound: recipes `R` are played in four takes, through the player's own case and room (`BODY`, `soundPath`), from where
   the key is (`panAt`); `windSound` loops while a winding key is held; a relay clicks at power-on (Vectonic, Technix).
-- 3D mode (`S.d3`, off by default; drawer tab 3D, `S.lamp`): every player's deck (form M), and only in the Mac app
+- 3D mode (`S.d3`, off by default; drawer tab 3D, `S.lamp`): every player's deck and slim strip (forms M and Z) and the drawer (`paintTray`, `RP3D.tray`), and only in the Mac app
   (tests: `__rp3dAnywhere`, `__rp3dSrc` = a folder with a slash at the end). The decks were modelled in Blender and
   rendered once per lamp in neutral grey (`player/3d/`); `player/studio.js` (`RP3D`, one entry per player in `DECK`:
   finishes, tinted zones, lamp strength) adds the lamps up as the settings say, tints and brushes the metal, lights the
@@ -83,17 +89,21 @@ in plain words, never assume he can read code, and never leave him a step he has
   Version 2 of the plan: stackable decks (several windows that snap together). Not built yet.
 - `player/3d/`: `scene.py model=... job=...` (Blender, run with a python that has `bpy`) runs `base.py` (materials, shapes),
   one deck (`black84.py`, `silver.py`, `bauhaus.py`, `dat.py`), `cassette.py`, `light.py`; `layout.py` holds the places.
-  `render.sh PYTHON OUTDIR 4 56 MODEL` (tapes black84 silver bauhaus dat dtapes; 10 to 25 minutes each on 4 cores), then
+  `render.sh PYTHON OUTDIR 4 56 MODEL` (tapes black84 silver bauhaus dat dtapes; 10 to 25 minutes each on 4 cores; `forms.py` and `small.py` draw the
+  strips `silverZ`... and the drawer's pieces `silverU`...), then
   `pack.py OUTDIR MODEL ../../dist/3d/MODEL.js` (needs numpy, scipy, OpenEXR, pyoidn, pillow). `dist/3d/` is committed,
   copied into the app by `kit/app.sh`, never sent to Spotify; only the deck on show and its cassettes are read. The camera
   has perspective: what lies deeper is nearer the middle (`deep` in studio.js, `D3_TO` in engine.js).
 - `python3 player/build.py` writes `dist/retroplayer.js` and `dist/assets.js` (fonts in `player/tex`, OFL).
 
+- One clock draws everything 30 times a second (`kick`, `tick` in runtime.js). Nothing may keep the browser refreshing 60 times beside it: no running
+  animation without need, not even one with nothing to move (`clockwork` stands in for the studio's hubs).
+
 ## Checks (all must pass before shipping)
 Run from `player/`. The audit is long: run it in two halves.
 - `python3 audit.py deck pocket tuner fall float perf new`
 - `python3 audit.py feat fix3 fix4 cap tape read wear`
-- `python3 collection_test.py`, `python3 rules.py` (type/size/spacing rules), `python3 fuzz.py`
+- `python3 collection_test.py [1 2 3 4 5]` (five parts that can run side by side), `python3 rules.py` (type/size/spacing rules), `python3 fuzz.py [1 2 3]`
 - `STATE=long|arabic|empty CW=0|1|2 [COND=lived] python3 legib.py` (text contrast ≥ 4.5) and `layout.py`
 - `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves: lamps, keys, hubs, door, tapes;
   contrast in every colour, sizes); look at it with `tools/play3d.py`.
