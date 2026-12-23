@@ -8,7 +8,7 @@ async def main():
         await pg.add_init_script("Object.defineProperty(window,'documentPictureInPicture',{value:undefined,configurable:true})")
         await pg.goto(URL)
         for md in (sys.argv[2].split(',') if len(sys.argv)>2 else ['silver', 'black84', 'bauhaus', 'dat']):
-            for cw in range(int(sys.argv[1]) if len(sys.argv)>1 else 3):
+            for cw in range(int(sys.argv[1]) if len(sys.argv)>1 else 4):
                 for cond in ['mint', 'lived']:
                     st = {"form": "M", "inPos": [20, 60], "model": md, "cw": {md: cw}, "scroll": "off", "size": {"M": 2}, "condition": cond}
                     await pg.evaluate(f"localStorage.setItem('retroplayer', JSON.stringify({json.dumps(st)}))"); await pg.reload()

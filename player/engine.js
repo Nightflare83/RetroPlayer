@@ -66,6 +66,10 @@ const TEXV = {
   alu_gunKey: ['alu', [['#5c6067', .84, 'multiply'], ['#b6b9be', .17, 'screen']]],
   alu_pale: ['alu', [['#e8ecf0', .25, 'screen']]],
   anod_wine: ['anod', [['#4a1219', .78, 'color'], ['#5a4246', .64, 'multiply'], ['#2a0d11', .1, 'screen']]],
+  alu_cobalt: ['alu', [['#2b466c', .9, 'multiply'], ['#86a4c8', .1, 'screen']]],
+  alu_onyx: ['alu', [['#1f2023', .95, 'multiply'], ['#8a8d92', .06, 'screen']]],
+  alu_onyxKey: ['alu', [['#34363a', .92, 'multiply'], ['#a2a5aa', .09, 'screen']]],
+  anod_pine: ['anod', [['#0f4a32', .62, 'color'], ['#4c6a5c', .6, 'multiply'], ['#12382a', .16, 'screen']]],
   anod_brown: ['anod', [['#3a2416', .7, 'color'], ['#5a4436', .62, 'multiply'], ['#2a1a10', .1, 'screen']]],
 };
 let FONTCSS = '';      // @font-face rules with data urls, for SVG drawn as images
@@ -423,7 +427,10 @@ function rubbed(p, x, y, w, h, a = .12) {
   return `<radialGradient id="${id}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity="${a}"/><stop offset=".55" stop-color="#fff" stop-opacity="${r2(a * .45)}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><ellipse cx="${r2(x + w / 2)}" cy="${r2(y + h / 2)}" rx="${r2(w / 2)}" ry="${r2(h / 2)}" fill="url(#${id})" filter="url(#${p}dith)"/>`;
 }
 /* the filter every wide, faint wear tone goes through: fine noise in its opacity, so a long gradient never bands */
-const dithDef = (p) => `<filter id="${p}dith" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="7" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.4 0 0 0 .1"/><feComposite in="SourceGraphic" operator="in"/></filter>`;
+// light from above on a wide body: fades out along a curve, then the shade fades in along one. Straight ramps meeting at a stop show as a band
+const softFall = Array.from({ length: 13 }, (_, i) => { const t = i / 24, u = 1 - t * 2; return `<stop offset="${r2(t)}" stop-color="#fffffe" stop-opacity="${(.55 * u * u * u).toFixed(3)}"/>`; }).join('') +
+  Array.from({ length: 7 }, (_, i) => { const u = i / 6; return `<stop offset="${r2(.5 + u / 2)}" stop-color="#000" stop-opacity="${(.08 * u * u).toFixed(3)}"/>`; }).join('');
+const dithDef = (p) => `<filter id="${p}dith" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="7" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .5 0 0 0 .55"/><feComposite in="SourceGraphic" operator="in"/></filter>`;
 /* lived-in: fine scratches, mostly along one direction, each a bright cut with a dark edge */
 function scratches(p, [x, y, w, h], n, seed, ang = 0, spread = 30, k = 1) {
   const R = rnd(seed); let s = '';
@@ -617,7 +624,7 @@ function softLed(p, L, on) {
 const softIc = (capH) => r2(Math.max(7, Math.min(10, capH * .4)));      // a soft key's icon: 40 % of its cap
 function flushKey(p, m, w, h, icon, state, accent) {
   const isz = r2(Math.max(7, Math.min(10, h * .32)));      // the icon: 32 % of the key (Lohr's keys have always carried small icons)
-  const down = state === 'down', locked = state === 'locked', fill = accent || (AGE_Y ? '#e8dcc2' : '#e9e3d6'), ink = accent ? '#fff6ec' : '#4a382a', g = U(p), t = down ? .7 : 0;
+  const down = state === 'down', locked = state === 'locked', fill = accent || (AGE_Y === 1 ? '#e8dcc2' : '#e9e3d6'), ink = accent ? '#fff6ec' : '#4a382a', g = U(p), t = down ? .7 : 0;
   return `<rect x="-1" y="-1" width="${w + 2}" height="${h + 2}" rx="1.8" fill="#000" opacity=".3"/>
   <rect x="-1" y="${h + .2}" width="${w + 2}" height=".8" rx=".4" fill="#fff" opacity=".35"/>
   <g transform="translate(0 ${t})">
@@ -891,7 +898,7 @@ function composeSVG(D) {
   D.layers.forEach((l) => {
     if (l.kind === 'hit') return;
     let tf = `translate(${r2(l.x)} ${r2(l.y)})`;
-    let inner = l.svg;
+    let inner = l.svgStill || l.svg;
     if (l.shiftX) inner = `<g transform="translate(${r2(l.shiftX)} 0)">${inner}</g>`;
     if (l.shiftY) inner = `<g transform="translate(0 ${r2(l.shiftY)})">${inner}</g>`;
     if (l.scale) inner = `<g transform="translate(${l.origin[0]} ${l.origin[1]}) scale(${r2(l.scale * 1000) / 1000}) translate(${-l.origin[0]} ${-l.origin[1]})">${inner}</g>`;
@@ -934,7 +941,7 @@ function modelLine(md, P, m, x, y, text, o = {}) {
    Silver (a late-1970s silver deck), Black '84 (logic-control era),
    Bauhaus (a white radio-cassette after Braun). They share only the cassette and the small helpers above. */
 
-/* ================================================================== the cassettes: nine tapes, nine products
+/* ================================================================== the cassettes: twelve tapes, twelve products
    Each player and colourway loads its own tape, made the way tapes of its time were made: screwed or welded shells,
    opaque, smoked or clear plastic, paper labels or ink printed on the plastic, ferric, chrome or metal tape.
    The album's colours go only where a maker printed ink (stripes, stickers, rules); the plastic keeps its own colour. */
@@ -987,14 +994,22 @@ const TAPE = {
   chrome: { c: ['#17110e', '#271c16', '#33261e', '#0f0b09'], ring: '#6e5644', edge: '#4e3c30', run: '#2a1e17', runHi: '#6a5240' },
   metal: { c: ['#141416', '#222225', '#2e2e31', '#0b0b0c'], ring: '#7e8288', edge: '#5a5d62', run: '#232326', runHi: '#7a7e84' },
 };
-/* reel part: drawn around (R,R) where R = packMax; pack scaled by the player */
-function reelPack(p, d) {
-  const R = CAS.packMax, pk = U(p), t = TAPE[(d && d.tape) || 'ferric'];
-  return `<radialGradient id="${pk}" cx=".5" cy=".5" r=".5"><stop offset=".40" stop-color="${t.c[0]}"/><stop offset=".78" stop-color="${t.c[1]}"/><stop offset=".97" stop-color="${t.c[2]}"/><stop offset="1" stop-color="${t.c[3]}"/></radialGradient>
-  <circle cx="${R}" cy="${R}" r="${R}" fill="url(#${pk})"/>
-  ${Array.from({ length: 22 }, (_, i) => `<circle cx="${R}" cy="${R}" r="${r2(R * (.46 + i * .0245))}" fill="none" stroke="${i % 3 ? '#000' : t.ring}" stroke-width=".14" opacity="${i % 3 ? .14 : .2}"/>`).join('')}
-  <path d="M${R - R * .7} ${R - R * .55} A${R * .9} ${R * .9} 0 0 1 ${R + R * .55} ${R - R * .75}" fill="none" stroke="#fff" stroke-width="${R * .12}" opacity="${d && d.tape === 'metal' ? .09 : .06}"/>
-  <circle cx="${R}" cy="${R}" r="${R * .985}" fill="none" stroke="${t.edge}" stroke-width=".25" opacity=".6"/>${COND === 'lived' ? [.62, .74, .81, .93].map((f, i) => `<circle cx="${R}" cy="${R}" r="${r2(R * f)}" fill="none" stroke="#fff" stroke-width="${i % 2 ? .22 : .32}" opacity="${i % 2 ? .1 : .16}"/>`).join('') : ''}`;
+/* reel part: drawn around (R,R) where R = packMax; pack scaled by the player. Tape wound on a hub shows only its edges,
+   thousands of them, so it is satin and takes the light like a turned disc: two soft fans of light that stay where they
+   are while the reel turns, and a few irregular bands where the winding was stopped and started. No even grooves */
+function reelPack(p, d, side = 0) {
+  const R = CAS.packMax, pk = U(p), t = TAPE[(d && d.tape) || 'ferric'], rn = rnd(((d && d.year) || 1980) * 3 + side * 17), metal = d && d.tape === 'metal';
+  const fan = (a, w, col, op) => { const q = (x) => `${r2(R + Math.cos(x) * R * 1.1)} ${r2(R + Math.sin(x) * R * 1.1)}`; return `<path d="M${R} ${R} L${q(a - w)} L${q(a)} L${q(a + w)}Z" fill="${col}" opacity="${op}"/>`; };
+  let bands = '';
+  for (let r = .5; r < .96;) { const w = .008 + rn() * .05, l = rn(); if (l > .42) bands += `<circle cx="${R}" cy="${R}" r="${r2(R * (r + w / 2))}" fill="none" stroke="${l > .74 ? t.ring : '#000'}" stroke-width="${r2(R * w)}" opacity="${r2(l > .74 ? .05 + rn() * .1 : .06 + rn() * .1)}"/>`; r += w + rn() * .05; }
+  // one or two turns that stand a hair proud of the rest
+  bands += [.58 + rn() * .12, .78 + rn() * .14].map((f) => `<circle cx="${R}" cy="${R}" r="${r2(R * f)}" fill="none" stroke="${t.ring}" stroke-width=".16" opacity=".4"/>`).join('');
+  return `<radialGradient id="${pk}" cx=".5" cy=".5" r=".5"><stop offset=".40" stop-color="${t.c[0]}"/><stop offset=".5" stop-color="${t.c[1]}"/><stop offset=".96" stop-color="${t.c[2]}"/><stop offset="1" stop-color="${t.c[3]}"/></radialGradient>
+  <clipPath id="${pk}c"><circle cx="${R}" cy="${R}" r="${R}"/></clipPath><filter id="${pk}b" x="-.2" y="-.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="2"/></filter>
+  <circle cx="${R}" cy="${R}" r="${r2(R + .35)}" fill="#000" opacity=".4"/>
+  <circle cx="${R}" cy="${R}" r="${R}" fill="url(#${pk})"/>${bands}
+  <g clip-path="url(#${pk}c)"><g filter="url(#${pk}b)">${fan(-2.2, .3, t.edge, metal ? .75 : .6)}${fan(.94, .3, t.edge, metal ? .5 : .4)}${fan(-.6, .45, '#000', .3)}${fan(2.54, .45, '#000', .3)}</g></g>
+  <circle cx="${R}" cy="${R}" r="${r2(R - .12)}" fill="none" stroke="${t.edge}" stroke-width=".22" opacity=".55"/>${COND === 'lived' ? [.66, .85].map((f, i) => `<circle cx="${R}" cy="${R}" r="${r2(R * f)}" fill="none" stroke="${t.ring}" stroke-width="${i ? .5 : .35}" opacity=".3"/>`).join('') : ''}`;
 }
 // the hub: white, black or clear plastic, six drive teeth inside, the clamp that holds the tape's end
 const HUB = {
@@ -1003,22 +1018,32 @@ const HUB = {
   black: { f: '#1c1c1e', ring: '#050505', in: '#3a3a3d', tooth: '#2c2c2f', seam: '#46464a', hi: .18 },
   clear: { f: 'rgba(236,242,246,.32)', ring: 'rgba(255,255,255,.55)', in: 'rgba(255,255,255,.45)', tooth: 'rgba(255,255,255,.7)', seam: 'rgba(255,255,255,.4)', hi: .25 },
 };
+// Everything on the hub turns with it, so nothing here may be lit from one side: its light is drawn on the shell (hubLight)
 function reelHub(p, d) {
-  const R = CAS.hubR0, h = HUB[(d && d.hub) || 'white'];
-  let s = `<circle cx="${R}" cy="${R}" r="${R}" fill="${h.f}"/><circle cx="${R}" cy="${R}" r="${R}" fill="url(#${p}lightTL)" opacity="${h.hi}"/>
-  <circle cx="${R}" cy="${R}" r="${R - .2}" fill="none" stroke="${h.ring}" stroke-width=".35"/>
-  <circle cx="${R}" cy="${R}" r="6.6" fill="none" stroke="${h.in}" stroke-width=".5"/><circle cx="${R}" cy="${R}" r="6.1" fill="none" stroke="#fff" stroke-width=".3" opacity="${d && d.hub === 'black' ? .12 : .7}"/>
-  <circle cx="${R}" cy="${R}" r="4.4" fill="#0d0d0e"/><circle cx="${R}" cy="${R}" r="4.4" fill="none" stroke="#000" stroke-width=".5" opacity=".6"/>`;
-  for (let i = 0; i < 6; i++) s += `<rect x="${R - .45}" y="${R - 4.45}" width=".9" height="1.25" rx=".25" fill="${h.tooth}" transform="rotate(${i * 60} ${R} ${R})"/>`;
-  if (d && d.hub === 'clear') for (let i = 0; i < 3; i++) s += `<rect x="${R - .3}" y="${R - R + .8}" width=".6" height="${R - 5.4}" fill="#fff" opacity=".35" transform="rotate(${i * 120} ${R} ${R})"/>`;
-  s += `<rect x="${R - .35}" y="${R - R + .6}" width=".7" height="2.6" fill="${h.seam}" opacity=".6"/>`;
-  return s;
+  const R = CAS.hubR0, h = HUB[(d && d.hub) || 'white'], dark = d && d.hub === 'black';
+  let s = `<circle cx="${R}" cy="${R}" r="${R}" fill="${h.f}"/>
+  <circle cx="${R}" cy="${R}" r="${r2(R - .2)}" fill="none" stroke="${h.ring}" stroke-width=".35"/>
+  <circle cx="${R}" cy="${R}" r="7" fill="none" stroke="${h.in}" stroke-width=".45"/><circle cx="${R}" cy="${R}" r="6.6" fill="none" stroke="#fff" stroke-width=".3" opacity="${dark ? .12 : .6}"/>`;
+  // the clamp: a separate wedge pressed into the rim, holding the tape's end; and the marks of the moulding pins
+  const at = (a, r) => `${r2(R + Math.sin(a) * r)} ${r2(R - Math.cos(a) * r)}`;
+  s += `<path d="M${at(-.3, 10.4)} L${at(-.2, 7.8)} A7.8 7.8 0 0 1 ${at(.2, 7.8)} L${at(.3, 10.4)}" fill="#000" fill-opacity="${dark ? .25 : .05}" stroke="${h.seam}" stroke-width=".3" stroke-linejoin="round" opacity=".75"/>`;
+  s += [2.1, 4.2].map((a) => { const [x, y] = at(a, 8.8).split(' '); return `<circle cx="${x}" cy="${y}" r=".62" fill="none" stroke="${h.seam}" stroke-width=".22" opacity=".6"/>`; }).join('');
+  if (d && d.hub === 'clear') for (let i = 0; i < 3; i++) s += `<rect x="${R - .3}" y=".8" width=".6" height="${R - 5.9}" fill="#fff" opacity=".35" transform="rotate(${i * 120 + 60} ${R} ${R})"/>`;
+  // the hole, the deck's spindle standing in it (three fins, each driving a tooth), the six teeth
+  s += `<circle cx="${R}" cy="${R}" r="4.9" fill="#0b0b0c"/><g class="rp-spin">${[0, 120, 240].map((a) => `<rect x="${R - .55}" y="${R - 4.1}" width="1.1" height="3" rx=".35" fill="#8e9399" transform="rotate(${a + 23} ${R} ${R})"/>`).join('')}
+  <circle cx="${R}" cy="${R}" r="2.7" fill="#6c7177"/><circle cx="${R}" cy="${R}" r="2.2" fill="#a9afb5"/><circle cx="${R}" cy="${R}" r="1.25" fill="#d5d9dd"/><circle cx="${R}" cy="${R}" r=".4" fill="#4d5156"/></g>`;
+  for (let i = 0; i < 6; i++) s += `<path d="M${R - .62} ${R - 4.95} h1.24 l-.2 1.4 h-.84Z" fill="${h.tooth}" transform="rotate(${i * 60} ${R} ${R})"/>`;
+  return s + `<circle cx="${R}" cy="${R}" r="4.95" fill="none" stroke="#000" stroke-width=".25" opacity=".45"/>`;
 }
 
 /* ---------- shared pieces of a cassette shell */
 const rrect = (x, y, w, h, r) => `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
 const CAS_HOLES = [[15.6, 5.2], [32.4, 7.6], [46.2, 8], [60.4, 7.6], [79.6, 5.2]];
-const HOLES_P = CAS_HOLES.map(([x, w]) => `M${x} ${CAS.H - 3.6}h${w}v3.6h${-w}Z`).join('');      // the openings the heads come through
+const NOTCH = 4.6;                                                                        // the openings the heads come through
+const circP = (x, y, r) => `M${r2(x - r)} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const PIN_HOLES = [[25.6, 56.4, 1.7], [CAS.W - 25.6, 56.4, 1.7], [36.2, 56, 2.2], [CAS.W - 36.2, 56, 2.2]];      // outside: the deck's locating pins; inside: the capstan's holes
+const HOLES_P = CAS_HOLES.map(([x, w]) => `M${x} ${CAS.H - NOTCH}h${w}v${NOTCH}h${-w}Z`).join('') + PIN_HOLES.map((h) => circP(...h)).join('');
+const SPIN_R = 5.6, SPIN_P = [CAS.hubL, CAS.hubR].map(([x, y]) => circP(x, y, SPIN_R)).join('');      // the round holes the deck's spindles come through
 const SCREW5 = [[4.2, 4.2], [CAS.W - 4.2, 4.2], [4.2, CAS.H - 4.2], [CAS.W - 4.2, CAS.H - 4.2], [CAS.W / 2, 53.6]];
 function casScrews(pts, metal, sink) {
   return pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="1.5" fill="rgb(${sink})"/><circle cx="${x}" cy="${y}" r="1.05" fill="${metal[0]}"/><circle cx="${x - .25}" cy="${y - .3}" r=".5" fill="${metal[1]}" opacity=".7"/><path d="M${x - .75} ${y}H${x + .75}M${x} ${y - .75}V${y + .75}" stroke="${metal[2] || '#2a2a2a'}" stroke-width=".3" transform="rotate(${[12, 40, 75, 25, 60, 50][i % 6]} ${x} ${y})"/>`).join('');
@@ -1032,28 +1057,59 @@ function casWeld(shell, r, light) {
 function casTabs(shell, out) {
   return [9.5, CAS.W - 13.5].map((x) => out ? `<rect x="${x}" y="0" width="4" height="2.4" fill="#070708"/>` : `<rect x="${x}" y="0" width="4" height="1.6" fill="rgb(${darken(shell, .3)})"/><path d="M${x} 1.6h4" stroke="#000" stroke-opacity=".35" stroke-width=".2"/>`).join('');
 }
-// the head end: raised, wider at the edge, five openings, the felt pad on its spring, the tape crossing every opening
+// the head end: thicker than the rest of the shell, wider at the edge, with its openings
 function casHead(d, shell, op = 1) {
-  const W = CAS.W, H = CAS.H, hd = darken(shell, .12), t = TAPE[d.tape];
+  const W = CAS.W, H = CAS.H, hd = darken(shell, .1), light = lumOf(shell) > 150;
   let s = `<path d="M21.6 49.4 H${W - 21.6} L${W - 13.8} ${H} H13.8Z${HOLES_P}" fill="${rgb(hd)}" opacity="${op}" fill-rule="evenodd"/>
-  <path d="M21.6 49.4 H${W - 21.6}" stroke="#fff" stroke-opacity="${lumOf(shell) > 150 ? .5 : .16}" stroke-width=".3"/>`;
-  // the openings are open: the deck's heads rise into them on Play (the head block is drawn behind the shell)
-  s += CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${H - 3.6}" width="${w}" height=".5" fill="#000" opacity=".5"/>`).join('');
-  s += `<rect x="${W / 2 - 2.4}" y="${H - 2.1}" width="4.8" height="1.3" fill="#cdbb95"/><rect x="${W / 2 - 1.2}" y="${H - 3.4}" width="2.4" height="1.3" fill="#8f8a80"/>`;
-  s += CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${H - 1.05}" width="${w}" height=".95" fill="${t.run}"/><rect x="${x}" y="${H - 1.05}" width="${w}" height=".22" fill="${t.runHi}" opacity=".7"/>`).join('');
-  s += [[25.6, 57.4], [W - 25.6, 57.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="#080809"/>`).join('');
+  <path d="M14.1 ${H - .4} L21.8 49.6 H${W - 21.8}" fill="none" stroke="#fff" stroke-opacity="${light ? .55 : .2}" stroke-width=".35" stroke-linejoin="round"/>
+  <path d="M${W - 21.6} 49.5 L${W - 13.9} ${H - .4}" fill="none" stroke="#000" stroke-opacity="${light ? .3 : .55}" stroke-width=".4"/>`;
+  return s + casEdges(light);
+}
+// each opening's own thickness: its upper edge in shade, the lip of every round hole catching the light below
+function casEdges(light) {
+  return CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${r2(CAS.H - NOTCH)}" width="${w}" height=".5" fill="#000" opacity=".5"/>`).join('') +
+    PIN_HOLES.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".3"/><path d="M${r2(x - r * .8)} ${r2(y + r * .75)} A${r2(r * 1.1)} ${r2(r * 1.1)} 0 0 0 ${r2(x + r * .8)} ${r2(y + r * .75)}" fill="none" stroke="#fff" stroke-opacity="${light ? .6 : .2}" stroke-width=".25"/>`).join('');
+}
+/* the tape's way through the shell. It leaves the left reel on its outer side, turns round a roller in the corner, runs
+   along the open edge past the heads and back over the other roller to the right reel. The straight runs follow the
+   reels as one empties and the other fills */
+const CAS_ROLL = [[9.7, 59.5, 2.6], [CAS.W - 9.7, 59.5, 2.6]], RUN_Y = 62.1;
+function tapeRuns(hubs, radii, rolls) {
+  return hubs.map(([x1, y1], i) => {
+    const [x2, y2, q] = rolls[i], r = radii[i], dx = x2 - x1, dy = y2 - y1, D = Math.hypot(dx, dy), c = (r - q) / D, k = Math.sqrt(Math.max(0, 1 - c * c)), sd = i ? -1 : 1;
+    const nx = dx / D * c - sd * dy / D * k, ny = dy / D * c + sd * dx / D * k;
+    return `M${r2(x1 + nx * r)} ${r2(y1 + ny * r)} L${r2(x2 + nx * q)} ${r2(y2 + ny * q)} A${q} ${q} 0 0 ${i} ${x2} ${r2(y2 + q)}`;
+  }).join(' ');
+}
+const tapeLine = (path, t, w = .55, cls = '') => `<path${cls} d="${path}" fill="none" stroke="${t.run}" stroke-width="${w}" stroke-linejoin="round"/><path${cls} d="${path}" fill="none" stroke="${t.runHi}" stroke-width="${r2(w * .3)}" stroke-opacity=".7" stroke-linejoin="round"/>`;
+// the run along the open edge, and the felt pad on its spring behind it. At rest it is straight; Play brings the heads up,
+// and they push the tape and the pad back into the shell (the runtime moves between the two, with the heads)
+const NIP_REST = `M${CAS_ROLL[0][0]} ${RUN_Y} L23.8 ${RUN_Y} L33.8 ${RUN_Y} L38.6 ${RUN_Y} L47.2 ${RUN_Y} L50.2 ${RUN_Y} L53.2 ${RUN_Y} L62.6 ${RUN_Y} L65.8 ${RUN_Y} L76.6 ${RUN_Y} L${CAS_ROLL[1][0]} ${RUN_Y}`;
+const NIP_UP = `M${CAS_ROLL[0][0]} ${RUN_Y} L23.8 ${RUN_Y} L33.8 60.7 L38.6 60.7 L47.2 60.5 L50.2 60.25 L53.2 60.5 L62.6 60.5 L65.8 60.5 L76.6 ${RUN_Y} L${CAS_ROLL[1][0]} ${RUN_Y}`;
+const NIP_PAD = 1.75;
+function casNip(d, up) {
+  const t = TAPE[d.tape], X = CAS.W / 2, y = RUN_Y - .25;
+  return `<g class="rp-pad"${up ? ` transform="translate(0 ${-NIP_PAD})"` : ''}><path d="M${X - 7.4} ${y - 1.9} Q${X} ${y - .9} ${X + 7.4} ${y - 1.9}" fill="none" stroke="#a98a58" stroke-width=".35"/><rect x="${X - 2.3}" y="${r2(y - 1.35)}" width="4.6" height="1.35" rx=".25" fill="#d2c19c"/><rect x="${X - 2.3}" y="${r2(y - .4)}" width="4.6" height=".4" fill="#a8946c"/></g>` + tapeLine(up ? NIP_UP : NIP_REST, t, .5, ' class="rp-run"');
+}
+// what a clear or smoked shell lets you see: the slip sheets the reels turn between, the guide rollers in the corners
+function casInternals(d) {
+  const W = CAS.W, sheet = d.sheet || [214, 232, 240];
+  let s = `<path d="${rrect(5, 4.6, W - 10, 46.6, 3)}" fill="${rgb(sheet)}" opacity="${d.sheetOp || .1}"/><path d="${rrect(5, 4.6, W - 10, 46.6, 3)}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".25"/>`;
+  // the sheet is creased along its length, so that it presses lightly on the reels
+  s += [13.6, 41.8].map((y) => `<path d="M5.4 ${y} H${W - 5.4}" stroke="#fff" stroke-opacity=".1" stroke-width=".35"/><path d="M5.4 ${y + .35} H${W - 5.4}" stroke="#000" stroke-opacity=".14" stroke-width=".35"/>`).join('');
   return s;
 }
-// what a clear or smoked shell lets you see: the slip sheets, the guide rollers, the tape running out to the head
-function casInternals(d) {
-  const W = CAS.W, H = CAS.H, t = TAPE[d.tape], sheet = d.sheet || [214, 232, 240];
-  let s = `<path d="${rrect(6, 5.4, W - 12, 42, 3)}" fill="${rgb(sheet)}" opacity="${d.sheetOp || .1}"/>`;
-  for (let i = 0; i < 9; i++) s += `<line x1="${8 + i * 10.6}" y1="6.4" x2="${8 + i * 10.6 + 3}" y2="46" stroke="#fff" stroke-opacity=".05" stroke-width=".4"/>`;
-  // the tape leaves each pack, runs over a roller in each lower corner and along the head end
-  s += `<path d="M9 44.6 L12.6 51.6 L${W - 12.6} 51.6 L${W - 9} 44.6" fill="none" stroke="${t.run}" stroke-width=".55"/>`;
-  s += [[12.6, 51.6], [W - 12.6, 51.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.3" fill="#e8e6e0"/><circle cx="${x}" cy="${y}" r=".8" fill="#6a6c70"/>`).join('');
-  s += [[19.2, 52.4], [W - 19.2, 52.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#b8bcc2"/>`).join('');
-  return s;
+const casRollers = () => CAS_ROLL.map(([x, y, q]) => `<circle cx="${x}" cy="${y + .3}" r="${q}" fill="#000" opacity=".35"/><circle cx="${x}" cy="${y}" r="${q}" fill="#dedbd3"/><circle cx="${x}" cy="${y}" r="${r2(q * .72)}" fill="none" stroke="#a9a59c" stroke-width=".3"/><circle cx="${x}" cy="${y}" r=".85" fill="#6e7176"/><circle cx="${x - .2}" cy="${y - .25}" r=".35" fill="#fff" opacity=".7"/>`).join('') +
+  [[23.8, RUN_Y - .75], [CAS.W - 23.8, RUN_Y - .75]].map(([x, y]) => `<circle cx="${x}" cy="${r2(y)}" r=".6" fill="#b8bcc2"/>`).join('');
+// what stands still in the deck behind the tape: its locating pins, and the capstan, a polished steel shaft in the right-hand hole
+const casDeck = () => PIN_HOLES.slice(0, 2).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#060607"/><circle cx="${x}" cy="${y}" r="1.15" fill="#777c82"/><circle cx="${x - .25}" cy="${y - .3}" r=".45" fill="#d9dde0"/>`).join('') +
+  PIN_HOLES.slice(2).map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3" fill="#060607"/>` + (i ? `<circle cx="${x}" cy="${y + .6}" r="1.2" fill="#9ba1a7"/><circle cx="${x}" cy="${y + .6}" r=".75" fill="#d3d8dc"/><circle cx="${x - .35}" cy="${y + .25}" r=".32" fill="#fff"/>` : '')).join('');
+// the light on the hubs, and the rims of the round holes in the shell above them: these stay put while the hubs turn
+function hubLight(d, id, hubs = [CAS.hubL, CAS.hubR], k = 1, hole = true) {
+  const dark = d.hub === 'black', dim = d.op < 1 && d.op > .3 ? .45 : 1, a = (dark ? .3 : .75) * dim, g = id + 'hl', n = (v) => r2(v * k);
+  return `<linearGradient id="${g}" x1=".1" y1=".05" x2=".85" y2=".95"><stop offset="0" stop-color="#fff" stop-opacity="${r2(a)}"/><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+  <linearGradient id="${g}i" x1=".1" y1=".05" x2=".85" y2=".95"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="${r2(a * .9)}"/></linearGradient>` +
+    hubs.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n(10.1)}" fill="none" stroke="url(#${g})" stroke-width="${n(.7)}"/>` + (hole ? `<circle cx="${x}" cy="${y}" r="${n(SPIN_R)}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="${n(.45)}"/><circle cx="${x}" cy="${y}" r="${n(SPIN_R + .4)}" fill="none" stroke="url(#${g}i)" stroke-width="${n(.4)}"/>` : '')).join('');
 }
 function casGloss(r, k = .1) {
   return `<path d="M${r} 0 H${CAS.W * .62} L${CAS.W * .38} ${CAS.H} H0 V${r}Z" fill="#fff" opacity="${k}"/>`;
@@ -1062,7 +1118,7 @@ const lines2 = (x, y, w, gap, col, op = .35, n = 2) => Array.from({ length: n },
 const ptxt = (x, y, t, size, fam, wt, fill, extra = '') => `<text x="${r2(x)}" y="${r2(y)}" font-family="${fam}" font-size="${r2(size)}" font-weight="${wt}" fill="${fill}"${extra}>${esc(t)}</text>`;
 const F_ARCH = `Archivo,Jost,sans-serif`, F_BARC = `'Barlow Condensed',Jost,sans-serif`, F_HANK = `'Hanken Grotesk',Jost,sans-serif`, F_KRONA = `'Krona One',Jost,sans-serif`, F_TYPE = `'Courier Prime','IBM Plex Sans Arabic',monospace`, F_HAND = `Caveat,'IBM Plex Sans Arabic',cursive`, F_JOST = `Jost,'IBM Plex Sans Arabic',sans-serif`;
 
-/* ---------- the nine tapes. Each: shell, window, text box (where you write or the label prints the song), and art */
+/* ---------- the twelve tapes. Each: shell, window, text box (where you write or the label prints the song), and art */
 const CASD = {
   // Ozaki · Silver — 1977, a normal-bias ferric tape: black screwed shell, cream paper label, three colour stripes, typed titles
   maruno: {
@@ -1072,7 +1128,7 @@ const CASD = {
       const lab = [6.4, 3.2, 87.6, 44.4], paper = [240, 232, 212];
       const a1 = inkFrom(c.pal, 'vivid', [214, 112, 36], paper, { min: 2 }), a2 = inkFrom(c.pal, 'second', darken(a1, .22), paper, { min: 2.4, l1: .5 }), a3 = inkFrom(c.pal, 'vivid', [228, 172, 64], paper, { hue: 22, dl: .12, min: 1.5 });
       let s = c.label(lab, 1.2, rgb(paper));
-      s += lines2(lab[0] + 2.6, 10.2, 72.4, 6, '#7a6a55', .5);
+      s += lines2(lab[0] + 2.6, 10, 72.4, 6.8, '#7a6a55', .5);
       s += `<g clip-path="url(#${c.id}l)">` + [a1, a2, a3].map((col, i) => `<rect x="${lab[0]}" y="${r2(38.4 + i * 1.75)}" width="${lab[2]}" height="1.35" fill="${rgb(col)}"/>`).join('') + `</g>`;
       s += `<rect x="${lab[0] + 2.2}" y="37.8" width="17" height="6.6" fill="${rgb(paper)}"/>` + ptxt(lab[0] + 2.8, 43.4, 'LN', 5.4, F_ARCH, 700, '#1c1916') + ptxt(lab[0] + 11.2, 43.4, '90', 5.4, F_ARCH, 700, rgb(inkFrom(c.pal, 'vivid', [172, 68, 18], paper, { min: 3.4 })));
       s += `<g data-deco="1">${ptxt(lab[0] + lab[2] - 2.2, 46.4, 'LOW NOISE · NORMAL BIAS · 120 µs', 1.9, F_ARCH, 600, '#5a4d3e', ' text-anchor="end" letter-spacing=".25"')}${ptxt(lab[0] + 2.6, 46.4, 'MARUNO', 2, F_ARCH, 700, '#1c1916', ' letter-spacing=".6"')}</g>`;
@@ -1116,10 +1172,9 @@ const CASD = {
       s += `<path d="${rrect(...plate, .8)}" fill="#141416"/><path d="${rrect(...plate, .8)}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".25"/>`;
       s += `<rect x="${plate[0]}" y="${plate[1] + plate[3] - .9}" width="${plate[2]}" height=".9" fill="${rgb(acc)}"/>`;
       s += `<g data-deco="1">${ptxt(6.4, 52.4, 'METAL', 2.6, F_ARCH, 700, '#2c3036', ' letter-spacing=".8"')}${ptxt(W - 6.4, 52.4, 'MX 90', 2.6, F_ARCH, 700, '#2c3036', ' text-anchor="end" letter-spacing=".5"')}${ptxt(W / 2, 46, 'KAIDO', 2.4, F_ARCH, 700, '#d6dade', ' text-anchor="middle" letter-spacing="1.2" opacity=".85"')}</g>`;
-      s += CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${H - 1.05}" width="${w}" height=".95" fill="${TAPE.metal.run}"/><rect x="${x}" y="${H - 1.05}" width="${w}" height=".22" fill="${TAPE.metal.runHi}" opacity=".7"/>`).join('');
-      s += `<rect x="${W / 2 - 2.4}" y="${H - 2.1}" width="4.8" height="1.3" fill="#cdbb95"/>` + [[25.6, 57.4], [W - 25.6, 57.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="#080809"/>`).join('');
+      s += casEdges(true);
       s += casTabs([150, 155, 162]);
-      return s + casScrews([[1.9, 1.9], [W - 1.9, 1.9], [4.2, H - 4.2], [W - 4.2, H - 4.2], [W / 2, 55.2]].map(([x, y], i) => (i < 2 ? [x + 2.2, y + 2.2] : [x, y])), ['#2a2c30', '#7a7f86', '#d6dade'], [90, 96, 104]);
+      return s + casScrews([[4.1, 4.1], [W - 4.1, 4.1], [4.2, H - 4.2], [W - 4.2, H - 4.2], [W / 2, 55.2]], ['#2a2c30', '#7a7f86', '#d6dade'], [90, 96, 104]);
     },
   },
   // Vectonic · Graphite — 1984, a clear tape: welded, see-through shell, white ink printed on the plastic, colour italics
@@ -1136,7 +1191,7 @@ const CASD = {
       s += ptxt(25.4, 44.8, 'VECTOR', 5.4, F_BARC, 700, '#f4f6f7', ' font-style="italic" letter-spacing=".3"') + ptxt(46.6, 44.8, 'CX 90', 5.4, F_BARC, 700, rgb(acc), ' font-style="italic"');
       s += `<g data-deco="1">${ptxt(93.6, 44.6, 'HIGH · CrO₂ · 70 µs', 2.1, F_BARC, 600, '#f4f6f7', ' text-anchor="end" letter-spacing=".3" opacity=".85"')}</g>`;
       s += `<path d="${c.win}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".3"/>` + c.ticks('#fff', .4);
-      return s + casWeld(this.shell, 3, false) + casTabs(this.shell) + casGloss(3, .1);
+      return s + casHead(this, this.shell, .1) + casWeld(this.shell, 3, false) + casTabs(this.shell) + casGloss(3, .1);
     },
   },
   // Vectonic · Silver '84 — 1984, a premium chrome tape: pale grey screwed shell, label in navy with a diagonal sweep
@@ -1149,7 +1204,7 @@ const CASD = {
       let s = c.label(lab, 1.4, rgb(paper));
       s += `<g clip-path="url(#${c.id}l)"><path d="M${lab[0]} 37.4 L${lab[0] + lab[2]} 29.4 V${lab[1] + lab[3]} H${lab[0]}Z" fill="${rgb(navy)}"/><path d="M${lab[0]} 35.6 L${lab[0] + lab[2]} 27.6 L${lab[0] + lab[2]} 28.6 L${lab[0]} 36.6Z" fill="${rgb(acc)}"/><path d="M${lab[0]} 34 L${lab[0] + lab[2]} 26 L${lab[0] + lab[2]} 26.5 L${lab[0]} 34.5Z" fill="${rgb(acc2)}"/></g>`;
       s += `<path d="${c.win}" fill="#000" opacity=".25"/><path d="${c.win}" fill="none" stroke="#141c33" stroke-width=".5"/>` + c.ticks('#fff', .35);
-      s += lines2(lab[0] + 3, 10.1, 70, 5.9, '#9aa3b8', .7);
+      s += lines2(lab[0] + 3, 10.1, 70, 7.2, '#9aa3b8', .7);
       s += c.sideMark(lab[0] + lab[2] - 4.2, 8.6, '#141c33');
       s += ptxt(9.4, 45, 'SA-X', 6.6, F_BARC, 700, rgb(paper), ' font-style="italic" letter-spacing=".3"') + ptxt(27.6, 45, '90', 6.6, F_BARC, 700, rgb(acc), ' font-style="italic"');
       s += `<g data-deco="1">${ptxt(91.6, 45, 'VECTOR · HIGH POSITION', 2.2, F_BARC, 600, rgb(paper), ' text-anchor="end" letter-spacing=".4"')}</g>`;
@@ -1175,16 +1230,16 @@ const CASD = {
   // Lohr · Stone — 1971, an early ferric tape: light grey textured shell, two round windows over the hubs, a small paper label written by hand
   nordGrey: {
     name: 'nordton lh c 60', year: 1971, tape: 'ferric', hub: 'white', shell: [188, 188, 182], r: 2, op: 1, eyes: 10.8,
-    text: { x: 9.6, y: 3.2, w: 66, font: F_HAND, w1: 600, w2: 600, ink: '#1f2b5c', ink2: '#33407a', size: 1.12 },
+    text: { x: 9.6, y: 2.4, w: 66, font: F_HAND, w1: 600, w2: 600, ink: '#1f2b5c', ink2: '#33407a', size: 1.12 },
     art(c) {
-      const W = CAS.W, lab = [6.8, 2.8, 86.8, 13.2], paper = [250, 249, 244];
+      const W = CAS.W, lab = [6.8, 2.8, 86.8, 13.8], paper = [250, 249, 244];
       const dot = inkFrom(c.pal, 'vivid', [226, 64, 48], paper, { min: 2.2, s0: .5 });
       let s = '';
       // moulded texture all over the shell
-      s += `<pattern id="${c.id}t" width="1.2" height="1.2" patternUnits="userSpaceOnUse"><circle cx=".3" cy=".3" r=".22" fill="#000" opacity=".07"/><circle cx=".9" cy=".9" r=".2" fill="#fff" opacity=".1"/></pattern><path d="${c.shellPath}${c.win}" fill="url(#${c.id}t)" fill-rule="evenodd"/>`;
+      s += `<pattern id="${c.id}t" width="1.2" height="1.2" patternUnits="userSpaceOnUse"><circle cx=".3" cy=".3" r=".22" fill="#000" opacity=".07"/><circle cx=".9" cy=".9" r=".2" fill="#fff" opacity=".1"/></pattern><path d="${c.shellPath}${c.win}${HOLES_P}" fill="url(#${c.id}t)" fill-rule="evenodd"/>`;
       s += `<path d="${rrect(lab[0] - .6, lab[1] - .5, lab[2] + 1.2, lab[3] + 1, 1.2)}" fill="#000" opacity=".1"/><path d="${rrect(...lab, .8)}" fill="${rgb(paper)}"/>`;
-      s += lines2(lab[0] + 2.6, 9.4, 66, 5.6, '#7d95c4', .6);
-      s += `<rect x="${lab[0] + lab[2] - 15.4}" y="${lab[1] + 2.2}" width="3.6" height="3.6" fill="#2a5aa8"/><g data-deco="1">${ptxt(lab[0] + lab[2] - 11.2, lab[1] + 5.4, 'nordton', 3, F_HANK, 600, '#2a5aa8')}</g>`;
+      s += lines2(lab[0] + 2.6, 8.4, 66, 7.1, '#7d95c4', .6);
+      s += `<rect x="${lab[0] + lab[2] - 17}" y="${lab[1] + 2.2}" width="3.6" height="3.6" fill="#2a5aa8"/><g data-deco="1">${ptxt(lab[0] + lab[2] - 12.8, lab[1] + 5.4, 'nordton', 3, F_HANK, 600, '#2a5aa8')}</g>`;
       s += `<circle cx="${lab[0] + lab[2] - 6}" cy="${lab[1] + 10}" r="2.2" fill="${rgb(dot)}"/><circle cx="${lab[0] + lab[2] - 6.5}" cy="${lab[1] + 9.4}" r=".7" fill="#fff" opacity=".35"/>`;
       s += `<g data-deco="1">${ptxt(W / 2, 30.4, 'c 60', 4.4, F_HANK, 600, '#7a7a74', ' text-anchor="middle"')}${ptxt(W / 2, 35, 'lh · low noise', 2.1, F_HANK, 500, '#7a7a74', ' text-anchor="middle"')}</g>`;
       s += c.eyeRims('#6e6e68');
@@ -1216,15 +1271,62 @@ const CASD = {
       const sq = [6.4, 3.4, 14.2, 14.2];
       const or = inkFrom(c.pal, 'vivid', [226, 92, 38], this.shell, { min: 2.6, s0: .55 });
       let s = `<rect x="${sq[0]}" y="${sq[1]}" width="${sq[2]}" height="${sq[3]}" fill="${rgb(or)}"/><g data-deco="1">${ptxt(sq[0] + 1.6, sq[1] + sq[3] - 1.8, 'c 90', 4.6, F_HANK, 600, contrastOf(or, [255, 255, 255]) >= contrastOf(or, [44, 43, 40]) ? '#fff' : '#2c2b28')}</g>`;
-      s += lines2(24, 9.4, 64, 5.8, '#8d887c', .55);
+      s += lines2(24, 9.4, 64, 6.8, '#8d887c', .55);
       s += `<path d="M6.4 39.4 H94" stroke="#8d887c" stroke-opacity=".45" stroke-width=".22"/><g data-deco="1">${ptxt(6.4, 43.6, 'nordton', 3, F_HANK, 600, '#55524b')}${ptxt(94, 43.6, 'side a', 2.6, F_HANK, 500, '#55524b', ' text-anchor="end"')}</g>`;
       s += `<path d="${c.win}" fill="#fff" opacity=".1"/><path d="${c.win}" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".4"/>` + c.ticks('#000', .25);
       return s + casHead(this, this.shell) + casTabs(this.shell) + casScrews(SCREW5, ['#8a8e93', '#d4d7da'], darken(this.shell, .35)) + casGloss(2, .12);
     },
   },
+  // Ozaki · Cobalt — 1981, a ferric tape: pale grey shell, white label, the blue deepening in steps below the window like water
+  umi: {
+    name: 'Umi UD 90', year: 1981, tape: 'ferric', hub: 'white', shell: [206, 209, 212], r: 2.6, op: 1, win: CAS.win,
+    text: { x: 9.4, y: 4.3, w: 74, font: F_ARCH, w1: 600, w2: 500, ink: '#16294a', ink2: '#3a4d6e', size: 1 },
+    art(c) {
+      const lab = [6.4, 3.2, 87.6, 44], paper = [247, 248, 248], base = inkFrom(c.pal, 'vivid', [30, 92, 168], paper, { min: 3.2, l1: .5 });
+      let s = c.label(lab, 1.2, rgb(paper));
+      s += lines2(lab[0] + 2.8, 10, 74, 6.8, '#8fa3bf', .6);
+      s += `<g clip-path="url(#${c.id}l)">` + [.72, .5, .26, 0].map((t, i) => `<rect x="${lab[0]}" y="${r2(24 + i * 5.2)}" width="${lab[2]}" height="${i === 3 ? 9 : 5.3}" fill="${rgb(mix(base, [255, 255, 255], t))}"/>`).join('') + `</g>`;
+      s += `<path d="${c.win}" fill="none" stroke="#fff" stroke-width=".9"/><path d="${c.win}" fill="none" stroke="#16294a" stroke-opacity=".5" stroke-width=".25"/>` + c.ticks('#fff', .32);
+      const on = contrastOf(base, [255, 255, 255]) >= 3 ? '#fff' : '#10203c';
+      s += ptxt(9.2, 45.4, 'UD', 6, F_ARCH, 700, on) + ptxt(20.6, 45.4, '90', 6, F_ARCH, 500, on);
+      s += `<g data-deco="1">${ptxt(lab[0] + lab[2] - 2.4, 45.2, 'UMI · ULTRA DYNAMIC · 120 µs', 1.95, F_ARCH, 600, on, ' text-anchor="end" letter-spacing=".25"')}</g>`;
+      s += c.sideMark(lab[0] + lab[2] - 4.2, 8.6, '#16294a');
+      return s + casHead(this, this.shell) + casTabs(this.shell) + casScrews(SCREW5, ['#8a8e93', '#d4d7da'], darken(this.shell, .4)) + casGloss(2.6, .08);
+    },
+  },
+  // Vectonic · Pine — 1986, a metal tape: smoked black see-through shell, a graph-paper grid and lettering in bright green
+  kestrel: {
+    name: 'Kestrel GX 90', year: 1986, tape: 'metal', hub: 'white', shell: [22, 25, 25], r: 3, op: .5, clear: true, weld: true, sheet: [190, 210, 200], sheetOp: .16,
+    text: { x: 9.6, y: 4.3, w: 74, font: F_BARC, w1: 600, w2: 500, ink: '#f1f5ee', ink2: '#b9c4ba', size: 1.06, upper: true },
+    art(c) {
+      const lab = [6.4, 3.2, 87.6, 14], dark = [18, 22, 21], acc = inkFrom(c.pal, 'vivid', [176, 236, 92], dark, { min: 6, l0: .55, l1: .78, s0: .5 });
+      let s = `<path d="${rrect(...lab, 1.1)}" fill="${rgb(dark)}"/><path d="${rrect(...lab, 1.1)}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width=".25"/>`;
+      // the grid, printed on the plastic below the reels, and the level curve drawn over it
+      s += `<path d="${Array.from({ length: 10 }, (_, i) => `M${r2(50 + i * 4.7)} 39.4V47.2`).join('') + [39.4, 42, 44.6, 47.2].map((y) => `M50 ${y}H92.3`).join('')}" stroke="${rgb(acc)}" stroke-opacity=".42" stroke-width=".2" fill="none"/><path d="M50 43 C54 40.6 57 40.4 61 40.4 H78 C84 40.4 87 41.4 92.3 46.6" fill="none" stroke="${rgb(acc)}" stroke-width=".6"/>`;
+      s += `<path d="${c.win}" fill="#fff" opacity=".07"/><path d="${c.win}" fill="none" stroke="${rgb(acc)}" stroke-opacity=".6" stroke-width=".3"/>`;
+      s += ptxt(8.4, 46.8, 'GX', 8.2, F_BARC, 700, rgb(acc), ' font-style="italic" letter-spacing=".2"') + ptxt(20.4, 46.8, '90', 8.2, F_BARC, 600, '#f1f5ee', ' font-style="italic"');
+      s += `<g data-deco="1">${ptxt(32.4, 43.2, 'KESTREL', 2.6, F_BARC, 700, '#f1f5ee', ' letter-spacing=".5"')}${ptxt(32.4, 46.6, 'METAL · TYPE IV', 2.1, F_BARC, 600, '#c6d0c6', ' letter-spacing=".2"')}</g>`;
+      s += c.sideMark(lab[0] + lab[2] - 4, 8.8, rgb(acc));
+      return s + casHead(this, this.shell, .85) + casWeld(this.shell, 3, false) + casTabs(this.shell) + casGloss(3, .1);
+    },
+  },
+  // Lohr · Dove blue — 1978, a chrome tape: ivory-white shell, a broad orange label, a white panel for the titles, small letters only
+  nordOrange: {
+    name: 'nordton chrom c 60', year: 1978, tape: 'chrome', hub: 'white', shell: [234, 232, 226], r: 2, op: 1, win: [24, 20.4, 52.4, 14.6],
+    text: { x: 9.8, y: 3.9, w: 62, font: F_HANK, w1: 600, w2: 500, ink: '#2c2b28', ink2: '#5a564e', size: 1 },
+    art(c) {
+      const lab = [6.4, 3.2, 87.6, 43], or = inkFrom(c.pal, 'vivid', [232, 92, 36], this.shell, { min: 2.6, s0: .55 }), white = contrastOf(or, [255, 255, 255]) >= contrastOf(or, [44, 43, 40]) || lumOf(or) < 150, on = white ? '#fff' : '#2c2b28';
+      let s = c.label(lab, 1, rgb(or));
+      s += `<path d="${rrect(lab[0] + 1.2, lab[1] + .9, lab[2] - 2.4, 13.8, .7)}" fill="#fbfaf6"/>`;
+      s += `<circle cx="${lab[0] + lab[2] - 7.2}" cy="${lab[1] + 7.8}" r="4.2" fill="${rgb(or)}"/><g data-deco="1">${ptxt(lab[0] + lab[2] - 7.2, lab[1] + 9.2, 'cr', 4.2, F_HANK, 600, on, ' text-anchor="middle"')}</g>`;
+      s += `<path d="${c.win}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".4"/>`;
+      s += `<g data-deco="1">${ptxt(lab[0] + 3, 43.6, 'c 60', 6.4, F_HANK, 600, on)}${ptxt(lab[0] + lab[2] - 3, 43.4, 'nordton', 3.6, F_HANK, 600, on, ' text-anchor="end"')}${ptxt(lab[0] + lab[2] - 3, 39, 'chromdioxid', 2.2, F_HANK, 500, on, ' text-anchor="end"')}</g>`;
+      return s + casHead(this, this.shell) + casTabs(this.shell) + casScrews(SCREW5, ['#8a8e93', '#d4d7da'], darken(this.shell, .35)) + casGloss(2, .1);
+    },
+  },
 };
 for (const k in CASD) CASD[k].key = k;
-const CAS_FOR = { silver: ['maruno', 'akita', 'kaido'], black84: ['vecClear', 'vecSAX', 'rubin'], bauhaus: ['nordGrey', 'nordBlack', 'nordIvory'] };
+const CAS_FOR = { silver: ['maruno', 'akita', 'kaido', 'umi'], black84: ['vecClear', 'vecSAX', 'rubin', 'kestrel'], bauhaus: ['nordGrey', 'nordBlack', 'nordIvory', 'nordOrange'] };
 const CAS_LIST = Object.keys(CASD);
 let CAS_ID = 'maruno';          // the tape of the player and colourway being drawn; a state's own choice (random mode) wins
 const casOf = (st) => CASD[(st && st.cas) || CAS_ID] || CASD.maruno;
@@ -1239,21 +1341,21 @@ const CAS_AGE = {
   vecClear: { scratch: 34, dust: true },
   vecSAX: { paper: [6.4, 3.2, 87.6, 43], yellow: .07 },
   rubin: { scratch: 26, dust: true },
-  nordGrey: { paper: [6.8, 2.8, 86.8, 13.2], yellow: .18, tabsOut: true, taped: true },
+  nordGrey: { paper: [6.8, 2.8, 86.8, 13.8], yellow: .18, tabsOut: true, taped: true },
   nordBlack: { frayed: [6.4, 3.2, 87.6, 42.6] },
   nordIvory: { warm: .1 },
+  umi: { paper: [6.4, 3.2, 87.6, 44], yellow: .07 },
+  kestrel: { scratch: 28, dust: true },
+  nordOrange: { paper: [6.4, 3.2, 87.6, 43], yellow: .06, warm: .06 },
 };
 /* plastic scuffed in a pocket and a case: short curved marks, most along the edges and round the window */
 function scuffs(d, n, k) {
-  const R = rnd(d.year + 3), W = CAS.W, H = CAS.H, [wx, wy, ww, wh] = d.win || CAS.win;
-  let s = '';
+  // hairlines from years of sliding in and out of its case and the deck: long and nearly straight, along the edge they are near, a few across
+  const R = rnd(d.year + 3), W = CAS.W, H = CAS.H; let s = '';
   for (let i = 0; i < n; i++) {
-    let x, y;
-    if (true) { const e = Math.floor(R() * 4), t = R(), dd = .8 + R() * 6; [x, y] = e === 0 ? [3 + t * (W - 6), dd] : e === 1 ? [3 + t * (W - 6), H - 3 - dd] : e === 2 ? [dd, 3 + t * (H - 8)] : [W - dd, 3 + t * (H - 8)]; }
-    else { const e = Math.floor(R() * 4), t = R(), dd = (R() - .5) * 4; [x, y] = e < 2 ? [wx + t * ww, (e ? wy + wh : wy) + dd] : [(e === 2 ? wx : wx + ww) + dd, wy + t * wh]; }
-    const L = .8 + Math.pow(R(), 1.5) * 3, a = R() * 6.28, dx = Math.cos(a) * L, dy = Math.sin(a) * L, bend = (R() - .5) * L * .8, o = r2((.06 + R() * .14) * k);
-    const path = `M${r2(x)} ${r2(y)} q${r2(dx / 2 - dy / L * bend)} ${r2(dy / 2 + dx / L * bend)} ${r2(dx)} ${r2(dy)}`;
-    s += `<path d="${path}" fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width=".22" stroke-linecap="round"/>`;
+    const e = Math.floor(R() * 4), t = R(), dd = .8 + Math.pow(R(), 1.6) * 7, [x, y] = e === 0 ? [3 + t * (W - 12), dd] : e === 1 ? [3 + t * (W - 12), H - 3 - dd] : e === 2 ? [dd, 3 + t * (H - 14)] : [W - dd, 3 + t * (H - 14)];
+    const L = 1.6 + Math.pow(R(), 2) * 8, a = (e > 1 ? 1.571 : 0) + (R() - .5) * (R() < .2 ? 1.6 : .34), dx = Math.cos(a) * L, dy = Math.sin(a) * L, bend = (R() - .5) * L * .06, o = r2((.05 + R() * .11) * k);
+    s += `<path d="M${r2(x)} ${r2(y)} q${r2(dx / 2 - dy / L * bend)} ${r2(dy / 2 + dx / L * bend)} ${r2(dx)} ${r2(dy)}" fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width=".17" stroke-linecap="round"/>`;
   }
   return s;
 }
@@ -1275,13 +1377,13 @@ function casWear(d, c) {
   if (A.tabsOut) s += [9.5, W - 13.5].map((x) => `<rect x="${x}" y="0" width="4" height="2.4" fill="#070708"/>`).join('');
   // ...and taped over again, so the tape could be recorded on: a strip of old, yellowed adhesive tape across each hole
   if (A.taped) s += [9.5, W - 13.5].map((x, i) => `<g transform="rotate(${i ? 3 : -4} ${x + 2} 1.6)"><rect x="${x - 1.4}" y="-.2" width="6.8" height="3.6" fill="#e6d6a6" opacity=".62"/><rect x="${x - 1.4}" y="-.2" width="6.8" height="3.6" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".2"/></g>`).join('');
-  return `<filter id="cwblur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation=".7"/></filter>` + s;
+  return `<filter id="cwblur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation=".7"/></filter><clipPath id="${c.id}cw"><path d="${c.shellPath}${HOLES_P}" clip-rule="evenodd"/></clipPath><g clip-path="url(#${c.id}cw)">${s}</g>`;      // nothing past the rounded corners or over the holes
 }
 /* behind the shell: an opaque tape shows its dark inside through the window; a clear one shows its works */
 function cas2Under(p, d) {
   if (d.clear) return casInternals(d);
   const sh = darken(d.shell, .5);
-  let s = `<rect x="0" y="0" width="${CAS.W}" height="${CAS.H}" rx="${d.r}" fill="${rgb(sh)}"/>`;
+  let s = `<path d="${rrect(0, 0, CAS.W, CAS.H, d.r)}${HOLES_P}" fill="${rgb(sh)}" fill-rule="evenodd"/>`;      // the back half has the same openings as the front
   if (d.eyes) s += [CAS.hubL, CAS.hubR].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${d.eyes}" fill="#1a1512"/>`).join('');
   else { const [wx, wy, ww, wh] = d.win; s += `<rect x="${wx}" y="${wy - 8}" width="${ww}" height="${wh + 16}" fill="#231e1b"/>`; }
   return s;
@@ -1295,7 +1397,7 @@ function cas2Over(p, L, st, k = CAS_K) {
   const small = k < 1.6, ct = casText(k, d);
   const c = {
     id, pal, win, shellPath,
-    label: (lab, r, fill) => `<clipPath id="${id}l"><path d="${rrect(...lab, r)}${win}" clip-rule="evenodd"/></clipPath><path d="${rrect(...lab, r)}${win}" fill="${fill}" fill-rule="evenodd"/>`,
+    label: (lab, r, fill) => `<clipPath id="${id}l"><path d="${rrect(...lab, r)}${win}" clip-rule="evenodd"/></clipPath><path d="${rrect(...lab, r)}${win}" fill="${fill}" fill-rule="evenodd"/><path d="${rrect(lab[0] + .1, lab[1] + .15, lab[2] - .2, lab[3] - .1, r)}" fill="none" stroke="#000" stroke-opacity=".22" stroke-width=".3"/><path d="M${lab[0] + r} ${lab[1] + .12} H${lab[0] + lab[2] - r}" stroke="#fff" stroke-opacity="${lumOf((String(fill).match(/\d+/g) || [0, 0, 0]).map(Number)) > 120 ? .6 : .12}" stroke-width=".25"/>`,
     sideMark: (x, y, ink) => `<g data-deco="1"><circle cx="${x}" cy="${y}" r="2.1" fill="none" stroke="${ink}" stroke-width=".3"/>${ptxt(x, y + 1.15, 'A', 3.1, F_JOST, 700, ink, ' text-anchor="middle"')}</g>`,
     ticks: (col, op) => { const [wx, wy, ww, wh] = d.win || CAS.win; let s = ''; for (let i = 0; i <= 12; i++) { const x = wx + 8 + i * (ww - 16) / 12; s += `<line x1="${r2(x)}" y1="${wy + wh - .6}" x2="${r2(x)}" y2="${wy + wh - (i % 3 ? 1.5 : 2.6)}" stroke="${col}" stroke-opacity="${op}" stroke-width=".2"/>`; }
       // a printed index scale stands on a rule; ticks without one read as a broken dashed line
@@ -1305,9 +1407,10 @@ function cas2Over(p, L, st, k = CAS_K) {
   const sg = id + 's', light = lumOf(d.shell) > 150;
   // the plastic: opaque with the window cut out, or smoked and clear all over (a clear window panel reads clearer still)
   let s = `<linearGradient id="${sg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(tintW(d.shell, .16))}"/><stop offset=".5" stop-color="${rgb(d.shell)}"/><stop offset="1" stop-color="${rgb(darken(d.shell, .18))}"/></linearGradient>`;
-  if (d.frame) s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}" fill="url(#${sg})" opacity="${d.op}"/>`;
-  else if (d.op < 1) s += `<path d="${shellPath}${HOLES_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>${win ? `<path d="${win}" fill="#fff" opacity=".04"/>` : ''}`;
+  if (d.frame) s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}${SPIN_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>`;
+  else if (d.op < 1) s += `<path d="${shellPath}${HOLES_P}${SPIN_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>${win ? `<path d="${win}" fill="#fff" opacity=".04"/>` : ''}`;
   else s += `<path d="${shellPath}${win}${HOLES_P}" fill="url(#${sg})" fill-rule="evenodd"/>`;
+  s += d.op < 1 ? hubLight(d, id) : `<clipPath id="${id}w"><path d="${win}"/></clipPath><g clip-path="url(#${id}w)">${hubLight(d, id)}</g>`;
   if (!d.frame) s += `<path d="${shellPath}" fill="none" stroke="#fff" stroke-opacity="${light ? .5 : .14}" stroke-width=".35"/>`;
   s += d.art(c);
   if (COND === 'lived') s += casWear(d, c);
@@ -1337,18 +1440,23 @@ function headBlock(p) {
 }
 /* cassette layers for any player: interior, both reels, the shell with its label, the song as two lines of the label */
 function addCassette(add0, P, L, st, x, y, k, light, floor) {
-  const d = casOf(st), cw = CAS.W * k, ch = CAS.H * k, later = [];
+  const d = casOf(st), cw = CAS.W * k, ch = CAS.H * k, later = [], engaged = st.heads == null ? !!st.playing : !!st.heads;      // the heads are in the tape: not while it winds or the door is open
   const add = (...a) => later.push(a);
   addCassette.pending = () => { later.forEach((a) => add0(...a)); later.length = 0; };
-  const out = `<g transform="translate(${x} ${y}) scale(${k})">${cas2Under(P, d)}</g>`;
+  const out = `<g transform="translate(${x} ${y}) scale(${k})">${casDeck()}</g>`;      // the deck's own pins stay behind when the door takes the cassette out
+  add('casBack', 'still', x, y, cw, ch, `<g transform="scale(${k})">${cas2Under(P, d)}</g>`);
   const [rl, rr] = packRadii(st.prog || 0);
   [['reelL', CAS.hubL, rl, st.rotL || 0], ['reelR', CAS.hubR, rr, st.rotR || 40]].forEach(([n, h, rad, rot]) => {
     const R = CAS.packMax * k;
-    add(n + 'Pack', 'part', x + h[0] * k - R, y + h[1] * k - R, 2 * R, 2 * R, `<g transform="scale(${k})">${reelPack(P, d)}</g>`, { origin: [R, R], scale: rad / CAS.packMax });
+    add(n + 'Pack', 'part', x + h[0] * k - R, y + h[1] * k - R, 2 * R, 2 * R, `<g transform="scale(${k})">${reelPack(P, d, n === 'reelR' ? 1 : 0)}</g>`, { origin: [R, R], scale: rad / CAS.packMax });
     const hr = CAS.hubR0 * k;
     add(n + 'Hub', 'part', x + h[0] * k - hr, y + h[1] * k - hr, 2 * hr, 2 * hr, `<g transform="scale(${k})">${reelHub(P, d)}</g>`, { origin: [hr, hr], rotate: rot });
   });
-  add('heads', 'part', x, y + (CAS.H - 4) * k, cw, 12 * k, `<g transform="translate(0 ${r2(-(CAS.H - 4) * k)}) scale(${k})">${headBlock(P)}</g>`, { shiftY: st.playing ? 0 : 3.4 * k, clip: [0, 0, cw, r2(Math.min(12 * k, floor - y - (CAS.H - 4) * k))] });      // the carriage ends at the holder's floor, never below the door
+  // (redrawn some 200 times over a song, as the reels change size)
+  if (d.clear) add('tapeRun', 'part', x, y, cw, ch, `<g transform="scale(${k})">${tapeLine(tapeRuns([CAS.hubL, CAS.hubR], packRadii(Math.round((st.prog || 0) * 200) / 200), CAS_ROLL), TAPE[d.tape])}${casRollers()}</g>`);
+  add('heads', 'part', x, y + (CAS.H - 4) * k, cw, 12 * k, `<g transform="translate(0 ${r2(-(CAS.H - 4) * k)}) scale(${k})">${headBlock(P)}</g>`, { shiftY: engaged ? 0 : 3.4 * k, clip: [0, 0, cw, r2(Math.min(12 * k, floor - y - (CAS.H - 4) * k))] });      // the carriage ends at the holder's floor, never below the door
+  const nip = (up) => `<g transform="scale(${k})">${casNip(d, up)}</g>`;
+  add('nip', 'part', x, y, cw, ch, nip(false), { up: engaged, svgStill: nip(engaged) });
   add('cassette', 'label', x, y, cw, ch, `<g transform="scale(${k})">${cas2Over(P, L, st, k)}</g>`);
   const ct = casText(k, d);
   if (!ct.small) {
@@ -1618,7 +1726,7 @@ const DATD = {
     label: '#1d1d20', labelHi: '#38383d', ink: '#e6d6b0', ink2: '#cbb98f', accent: '#b8984f', bandInk: '#18150e', text: { font: F_ARCH, w1: 600, w2: 500 } },
 };
 for (const k in DATD) DATD[k].key = k;
-const DAT_FOR = { dat: ['kisa', 'novex', 'ansei'] };
+const DAT_FOR = { dat: ['kisa', 'novex', 'ansei', 'meri'] };
 const DAT_LIST = Object.keys(DATD);
 let DAT_ID = 'kisa';
 const datOf = (st) => DATD[st && st.cas] || DATD[DAT_ID] || DATD.kisa;
@@ -1627,10 +1735,27 @@ const DAT_TS = 5.2;          // the label's lines, in millimetres (9 units at th
 function datUnder(d) {
   const W = DAT.W, H = DAT.H, t = TAPE[d.tape];
   let s = `<rect x="0" y="0" width="${W}" height="${H}" rx="2.4" fill="${rgb(darken(d.shell, .55))}"/>`;
-  if (d.clear) {
-    s += `<path d="M7 40.6 L11 43.2 H${W - 11} L${W - 7} 40.6" fill="none" stroke="${t.run}" stroke-width=".5"/>`;
-    s += [[11, 43.2], [W - 11, 43.2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#d8d6d0"/><circle cx="${x}" cy="${y}" r=".55" fill="#6a6c70"/>`).join('');
-  }
+  return s;
+}
+/* A DAT is driven from below: seen from above, as here, its reels are closed. A cap with a raised boss (a spring in the
+   shell presses on it), three shallow recesses and the clamp that holds the tape's end; drawn at the compact reel's scale */
+function datHub(d) {
+  const R = CAS.hubR0, h = HUB[(d && d.hub) || 'white'], dark = d.hub === 'black', at = (a, r) => `${r2(R + Math.sin(a) * r)} ${r2(R - Math.cos(a) * r)}`;
+  let s = `<circle cx="${R}" cy="${R}" r="${R}" fill="${h.f}"/><circle cx="${R}" cy="${R}" r="${r2(R - .2)}" fill="none" stroke="${h.ring}" stroke-width=".4"/>`;
+  s += [.95, 3.04, 5.13].map((a) => `<path d="M${at(a - .62, 8.4)} A8.4 8.4 0 0 1 ${at(a + .62, 8.4)} L${at(a + .5, 5.4)} A5.4 5.4 0 0 0 ${at(a - .5, 5.4)}Z" fill="#000" fill-opacity="${dark ? .38 : .13}" stroke="${h.seam}" stroke-width=".3" stroke-opacity=".7" stroke-linejoin="round"/>`).join('');
+  s += `<path d="M${at(-.24, 10.4)} L${at(-.2, 8.6)} L${at(.2, 8.6)} L${at(.24, 10.4)}" fill="none" stroke="${h.seam}" stroke-width=".35" opacity=".8"/>`;
+  return s + `<circle cx="${R}" cy="${R}" r="3.9" fill="${h.f}"/><circle cx="${R}" cy="${R}" r="3.9" fill="none" stroke="${h.seam}" stroke-width=".4"/><circle cx="${R}" cy="${R}" r="1.7" fill="#000" opacity="${dark ? .4 : .16}"/><circle cx="${R}" cy="${R}" r=".7" fill="${h.f}"/>`;
+}
+// the corner guides the tape leaves the shell over
+const DAT_ROLL = [[4.4, 52, 1.1], [DAT.W - 4.4, 52, 1.1]];
+/* the lid over the tape, hinged behind the front edge. In the deck it stands open, so from above only its narrow top is
+   seen, standing up behind the mouth (the runtime folds it down as the tape is brought out) */
+const LID_OPEN = .36, LID_H = DAT.H - DAT.lid - .3;
+function datLid(d) {
+  const W = DAT.W, light = lumOf(d.shell) > 150, h = LID_H;
+  let s = `<rect x=".3" y="0" width="${W - .6}" height="${r2(h)}" rx="1.6" fill="${rgb(tintW(darken(d.shell, .06), .05))}"/>
+  <path d="M1.6 .25 H${W - 1.6}" stroke="#fff" stroke-opacity="${light ? .8 : .28}" stroke-width=".45"/><path d="M1.6 ${r2(h - .3)} H${W - 1.6}" stroke="#000" stroke-opacity=".45" stroke-width=".5"/>`;
+  for (let i = 0; i < 11; i++) { const x = 20 + i * 3.3; s += `<rect x="${r2(x)}" y="2.9" width=".5" height="3.8" rx=".25" fill="#000" opacity=".3"/><rect x="${r2(x + .5)}" y="2.9" width=".3" height="3.8" fill="#fff" opacity="${light ? .4 : .1}"/>`; }
   return s;
 }
 // the shell over the reels: label, window, the lid along the front, the maker's print
@@ -1643,12 +1768,12 @@ function datOver(P, L, st, k) {
   s += `<path d="${shellP}" fill="none" stroke="#fff" stroke-opacity="${light ? .5 : .16}" stroke-width=".35"/>`;
   // the window's moulded rim, and its index ticks
   s += `<path d="${winP}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".45"/><path d="${rrect(wx - .7, wy - .7, ww + 1.4, wh + 1.4, 2.8)}" fill="none" stroke="#fff" stroke-opacity="${d.op < 1 ? .16 : .1}" stroke-width=".3"/>`;
-  // the lid: a separate moulding hinged along the front edge, with its grip ribs and the two guide notches
-  const ly0 = DAT.lid;
-  s += `<rect x=".6" y="${ly0}" width="${W - 1.2}" height="${H - ly0 - .6}" rx="1.6" fill="${rgb(darken(d.shell, .08))}" opacity="${d.op < 1 ? .85 : 1}"/>
-  <path d="M1.2 ${ly0} H${W - 1.2}" stroke="#000" stroke-opacity=".55" stroke-width=".35"/><path d="M1.2 ${r2(ly0 + .4)} H${W - 1.2}" stroke="#fff" stroke-opacity="${light ? .45 : .12}" stroke-width=".25"/>`;
-  for (let i = 0; i < 11; i++) { const x = 20 + i * 3.3; s += `<rect x="${r2(x)}" y="${r2(ly0 + 3.4)}" width=".5" height="3.6" rx=".25" fill="#000" opacity=".28"/><rect x="${r2(x + .5)}" y="${r2(ly0 + 3.4)}" width=".3" height="3.6" fill="#fff" opacity="${light ? .35 : .08}"/>`; }
-  s += [[5.4, ly0 + 4.6], [W - 5.4, ly0 + 4.6]].map(([x, y]) => `<rect x="${r2(x - 1.6)}" y="${r2(y - 1.2)}" width="3.2" height="2.4" rx=".8" fill="#050506" opacity=".8"/>`).join('');
+  // the mouth under the lid, open to the deck below: the shell's two side walls, the corner guides, the dark between them
+  const ly0 = DAT.lid, wall = 6.6;
+  s += `<rect x="${wall}" y="${ly0}" width="${r2(W - 2 * wall)}" height="${r2(H - ly0 + .2)}" fill="#08090a"/><rect x="${wall}" y="${ly0}" width="${r2(W - 2 * wall)}" height="3.4" fill="url(#${id}m)"/><linearGradient id="${id}m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <path d="M${wall} ${ly0 + .4} V${H - .4} M${W - wall} ${ly0 + .4} V${H - .4}" stroke="#fff" stroke-opacity="${light ? .5 : .16}" stroke-width=".3"/>`;
+  s += DAT_ROLL.map(([x, y, q]) => `<circle cx="${x}" cy="${y}" r="${r2(q + .5)}" fill="#000" opacity=".5"/><circle cx="${x}" cy="${y}" r="${q}" fill="#c9c6be"/><circle cx="${x}" cy="${y}" r=".35" fill="#55585c"/>`).join('');
+  s += `<clipPath id="${id}w"><path d="${winP}"/></clipPath><g${d.op < 1 ? '' : ` clip-path="url(#${id}w)"`}>${hubLight(d, id, [DAT.hubL, DAT.hubR], DAT.DK, false)}</g>`;
   // the label: printed paper or foil in its recess
   const g = id + 'l';
   s += `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="${d.labelHi}"/><stop offset=".45" stop-color="${d.label}"/><stop offset="1" stop-color="${rgb(darken(hexRgb(d.label), .12))}"/></linearGradient>
@@ -1658,7 +1783,7 @@ function datOver(P, L, st, k) {
   // the maker's band at the label's right: brand, type, and the format written out
   const bx = lx + lw - 15.4;
   s += `<rect x="${r2(bx)}" y="${ly}" width="${r2(lx + lw - bx)}" height="${lh}" fill="${d.accent}" opacity="${d.paper ? .92 : .9}"/>`;
-  s += '<g data-deco="1">' + ptxt(bx + 1.6, ly + 4.6, d.brand, 2.5, F_ARCH, 700, d.bandInk || (d.paper ? '#f6f0e2' : d.label === '#c9a961' ? '#ecd9a6' : '#e8ecf0'), ' letter-spacing=".12"');
+  s += '<g data-deco="1">' + ptxt(bx + 1.6, ly + 4.6, d.brand, d.brand.length > 7 ? 2.15 : 2.5, F_ARCH, 700, d.bandInk || (d.paper ? '#f6f0e2' : d.label === '#c9a961' ? '#ecd9a6' : '#e8ecf0'), ' letter-spacing=".12"');
   s += ptxt(bx + 1.6, ly + 8.2, d.type, 2.6, F_BARC, 600, d.bandInk || (d.paper ? '#f6f0e2' : d.label === '#c9a961' ? '#ecd9a6' : '#e8ecf0'));
   s += ptxt(bx + 1.6, ly + 11.4, 'DIGITAL AUDIO', 1.6, F_BARC, 600, d.bandInk || (d.paper ? '#f0e4cc' : d.label === '#c9a961' ? '#e2cd94' : '#c8d2de')) + '</g>';
   // a writing rule under the title lines
@@ -1696,11 +1821,13 @@ function addDat(add0, P, L, st, x, y, k, light) {
   const [rl, rr] = packRadii(st.prog || 0);
   [['reelL', DAT.hubL, rl, st.rotL || 0], ['reelR', DAT.hubR, rr, st.rotR || 40]].forEach(([n, h, rad, rot]) => {
     const R = CAS.packMax * kk;
-    add(n + 'Pack', 'part', x + h[0] * k - R, y + h[1] * k - R, 2 * R, 2 * R, `<g transform="scale(${r2(kk * 1e4) / 1e4})">${reelPack(P, d)}</g>`, { origin: [R, R], scale: rad / CAS.packMax });
+    add(n + 'Pack', 'part', x + h[0] * k - R, y + h[1] * k - R, 2 * R, 2 * R, `<g transform="scale(${r2(kk * 1e4) / 1e4})">${reelPack(P, d, n === 'reelR' ? 1 : 0)}</g>`, { origin: [R, R], scale: rad / CAS.packMax });
     const hr = CAS.hubR0 * kk;
-    add(n + 'Hub', 'part', x + h[0] * k - hr, y + h[1] * k - hr, 2 * hr, 2 * hr, `<g transform="scale(${r2(kk * 1e4) / 1e4})">${reelHub(P, d)}</g>`, { origin: [hr, hr], rotate: rot });
+    add(n + 'Hub', 'part', x + h[0] * k - hr, y + h[1] * k - hr, 2 * hr, 2 * hr, `<g transform="scale(${r2(kk * 1e4) / 1e4})">${datHub(d)}</g>`, { origin: [hr, hr], rotate: rot });
   });
+  if (d.clear) add('tapeRun', 'part', x, y, cw, ch, `<g transform="scale(${k})">${tapeLine(tapeRuns([DAT.hubL, DAT.hubR], packRadii(Math.round((st.prog || 0) * 200) / 200).map((r) => r * DAT.DK), DAT_ROLL), TAPE[d.tape], .5)}</g>`);
   add('cassette', 'label', x, y, cw, ch, `<g transform="scale(${k})">${datOver(P, L, st, k)}</g>`);
+  add('datLid', 'part', x, y + DAT.lid * k, cw, LID_H * k, `<g transform="scale(${k})">${datLid(d)}</g>`, { origin: [cw / 2, 0], scaleY: LID_OPEN, svgStill: `<g transform="scale(${k} ${r2(k * LID_OPEN)}) translate(0 -1)">${datLid(d)}</g>` });
   if (k >= 1.6) {
     const [lx, ly, lw] = DAT.lab, ts = DAT_TS, maxW = lw - 15.4 - 4.4;
     const faded = (col) => (COND === 'lived' && d.text.font === F_TYPE ? rgb(mix(hexRgb(col), [128, 120, 110], .22)) : col);
@@ -1781,7 +1908,7 @@ const datTapeLen = (t) => { const d = datTape(t); if (!d) return 0; const n = d.
 function datMech(t, pin = 0) {
   const [wx, wy] = DG.win, A = qb(DG_POST[0], t), B = qb(DG_POST[1], t), pr = datPinch(1, t >= .999 ? pin : 0).roller;      // the roller's arm is fixed to the deck: it waits beside the capstan
   let s = `<g transform="translate(${-wx} ${-wy})">`;
-  const d = t > .002 ? datTape(t, pin) : '';
+  const d = (t > .002 ? datTape(t, pin) : '') || `M${DG_EXIT[0].join(' ')} L${DG_EXIT[1].join(' ')}`;      // not pulled out yet: straight across the mouth
   if (d) s += `<path d="${d}" fill="none" stroke="#2a1a0e" stroke-width="2.2" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#a37a4c" stroke-width=".5" stroke-opacity=".55" stroke-linejoin="round"/>`;
   s += [A, B].map(([x, y]) => `<circle cx="${r2(x)}" cy="${r2(y + .8)}" r="4.2" fill="#000" opacity=".45"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3.8" fill="#4d5359"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3" fill="#c4cbd1"/><circle cx="${r2(x - .9)}" cy="${r2(y - 1)}" r="1.1" fill="#fff" opacity=".85"/>`).join('');
   s += `<circle cx="${r2(pr[0])}" cy="${r2(pr[1] + .8)}" r="6.4" fill="#000" opacity=".4"/><circle cx="${r2(pr[0])}" cy="${r2(pr[1])}" r="6" fill="#141414"/><circle cx="${r2(pr[0])}" cy="${r2(pr[1])}" r="5.2" fill="none" stroke="#2c2c2e" stroke-width=".8"/><circle cx="${r2(pr[0])}" cy="${r2(pr[1])}" r="2" fill="#6a6c70"/>`;
@@ -2010,20 +2137,21 @@ function bauhaus(o) {
   UID = 0; useFace('bauhaus'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   const m = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
   CAS_ID = CAS_FOR.bauhaus[CW.bauhaus.indexOf(cwOf('bauhaus', o.cw))] || CAS_FOR.bauhaus[0];
-  const CWY = cwOf('bauhaus', o.cw); AGE_Y = COND === 'lived' && !CWY.dark; const L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
+  const CWY = cwOf('bauhaus', o.cw); AGE_Y = COND === 'lived' && !CWY.dark && (CWY.tint ? .4 : 1);      // a tinted enamel yellows far less than a white one, and its keys keep their colour
+  const L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const grille = [118, 142, 74], win = [222, 38, 192, 130], lvl = [222, 176, 118, 13], tm = [352, 171, 62, 18], keysY = 206, disc = [486, 92, 30], SX = 460;      // the same 560 x 250 as the other two
   // body: white enamelled steel with softly radiused corners
   const bg = U(P);
   let s = `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="#ecebe6"/>
-  <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
+  <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1">${softFall}</linearGradient>
   <rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="url(#${bg})"/>` + `<g clip-path="url(#${P}bodyc)">${grain(P, 0, 0, W, H, .22)}${orangePeel(P, W, H)}</g><clipPath id="${P}bodyc"><rect width="${W}" height="${H}" rx="${br(16)}"/></clipPath>
   <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(16) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>
   <rect data-edge="1" x="1.8" y="1.8" width="${W - 3.6}" height="${H - 3.6}" rx="${Math.max(0, br(16) - 1.8)}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2.4" filter="url(#${P}b1)"/>`;
   // lived-in: the white enamel yellowed by years of daylight, under the printing: most on top where the light fell, unevenly across, none of it banded
-  if (AGE_Y) { const yl = U(P), yh = U(P);
-    s += dithDef(P) + `<linearGradient id="${yl}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8963a" stop-opacity=".2"/><stop offset=".55" stop-color="#c8963a" stop-opacity=".1"/><stop offset="1" stop-color="#c8963a" stop-opacity=".06"/></linearGradient><linearGradient id="${yh}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b98a30" stop-opacity=".05"/><stop offset=".4" stop-color="#b98a30" stop-opacity="0"/><stop offset="1" stop-color="#b98a30" stop-opacity=".06"/></linearGradient>` +
+  if (AGE_Y) { const yl = U(P), yh = U(P), o = (v) => r2(v * AGE_Y);
+    s += dithDef(P) + `<linearGradient id="${yl}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8963a" stop-opacity="${o(.2)}"/><stop offset=".55" stop-color="#c8963a" stop-opacity="${o(.1)}"/><stop offset="1" stop-color="#c8963a" stop-opacity="${o(.06)}"/></linearGradient><linearGradient id="${yh}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b98a30" stop-opacity="${o(.05)}"/><stop offset=".4" stop-color="#b98a30" stop-opacity="0"/><stop offset="1" stop-color="#b98a30" stop-opacity="${o(.06)}"/></linearGradient>` +
       `<rect width="${W}" height="${H}" rx="${br(16)}" fill="url(#${yl})" filter="url(#${P}dith)"/><rect width="${W}" height="${H}" rx="${br(16)}" fill="url(#${yh})" filter="url(#${P}dith)"/>`; }
   // the speaker: holes punched in rings, as on a pocket radio of 1958. Through them: the cloth and the paper cone
   // (lighter at its dust cap, darker in the fold), and the steel's thickness shading each hole's upper edge
@@ -2061,6 +2189,8 @@ function bauhaus(o) {
   add('levelPointer', 'part', lvl[0] + 8 - 1, lvl[1] + 1, 2, lvl[3] - 2, `<rect x=".4" y="0" width="1.2" height="${lvl[3] - 2}" fill="rgb(${ORANGE})"/>`, { shiftX: Math.max(0, Math.min(1, (lv + 21.5) / 24.5)) * span, pointer: { span } });
   const t = Math.max(0, Math.floor(st.posS || 0));
   add('time', 'part', tm[0], tm[1], tm[2], tm[3], `<text x="${tm[2] / 2}" y="13" font-family="${FONT}" font-size="${fz(TS.time)}" font-weight="500" text-anchor="middle" fill="#2a2a29">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</text>`, { act: 'counter', label: true });
+  // the lid is lifted by its grip, by hand: there is no eject key
+  add('hitLid', 'hit', win[0] + win[2] / 2 - 46, win[1] - 6, 92, 18, '', { act: 'key:eject' });
   // keys: square, level with the body, one in colour
   const BK = ['rew', 'play', 'pause', 'stop', 'ff', 'heart'];
   BK.forEach((n, i) => {
@@ -2114,7 +2244,7 @@ async function warmFonts(timeout = 4000) {
   }
 }
 
-/* ================================================================== colourways: three for each player
+/* ================================================================== colourways: four for each player
    Each is a material (with its own recoloured texture), a light colour, and a colour map for the few fixed tones in a drawing */
 function mergeMat(base, over) {
   if (!over) return base;
@@ -2129,6 +2259,7 @@ const DATK = { skirt: 'smooth', skirtC: ['#0c0d0e', '#3a3c40'], face: 'cap', cap
 const DAT_STRIP = {
   titanium: { metal: true, face: { tex: 'alu_ti' }, key: { tex: 'alu_ti', icon: '#eceae6', iconHi: 'rgba(0,0,0,.45)' }, ink: '#eceae6', hi: null, engraved: false, edge: .5, lip: 'rgba(255,255,255,.3)', lipDark: 'rgba(0,0,0,.45)', knob: DATK },
   champagne: { metal: true, face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#2b241a', iconHi: 'rgba(255,248,230,.6)' }, ink: '#2e2619', hi: null, engraved: false, edge: .8, lip: 'rgba(255,248,232,.8)', lipDark: 'rgba(40,24,8,.3)', knob: DATK },
+  onyx: { metal: true, face: { tex: 'alu_onyx' }, key: { tex: 'alu_onyxKey', icon: '#eceae6', iconHi: 'rgba(0,0,0,.6)' }, ink: '#dedbd4', hi: null, engraved: false, edge: .35, lip: 'rgba(255,255,255,.22)', lipDark: 'rgba(0,0,0,.6)', knob: DATK },
   bronze: { metal: true, face: { tex: 'alu_bronze' }, key: { tex: 'alu_bronze', icon: '#f3e9da', iconHi: 'rgba(0,0,0,.45)' }, ink: '#f3e9da', hi: null, engraved: false, edge: .5, lip: 'rgba(255,240,220,.3)', lipDark: 'rgba(0,0,0,.45)', knob: DATK },
 };
 const CW = {
@@ -2140,6 +2271,10 @@ const CW = {
     { id: 'gunmetal', name: 'Gunmetal', bg: '#3d4045', L: [176, 214, 255],
       m: { face: { tex: 'alu_gun' }, key: { tex: 'alu_gunKey', icon: '#e2e6ea', iconHi: 'rgba(0,0,0,.5)' }, slider: { tex: 'alu_gun' }, ink: '#e9ecef', hi: 'rgba(0,0,0,.55)', edge: .4, lip: 'rgba(255,255,255,.3)', knob: { skirtC: ['#0e0f11', '#4b5058'], face: 'spun_dark', pointer: '#eef1f4' } },
       map: { '#e6e8ea': '#686c71', '#bfc3c7': '#4a4e54', '#9ea3a8': '#2f3236', '#6c7075': '#1f2124' } },
+    // the deep blue anodised aluminium of the first personal stereos (1979), with bright silver keys
+    { id: 'cobalt', name: 'Cobalt', bg: '#2a4266', L: [255, 196, 112],
+      m: { face: { tex: 'alu_cobalt' }, key: { tex: 'alu', icon: '#2b3038' }, slider: { tex: 'alu' }, ink: '#eef2f7', hi: 'rgba(0,0,0,.45)', edge: .45, lip: 'rgba(255,255,255,.35)', knob: { skirtC: ['#5a6068', '#c4c9ce'], face: 'spun', pointer: '#22262b' } },
+      map: { '#e6e8ea': '#5d7ba2', '#bfc3c7': '#3a5880', '#9ea3a8': '#263f62', '#6c7075': '#182a44' } },
   ],
   black84: [
     { id: 'graphite', name: 'Graphite', bg: '#2c2e31' },
@@ -2149,19 +2284,27 @@ const CW = {
     { id: 'wine', name: 'Wine', bg: '#1f0d0e', L: [255, 170, 84],
       m: { face: { tex: 'anod_wine' }, key: { tex: 'anod_wine', icon: '#f0dcd2' }, slider: { tex: 'anod_wine' }, ink: '#ecd4c8', knob: { skirtC: ['#1e0a0e', '#6e3440'], face: 'spun_dark', pointer: '#f4e6de' } },
       map: { '#34363a': '#3b181c', '#1c1d20': '#1e0a0d', '#55585d': '#61403f' } },
+    // dark green anodising with the yellow-green phosphor of the mid 80s
+    { id: 'pine', name: 'Pine', bg: '#14251d', L: [190, 255, 122],
+      m: { face: { tex: 'anod_pine' }, key: { tex: 'anod_pine', icon: '#dcebdf' }, slider: { tex: 'anod_pine' }, ink: '#cfe0d3', knob: { skirtC: ['#0c1a13', '#3d5c4b'], face: 'spun_dark', pointer: '#e6f2e8' } },
+      map: { '#34363a': '#1f3a2d', '#1c1d20': '#0f1f17', '#55585d': '#456353' } },
   ],
   bauhaus: [
     { id: 'stone', name: 'Stone', bg: '#d5d1c7',
       map: { '#ecebe6': '#d7d3c9', '#f7f6f2': '#e8e5dd', '#f6f5f1': '#e1ddd3', '#dddbd5': '#c9c5ba', '#cfcdc7': '#bdb9ae', '#c9c7c1': '#b9b5aa', '#f1f0ec': '#e4e1d9', '#dcdad4': '#cbc7bd', '#d9d7d1': '#c8c4b9', '#bdbab3': '#aca89d', '#c4c2bc': '#aeaa9f', '#d8d6d0': '#c7c3b8', '#ffffff': '#f3f1ec', '#e9e3d6': '#e3ded3', '#5f5d58': '#4a4843', '#615f5a': '#4a4843' } },
     { id: 'anthracite', name: 'Anthracite', bg: '#3c3a37', dark: true,
       map: { '#ecebe6': '#3f3d3c', '#f6f5f1': '#4a4847', '#dddbd5': '#302e2d', '#cfcdc7': '#2c2a28', '#c9c7c1': '#575555', '#5f5d58': '#d4d1c9', '#615f5a': '#ebe8e1', '#2e2e2d': '#e8e5de', '#3b3b3a': '#e0ddd5', '#f1f0ec': '#5a5858', '#dcdad4': '#413f3e', '#d9d7d1': '#5c5a5a', '#bdbab3': '#3c3a39', '#8f8d87': '#2d2b29', '#c4c2bc': '#6c6a6a', '#3a3936': '#171512', '#ffffff': '#706e6e', '#d8d6d0': '#4c4a4a', '#9b9993': '#2e2c2a', '#e9e3d6': '#585656', '#4a382a': '#e6e3dc', '#fffffe': '#4c4a4a' } },
-    { id: 'sage', name: 'Sage', bg: '#b0b9a2',
+    { tint: true, id: 'sage', name: 'Sage', bg: '#b0b9a2',
       map: { '#ecebe6': '#b3bca5', '#f7f6f2': '#e2e7da', '#f6f5f1': '#c0c9b3', '#dddbd5': '#9fa891', '#cfcdc7': '#969f88', '#c9c7c1': '#99a28b', '#f1f0ec': '#cfd7c3', '#dcdad4': '#b5bea7', '#d9d7d1': '#b0b9a2', '#bdbab3': '#939c84', '#c4c2bc': '#919a82', '#d8d6d0': '#a9b29b', '#ffffff': '#e5ecdc', '#5f5d58': '#3b4432', '#615f5a': '#3b4432', '#9b9993': '#78816c', '#8f8d87': '#6e7760', '#e9e3d6': '#d8dfcd' } },
+    { tint: true, id: 'dove', name: 'Dove blue', bg: '#a2b3c1',
+      map: { '#bdbbb5': '#b3bac1', '#ecebe6': '#a5b6c3', '#f7f6f2': '#dee5eb', '#f6f5f1': '#b6c3ce', '#dddbd5': '#8da2b3', '#cfcdc7': '#8399ac', '#c9c7c1': '#869cae', '#f1f0ec': '#c8d2da', '#dcdad4': '#a8b8c5', '#d9d7d1': '#a2b3c1', '#bdbab3': '#7e96a9', '#c4c2bc': '#7c94a8', '#d8d6d0': '#99acbb', '#ffffff': '#e2e8ed', '#5f5d58': '#323c44', '#615f5a': '#323c44', '#9b9993': '#627d93', '#8f8d87': '#597286', '#e9e3d6': '#d2dbe1' } },
   ],
   dat: [
     { id: 'titanium', name: 'Titanium', bg: '#5a5d61', strip: DAT_STRIP.titanium },
     { id: 'champagne', name: 'Champagne', bg: '#cdbb94', m: { ink: '#d4c4a0' }, strip: DAT_STRIP.champagne },
     { id: 'bronze', name: 'Bronze', bg: '#6e5238', m: { ink: '#cfac86' }, strip: DAT_STRIP.bronze },
+    // all black: glass above, black anodised metal below, as the best units of 1989 were
+    { id: 'onyx', name: 'Onyx', bg: '#1f2023', m: { ink: '#c4c2bb' }, strip: DAT_STRIP.onyx },
   ],
 };
 const cwOf = (md, i) => CW[md][Math.max(0, Math.min(CW[md].length - 1, i | 0))];
@@ -2197,7 +2340,7 @@ function skinBody(sk, P, W, H, px) {
   if (sk.id === 'bauhaus') {
     const bg = U(P);
     return `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(14)}" fill="#ecebe6"/>
-    <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
+    <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1">${softFall}</linearGradient>
     <rect x="0" y="0" width="${W}" height="${H}" rx="${br(14)}" fill="url(#${bg})"/><g clip-path="url(#${bg}c)">${grain(P, 0, 0, W, H, .22)}</g><clipPath id="${bg}c"><rect width="${W}" height="${H}" rx="${br(14)}"/></clipPath>
     <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(14) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(14)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
   }
@@ -2543,6 +2686,10 @@ function legs(model, cw, w, cond) {
   // a turned or brushed metal part seen from the front: light down one side, dark at the rims
   const metal = (g, col, hi) => `<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${rgb(mix(col, [0, 0, 0], .55))}"/><stop offset=".14" stop-color="${rgb(mix(col, [0, 0, 0], .12))}"/><stop offset=".34" stop-color="${rgb(mix(col, [255, 255, 255], hi))}"/><stop offset=".5" stop-color="${rgb(mix(col, [255, 255, 255], .06))}"/><stop offset=".8" stop-color="${rgb(mix(col, [0, 0, 0], .3))}"/><stop offset="1" stop-color="${rgb(mix(col, [0, 0, 0], .62))}"/></linearGradient>`;
   const vshade = (g, top, bot) => `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="${top}"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${bot}"/></linearGradient>`;
+  // lived-in: rubber turns grey and gathers dust from the shelf, most at the bottom; a nick or two where the unit was set down
+  if (lived) defs += `<linearGradient id="${id}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9b09c" stop-opacity=".08"/><stop offset="1" stop-color="#b9b09c" stop-opacity=".34"/></linearGradient>`;
+  const greyed = (x, y, gw, gh, rx, op = 1) => `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(gw)}" height="${r2(gh)}" rx="${rx}" fill="url(#${id}d)" opacity="${op}"/>`;
+  const nick = (x, y, L, op = .55) => `<path d="M${r2(x)} ${r2(y)} l${r2(L)} .12" stroke="#fff" stroke-opacity="${op}" stroke-width=".32" stroke-linecap="round"/>`;
   let fw, fh, foot, inset = Math.round(w * .07), ground = h - 2.2;
   if (model === 'silver') {
     // turned aluminium cylinder, 40 × 15 mm: a bright chamfer at the top, fine turning rings, a black rubber ring below
@@ -2551,7 +2698,7 @@ function legs(model, cw, w, cond) {
     foot = (x) => `<rect x="${x}" y="0" width="${fw}" height="${r2(fh - rub)}" fill="url(#${id}m)"/><rect x="${x}" y="0" width="${fw}" height="${r2(fh - rub)}" fill="url(#${id}v)"/>
       <rect x="${x + .4}" y="${r2(1.4)}" width="${r2(fw - .8)}" height=".45" fill="#fff" opacity="${lived ? .28 : .45}"/>
       ${[.42, .55, .68].map((f) => `<rect x="${x}" y="${r2((fh - rub) * f)}" width="${fw}" height=".22" fill="#000" opacity=".12"/>`).join('')}
-      <rect x="${x + .6}" y="${r2(fh - rub)}" width="${r2(fw - 1.2)}" height="${rub}" rx=".5" fill="#141414"/><rect x="${x + .6}" y="${r2(fh - rub)}" width="${r2(fw - 1.2)}" height=".3" fill="#fff" opacity="${lived ? .05 : .1}"/>`;
+      <rect x="${x + .6}" y="${r2(fh - rub)}" width="${r2(fw - 1.2)}" height="${rub}" rx=".5" fill="#141414"/><rect x="${x + .6}" y="${r2(fh - rub)}" width="${r2(fw - 1.2)}" height=".3" fill="#fff" opacity="${lived ? .05 : .1}"/>${lived ? greyed(x + .6, fh - rub, fw - 1.2, rub, .5) + nick(x + fw * .22, fh - rub - .5, 1.1) + nick(x + fw * .71, .9, .8) : ''}`;
   } else if (model === 'black84') {
     // moulded plastic, 42 × 13 mm, tapering a little towards the bottom; satin, a faint mould line; a rubber pad
     fw = r2(42 * k); fh = Math.min(h - 3.5, r2(13 * k)); const pl = c.id === 'silver84' ? [150, 154, 159] : [27, 28, 30], tp = r2(fw * .06), pad = r2(fh * .14);
@@ -2559,19 +2706,21 @@ function legs(model, cw, w, cond) {
     const shape = (x) => `M${x} 0 H${r2(x + fw)} L${r2(x + fw - tp)} ${r2(fh - pad)} H${r2(x + tp)} Z`;
     foot = (x) => `<path d="${shape(x)}" fill="url(#${id}m)"/><path d="${shape(x)}" fill="url(#${id}v)"/>
       <rect x="${r2(x + tp * .5)}" y="${r2((fh - pad) * .5)}" width="${r2(fw - tp)}" height=".25" fill="#fff" opacity=".07"/>
-      <rect x="${r2(x + tp + .6)}" y="${r2(fh - pad)}" width="${r2(fw - 2 * tp - 1.2)}" height="${pad}" rx=".5" fill="#0b0b0c"/>`;
+      <rect x="${r2(x + tp + .6)}" y="${r2(fh - pad)}" width="${r2(fw - 2 * tp - 1.2)}" height="${pad}" rx=".5" fill="#0b0b0c"/>${lived ? greyed(x + tp + .6, fh - pad, fw - 2 * tp - 1.2, pad, .5) +
+      // the plastic polished along the edges a hand or a cloth meets: its lower edge and its outer slope
+      `<path d="M${r2(x + tp * .55)} ${r2((fh - pad) * .55)} L${r2(x + tp)} ${r2(fh - pad - .25)} H${r2(x + fw - tp)} L${r2(x + fw - tp * .55)} ${r2((fh - pad) * .55)}" fill="none" stroke="#fff" stroke-opacity="${c.id === 'silver84' ? .3 : .17}" stroke-width=".4" stroke-linejoin="round"/>` + nick(x + fw * .64, fh - pad - .3, .9) : ''}`;
   } else if (model === 'bauhaus') {
     // no feet to see: a plinth set well back under the body, in deep shade, so the body seems to float
     const x0 = Math.round(w * .09), x1 = w - x0, ph = h - 6, sh = c.dark ? [30, 30, 29] : [92, 90, 86], g = id + 'k';
     defs += `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(mix(sh, [0, 0, 0], .6))}"/><stop offset=".75" stop-color="${rgb(sh)}"/><stop offset="1" stop-color="${rgb(mix(sh, [255, 255, 255], .12))}"/></linearGradient>`;
     const floor = shade(x0 - 18, x1 + 18, ph - 1, 6, .42), deep = shade(x0, x1, 0, r2(ph * .6), .35);      // (before the defs are written out: each shade adds its own)
-    return { h, svg: `<defs>${defs}</defs>${floor}<rect x="${x0}" y="0" width="${x1 - x0}" height="${ph}" fill="url(#${g})"/>${deep}${lip}` };
+    return { h, svg: `<defs>${defs}</defs>${floor}<rect x="${x0}" y="0" width="${x1 - x0}" height="${ph}" fill="url(#${g})"/>${lived ? greyed(x0, ph * .62, x1 - x0, r2(ph * .38), 0, .6) + nick(x0 + (x1 - x0) * .19, ph - 1.1, 2.2, .3) + nick(x0 + (x1 - x0) * .74, ph - 1.6, 1.5, .3) : ''}${deep}${lip}` };
   } else {
     // a damping foot of the late 80s, 46 × 14 mm: a short metal cap on a thick rubber ring
     fw = r2(46 * k); fh = Math.min(h - 3.5, r2(14 * k)); const cap = r2(fh * .55), col = mix(base, [190, 192, 196], .4);
-    defs += metal(id + 'm', col, .45) + vshade(id + 'v', .5, .2) + `<linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#050506"/><stop offset=".35" stop-color="#1f2022"/><stop offset=".6" stop-color="#121314"/><stop offset="1" stop-color="#050506"/></linearGradient>`;
+    defs += metal(id + 'm', col, lived ? .3 : .45) + vshade(id + 'v', .5, .2) + `<linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#050506"/><stop offset=".35" stop-color="#1f2022"/><stop offset=".6" stop-color="#121314"/><stop offset="1" stop-color="#050506"/></linearGradient>`;
     foot = (x) => `<rect x="${x}" y="0" width="${fw}" height="${cap}" fill="url(#${id}m)"/><rect x="${x}" y="0" width="${fw}" height="${cap}" fill="url(#${id}v)"/><rect x="${x}" y=".9" width="${fw}" height=".35" fill="#fff" opacity=".35"/>
-      <rect x="${r2(x + 2.5)}" y="${cap}" width="${r2(fw - 5)}" height="${r2(fh - cap)}" rx="1.2" fill="url(#${id}r)"/>`;
+      <rect x="${r2(x + 2.5)}" y="${cap}" width="${r2(fw - 5)}" height="${r2(fh - cap)}" rx="1.2" fill="url(#${id}r)"/>${lived ? greyed(x + 2.5, cap + .4, fw - 5, fh - cap - .4, 1.2) + nick(x + fw * .3, cap - .5, 1.2) + nick(x + fw * .83, 1.1, .7) : ''}`;
   }
   const xs = [inset, r2(w - inset - fw)];
   // order: the shade on the surface, each foot's tight contact shadow, the feet, the chassis edge over them
@@ -2579,5 +2728,5 @@ function legs(model, cw, w, cond) {
   return { h, svg: `<defs>${defs}</defs>${floor}${xs.map((x) => contact(x + fw / 2, fw, fh + .2)).join('')}${xs.map(foot).join('')}${lip}` };
 }
 
-G.RPE = { legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);

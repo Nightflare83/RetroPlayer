@@ -135,21 +135,21 @@ async def main():
         check('Settings: the counter can show time left', await pg.evaluate("__retro.settings.counterLeft") is True)
         await pg.evaluate("__retro._internals.act('opt:counter:played')")
         await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
-        # three colourways for every player, in every size; key C steps through them
+        # four colourways for every player, in every size; key C steps through them
         cwok = True
-        for k in ['silver', 'black84', 'bauhaus']:
+        for k in ['silver', 'black84', 'dat', 'bauhaus']:
             await pg.evaluate(f"__retro._internals.act('model:{k}')"); await pg.wait_for_timeout(700)
-            for c in [1, 2, 0]:
+            for c in [1, 2, 3, 0]:
                 await pg.evaluate(f"__retro._internals.act('cw:{c}')"); await pg.wait_for_timeout(700)
                 got = await pg.evaluate("[__retro.settings.cw[__retro.settings.model], __retro._internals.stage.look.cw]")
                 if got != [c, c]: cwok = False
-        check('Every player has three colourways that draw', cwok)
+        check('Every player has four colourways that draw', cwok)
         await pg.evaluate("document.querySelector('.rp-root').focus()")
         await pg.keyboard.press('c'); await pg.wait_for_timeout(800)
         check('Key C moves to the next colour', await pg.evaluate("__retro.settings.cw.bauhaus") == 1)
         await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
         names = await pg.evaluate("[...document.querySelectorAll('[data-act^=\"cw:\"]')].map(e => e.textContent)")
-        check('The drawer lists the colours by name', names == ['Stone', 'Anthracite', 'Sage'], names)
+        check('The drawer lists the colours by name', names == ['Stone', 'Anthracite', 'Sage', 'Dove blue'], names)
         await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
         await pg.evaluate("__retro._internals.act('cw:0')"); await pg.wait_for_timeout(700)
         # Eject: the door swings forward on its bottom hinge and the tape, in the door's holder, tilts out with it
@@ -160,6 +160,25 @@ async def main():
         await click('drawer'); await pg.wait_for_timeout(900)
         door = await pg.evaluate("[__retro._internals.stage.parts.door.wrap.style.transform, __retro._internals.stage.parts.cassette.wrap.style.transform]")
         check('Closing the drawer closes the door again', door == ['', ''], door)
+        # the transport behaves like a machine: Eject stops the tape before the door opens, Play pushes the door shut, one sound for each action
+        V = "[__retro._internals.view('playing'), !!__retro._internals.ui.doorOpen]"
+        for k, tape in [('silver', 'umi'), ('black84', 'kestrel'), ('bauhaus', 'nordOrange'), ('dat', 'meri')]:
+            await model(k); await pg.evaluate("__retro._internals.act('cw:3')"); await pg.wait_for_timeout(900)
+            check(f'{k}: the fourth colour has its own tape', await pg.evaluate("__retro._internals.stage.D && (__retro._internals.RPE || window.RPE)[__retro.settings.model === 'dat' ? 'DAT_FOR' : 'CAS_FOR'][__retro.settings.model][3]") == tape)
+            await click('key:play'); await pg.wait_for_timeout(900 if k != 'dat' else 4000)
+            a0 = await pg.evaluate(V)
+            if k != 'dat':
+                up = "__retro._internals.stage.parts.nip.el.classList.contains('rp-up') || !!__retro._internals.stage.parts.nip.el.querySelector('.rp-up') || __retro._internals.stage.parts.nip.wrap.classList.contains('rp-up')"
+                await pg.evaluate("window._heads = []; window._ht = setInterval(() => window._heads.push(%s), 30)" % up)
+                await pg.wait_for_timeout(150); await click('key:ff'); await pg.wait_for_timeout(1300)
+                hs = await pg.evaluate("(clearInterval(window._ht), window._heads)"); h0, h1, h2 = hs[0], (False if False in hs else True), hs[-1]
+                check(f'{k}: the heads leave the tape for a skip and come back', h0 and h2 and not h1, [h0, h1, h2])
+            await click('key:eject'); await pg.wait_for_timeout(120); a1 = await pg.evaluate(V)
+            await pg.wait_for_timeout(1500 if k != 'dat' else 2600); a2 = await pg.evaluate(V)
+            check(f'{k}: Eject stops the song first, then opens', a0 == [True, False] and not a1[0] and a2 == [False, True], [a0, a1, a2])
+            await click('key:play'); await pg.wait_for_timeout(1200 if k != 'dat' else 4400); a3 = await pg.evaluate(V)
+            check(f'{k}: Play shuts the door and plays', a3 == [True, False], a3)
+            await pg.evaluate("__retro._internals.act('cw:0')"); await pg.wait_for_timeout(700)
         # every player has its own small and large version, and they work
         for k in ['silver', 'black84', 'bauhaus']:
             await model(k)

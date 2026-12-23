@@ -7,15 +7,14 @@ rounded corners). The owner, Tarek, is not a programmer: he directs, you build. 
 in plain words, never assume he can read code, and never leave him a step he has to do in code himself.
 
 ## Players and forms
-- Four players, each with three colourways (`CW` in `player/engine.js`), each with its own tape:
-  - `silver` = **Ozaki** (Silver, Champagne, Gunmetal), brushed aluminium, VU meters with lamps
-  - `black84` = **Vectonic** (Graphite, Silver '84, Wine), 1984, VFD display. His favourite
-  - `bauhaus` = **Lohr** (Stone, Anthracite, Sage), Braun-like enamel, orange accent
-  - `dat` = **Technix** DTR-90 (strip finishes Titanium, Champagne, Bronze), 1989 DAT deck, "the glass machine": one
+- Four players, each with four colourways (`CW` in `player/engine.js`), each with its own tape:
+  - `silver` = **Ozaki** (Silver, Champagne, Gunmetal, Cobalt), brushed aluminium, VU meters with lamps
+  - `black84` = **Vectonic** (Graphite, Silver '84, Wine, Pine), 1984, VFD display. His favourite
+  - `bauhaus` = **Lohr** (Stone, Anthracite, Sage, Dove blue), Braun-like enamel, orange accent
+  - `dat` = **Technix** DTR-90 (strip finishes Titanium, Champagne, Bronze, Onyx), 1989 DAT deck, "the glass machine": one
     sheet of black glass, dead until lit. Left: the transport under its own lamp (DAT cassette, chrome head drum, guide
     posts, capstan and pinch roller; on pause the drum keeps spinning 8 s, then the tape unwinds). Right: ice-white display (time, dot title, 20-band spectrum, power-on test of every segment). A brushed
-    metal strip below carries the keys. DAT tapes (`DATD`: Kisaragi, Novex, Ansei matched to the colours, plus Hoshi
-    and Meridian; random and picked tapes stay DATs). Screen colours (`SCREENS`: Original, Ice, Aqua, Green, Amber,
+    metal strip below carries the keys. DAT tapes (`DATD`: Kisaragi, Novex, Ansei matched to the colours, Meridian for Onyx, plus Hoshi; random and picked tapes stay DATs). Screen colours (`SCREENS`: Original, Ice, Aqua, Green, Amber,
     Red) also tint Ozaki's and Vectonic's lights; Lohr has an unlit LCD and keeps its own. Transport order as on a real
     deck (`frameDat`): drum spins up, tape threads (90° wrap, `datTape` worked out geometrically), pinch roller presses
     (`DATS.pin`); pause/skip/stop lift the roller first. Drum is to scale (30 mm, 1.2 units per mm like the cassette).
@@ -31,13 +30,16 @@ in plain words, never assume he can read code, and never leave him a step he has
   dark set-back plinth (Braun style, the body seems to float), Technix wide flat metal feet on a rubber damping ring.
   They travel with the drawer (`--drh`). In the app only the player is painted (`.rp-back`, cut to `radiusOf`); the page
   behind it must stay transparent (`paintBody`). Playwright screenshots hide this: check the app with `capturePage()`.
+- Transport order on every player: Eject while playing stops the tape first, then opens; Play pushes the door shut; a skip or
+  winding lifts the heads (`.rp-up`, `casSkip`) off the tape, on the Technix the pinch roller. The deck's spindles stay behind
+  when the door tilts out; heads, tape, rollers and shell move as one (`DOOR_PARTS`). Lohr's lid opens by its grip (`hitLid`).
 - v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
   A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
   build further units until he says which comes next.
 
 ## Code
 - `player/engine.js`: everything drawn. SVG layer builders per player (M) and skins (S/L/Z). Layers: `still`
-  (baked to canvas once), `part` (live SVG, moved by transforms), `label`, `hit`. Cassettes: `CASD` (nine tape
+  (baked to canvas once), `part` (live SVG, moved by transforms), `label`, `hit`. Cassettes: `CASD` (twelve tape
   designs), `CAS_FOR` (player to tape), `CAS_AGE` (Lived-in tape wear). Colours: `CW`, textures/finish recipes.
   Lived-in (`COND === 'lived'`) adds a `wear` still layer and per-part details.
 - `player/runtime.js`: state `S`, window/resize logic (`maxSize`, `tryResize`, `fitCheck`), door/reel animation,
@@ -83,7 +85,8 @@ Once the checks pass, don't ask: bump `VERSION` in `player/runtime.js` and `kit/
 
 ## Taste and rules he has set
 - Physical authenticity; each player keeps its era and identity; no regressions; fix causes, not symptoms.
-- He spots gradient banding instantly: every wide or faint gradient must be dithered (see `dithDef` in engine.js).
+- He spots gradient banding instantly: every wide or faint gradient must be dithered (see `dithDef` in engine.js),
+  but only as much as that takes: more reads as speckle on dark metal.
 - Lived-in must look like real ageing, never like old Photoshop filters: no speckle noise, no fingerprint rings,
   no blots. Wear goes where hands, dirt and light really reach. Subtle beats visible.
 - Ask questions only when truly necessary, as separate clear questions; otherwise decide and say what you decided.

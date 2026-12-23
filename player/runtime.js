@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.5.2';
+  const VERSION = '4.6.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -36,7 +36,7 @@
   if (!['full', 'calm'].includes(S.motion)) S.motion = 'full';
   S.cw = Object.assign({ silver: 0, black84: 0, bauhaus: 0, dat: 0 }, typeof S.cw === 'object' && S.cw || {});
   delete S.cw.glass;
-  for (const k in S.cw) S.cw[k] = Math.max(0, Math.min(2, S.cw[k] | 0));
+  for (const k in S.cw) S.cw[k] = Math.max(0, Math.min((RPE.CW[k] || [0]).length - 1, S.cw[k] | 0));
   const cwNow = () => RPE.CW[S.model][S.cw[S.model] || 0];
   if (!['off', 'slow', 'normal', 'fast'].includes(S.scroll)) S.scroll = 'normal';
   if (!['matched', 'random', 'pick'].includes(S.tape)) S.tape = 'matched';
@@ -448,7 +448,7 @@
     drawerClose: [[0, 's', 560, .6, .2, .07, .06], [.2, 'm', 130, .05, .2], [.2, 'n', 1500, 1, .012, .08]],
   };
   // level of each sound against the others, as they would be heard at arm's length
-  const LEVEL = { detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 1.7, doorOpen_black84: 1.7, small: .9 };
+  const LEVEL = { detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 1.7, doorOpen_black84: 1.7, small: .9, creak: .32 };
   function renderSfx(c, id) {
     const parts = R[id], sr = c.sampleRate;
     let len = 0; for (const p of parts) len = Math.max(len, p[0] + (p[1] === 's' || p[1] === 'w' ? p[4] + .02 : p[1] === 'n' ? p[4] * 1.2 + (p[7] || 0) : p[3] * 1.1));
@@ -522,12 +522,12 @@
         else if (md === 'black84') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart') sfx('solenoid', .075, what === 'play' ? 1 : .8); }
         else if (md === 'dat') { sfx('softDown'); if (TRANSPORT.test(what) && what !== 'heart' && what !== 'eject') sfx('solenoid', .06, what === 'play' ? .6 : .45); }
         else sfx('flushDown');
+        if (S.condition === 'lived') sfx('rattle', md === 'silver' ? .02 : .012, soft ? .4 : .7);
       } else if (kind === 'release') sfx(md === 'silver' ? 'pianoUp' : soft ? 'softUp' : 'flushUp');
       else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : soft ? 'softDown' : 'latch');
       else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'softDown', 0, soft ? .6 : 1);
-      else if (kind === 'dat') { sfx(what, 0, S.soundVol < .8 ? .7 : 1); return; }
-      else if (kind === 'door') { sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver')); if (S.condition === 'lived' && !soft) sfx('creak', .01, .8); }
-      if (kind === 'press' && S.condition === 'lived') sfx('rattle', md === 'silver' ? .02 : .012, soft ? .4 : .7);
+      else if (kind === 'dat') sfx(what, 0, S.soundVol < .8 ? .7 : 1);
+      else if (kind === 'door') { sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver'), what !== 'close' && md === 'dat' && S.form === 'M' ? trayDelay() : 0); if (S.condition === 'lived' && !soft) sfx('creak', .01, .8); }
       else if (kind === 'drawer') sfx(what === 'close' ? 'drawerClose' : 'drawerOpen');
       else if (kind === 'dial') sfx('dial');
       else sfx('small');
@@ -642,10 +642,11 @@
     };
     const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
     const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
-    // the tape in the deck: the one made for this player and colour, or any of the nine, a new one for each song
+    // the tape in the deck: the one made for this player and colour, or any of the twelve, a new one for each song
     // a tape chosen by hand, if it fits this player (a DAT in the DAT deck, a compact cassette in the others)
     if (S.tape === 'pick') { const k = S.tapePick[S.model]; if ((S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST).includes(k)) st.cas = k; }
     if (S.tape === 'random') { const L = S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
+    st.heads = !!st.playing && !ui.wind && !ui.cue && !ui.doorOpen;      // the heads touch the tape only while it plays: they drop for winding and for the door
     if (S.model === 'dat') { st.datLoad = easeIO(DATS.load); st.datPin = DATS.pin; }
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
@@ -678,6 +679,13 @@
   .rp-drawer,.rp-tray{border-radius:0 0 var(--rad,0) var(--rad,0)}
   .rp-root.drawer-in .rp-tray{transform:none;transition:transform .42s cubic-bezier(.18,.9,.3,1.04)}
   .rp-root.calm .rp-tray{transition:none!important}
+  .rp-run{d:path("${RPE.NIP_REST}");transition:d .15s cubic-bezier(.3,.8,.3,1)}
+  .rp-pad{transition:transform .15s cubic-bezier(.3,.8,.3,1)}
+  .rp-up .rp-run{d:path("${RPE.NIP_UP}")}
+  .rp-up .rp-pad{transform:translateY(-${RPE.NIP_PAD}px)}
+  .rp-spin{transition:opacity .12s .06s}
+  .rp-root.door-open .rp-spin{opacity:0}
+  .rp-root.calm .rp-run,.rp-root.calm .rp-pad,.rp-root.calm .rp-spin{transition:none}
   .rp-dr{font-family:var(--dr-font);position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;gap:.62em;padding:.75em 1.7em .9em;color:#c9c4ba}
   .rp-dr.narrow{gap:.5em;padding:.7em 1.1em .9em}
   .rp-tabs{display:flex;gap:1.6em;height:1.75em;align-items:stretch;margin-bottom:.5em;box-shadow:inset 0 -.07em 0 rgba(255,255,255,.08),0 .07em 0 rgba(0,0,0,.45)}
@@ -843,7 +851,7 @@
     {
       const light = r.dataset.tone === 'light', tex = S.model === 'bauhaus' ? null : light ? A.tex.alu : A.tex.anod;
       tray.style.backgroundColor = cwNow().bg;
-      tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,${light ? .3 : .06}),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,${light ? .18 : .35})),linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,.03) 76%,rgba(255,255,255,0))` + (tex ? `,url(${tex})` : '');
+      tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,${light ? .3 : .06}),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,${light ? .18 : .35}))` + (tex ? `,linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,.03) 76%,rgba(255,255,255,0)),url(${tex})` : '');      // (the sheen across belongs to metal; on enamel it only bands)
       // the panel's own texture, taking the colourway's colour (lighter metals multiply, dark ones lighten)
       tray.style.backgroundBlendMode = tex ? `normal,normal,${light ? 'multiply' : 'luminosity'}` : 'normal';
     }
@@ -940,6 +948,8 @@
   }
   function placePart(p, l) {
     const sc = stage.sc; let t = '';
+    if (l.name === 'nip') { p.el.classList.toggle('rp-up', !!l.up); return; }      // the tape and its felt pad give way as the heads come up
+    if (l.name === 'datLid') { p.el.style.transformOrigin = '50% 0'; p.el.style.transform = ui.doorOpen ? 'none' : `translateY(${(-1 * RPE.DG.casK * sc).toFixed(2)}px) scaleY(${l.scaleY})`; return; }      // open in the deck, shut outside it
     if (l.shiftX) t += `translateX(${(l.shiftX * sc).toFixed(2)}px) `;
     if (l.shiftY) t += `translateY(${(l.shiftY * sc).toFixed(2)}px) `;
     if (l.rotate) t += `rotate(${l.rotate.toFixed(2)}deg) `;
@@ -973,13 +983,14 @@
     const [rl, rr] = RPE.packRadii(prog);
     // Technix: the tape moves only while the pinch roller holds it on the capstan, or while it searches at speed
     const dat = S.model === 'dat', search = dat && datSearch();
-    const playing = (view('playing') && (!dat || (DATS.pin >= 1 && !ui.doorOpen))) || !!ui.wind || search;
+    const playing = (view('playing') && !ui.doorOpen && (!dat || DATS.pin >= 1)) || !!ui.wind || search;
     [['reelLHub', rl], ['reelRHub', rr]].forEach(([n, r]) => {
       const p = stage.parts[n]; if (!p || !p.anim) return;
       // turns per second at constant tape speed: a compact cassette runs at 47.6 mm/s; DAT at 8.15 mm/s on reels about
       // half the size (the pack radius in DAT millimetres), so its hubs turn slowly, 6 to 13 turns a minute
       let rate = dat ? (8.15 / (r * RPE.DAT.DK)) / (2 * Math.PI) : (TAPE_MM_S / r) / (2 * Math.PI);
       if (ui.wind) rate *= ui.wind.dir * (dat ? 40 : 9);
+      else if (ui.cue && !dat) rate *= ui.cue.dir * 9;
       else if (search) rate *= DATS.sdir * 40;
       if (playing && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, rate, ui.wind ? 180 : S.condition === 'lived' ? 560 : 380);      // (a tired belt slips a little longer)      // the motor and flywheel take a moment to bring it up to speed
       else if (!playing && p.anim.playState === 'running' && p.goal !== 0) rampReel(p, 0, 240);                      // the brake stops it a little faster
@@ -988,7 +999,7 @@
   }
   // lived-in: wow. An old belt and capstan never hold speed quite steady; both reels drift a little faster and slower together
   function wowTick() {
-    if (!stage || S.condition !== 'lived' || calm() || ui.wind) return;
+    if (!stage || S.condition !== 'lived' || calm() || ui.wind || ui.cue) return;
     const t = performance.now() / 1000, f = 1 + .022 * Math.sin(t * 2 * Math.PI * .45) + .008 * Math.sin(t * 2 * Math.PI * 1.3 + 1);
     for (const n of ['reelLHub', 'reelRHub']) {
       const p = stage.parts[n]; if (!p || !p.anim || p.ramping || !p.goal || p.anim.playState !== 'running') continue;
@@ -1201,7 +1212,7 @@
     if (calm()) { const on = g.playing || g.hold; DATS.load = DATS.spin = on ? 1 : 0; DATS.pin = g.playing && !search ? 1 : 0; }
     else if (g.playing) {
       if (DATS.spin < 1) { if (DATS.spin === 0 && heard) sound('dat', 'datSpinUp'); DATS.spin = Math.min(1, DATS.spin + dt / 1.2); }
-      if (DATS.spin > .55 && DATS.load < 1) { if (DATS.load === 0 && heard) sound('dat', 'datLoad'); DATS.load = Math.min(1, DATS.load + dt / 1.4); }
+      if (DATS.spin > .55 && DATS.load < 1 && now >= (DATS.seatAt || 0)) { if (DATS.load === 0 && heard) sound('dat', 'datLoad'); DATS.load = Math.min(1, DATS.load + dt / 1.4); }
       if (DATS.load >= 1 && DATS.spin >= 1 && !search) DATS.pin = Math.min(1, DATS.pin + dt / .22);
       else DATS.pin = Math.max(0, DATS.pin - dt / .12);
     } else {
@@ -1361,7 +1372,7 @@
       case 'model': if (!MODELS[v] || v === S.model) { closeShowroom(); return; } return setLook({ model: v }, true);
       case 'look': { const [, md, i] = a.split(':'); if (!MODELS[md]) return; if (md === S.model && +i === (S.cw[md] || 0)) { closeShowroom(); return; } return setLook({ model: md, cw: +i }, true); }
       case 'showroom': return S.form === 'M' || S.form === 'L' ? toggleShowroom() : toggleDrawer();
-      case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % 3 : +v; if (n === (S.cw[S.model] || 0)) return; sound('small'); return setLook({ cw: n }, true); }
+      case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % RPE.CW[S.model].length : +v; if (n === (S.cw[S.model] || 0)) return; sound('small'); return setLook({ cw: n }, true); }
       case 'player': { const n = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]; sound('small'); return setLook({ model: n }, true); }
       case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
       case 'tape': { const st = stations()[+v]; if (!st) return; sound('door', 'close'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
@@ -1386,20 +1397,32 @@
   }
   // Technix: a skip is a search at speed for the next start mark, heard and seen as a short whirr of the reels
   function datSkip(dir) { if (!datOn() || calm() || DATS.load < 1 || ui.doorOpen) return; DATS.searchUntil = performance.now() + 700; DATS.sdir = dir; updateReels(); kick(); }
+  // a cassette deck does the same: the heads back off the tape, the reels spool for a moment, the heads go in again
+  function casSkip(dir) {
+    if (S.form !== 'M' || S.model === 'dat' || calm() || ui.doorOpen || !view('playing')) return;
+    ui.cue = { dir, until: performance.now() + 620 }; sync(); updateReels();
+    later(() => { if (ui.cue && performance.now() >= ui.cue.until - 20) { ui.cue = null; sync(); updateReels(); } }, 640);
+  }
   function keyAct(n) {
     const t0 = performance.now();
     if (live.locked.includes(n)) return;
+    if (ui.doorOpen && S.drawer && ui.library && /^(play|pause|playpause)$/.test(n)) { toggleDrawer(); refresh(true); }      // Play pushes the door shut
     switch (n) {
       case 'play': if (!view('playing')) { setOpt('playing', true); sp.play(); } break;
       case 'pause': if (view('playing')) { setOpt('playing', false); sp.pause(); } else { setOpt('playing', true); sp.play(); } break;
       case 'playpause': setOpt('playing', !view('playing')); view('playing') ? sp.play() : sp.pause(); break;
       case 'stop': setOpt('playing', false); sp.pause(); sp.seek(1); opt.posMs = { v: 0, t0, until: t0 + 1500 }; break;
-      case 'rew': datSkip(-1); sp.back(); break;
-      case 'ff': datSkip(1); sp.next(); break;
+      case 'rew': datSkip(-1); casSkip(-1); sp.back(); break;
+      case 'ff': datSkip(1); casSkip(1); sp.next(); break;
       case 'eject': {      // Eject: the tapes you can load (your playlists) come up in the drawer
-        sound('door', 'open'); ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
-        if (S.drawer && ui.library) { toggleDrawer(); return; }
-        ui.library = true; doorAnim(true); if (S.drawer) { stage.drawerEl.innerHTML = drawerHTML(); } else toggleDrawer(); return;
+        if (S.drawer && ui.library) { toggleDrawer(); return; }      // pressed again: the door is pushed shut
+        // a deck never opens on a moving tape: it stops first (the brake holds the reels, the heads drop), then the door goes
+        const was = view('playing') && S.form === 'M';
+        if (was) { setOpt('playing', false); sp.pause(); refresh(true); }
+        ui.library = true; ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) stage.drawerEl.innerHTML = drawerHTML(); });
+        const go = () => { if (!ui.library) return; doorAnim(true); sound('door', 'open'); if (S.drawer) stage.drawerEl.innerHTML = drawerHTML(); else toggleDrawer(); };
+        if (was && !calm() && S.model !== 'dat') later(go, 340); else go();      // (Technix runs its own order: unwind, then the tray)
+        return;
       }
       case 'heart': {
         const uri = live.track.uri; if (!uri || live.locked.includes('heart')) return;
@@ -1440,22 +1463,24 @@
   /* Eject: the door swings forward on the hinge along its bottom edge, and the cassette, which sits in the door's holder,
      tilts out with it. Each deck has its own mechanism: Ozaki's spring throws the door open against its stop, Vectonic's
      oil damper lets it down slowly with no bounce, Lohr's light plastic lid pops and settles. Closing is a push by hand */
-  const DOOR_PARTS = ['cassette', 'casTitle', 'casArtist', 'casLight', 'reelLPack', 'reelRPack', 'reelLHub', 'reelRHub'];
+  const DOOR_PARTS = ['casBack', 'nip', 'tapeRun', 'datLid', 'cassette', 'casTitle', 'casArtist', 'casLight', 'reelLPack', 'reelRPack', 'reelLHub', 'reelRHub'];
   const DOOR_MECH = {
     silver: { deg: 24, open: '.42s cubic-bezier(.18,1.32,.42,1)', close: '.24s cubic-bezier(.55,0,.85,.35)' },
     black84: { deg: 21, open: '1.05s cubic-bezier(.32,.06,.25,1)', close: '.34s cubic-bezier(.5,0,.8,.4)' },
     bauhaus: { deg: 27, open: '.3s cubic-bezier(.25,1.55,.45,1)', close: '.2s cubic-bezier(.55,0,.85,.35)' },
     dat: { deg: 22, open: '.8s cubic-bezier(.4,.12,.4,1)', close: '.74s cubic-bezier(.4,.12,.4,1)' },      // a motor both ways: steady, no bounce
   };
+  const trayDelay = () => (DATS.load > 0 && !calm() ? .25 + .6 * DATS.load : 0);      // Technix: how long the tape takes to be wound in before the tray moves
   function doorAnim(open, st = stage, now = false) {
     ui.doorOpen = !!open;
+    if (root) root.classList.toggle('door-open', !!open);
     if (!st || st.look.form !== 'M') return;
     const p = st.parts, door = p.door; if (!door) return;
     const fast = now || calm(), mech = DOOR_MECH[st.look.model] || DOOR_MECH.silver, sc = st.sc, l = door.l;
     if (st.look.model === 'dat') {
       // Technix: the tape is wound back into the cassette first, then the tray brings it forward behind the glass
       const c = p.cassette; if (!c) return;
-      const cx = (c.l.x + c.l.w / 2) * sc, cy = (c.l.y + c.l.h / 2) * sc, delay = open && !fast && DATS.load > 0 ? (.25 + .6 * DATS.load) : 0;      // the roller lifts, the tape unwraps (at speed), then the tray
+      const cx = (c.l.x + c.l.w / 2) * sc, cy = (c.l.y + c.l.h / 2) * sc, delay = open && !fast ? trayDelay() : 0;      // the roller lifts, the tape unwraps (at speed), then the tray
       for (const n of DOOR_PARTS) {
         const q = p[n]; if (!q) continue;
         const x = parseFloat(q.wrap.style.left) || 0, y = parseFloat(q.wrap.style.top) || 0;
@@ -1464,6 +1489,12 @@
         q.wrap.style.transform = open ? `translateY(${(-2.5 * sc).toFixed(1)}px) scale(1.07)` : '';
         if (n === 'cassette') q.wrap.style.filter = open ? 'brightness(1.12)' : '';
       }
+      // the lid folds down over the tape as the tray leaves the posts, and is pushed up again at the end of its way back
+      const lid = p.datLid, mech2 = p.datMech;
+      if (lid) { lid.el.style.transition = fast ? 'none' : `transform .32s cubic-bezier(.4,0,.4,1) ${open ? delay + .12 : .36}s`; placePart(lid, lid.l); }
+      // brought forward, the cassette hides the posts that stand in its mouth
+      if (mech2) { mech2.el.style.transition = fast ? 'none' : `clip-path .01s linear ${open ? delay + .3 : .7}s`; mech2.el.style.clipPath = open ? `inset(${((RPE.DG.casY + RPE.DAT.H * RPE.DG.casK + .6 - RPE.DG.win[1]) * sc).toFixed(1)}px 0 0 0)` : 'inset(0 0 0 0)'; }
+      if (!open && !fast) DATS.seatAt = performance.now() + 800;      // the posts wait until the tray is down and the lid is up
       kick(); return;
     }
     const hx = (l.x + l.w / 2) * sc, hy = (l.y + l.h) * sc, persp = Math.round(900 * sc);      // the hinge line, and the eye in front
@@ -2261,7 +2292,7 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
       toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) iconPress(); }, link: () => ({ ok: LINK.ok, want: LINK.want, seen: LINK.seen }),
       isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
       setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
-      _internals: { pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
+      _internals: { sound, pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; },
         where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },
     };

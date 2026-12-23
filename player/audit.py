@@ -689,7 +689,7 @@ async def tapes(b):
         got.append(await pg.evaluate("(()=>{const s=__retro._internals.stage.parts.cassette.svg; return [Spicetify.Player.data.item.uri, s.length]})()"))
         await pg.evaluate("Spicetify.Player.next()"); await pg.wait_for_timeout(900)
     lst = await pg.evaluate("RPE.CAS_LIST.length")
-    rep("Random tape: a tape is drawn for every song", all(g[1] > 1000 for g in got) and lst == 9, str(got))
+    rep("Random tape: a tape is drawn for every song", all(g[1] > 1000 for g in got) and lst == 12, str(got))
     again = await pg.evaluate("[Spicetify.Player.data.item.uri, __retro._internals.stage.parts.cassette.svg.length]")
     rep("...and the same song always gets the same tape", again == got[0] and len(set(g[1] for g in got)) > 1, f"{again} vs {got[0]}")
     rep("No errors with random tapes", not errs and not await pg.evaluate("__retro.errors.length"), str(errs[:2]))
