@@ -33,7 +33,7 @@ for g,x,x2 in (('L',-.9,6.6),('C',2.9,9.4),('R',6.8,-1.4)):
     # the panes mirror a window across the room, a leaning bright patch, very faint
     p1=card('L_pane'+g,g,(x+.6,3.2,15),(1.7+x*.5,1.25,0),2.3,12,.62,.10,-11); p2=card('L_paneb'+g,g,(x+3.4 if g!='R' else x-6.9,3.2,15),(3.1+x*.5,1.25,0),.7,12,.42,.16,-11); p3=card('L_panec'+g,g,(x+7.6 if g!='R' else x-4.8,3.2,15),(3.1+x*.5,1.25,0),1.9,12,.5,.12,-11); link([p1,p2,p3],'panes'+g,S)
 if 'MECH' in globals() and (BODY or JOB in('post','roller')):
-    ff=[card('L_mech'+n,g,l,(1.17,1.3,-.1),w_,h_,e,.5) for n,g,l,w_,h_,e in (('a','bay',(-2.6,5.2,9.5),1.1,1.1,F1),('b','bay',(5.4,3.6,10),.9,.9,F2),('c','amb',(-1.2,5.6,12),2.2,2.2,F3))]; link(ff,'fans',MT)
+    ff=[card('L_mech'+n,g,(l[0]+.155,l[1]-.137,l[2]),(1.325,1.163,-.1),w_,h_,e,.5) for n,g,l,w_,h_,e in (('a','bay',(-2.6,5.2,9.5),1.1,1.1,F1),('b','bay',(5.4,3.6,10),.9,.9,F2),('c','amb',(-1.2,5.6,12),2.2,2.2,F3))]; link(ff,'fans',MT)
 # the wound tape and the pale plastics get a small lamp each side, for the fans of light
 if JOB=='pack':
     for n,l in (('a',(-3.6,-3.2,12)),('b',(5.6,6.4,12))): card('L_fan'+n,'amb',l,(1.2,1.4,0),1.0,1.0,60.,.5)
@@ -86,7 +86,7 @@ if JOB in('hub','dhub','knob'):
         for o,mw in base: o.matrix_world=R@mw
         sc.render.filepath=OUT.replace('#','%02d'%f); bpy.ops.render.render(write_still=True)
 elif JOB=='motor':      # six holes: sixty degrees, in steps of two
-    X_,Y_=at(mx_,my_,-19); gearparts=[(X_,Y_,1,rotparts)]; JOB='gears'
+    gearparts=[(*MOTOR,1,rotparts)]; JOB='gears'
 if JOB=='gears':      # one of the large gear's five spokes to the next: 72 degrees, in steps of two; the pinion goes round twice as fast, the other way
     vl.update(); base=[(o,o.matrix_world.copy(),Vector(P(x,y,0)),k) for x,y,k,ps in gearparts for o in ps]; a,b=[int(v) for v in args.get('frames','0-30' if args.get('job')=='motor' else '0-36').split('-')]
     for f in range(a,b):

@@ -9,7 +9,7 @@ in plain words, never assume he can read code, and never leave him a step he has
 ## Players and forms
 - Four players, each with four colourways (`CW` in `player/engine.js`), each with its own tape:
   - `silver` = **Ozaki** (Silver, Champagne, Gunmetal, Cobalt), brushed aluminium, VU meters with lamps
-  - `black84` = **Vectonic** (Graphite, Silver '84, Wine, Pine), 1984, VFD display. His favourite
+  - `black84` = **Vectonic** (Graphite, Silver '84, Mocha, Slate), 1984, VFD display. His favourite. (Wine and Pine were "very strong": he wants quiet colours)
   - `bauhaus` = **Lohr** (Stone, Anthracite, Sage, Dove blue), Braun-like enamel, orange accent
   - `dat` = **Technix** DTR-90 (strip finishes Titanium, Champagne, Bronze, Onyx), 1989 DAT deck, "the glass machine": one
     sheet of black glass, dead until lit. Left: the transport under its own lamp (DAT cassette, chrome head drum, guide
@@ -17,7 +17,9 @@ in plain words, never assume he can read code, and never leave him a step he has
     metal strip below carries the keys. DAT tapes (`DATD`: Kisaragi, Novex, Ansei matched to the colours, Meridian for Onyx, plus Hoshi; random and picked tapes stay DATs). Screen colours (`SCREENS`: Original, Ice, Aqua, Green, Amber,
     Red) also tint Ozaki's and Vectonic's lights; Lohr has an unlit LCD and keeps its own. Transport order as on a real
     deck (`frameDat`): drum spins up, tape threads (90° wrap, `datTape` worked out geometrically), pinch roller presses
-    (`DATS.pin`); pause/skip/stop lift the roller first. Drum is to scale (30 mm, 1.2 units per mm like the cassette).
+    (`DATS.pin`); pause/skip/stop lift the roller first. Drum is to scale with the cassette (30 mm). The transport is worked out at 1.2 units per mm (`DG`, `datMech`, `dat.py`) and
+    stands in the deck 1.17 times as large (`BAY`, `bayLayers`; `to_bay` in dat.py): 1.4 per mm, one scale with its keys and clock.
+    The other decks' cassettes are 1.72 per mm.
     The name is his choice. Engine: `datMech`, `DG`, `DAT_STRIP`; runtime: `DATS`, `frameDat`, `drawSpec`
 - Four forms: `S` small, `M` deck (the main, most detailed one), `L` large, `Z` slim strip (one shared shape).
   S and L are eight machines of their own, after what each maker would have built (his idea): Ozaki field recorder and receiver,
@@ -53,7 +55,9 @@ in plain words, never assume he can read code, and never leave him a step he has
   finishes, tinted zones, lamp strength) adds the lamps up as the settings say, tints and brushes the metal, lights the
   lettering and the cassette's print, and puts a film curve and dither on top. Lohr's enamel is two sets of pictures (the
   paint's own colour, and what it mirrors). It works only when something changes; `paintAll` paints every part, then shows
-  them all at once (`st.busy` while it does); `warm` keeps the pictures at the size in use for 4 s. While the tape runs
+  them all at once (`st.busy` while it does). Finished pictures are kept (`PICS`, 120 MB), the packs stay loaded until 3D is switched off
+  (`D3.drop`), and `prewarm` draws the other players and sizes ahead in quiet moments: that is what makes switching quick. The settings
+  get the class `d3` only once their metal is painted (`paintTray`): never show the words without it. While the tape runs
   only the two hubs are redrawn (60 positions). In the engine `o.d3` sets `FLAT`: helpers that draw light or thickness
   return nothing, and `studio()` with the table `D3D` swaps objects for pictures with the same names and hit areas
   (`l.d3`). In the runtime: `paint3d`, `drawHubs`, `relight`. Displays, song text and lettering stay the engine's own;
@@ -69,7 +73,7 @@ in plain words, never assume he can read code, and never leave him a step he has
 - A small player's cassette uses the deck's own cassette pictures, scaled to its window (`cassette3d` in engine.js, `cs` and `seat` in
   studio.js); its window never opens. The record's label is the engine's and turns; the light on it lies above and stands still
   (`shade`). The tonearm is a picture of its own (`arm`), its shadow falls further off when it is up. Players wider than the deck
-  get a wider studio (`LX` in light.py), or the far corner falls into the dark. On a player without a meter `hubsRun` keeps the clock going.
+  get a wider studio (`LX` in light.py), or the far corner falls into the dark. On a player without a meter `turning` keeps the clock going.
 - Nothing on the tilted (open) door may have a CSS filter or `overflow: hidden`: Chromium then draws it coarsely and lettering
   turns jagged. The shade is an element of its own (`st.shade`); a long title stands still at its start while the door is open.
 - Bronze is a metal, never wood: little red, a wide sheen, and its drawer multiplies the light aluminium texture (`tan`).
@@ -96,12 +100,19 @@ in plain words, never assume he can read code, and never leave him a step he has
   `render.sh PYTHON OUTDIR 4 56 MODEL` (tapes black84 silver bauhaus dat dtapes; 10 to 25 minutes each on 4 cores; `forms.py` and `small.py` draw the
   sizes `silverS`, `silverL`, `silverZ`... and the drawer's pieces `silverU`...), then
   `pack.py OUTDIR MODEL ../../dist/3d/MODEL.js` (needs numpy, scipy, OpenEXR, pyoidn, pillow). `dist/3d/` is committed,
-  copied into the app by `kit/app.sh`, never sent to Spotify; only the deck on show and its cassettes are read. The camera
+  copied into the app by `kit/app.sh`, never sent to Spotify; read when first needed. The camera
   has perspective: what lies deeper is nearer the middle (`deep` in studio.js, `D3_TO` in engine.js).
 - `python3 player/build.py` writes `dist/retroplayer.js` and `dist/assets.js` (fonts in `player/tex`, OFL).
 
 - One clock draws everything 30 times a second (`kick`, `tick` in runtime.js). Nothing may keep the browser refreshing 60 times beside it: no running
-  animation without need, not even one with nothing to move (`clockwork` stands in for the studio's hubs).
+  animation without need, not even one with nothing to move: reels, record, titles and counter drums are `clockwork`, moved in the tick
+  (`turnAll`, `scrollAll`, `rollDrums`). What costs the graphics chip is the box round everything that changed in one frame: on the Technix
+  the reels (left) and the display (right) take turns, 15 times a second each.
+- What creeps (tape growing on a reel, the tonearm) moves in steps of a third of a pixel and glides only over a real jump (`placePart`): a CSS
+  transition that never ends keeps the screen at 60 a second.
+- The floor (`floorLay`, `floorLift`): all still pictures of a stage are merged into one canvas, because the browser lays every canvas over
+  the screen anew in every frame. A part that changes is lifted out in the same frame and laid back 0.7 s later. `sharp()` keeps canvases
+  on whole pixels of the screen, or the merged picture would differ from the loose ones.
 
 ## Checks (all must pass before shipping)
 Run from `player/`. The audit is long: run it in two halves.
@@ -109,7 +120,7 @@ Run from `player/`. The audit is long: run it in two halves.
 - `python3 audit.py feat fix3 fix4 cap tape read wear`
 - `python3 collection_test.py [1 2 3 4 5]` (five parts that can run side by side), `python3 rules.py` (type/size/spacing rules), `python3 fuzz.py [1 2 3]`
 - `STATE=long|arabic|empty CW=0|1|2 [COND=lived] python3 legib.py` (text contrast ≥ 4.5) and `layout.py`
-- `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves and `silver:3`..., its small and large one: lamps, keys, hubs, door, tapes;
+- `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves, `silver:3`... its small and large one, `silver:4`... its settings while everything is switched: lamps, keys, hubs, door, tapes;
   contrast in every colour, sizes); look at it with `tools/play3d.py`.
 - App: `xvfb-run -a -s "-screen 0 1920x1080x24" node tools/app_test.js` (real Electron against the harness; needs
   `npm i --prefix /tmp/rp-electron electron@<version in kit/app.sh>` once). The Mac packaging itself can only be

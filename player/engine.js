@@ -65,11 +65,11 @@ const TEXV = {
   alu_bronze: ['alu', [['#684f38', .87, 'multiply'], ['#e4c19b', .155, 'screen']]],
   alu_gunKey: ['alu', [['#5c6067', .84, 'multiply'], ['#b6b9be', .17, 'screen']]],
   alu_pale: ['alu', [['#e8ecf0', .25, 'screen']]],
-  anod_wine: ['anod', [['#4a1219', .78, 'color'], ['#5a4246', .64, 'multiply'], ['#2a0d11', .1, 'screen']]],
+  anod_mocha: ['anod', [['#584b41', .6, 'color'], ['#8f857b', .5, 'multiply'], ['#5c5047', .2, 'screen']]],
   alu_cobalt: ['alu', [['#2b466c', .9, 'multiply'], ['#86a4c8', .1, 'screen']]],
   alu_onyx: ['alu', [['#1f2023', .95, 'multiply'], ['#8a8d92', .06, 'screen']]],
   alu_onyxKey: ['alu', [['#34363a', .92, 'multiply'], ['#a2a5aa', .09, 'screen']]],
-  anod_pine: ['anod', [['#0f4a32', .62, 'color'], ['#4c6a5c', .6, 'multiply'], ['#12382a', .16, 'screen']]],
+  anod_slate: ['anod', [['#4f5b68', .6, 'color'], ['#a3aab2', .4, 'multiply'], ['#5d6b7a', .36, 'screen']]],
   anod_brown: ['anod', [['#3a2416', .7, 'color'], ['#5a4436', .62, 'multiply'], ['#2a1a10', .1, 'screen']]],
 };
 let FONTCSS = '';      // @font-face rules with data urls, for SVG drawn as images
@@ -1322,9 +1322,9 @@ const CASD = {
       return s + casHead(this, this.shell) + casTabs(this.shell) + casScrews(SCREW5, ['#26282c', '#6a6e74', '#9a9ea4'], darken(this.shell, .45)) + casGloss(2.8, .05);
     },
   },
-  // Vectonic · Wine — 1985, a translucent ruby tape: welded shell, black gloss label with gold lettering
+  // Vectonic · Mocha — 1985, a tape of smoked brown plastic: welded shell, black gloss label with gold lettering
   rubin: {
-    name: 'Rubin RS 90', year: 1985, tape: 'chrome', hub: 'white', shell: [158, 20, 40], r: 3, op: .6, clear: true, weld: true, sheet: [255, 200, 200],
+    name: 'Havana RS 90', year: 1985, tape: 'chrome', hub: 'white', shell: [98, 70, 50], r: 3, op: .6, clear: true, weld: true, sheet: [255, 232, 208],
     text: { x: 10.8, y: 4.3, w: 72.6, font: F_BARC, w1: 600, w2: 500, ink: '#efd69c', ink2: '#ddc18a', size: 1.06, upper: true },
     art(c) {
       const W = CAS.W, lab = [6.4, 3.2, 87.6, 14], gold = [218, 188, 126];
@@ -1333,8 +1333,8 @@ const CASD = {
       s += `<rect x="${lab[0] + 1.4}" y="${lab[1] + 1.6}" width="1.1" height="${lab[3] - 3.2}" fill="${rgb(acc)}"/>`;
       s += c.sideMark(lab[0] + lab[2] - 4, 8.6, rgb(gold));
       s += `<path d="${c.win}" fill="#fff" opacity=".07"/><path d="${c.win}" fill="none" stroke="rgb(${gold})" stroke-opacity=".7" stroke-width=".3"/>`;
-      s += ptxt(9, 45, 'RUBIN', 5.6, F_BARC, 700, rgb(gold), ' font-style="italic" letter-spacing=".6"') + ptxt(29.2, 45, 'RS 90', 5.6, F_BARC, 600, rgb(acc), ' font-style="italic"');
-      s += `<path d="M48 42.4 H91.6" stroke="rgb(${gold})" stroke-width=".3" stroke-opacity=".7"/><g data-deco="1">${ptxt(91.6, 45.4, 'HIGH BIAS · DYNAMIC RANGE', 2.1, F_BARC, 600, rgb(gold), ' text-anchor="end" letter-spacing=".3"')}</g>`;
+      s += ptxt(9, 45, 'HAVANA', 5.4, F_BARC, 700, rgb(gold), ' font-style="italic" letter-spacing=".5"') + ptxt(31.6, 45, 'RS 90', 5.6, F_BARC, 600, rgb(acc), ' font-style="italic"');
+      s += `<path d="M50.5 42.4 H91.6" stroke="rgb(${gold})" stroke-width=".3" stroke-opacity=".7"/><g data-deco="1">${ptxt(91.6, 45.4, 'HIGH BIAS · DYNAMIC RANGE', 2.1, F_BARC, 600, rgb(gold), ' text-anchor="end" letter-spacing=".3"')}</g>`;
       return s + casHead(this, this.shell, .88) + casWeld(this.shell, 3, false) + casTabs(this.shell) + casGloss(3, .14);
     },
   },
@@ -1405,12 +1405,12 @@ const CASD = {
       return s + casHead(this, this.shell) + casTabs(this.shell) + casScrews(SCREW5, ['#8a8e93', '#d4d7da'], darken(this.shell, .4)) + casGloss(2.6, .08);
     },
   },
-  // Vectonic · Pine — 1986, a metal tape: smoked black see-through shell, a graph-paper grid and lettering in bright green
+  // Vectonic · Slate — 1986, a metal tape: smoked black see-through shell, a graph-paper grid and lettering in pale blue
   kestrel: {
     name: 'Kestrel GX 90', year: 1986, tape: 'metal', hub: 'white', shell: [22, 25, 25], r: 3, op: .5, clear: true, weld: true, sheet: [190, 210, 200], sheetOp: .16,
     text: { x: 9.6, y: 4.3, w: 74, font: F_BARC, w1: 600, w2: 500, ink: '#f1f5ee', ink2: '#b9c4ba', size: 1.06, upper: true },
     art(c) {
-      const lab = [6.4, 3.2, 87.6, 14], dark = [18, 22, 21], acc = inkFrom(c.pal, 'vivid', [176, 236, 92], dark, { min: 6, l0: .55, l1: .78, s0: .5 });
+      const lab = [6.4, 3.2, 87.6, 14], dark = [18, 22, 21], acc = inkFrom(c.pal, 'vivid', [158, 206, 236], dark, { min: 6, l0: .55, l1: .78, s0: .5 });
       let s = `<path d="${rrect(...lab, 1.1)}" fill="${rgb(dark)}"/><path d="${rrect(...lab, 1.1)}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width=".25"/>`;
       // the grid, printed on the plastic below the reels, and the level curve drawn over it
       s += `<path d="${Array.from({ length: 10 }, (_, i) => `M${r2(50 + i * 4.7)} 39.4V47.2`).join('') + [39.4, 42, 44.6, 47.2].map((y) => `M50 ${y}H92.3`).join('')}" stroke="${rgb(acc)}" stroke-opacity=".42" stroke-width=".2" fill="none"/><path d="M50 43 C54 40.6 57 40.4 61 40.4 H78 C84 40.4 87 41.4 92.3 46.6" fill="none" stroke="${rgb(acc)}" stroke-width=".6"/>`;
@@ -1517,7 +1517,9 @@ function cas2Over(p, L, st, k = CAS_K) {
   };
   const sg = id + 's', light = lumOf(d.shell) > 150;
   // the plastic: opaque with the window cut out, or smoked and clear all over (a clear window panel reads clearer still)
-  if (FLAT) return d.art(c) + (COND === 'lived' ? casWear(d, c) : '');
+  // a cassette too small to read at this size has its song printed on the label (the player shows it elsewhere)
+  const song = small ? `<g data-deco="1">${casLine(fitCut(st.title || 'No tape', ct.ts, 700, ct.maxW, d.text.font), 0, ct, d, d.text.w1, d.text.ink)}${casLine(fitCut(st.artist || '', ct.ts, 600, ct.maxW, d.text.font), 1, ct, d, d.text.w2, d.text.ink2)}</g>` : '';
+  if (FLAT) return d.art(c) + (COND === 'lived' ? casWear(d, c) : '') + song;
   let s = `<linearGradient id="${sg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(tintW(d.shell, .16))}"/><stop offset=".5" stop-color="${rgb(d.shell)}"/><stop offset="1" stop-color="${rgb(darken(d.shell, .18))}"/></linearGradient>`;
   if (d.frame) s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}${SPIN_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>`;
   else if (d.op < 1) s += `<path d="${shellPath}${HOLES_P}${SPIN_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>${win ? `<path d="${win}" fill="#fff" opacity=".04"/>` : ''}`;
@@ -1526,8 +1528,7 @@ function cas2Over(p, L, st, k = CAS_K) {
   if (!d.frame) s += `<path d="${shellPath}" fill="none" stroke="#fff" stroke-opacity="${light ? .5 : .14}" stroke-width=".35"/>`;
   s += small ? `<g data-deco="1">${d.art(c)}</g>` : d.art(c);
   if (COND === 'lived') s += casWear(d, c);
-  // a cassette too small to read at this size has its song printed on the label (the player shows it elsewhere)
-  if (small) s += `<g data-deco="1">${casLine(fitCut(st.title || 'No tape', ct.ts, 700, ct.maxW, d.text.font), 0, ct, d, d.text.w1, d.text.ink)}${casLine(fitCut(st.artist || '', ct.ts, 600, ct.maxW, d.text.font), 1, ct, d, d.text.w2, d.text.ink2)}</g>`;
+  s += song;
   return s;
 }
 function casLine(t, row, ct, d, wt, col, x0 = ct.tx, y0 = ct.ty) {
@@ -1730,6 +1731,7 @@ function silver(o) {
 const D3_TO = (v, mid, z) => r2(mid + (v - mid) * 1600 / (1600 - z));      // the camera of the renders sees what lies deeper a little nearer the middle
 const CAS3 = [33.656, 63.132];      // where Vectonic's deck holds its cassette (CX, CY in studio.js)
 const D3_BT = { btnS: [385.4, 23.6], btnM: [409, 22], btnL: [431, 23], btnSet: [454, 22.6], btnShade: [484.4, 21.6], btnClose: [506, 18.6] };
+const DG_ROW = 227.5;      // where the Technix's row of small keys begins (DG.rowY)
 const D3D = {
   black84: { cas: [0, 0], floor: 182.8, door: [15, 39, 210, 156], bt: [0, 0], cell(n, l, on) {
     const T = { key_rew: [232.5, 44], key_play: [276.5, 59], key_pause: [335.5, 43], key_stop: [378.5, 43], key_ff: [421.5, 44], vol0: [480.6, 29.9], vol1: [510.5, 29] }[n];
@@ -1738,9 +1740,9 @@ const D3D = {
     return /^key_/.test(n) ? [[l.x - 1.5, 202.5, l.w + 3, 36], on && n !== 'key_heart'] : /^lamp(Play|Left)$/.test(n) ? [[474, l.y, 12, 12], false, n === 'lampPlay' ? !!st.playing : !!st.counterLeft] : null; } },
   bauhaus: { lamp: [52, 168, 96], cas: [198, -15], floor: 160.6, door: [218, 34, 200, 138], bt: [0, 0], knob: [450, 56, 72, 72, 31.6], cell(n, l, on, st) {
     return /^key_/.test(n) ? [[l.x - 1.5, 204.5, 28, 28], on && n !== 'key_heart'] : n === 'lampPlay' ? [[180, 18, 16, 16], false, !!st.playing, [52, 168, 96]] : null; } },
-  dat: { bt: [-102, 208], cell(n, l, on) {
+  dat: { bt: [-102, DG_ROW - 14], cell(n, l, on) {
     const c = { key_power: [255, 96, 72], key_play: [96, 255, 150], key_pause: [255, 176, 84], key_heart: [255, 128, 64] }[n];
-    return /^key_/.test(n) ? [[l.x - 2.5, 171.5, l.w + 5, 33], on && n !== 'key_heart', on || n === 'key_power', c] : /^fkey/.test(n) ? [[l.x - 10, 219, 62, 19], on && +n[4] < 2, on] : null; } },
+    return /^key_/.test(n) ? [[l.x - 2.5, DG_ROW - 48, l.w + 5, 29], on && n !== 'key_heart', on || n === 'key_power', c] : /^fkey/.test(n) ? [[l.x - 10, DG_ROW - 3, 61, 18], on && +n[4] < 2, on] : null; } },
 };
 /* a compact cassette in 3D. The window is in front of everything here, so the reels, the shell and the door come first, as one
    picture; then the two hubs, the tape in the openings, the heads. The pictures were rendered in Vectonic's deck: s is how large
@@ -2087,7 +2089,19 @@ const DTR = { w: 560, h: 250 };
 /* TECHNIX DTR-90, the glass machine. One sheet of black glass, dead until lit: behind it on the left the tape transport
    itself under its own lamp (the DAT cassette, the chrome head drum, the guide posts that pull the tape out and wrap it
    round the drum), on the right the display that rises out of the dark. A brushed metal strip below carries the keys */
-const DG = { win: [14, 14, 206, 140], cx: 117, casK: 1.2, casY: 20, drum: [117, 118, 18], disp: [232, 38, 314, 120], glassH: 168 };
+const DG = { win: [14, 14, 206, 140], cx: 117, casK: 1.2, casY: 20, drum: [117, 118, 18], disp: [267, 38, 279, 134], glassH: 179, keyY: 190, keyH: 18, rowY: DG_ROW, rowH: 13, knob: [518, 207, 34], jack: [450, 199],
+  keys: [['power', 16, 28, 'POWER'], ['eject', 49, 28, 'EJECT'], ['rew', 90, 33, 'REW'], ['ff', 128, 33, 'FF'], ['stop', 166, 33, 'STOP'], ['play', 204, 45, 'PLAY'], ['pause', 254, 33, 'PAUSE'], ['heart', 292, 30, 'LIKE']] };
+/* The transport is worked out at 1.2 units to a millimetre and then stands in the deck BAY[0] times as large, at BAY[1], BAY[2]
+   (1.4 to a millimetre: the cassette beside keys of 13 mm and a clock of 17 mm, as on a real deck). DG.win, DG.drum, the posts
+   and everything datMech draws are in the transport's own units; toBay gives the place in the deck */
+const BAY = [1.17, -4.38, -6.38], toBay = ([x, y]) => [BAY[1] + x * BAY[0], BAY[2] + y * BAY[0]], bayRect = ([x, y, w, h]) => [...toBay([x, y]), w * BAY[0], h * BAY[0]], inBay = (svg) => `<g transform="scale(${BAY[0]})">${svg}</g>`;
+const BAY_PART = /^(datMech|drum(Blur|Heads|Gloss)|loadLed|door|cas(sette|Title|Artist|Light|Back)|datLid|reel[LR](Hub|Pack)|tapeRun|motor|gears|post\d|roller)$/;
+function bayLayers(layers) {      // the transport's layers, laid into the deck at its scale
+  const s = BAY[0]; for (const l of layers) {
+    if (!BAY_PART.test(l.name)) continue; const at = l.at; if (at) { l.x *= s; l.y *= s; l.at = toBay(at); } else [l.x, l.y] = toBay([l.x, l.y]);
+    l.w *= s; l.h *= s; if (l.origin) l.origin = l.origin.map((v) => v * s); if (l.shiftX) l.shiftX *= s; if (l.shiftY) l.shiftY *= s; if (l.k) l.k *= s; if (l.clip) l.clip = l.clip.map((v) => v * s); if (l.marquee) l.marquee = Object.assign({}, l.marquee, { textW: l.marquee.textW * s, viewW: l.marquee.viewW * s });
+    if (l.d3) { l.d3 = Object.assign({}, l.d3); if (l.d3.art) l.d3.art = inBay(l.d3.art); if (l.d3.r) l.d3.r *= s; if (l.d3.kind === 'dcas') l.d3.at = toBay([DG.cx - DAT.W / 2 * DG.casK, DG.casY]); } else if (l.svg) l.svg = inBay(l.svg); if (l.svgStill) l.svgStill = inBay(l.svgStill);
+  } return layers; }
 // the guide posts: each rises in the cassette's mouth behind the tape and runs in a curved slot to its place beside the
 // drum (a quadratic curve), ending where the tape wraps exactly 90 degrees of the drum, as on every DAT deck
 const DG_POST = [[[93, 80], [80, 97], [90.3, 119.7]], [[141, 80], [158, 94], [143.7, 119.7]]];
@@ -2271,7 +2285,7 @@ function dat(o) {
   const SC = screenOf(o.screen), m = flatMat(mergeMat(DATM, CWY.m)), SM = flatMat(CWY.strip), L = SC.L, AMB = SC.pk, RED = [255, 96, 72], GRN = [96, 255, 150], st = o.state, px = o.px || 2, P = o.prefix || 'dt', W = DTR.w, H = DTR.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
-  const GH = DG.glassH, [wx, wy, ww, wh] = DG.win, [dx, dy, dr] = DG.drum, [vx, vy, vw, vh] = DG.disp, ledY = 174.2, keyY = 182, keyH = 22, rowY = 222, gid = U(P);
+  const GH = DG.glassH, [wx, wy, ww, wh] = DG.win, [dx, dy, dr] = DG.drum, [vx, vy, vw, vh] = DG.disp, { keyY, keyH, rowY, rowH } = DG, ledY = keyY - 7.6, bw = bayRect(DG.win), gid = U(P);
   const lit = (on, c = L) => (on ? rgba(tintW(c, .3), 1) : rgba(c, .06));
   const load = st.datLoad == null ? (st.playing ? 1 : 0) : st.datLoad;
   /* ---- the body: black glass over the top, a brushed strip below */
@@ -2287,7 +2301,7 @@ function dat(o) {
   <rect x="0" y="${GH}" width="${W}" height="2" fill="#000"/><rect x="0" y="${GH + 2}" width="${W}" height=".9" fill="#fff" opacity=".55"/>`);
   s += dithDef(P);
   /* ---- the transport behind its window: a dark plate under a cool lamp, the slots the guide posts run in */
-  const wid = U(P);
+  const wid = U(P), deck = s; s = '';
   s += FLAT ? '<g>' : `<clipPath id="${wid}"><rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" rx="5"/></clipPath><g clip-path="url(#${wid})">
   <linearGradient id="${wid}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d31"/><stop offset="1" stop-color="#141619"/></linearGradient>
   <rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="url(#${wid}p)"/>
@@ -2306,6 +2320,7 @@ function dat(o) {
   ${turnedDrum(P, dx, dy, dr)}</g>`;
   const k = DG.casK, cw = DAT.W * k, cx = r2(DG.cx - cw / 2), cy = DG.casY;
   { const back = addDat(add, P, L, st, cx, cy, k, [226, 238, 255]); s += solid(() => back); }
+  s = `${deck}<g transform="translate(${BAY[1]} ${BAY[2]}) scale(${BAY[0]})">${s}</g>`;
   /* ---- printed on the glass: the maker, the model, what it is */
   makerHit(add, 'dat', vx + 4, 28);
   s += makerLogo('dat', P, m, vx + 4, 28);
@@ -2313,22 +2328,21 @@ function dat(o) {
   s += txt(P, m, r2(vx + vw - 2 - textW('DTR-90', 9.5 * SZF[FACEK], 600) - 6 * 1.4 * LSF[FACEK] - 10), 28, 'DIGITAL AUDIO TAPE DECK', { size: 7.6, weight: 600, ls: 1.4, anchor: 'end', op: .8 });
   // the lamps along the glass's lower edge, one over each key
   /* ---- the strip: labels under the keys, the headphone socket and the output knob */
-  const TK = [['power', 30, 'POWER'], ['eject', 30, 'EJECT'], ['rew', 38, 'REW'], ['ff', 38, 'FF'], ['stop', 38, 'STOP'], ['play', 52, 'PLAY'], ['pause', 38, 'PAUSE'], ['heart', 34, 'LIKE']];
-  let kx = 16; const kxs = TK.map(([n, w], i) => { const x0 = kx; kx += w + (i === 1 ? 14 : 5); return x0; });
+  const TK = DG.keys.map(([n, , w, t]) => [n, w, t]), kxs = DG.keys.map((k) => k[1]), kx = kxs[7] + TK[7][1];
   TK.forEach(([n, w, t], i) => { s += txt(P, SM, r2(kxs[i] + w / 2), keyY + keyH + 11, t, { size: 7.6, ls: 1.2, anchor: 'middle' }); });
-  const jk = [462, keyY + 12], knob = [514, keyY + 12, 40];
+  const jk = DG.jack, knob = DG.knob;
   if (!FLAT) s += `<circle cx="${jk[0]}" cy="${jk[1]}" r="7.6" fill="#000" opacity=".35"/><circle cx="${jk[0]}" cy="${jk[1]}" r="7" fill="#7d6230"/>
   <radialGradient id="${gid}j" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#f6e2a8"/><stop offset=".6" stop-color="#c9a35a"/><stop offset="1" stop-color="#7d6230"/></radialGradient>
   <circle cx="${jk[0]}" cy="${jk[1]}" r="6.4" fill="url(#${gid}j)"/><circle cx="${jk[0]}" cy="${jk[1]}" r="3" fill="#060606"/><circle cx="${jk[0] - 1.8}" cy="${jk[1] - 2}" r="1" fill="#fff" opacity=".6"/>`;
   s += txt(P, SM, jk[0], keyY + keyH + 11, 'PHONES', { size: 7.6, ls: 1.2, anchor: 'middle' });
-  s += knobStatic(P, SM, knob[0], knob[1], knob[2], false) + txt(P, SM, knob[0], keyY + 12 + 20 + 11, 'OUTPUT', { size: 7.6, ls: 1.2, anchor: 'middle' });
+  s += knobStatic(P, SM, knob[0], knob[1], knob[2], false) + txt(P, SM, knob[0], knob[1] + knob[2] / 2 + 12.4, 'OUTPUT', { size: 7.6, ls: 1.2, anchor: 'middle' });
   s += buttonWells(P, SM, [286, rowY]);
   add('base', 'still', 0, 0, W, H, s, { d3: { kind: 'body' } });
   /* ---- lived-in: dust on the strip's lower edge and where the glass meets it, dirt in the keys' seams, the metal
      rubbed bright under the transport keys, a cloth's faint marks in the glass where the light catches them */
   if (COND === 'lived') {
-    let w = dithDef(P) + dust(P, [[6, H - 14, W - 12, 12, 150], [wx + 8, wy + wh - 16, ww - 16, 12, 40], [0, GH - 8, W, 7, 90]], SEED.dat + 7) +
-      grime(P, TK.map(([, w], i) => [kxs[i], keyY, w, keyH, 2.4]), .9) + rubbed(P, kxs[2], keyY - 2, kx - kxs[2], keyH + 6, .09) + rubbed(P, knob[0] - 22, knob[1] - 22, 44, 44, .05);
+    let w = dithDef(P) + dust(P, [[6, H - 14, W - 12, 12, 150], [bw[0] + 8, bw[1] + bw[3] - 16, bw[2] - 16, 12, 40], [0, GH - 8, W, 7, 90]], SEED.dat + 7) +
+      grime(P, TK.map(([, w], i) => [kxs[i], keyY, w, keyH, 2.4]), .9) + rubbed(P, kxs[2], keyY - 2, kx - kxs[2], keyH + 6, .09) + rubbed(P, knob[0] - 19, knob[1] - 19, 38, 38, .05);
     w += `<g opacity=".8">${swirls(P, W, GH, SEED.dat + 3)}</g>`;
     add('wear', 'still', 0, 0, W, H, w);
   }
@@ -2351,37 +2365,38 @@ function dat(o) {
   lg.forEach(([t, on, x]) => { const tt = !on ? '' : `<text x="${x}" y="8" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${lit(on)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
   // (under black glass an unlit word is not there at all: the display is dead until it lights)
   // the transport's state, and what the tape carries: 44.1 kHz is what Spotify plays; START ID is written for the first nine seconds of a song
-  const sc = [['PLAY', playing, 0], ['PAUSE', paused, 1], ['LOADING', loading, 2]], rc = [['44.1K', true, 0], ['SP  16 BIT', true, 1], ['START ID', playing && (st.posS || 0) < 9, 2]];
-  sc.forEach(([t, on, i]) => { const tt = !on ? '' : `<text x="226" y="${24 + i * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${lit(on)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
+  const sc = [['PLAY', playing, 0], ['PAUSE', paused, 1], ['LOADING', loading, 2]], scX = 168, rc = [['44.1K', true, 0], ['SP  16 BIT', true, 1], ['START ID', playing && (st.posS || 0) < 9, 2]];
+  sc.forEach(([t, on, i]) => { const tt = !on ? '' : `<text x="${scX}" y="${24 + i * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${lit(on)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
   rc.forEach(([t, on, i]) => { const c = i < 2 ? AMB : L, tt = !on ? '' : `<text x="${vw - 8}" y="${24 + i * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${lit(on, c)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
+  const bedAt = layers.length; let bed;
   add('vfdLegends', 'part', vx + 4, vy + 2, vw - 8, 52, `<g filter="url(#${P}b1)" opacity=".5">${glow}</g>${leg}`, { label: true });
-  add('vfdTime', 'part', vx + 4, vy + 14, 110, 32, segTime(P, L, 2, 2, left ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 28), { label: true, act: 'counter' });
+  add('vfdTime', 'part', vx + 4, vy + 14, 100, 29, segTime(P, L, 2, 2, left ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 24.5), { label: true, act: 'counter' });
   // the tape's position, a thin line under the time
   const pw = vw - 8, pf = r2(pw * (st.prog || 0));
-  add('vfdSeek', 'part', vx + 4, vy + 51, pw, 4, `<rect width="${pw}" height="1.4" y="1.3" fill="${rgba(L, .08)}"/><rect width="${pf}" height="1.4" y="1.3" fill="${rgba(tintW(L, .2), 1)}"/><rect x="${r2(pf - 1.2)}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .45), 1)}"/>`);
-  add('hitSeek', 'hit', vx, vy + 46, vw, 14, '', { act: 'seek', seek: { x0: vx + 4, w: pw } });
+  add('vfdSeek', 'part', vx + 4, vy + 50, pw, 4, `<rect width="${pw}" height="1.4" y="1.3" fill="${rgba(L, .08)}"/><rect width="${pf}" height="1.4" y="1.3" fill="${rgba(tintW(L, .2), 1)}"/><rect x="${r2(pf - 1.2)}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .45), 1)}"/>`);
+  add('hitSeek', 'hit', vx, vy + 45, vw, 14, '', { act: 'seek', seek: { x0: vx + 4, w: pw } });
   // the song, in dots
   const title = st.volShow ? `LEVEL  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
   const dm = dotMask(P, vw - 8, 18);
   const vfdT = dotOK(title) ? dotText(P, L, 0, 14, title, 13.5) : `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="14" font-family="${FONT}" font-size="${fz(13.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .3), 1)}">${esc(title.toUpperCase())}</text></g>`;
-  add('vfdTitle', 'part', vx + 4, vy + 58, vw - 8, 18, vfdT, { clip: [0, 0, vw - 8, 18], label: true, marquee: { textW: dotOK(title) ? dotW(title, 13.5) : textW(title, 13.5, 700) * 1.08, viewW: vw - 8 } });
-  add('hitInfo', 'hit', vx + 4, vy + 58, vw - 8, 18, '', { act: 'info' });
+  add('vfdTitle', 'part', vx + 4, vy + 60, vw - 8, 18, vfdT, { clip: [0, 0, vw - 8, 18], label: true, marquee: { textW: dotOK(title) ? dotW(title, 13.5) : textW(title, 13.5, 700) * 1.08, viewW: vw - 8 } });
+  add('hitInfo', 'hit', vx + 4, vy + 60, vw - 8, 18, '', { act: 'info' });
   // the spectrum analyser: twenty bands of ten segments, blue, white near the top, amber at the very top
-  const sx = vx + 4, sy = vy + 80, sw = vw - 8, sh = 30;
+  const sx = vx + 4, sy = vy + 85, sw = vw - 8, sh = 40;
   const specRects = (ox, oy) => { let g = ''; for (let i = 0; i < SPEC_N; i++) for (let j = 0; j < SPEC_S; j++) g += `<rect x="${r2(ox + i * sw / SPEC_N + 1.5)}" y="${r2(oy + sh - (j + 1) * sh / SPEC_S + .4)}" width="${r2(sw / SPEC_N - 3)}" height="${r2(sh / SPEC_S - .8)}"/>`; return g; };
   const ghost = specRects(sx, sy), ghostL = specRects(sx - vx, sy - vy);
   const fq = [['31', 0], ['63', 2], ['125', 4], ['250', 6], ['500', 8], ['1k', 10], ['2k', 12], ['4k', 14], ['8k', 16], ['16k', 19]];
   let fs = '';
   fq.forEach(([t, i]) => { fs += `<text data-scale="1" x="${r2(sx + (i + .5) * sw / SPEC_N)}" y="${sy + sh + 8.5}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(L, r2(Math.min(1, .62 * Math.max(1, lumOf([190, 226, 255]) / lumOf(L)))))}">${t}</text>`; });      // a darker colour is printed a little stronger, to read as well
-  add('specBed', 'still', 0, 0, W, GH, `<g fill="${rgba(L, .028)}">${ghost}</g>${fs}`, { label: true });
+  bed = [sx - 2, sy - 2, sw + 4, sh + 14]; layers.splice(bedAt, 0, { name: 'specBed', kind: 'still', x: bed[0], y: bed[1], w: bed[2], h: bed[3], svg: `<g transform="translate(${-bed[0]} ${-bed[1]})"><g fill="${rgba(L, .028)}">${ghost}</g>${fs}</g>`, label: true });
   const lv = st.levels || [-8, -9];
   add('spec', 'part', sx, sy, sw, sh, specSvg(P, SC, sw, sh, specStill(lv)), { spec: SC });
   // every segment at once: the test a deck runs when it is switched on (the runtime shows it for a moment)
   let all = `<g filter="url(#${P}b1)" opacity=".5"><g fill="${rgba(L, 1)}">${ghostL}</g></g><g fill="${rgba(tintW(L, .3), 1)}">${ghostL}</g>`;
-  all += [...lg.map(([t, , x]) => [t, x + 4, 10]), ...sc.map(([t, , i]) => [t, 230, 26 + i * 11])].map(([t, x, y]) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${rgba(tintW(L, .3), 1)}">${t}</text>`).join('');
+  all += [...lg.map(([t, , x]) => [t, x + 4, 10]), ...sc.map(([t, , i]) => [t, scX + 4, 26 + i * 11])].map(([t, x, y]) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${rgba(tintW(L, .3), 1)}">${t}</text>`).join('');
   all += rc.map(([t, , i]) => `<text x="${vw - 4}" y="${26 + i * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${rgba(tintW(i < 2 ? AMB : L, .3), 1)}">${t}</text>`).join('');
   const cond0 = COND; COND = 'mint';      // every segment at full light: no burn-in to show
-  all += `<g transform="translate(6 16)">${segTime(P, L, 0, 0, 5288, 28).replace(/rgba\([^)]*,\.08\)/g, rgba(tintW(L, .3), 1))}</g>`;
+  all += `<g transform="translate(6 16)">${segTime(P, L, 0, 0, 5288, 24.5).replace(/rgba\([^)]*,\.08\)/g, rgba(tintW(L, .3), 1))}</g>`;
   COND = cond0;
   add('datTest', 'part', vx, vy, vw, vh, `<g opacity="0" data-test="1">${all}</g>`);
   // the mesh in front of the display, and the glass over everything
@@ -2402,9 +2417,9 @@ function dat(o) {
   // the function keys, each with its own small lamp
   const FK = [['SHUFFLE', 'switch:shuffle', !!st.shuffle], ['REPEAT', 'switch:repeat', !!st.repeat], ['REMAIN', 'counter', left], ['DISPLAY', 'info', false]];
   FK.forEach(([t, act, on], i) => {
-    const x = 16 + i * 64;
-    add('fled' + i, 'part', x, rowY + 4.4, 5.2, 5.2, glassLed(P, L, on));
-    add('fkey' + i, 'part', x + 9, rowY, 50, 14, stripKey(P, SM, L, 50, 14, '#' + t, on && i < 2 ? 'down' : 'up', false), { act });
+    const x = 16 + i * 62;
+    add('fled' + i, 'part', x, rowY + rowH / 2 - 2.6, 5.2, 5.2, glassLed(P, L, on));
+    add('fkey' + i, 'part', x + 9, rowY, 49, rowH + 1, stripKey(P, SM, L, 49, rowH, '#' + t, on && i < 2 ? 'down' : 'up', false), { act });
   });
   const R = knob[2] / 2, ang = -135 + 270 * (st.vol == null ? .6 : st.vol);
   add('knobSkirt', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobSkirt(P, SM, R), { origin: [R, R], rotate: ang });
@@ -2412,7 +2427,7 @@ function dat(o) {
   add('knobPointer', 'part', knob[0] - R, knob[1] - R, knob[2], knob[2], knobPointer(P, SM, R), { origin: [R, R], rotate: ang });
   add('hitKnob', 'hit', knob[0] - R - 6, knob[1] - R - 6, knob[2] + 12, knob[2] + 12, '', { act: 'knob:vol' });
   formButtons(add, P, SM, L, [286, rowY], Object.assign({}, st, { form: 'M', model: 'dat' }));
-  return recolor({ form: 'M', model: 'dat', w: W, h: H, layers: studio('dat', layers, st), mat: m, light: L, prefix: P, px, radius: br(RADIUS.dat) }, CWY.map);
+  return recolor({ form: 'M', model: 'dat', w: W, h: H, layers: bayLayers(studio('dat', layers, st)), mat: m, light: L, prefix: P, px, radius: br(RADIUS.dat) }, CWY.map);
 }
 
 /* ================================================================== BAUHAUS: a white radio-cassette, after Braun */
@@ -2568,13 +2583,13 @@ const CW = {
     { id: 'silver84', name: "Silver '84", bg: '#b9bdc2', L: [120, 205, 255],
       m: { metal: true, face: { tex: 'alu_pale' }, key: { tex: 'alu_pale', icon: '#2e3135' }, slider: { tex: 'alu_pale' }, ink: '#2e3236', hi: 'rgba(255,255,255,.6)', engraved: true, etched: false, edge: .8, lip: 'rgba(255,255,255,.8)', lipDark: 'rgba(0,0,0,.3)', knob: { skirtC: ['#2a2c2f', '#90959b'], face: 'spun', pointer: '#26292c' } },
       map: { '#34363a': '#d4d8dc', '#1c1d20': '#a7acb2', '#55585d': '#7d8288' } },
-    { id: 'wine', name: 'Wine', bg: '#1f0d0e', L: [255, 170, 84],
-      m: { face: { tex: 'anod_wine' }, key: { tex: 'anod_wine', icon: '#f0dcd2' }, slider: { tex: 'anod_wine' }, ink: '#ecd4c8', knob: { skirtC: ['#1e0a0e', '#6e3440'], face: 'spun_dark', pointer: '#f4e6de' } },
-      map: { '#34363a': '#3b181c', '#1c1d20': '#1e0a0d', '#55585d': '#61403f' } },
-    // dark green anodising with the yellow-green phosphor of the mid 80s
-    { id: 'pine', name: 'Pine', bg: '#14251d', L: [190, 255, 122],
-      m: { face: { tex: 'anod_pine' }, key: { tex: 'anod_pine', icon: '#dcebdf' }, slider: { tex: 'anod_pine' }, ink: '#cfe0d3', knob: { skirtC: ['#0c1a13', '#3d5c4b'], face: 'spun_dark', pointer: '#e6f2e8' } },
-      map: { '#34363a': '#1f3a2d', '#1c1d20': '#0f1f17', '#55585d': '#456353' } },
+    // quiet colours only (his wish): a grey with a hint of brown, and one with a hint of blue
+    { id: 'mocha', name: 'Mocha', bg: '#3a342f', L: [255, 184, 106],
+      m: { face: { tex: 'anod_mocha' }, key: { tex: 'anod_mocha', icon: '#efe8df' }, slider: { tex: 'anod_mocha' }, ink: '#ece4d9', knob: { skirtC: ['#1c1815', '#6b6058'], face: 'spun_dark', pointer: '#f3ede5' } },
+      map: { '#34363a': '#3d3732', '#1c1d20': '#211d1a', '#55585d': '#625a53' } },
+    { id: 'slate', name: 'Slate', bg: '#454e58', L: [196, 244, 156],
+      m: { face: { tex: 'anod_slate' }, key: { tex: 'anod_slate', icon: '#eef2f6' }, slider: { tex: 'anod_slate' }, ink: '#e9eef3', knob: { skirtC: ['#1b2026', '#69747f'], face: 'spun_dark', pointer: '#f0f4f8' } },
+      map: { '#34363a': '#4a545f', '#1c1d20': '#272d34', '#55585d': '#6c7783' } },
   ],
   bauhaus: [
     { id: 'stone', name: 'Stone', bg: '#d5d1c7',
@@ -3111,5 +3126,5 @@ function legs(model, cw, w, cond) {
   return { h, svg: `<defs>${defs}</defs>${floor}${xs.map((x) => contact(x + fw / 2, fw, fh + .2)).join('')}${xs.map(foot).join('')}${lip}` };
 }
 
-G.RPE = { FORMDEF, grilleHoles, datGear, DG_LIDY, NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datPlaces, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { BAY, toBay, FORMDEF, grilleHoles, datGear, DG_LIDY: toBay([0, DG_LIDY])[1], NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech: (...a) => inBay(datMech(...a)), datPlaces(t, pin) { const p = datPlaces(t, pin), o = {}; for (const n of ['post0', 'post1', 'roller']) o[n] = toBay(p[n]); return o; }, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);

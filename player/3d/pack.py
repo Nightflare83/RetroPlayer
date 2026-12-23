@@ -6,7 +6,7 @@ import sys, os, json, base64, io, glob, numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter as blur
 from exr import load, rgb, grp, gray
-from layout import L as LAYOUT, DAT, DAT_RECT, DAT_POST
+from layout import L as LAYOUT, DAT, DAT_RECT, DAT_POST, bayR
 R,MODEL,OUT=sys.argv[1].rstrip('/')+'/'+sys.argv[2]+'/',sys.argv[2],sys.argv[3]; LAY=LAYOUT.get(MODEL,{}); W,H=LAY.get('W',560),LAY.get('H',250); FORM='btn' in LAY
 pack={'v':2,'img':{}}; size=0; SC=None; LAMPS=(('amb',1.),('L',2.6),('C',2.6),('R',2.6))
 def enc(name,a,rect,mx=None,q=94,g=2.4):
@@ -114,5 +114,5 @@ else:
           fr=[load(f) for f in sorted(glob.glob(R+part+'[0-9][0-9].exr'))]; r=box(LAY[part]); pack[part]=len(fr)
           for g in ('amb','L','C','R','bay'): enc(pre+g,np.vstack([gray(grp(f,g)) for f in fr]),(r[0],r[1],r[2],r[3]*len(fr)),pack['img']['b_'+g][1],q=90)
         c=load(R+'G.exr'); [enc('g_'+g,gray(grp(c,g)),box(LAY['win']),None) for g in ('amb','L','C','R')]
-        x,y=DAT_POST[1][2]; sprite('post','post',(x-6,y-6,12,12),LAMPS+(('bay',None),)); sprite('roller','roller',(152,102,16,16),LAMPS+(('bay',None),))
+        x,y=DAT_POST[1][2]; sprite('post','post',bayR(x-6,y-6,12,12),LAMPS+(('bay',None),)); sprite('roller','roller',bayR(152,102,16,16),LAMPS+(('bay',None),))
 os.makedirs(os.path.dirname(OUT) or '.',exist_ok=True); open(OUT,'w').write('(window.__RETRO_3D=window.__RETRO_3D||{})[%s]='%json.dumps(MODEL)+json.dumps(pack,separators=(',',':'))+';\n'); print('%s: %.2f MB'%(MODEL,size*4/3/1048576))

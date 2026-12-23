@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.10.0';
+  const VERSION = '4.10.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -46,7 +46,7 @@
   if (!['mint', 'lived'].includes(S.condition)) S.condition = 'mint';
   // the 3D mode's lamps: how strong the light is, where it comes from, how much of it the metal and glass mirror, its
   // warmth, the glow of the display and the key lamps, the lamp in the tape bay
-  const LAMP = { light: { dim: .58, normal: 1, bright: 1.4 }, from: { L: 'L', C: 'C', R: 'R' }, refl: { off: 0, soft: .45, medium: 1, strong: 1.7 }, warm: { cool: 'cool', neutral: 'neutral', warm: 'warm' }, glow: { soft: .45, normal: 1, strong: 1.8 }, bay: { off: 0, on: 1 } };
+  const LAMP = { light: { dim: .62, normal: 1, bright: 1.4 }, from: { L: 'L', C: 'C', R: 'R' }, refl: { off: 0, soft: .45, medium: 1, strong: 1.7 }, warm: { cool: 'cool', neutral: 'neutral', warm: 'warm' }, glow: { soft: .45, normal: 1, strong: 1.8 }, bay: { off: 0, on: 1 } };
   const LAMP0 = { light: 'normal', from: 'L', refl: 'medium', warm: 'neutral', glow: 'normal', bay: 'on' };
   S.d3 = S.d3 === true; S.lamp = Object.assign({}, LAMP0, typeof S.lamp === 'object' && S.lamp || {});
   for (const k in S.lamp) if (!LAMP[k]) delete S.lamp[k]; else if (!(S.lamp[k] in LAMP[k])) S.lamp[k] = LAMP0[k];
@@ -211,14 +211,14 @@
     const used = FACE_RULES.filter(([fam]) => svg.includes(fam));
     return (used.length ? used : FACE_RULES).map((r) => r[1]).join('');
   }
-  async function bakeFresh(canvas, l, W, H, P, px) {
+  async function bakeFresh(canvas, l, W, H, P, px, soft) {
     const fonts = l.svg.includes('<text') ? `<style>${fontsFor(l.svg)}</style>` : '';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${l.w} ${l.h}">${fonts}${defsFor(P, px, l.svg)}${l.svg}</svg>`;
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     try {
       const img = new Image(); img.src = url; await img.decode();
       const off = document.createElement('canvas'); off.width = W; off.height = H;
-      off.getContext('2d').drawImage(img, 0, 0, W, H);
+      off.getContext('2d', { willReadFrequently: !!soft }).drawImage(img, 0, 0, W, H);
       canvas.width = W; canvas.height = H;
       canvas.getContext('2d').drawImage(off, 0, 0);      // swap in one step: no half-drawn frame
       off.width = off.height = 0;
@@ -765,6 +765,7 @@
   .rp-root *{box-sizing:border-box}
   .rp-l{position:absolute;pointer-events:none}
   .rp-l.clip{overflow:hidden}
+  .rp-flat>canvas{visibility:hidden}
   .rp-l>svg,.rp-l>canvas{position:absolute;left:0;top:0;overflow:visible;display:block}
   .rp-l[data-act],.rp-hit{pointer-events:auto}
   .rp-hit{position:absolute}
@@ -818,7 +819,7 @@
   .rp-root.d3 .rp-seg{padding:.125em;gap:.06em;box-shadow:none;overflow:visible;border-radius:0}
   .rp-root.d3 .rp-g{gap:.5em}
   .rp-root.d3 .rp-g b,.rp-root.d3 .rp-val,.rp-root.d3 .rp-tab.on{color:var(--d3-text)}
-  .rp-root.d3 .rp-tab{color:color-mix(in srgb,var(--d3-text) 82%,transparent)}
+  .rp-root.d3 .rp-tab{color:color-mix(in srgb,var(--d3-text) 98%,transparent)}
   .rp-root.d3 .rp-btn,.rp-root.d3 .rp-btn:active{background:none;box-shadow:none;color:var(--d3-key);text-shadow:none}
   .rp-root.d3 .rp-btn.on{background:none;box-shadow:none;color:var(--d3-on)}
   .rp-root.d3.d3lit .rp-btn.on{text-shadow:0 0 .5em color-mix(in srgb,var(--lit) 55%,transparent)}
@@ -871,8 +872,8 @@
   const legsOn = () => !!(S.legs && (APP || window.__rpLegsAnywhere) && (S.form === 'M' || S.form === 'L'));
   const legsH = () => (legsOn() ? RPE.LEG_H[S.model] || 0 : 0);
   const fullH = (D) => D.h + (S.drawer ? drawerH() : 0) + legsH();      // the body, the drawer when out, the feet
-  function drawerH() {
-    const narrow = S.form === 'Z' || S.form === 'S';
+  function drawerH(form = S.form) {
+    const narrow = form === 'Z' || form === 'S';
     if (ui.library) { const rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4)); return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42)); }
     // the tabs, then the longest tab's rows: on a narrow player each label sits over its row, and the speakers may wrap
     const n = Math.max(...drTabs().map(([k]) => drawerRows(k).length));
@@ -882,6 +883,8 @@
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
   const ANIMATED = /^(reel[LR]Hub|record|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer)|spec|datMech|drumHeads|drumBlur|datTest)$/;
+  // of these, the ones that move all the time have a layer of their own from the start; a line of text gets one while it scrolls (marqueeOf)
+  const OWN_LAYER = /^(reel[LR]Hub|record|needle\d|levelPointer|dialStrip|fly(Skirt|Pointer)|drumHeads)$/;
   const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText', 'casTitle', 'casArtist'];
 
   const PIP_CORNER = 13;
@@ -896,7 +899,7 @@
      Its pictures are a file of their own, read only when the mode is on */
   const D3 = typeof RP3D !== 'undefined' ? RP3D : window.RP3D;
   const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && D3.DECK[S.model]);
-  const D3_FORMS = 'SMLZ';      // the sizes that have been rendered
+  const D3_FORMS = 'MZ';      // the sizes that have been rendered
   const d3Want = () => d3Can() && S.d3 && D3_FORMS.includes(S.form);
   const LIGHT0 = { silver: 'amber', black84: 'mint', bauhaus: 'pearl', dat: 'ice' };
   // the light of a player's lamps and display: the screen colour that was picked, or its own
@@ -912,44 +915,60 @@
     try { await D3.load(d3Id(), window.__rp3dSrc || '3d/', document); return true; }
     catch (e) { errors.push('3D: ' + e.message); S.d3 = false; save(); sp.notify('Retro Player: the 3D pictures are missing. Run the update command once more'); return false; }
   }
+  // a picture that stands still: kept in ordinary memory, out of the graphics chip's (it is shown from the floor, see below)
+  const plain = (c) => { c.getContext('2d', { willReadFrequently: true }); return c; };
   const showPic = (el, pic) => { el.width = pic.width; el.height = pic.height; el.getContext('2d').drawImage(pic, 0, 0); };
   // the lettering or a cassette's print, drawn flat; the studio lights it
   async function inkOf(svg, x, y, w, h, q, P) {
     const x0 = Math.round(x * q), y0 = Math.round(y * q), W = Math.round((x + w) * q) - x0, H = Math.round((y + h) * q) - y0, c = document.createElement('canvas');
-    await bakeFresh(c, { svg, w, h }, W, H, P, q); return c;
+    c.getContext('2d', { willReadFrequently: true });      // it is read pixel by pixel: kept out of the graphics chip, from where that takes long
+    await bakeFresh(c, { svg, w, h }, W, H, P, q, true); return c;
+  }
+  /* the studio's finished pictures, kept (up to 120 MB, the longest unused go first): a player, a size or a colour that was
+     shown before, or drawn ahead (prewarm), is there at once */
+  const PICS = new Map(); let picsB = 0;
+  const picKey = (look, l, down) => { const { art, ...d } = l.d3; return hashStr(JSON.stringify([lampsOf(look), look.sc * look.dpr, l.x, l.y, l.w, l.h, d, down ? 1 : 0, l.deg]) + ((art || '') + l.svg).split(look.P).join('§')); };
+  const PIC_KINDS = /^(body|door|dcas|heads|card|glass|shade|sprite|cell|knob)$/;
+  async function pictureOf(look, l, down, alive) {
+    const key = picKey(look, l, down), hit = PICS.get(key); if (hit) { PICS.delete(key); PICS.set(key, hit); return hit.r; }
+    const q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, rect = [l.x, l.y, l.w, l.h]; let r = null;
+    if (d.kind === 'body') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return null; r = await D3.body(o, q, ink, alive, d.cards); }
+    else if (d.kind === 'door') {
+      const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${(D3.deep(D3.SZ) / (d.k || 1)).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], D3.casQ(o, q), look.P); if (!alive()) return null;
+      r = await D3.door(o, q, art, { id: d.id, d: d.d, radii: d.radii, runs: d.runs }, alive);
+    } else if (d.kind === 'dcas') {      // the DAT cassette, open in the deck or (shut) as it looks outside it
+      const art = await inkOf(`<g transform="translate(${((d.at ? d.at[0] : 73.2) - l.x).toFixed(3)} ${((d.at ? d.at[1] : 20) - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P); if (!alive()) return null;
+      r = D3.dcas(o, q, art, { d: d.d, radii: d.radii, runs: d.runs }, d.shut);
+    } else if (d.kind === 'heads') r = D3.heads(o, q);
+    else if (d.kind === 'card') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return null; r = D3.card(o, q, rect, ink); }
+    else if (d.kind === 'glass') r = D3.glass(o, q, d.r);
+    else if (d.kind === 'shade') r = D3.shade(o, q, rect);
+    else if (d.kind === 'sprite') r = D3.sprite(o, q, d.n, d.tint, d.flat, d.high);
+    else if (d.kind === 'knob') r = D3.knob(o, q, rect, D3.knobAt(o, l.deg || 0), d.rad, d.n);
+    else if (d.kind === 'cell') r = D3.cell(o, q, rect, down, d.lit, d.L);
+    if (!r) return null;
+    const c = r.pic || r, b = c.width * c.height * 4; PICS.set(key, { r, b }); picsB += b;
+    for (const [k, v] of PICS) { if (picsB <= 120e6) break; if (k === key) continue; PICS.delete(k); picsB -= v.b; }
+    return r;
   }
   /* paints one of the studio's layers. Slow ones (the front, the door) are worked out beside the old picture and swapped
      in when done; a newer request makes an older one give up */
   async function paint3d(st, p, l, fade, hold) {
-    const look = st.look, q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, el = p.el, id = p.job = (p.job || 0) + 1, alive = () => p.job === id && D3.has(d3Id(look)), put = (f) => (hold ? hold.push(() => { if (p.job === id) f(); }) : f()), rect = [l.x, l.y, l.w, l.h];
-    const sized = (r) => put(() => { showPic(el, r.pic); el.style.width = r.w * look.sc + 'px'; el.style.height = r.h * look.sc + 'px'; });
+    const look = st.look, q = look.sc * look.dpr, d = l.d3, el = p.el, id = p.job = (p.job || 0) + 1, alive = () => p.job === id && D3.has(d3Id(look)), put = (f) => (hold ? hold.push(() => { if (p.job === id) f(); }) : f()), rect = [l.x, l.y, l.w, l.h];
     if (!D3.has(d3Id(look))) return;
-    if (d.kind === 'body') {
-      const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return;
-      const pic = await D3.body(o, q, ink, alive, d.cards); if (pic && alive()) put(() => showPic(el, pic));
-    } else if (d.kind === 'door') {
-      const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${(D3.deep(D3.SZ) / (d.k || 1)).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], D3.casQ(o, q), look.P); if (!alive()) return;
-      const r = await D3.door(o, q, art, { id: d.id, d: d.d, radii: d.radii, runs: d.runs }, alive); if (!r || !alive()) return;
-      put(() => { showPic(el, r.pic); st.d3door = r; drawHubs(st, true); });
-    } else if (d.kind === 'dcas') {      // the DAT cassette, open in the deck or (shut) as it looks outside it
-      const art = await inkOf(`<g transform="translate(${((d.at ? d.at[0] : 73.2) - l.x).toFixed(3)} ${((d.at ? d.at[1] : 20) - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P); if (!alive()) return;
-      const r = D3.dcas(o, q, art, { d: d.d, radii: d.radii, runs: d.runs }, d.shut); put(() => { showPic(el, r.pic); if (!d.shut) { st.d3door = r; drawHubs(st, true); } });
-    } else if (d.kind === 'heads') sized(D3.heads(o, q));
-    else if (d.kind === 'card') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (alive()) { const pic = D3.card(o, q, rect, ink); put(() => showPic(el, pic)); } }
-    else if (d.kind === 'glass') { const pic = D3.glass(o, q, d.r); put(() => showPic(el, pic)); }
-    else if (d.kind === 'shade') { const pic = D3.shade(o, q, rect); put(() => showPic(el, pic)); }
-    else if (d.kind === 'sprite') sized(D3.sprite(o, q, d.n, d.tint, d.flat, d.high));
-    else if (d.kind === 'gears') { p.gt = l.turn || 0; const pic = D3.gears(o, q, rect, p.gt); put(() => showPic(el, pic)); }
-    else if (d.kind === 'motor') { p.mk = null; p.at3 = p.at3 || 0; const n = p.at3, pic = D3.gears(o, q, rect, n, 'motor'); put(() => showPic(el, pic)); }
-    else if (d.kind === 'knob') { p.at3 = D3.knobAt(o, l.deg || 0); const pic = D3.knob(o, q, rect, p.at3, d.rad, d.n); p.mk = null; put(() => showPic(el, pic)); }
-    else if (d.kind === 'cell') {
-      const pic = D3.cell(o, q, rect, d.down || !!p.held, d.lit, d.L);
-      if (fade && !calm()) {      // the key is on its way: the two positions melt into each other, as fast as it travels
-        const g = el.cloneNode(false); g.getContext('2d').drawImage(el, 0, 0); g.classList.add('rp-ghost'); for (const e of p.wrap.querySelectorAll('.rp-ghost')) e.remove();
-        g.style.position = 'absolute'; g.style.left = g.style.top = '0'; p.wrap.appendChild(g); showPic(el, pic);
-        g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
-      } else put(() => showPic(el, pic));
+    if (d.kind === 'gears' || d.kind === 'motor') {
+      const m = d.kind === 'motor', n = m ? (p.at3 = p.at3 || 0) : (p.gt = l.turn || 0); if (m) p.mk = null;
+      const pic = D3.gears(lampsOf(look), q, rect, n, m ? 'motor' : undefined); put(() => showPic(el, pic)); return;
     }
+    const down = d.kind === 'cell' && (d.down || !!p.held), r = PIC_KINDS.test(d.kind) ? await pictureOf(look, l, down, alive) : null; if (!r || !alive()) return;
+    if (d.kind === 'door' || d.kind === 'dcas') put(() => { showPic(el, r.pic); if (!d.shut) { st.d3door = r; drawHubs(st, true); } });
+    else if (d.kind === 'heads' || d.kind === 'sprite') put(() => { showPic(el, r.pic); el.style.width = r.w * look.sc + 'px'; el.style.height = r.h * look.sc + 'px'; });
+    else if (d.kind === 'knob') { p.at3 = D3.knobAt(lampsOf(look), l.deg || 0); p.mk = null; put(() => showPic(el, r)); }
+    else if (d.kind === 'cell' && fade && !calm()) {      // the key is on its way: the two positions melt into each other, as fast as it travels
+      const g = el.cloneNode(false); g.getContext('2d').drawImage(el, 0, 0); g.classList.add('rp-ghost'); for (const e of p.wrap.querySelectorAll('.rp-ghost')) e.remove();
+      g.style.position = 'absolute'; g.style.left = g.style.top = '0'; p.wrap.appendChild(g); showPic(el, r);
+      g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
+    } else put(() => showPic(el, r));
   }
   const hubDeg = (p) => { const t = p.anim ? p.anim.currentTime / 1000 : 0; return (p.l.rotate || 0) - 360 * (((t % 1) + 1) % 1); };
   function drawHubs(st, force) {
@@ -959,14 +978,14 @@
       const a = hubDeg(p), k = Math.round(a / 2) * 2 + (ui.doorOpen ? 'o' : ''); if (!force && k === p.deg) return;
       p.deg = k; D3.hub(p.el, st.d3door, i, a, ui.doorOpen);
       const h = st.d3door.hubs[i], sc = st.sc;      // on whole pixels, exactly where its hole in the door's picture is
-      p.wrap.style.left = h.x * sc + 'px'; p.wrap.style.top = h.y * sc + 'px'; p.el.style.width = p.el.style.height = h.n / st.dpr + 'px';
+      p.wrap.style.left = h.x * sc + 'px'; p.wrap.style.top = h.y * sc + 'px'; p.el.style.left = p.el.style.top = '0'; p.el.style.width = p.el.style.height = h.n / st.dpr + 'px';
     });
   }
 /* every picture of a stage, one after another with room for a frame between them, then all shown at once */
   async function paintAll(st, still) {
     const L = st.look, id = st.lit = (st.lit || 0) + 1, on = () => st.lit === id && still() && D3.has(d3Id(L)), hold = [];
     if (!on()) return; st.busy = id;
-    await D3.warm(lampsOf(L), L.sc * L.dpr, on);
+    if (Object.values(st.parts).some((p) => p.l.d3 && PIC_KINDS.test(p.l.d3.kind) && !PICS.has(picKey(L, p.l, p.l.d3.kind === 'cell' && (p.l.d3.down || !!p.held))))) await D3.warm(lampsOf(L), L.sc * L.dpr, on);
     for (const p of Object.values(st.parts)) {
       if (!p.l.d3 || p.l.d3.kind === 'hub') continue; if (!on()) { if (st.busy === id) st.busy = 0; return; }
       try { await paint3d(st, p, p.l, 0, hold); } catch (e) { errors.push('3D ' + p.l.name + ': ' + e.message); }
@@ -976,22 +995,38 @@
     if (st.busy === id) st.busy = 0;
   }
   function relight() { const st = stage; if (st && st.look.d3) { paintAll(st, () => stage === st); repaintTray(); } }
-  /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
-  let prewarmT = null;
+  /* in a quiet moment, draw what may be asked for next, so it is there at once: in 3D the drawer's metal, the other players in
+     this size and this player in the other sizes; otherwise the next player's panels. A little at a time, never in the way of
+     the music, and once per look (AHEAD) */
+  let prewarmT = null, aheadId = 0; const AHEAD = new Set();
+  const lookFor = (form, model, d3) => ({ form, model, cw: S.cw[model] || 0, mat: MODELS[model].mat, light: MODELS[model].light, sc: S.size[form], dpr: dprOf(), P: 'rp' + ((gen + 1) % 2), d3 });
   function prewarm() {
-    cancel(prewarmT);
+    const d3 = !!(stage && stage.look.d3);
+    cancel(prewarmT); const id = ++aheadId, on = () => id === aheadId && !!stage && stage.look.form === S.form && !!stage.look.d3 === d3 && visible && !drag.active, rest = (ms = 40) => new Promise((r) => later(r, ms));
     prewarmT = later(() => safe('prewarm', async () => {
-      if (!stage || !visible || S.drawer || drag.active || stage.look.d3) return;
-      const next = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length], md = MODELS[next];
-      const sc = scale(), dpr = dprOf(), P = 'rp' + ((gen + 1) % 2), look = { form: S.form, model: next, cw: S.cw[next] || 0, mat: md.mat, light: md.light, sc, dpr, P }, D = describe(look);
-      for (const l of D.layers) {
-        if (!(l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name))) continue;
-        const c = doc.createElement('canvas'); await bakeInto(c, l, sc, dpr, P, sc * dpr); c.width = c.height = 0;
-        await new Promise((r) => later(r, 30));       // a little at a time, never in the way of the music
-        if (!stage || S.model === next) return;
+      if (!on() || !d3 && S.drawer || d3 && !d3Want()) return;
+      const next = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length], i = MODEL_ORDER.indexOf(S.model), others = MODEL_ORDER.map((_, k) => MODEL_ORDER[(i + k) % 4]).slice(1);
+      if (d3 && !S.drawer) await trayAhead(stage.look, stage.D.w, on);
+      if (!on()) return;
+      const looks = d3 ? [...others.map((m) => lookFor(S.form, m, true)), ...[...'SMLZ'].filter((f) => f !== S.form && D3_FORMS.includes(f)).map((f) => lookFor(f, S.model, true))] : [lookFor(S.form, next, false)];
+      for (const look of looks) {
+        const { P, ...known } = look, key = JSON.stringify([known, S.condition, S.screen, d3 && S.lamp]); if (AHEAD.has(key)) continue;
+        if (d3) await D3.load(d3Id(look), window.__rp3dSrc || '3d/', document); if (!on()) return; await rest();
+        const D = describe(look), D3L = D.layers.filter((l) => l.d3 && PIC_KINDS.test(l.d3.kind));
+        if (D3L.length) { await D3.warm(lampsOf(look), look.sc * look.dpr, on); await rest(); }
+        for (const l of D.layers) {
+          if (!on()) return;
+          if (l.d3) { if (!PIC_KINDS.test(l.d3.kind)) continue; await pictureOf(look, l, !!l.d3.down, on); }
+          else if (l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name)) { const c = doc.createElement('canvas'); await bakeInto(c, l, look.sc, look.dpr, P, look.sc * look.dpr); c.width = c.height = 0; }
+          else continue;
+          await rest(l.d3 && l.d3.kind === 'cell' ? 8 : 40);
+        }
+        if (d3) await trayAhead(look, D.w, on); if (!on()) return;
+        AHEAD.add(key); if (AHEAD.size > 40) AHEAD.clear();
       }
-    }), 10000);      // once things have settled; it is a one-time cost per look
+    }), d3 ? 1500 : 10000);
   }
+  function trayAhead(look, W, on) { const s = look.sc, w = Math.round(W * s * look.dpr), h = Math.round(drawerH(look.form) * s * look.dpr); return D3.trayAhead(lampsOf(look), w / W, w, h, on); }
   /* build a whole new stage off-screen, then swap it in at once */
   async function buildStage() {
     await ensureAssets();
@@ -1017,8 +1052,9 @@
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
     defsSvg.innerHTML = defsFor(P, sc * dpr, D.layers.filter((l) => l.kind === 'part').map((l) => l.svg).join(''));
     r.appendChild(defsSvg);
+    // a picture lies on whole pixels of the screen, one of its own to each: a fraction off, and the browser would draw it soft
+    const sharp = (el, b, l, own) => { if (l.clip) return; const q = sc * dpr, X = Math.round(b.x * q), Y = Math.round(b.y * q); el.style.left = X / dpr - b.x * sc + 'px'; el.style.top = Y / dpr - b.y * sc + 'px'; el.style.width = (own ? Math.max(1, Math.round(l.w * q)) : Math.round((b.x + l.w) * q) - X) / dpr + 'px'; el.style.height = (own ? Math.max(1, Math.round(l.h * q)) : Math.round((b.y + l.h) * q) - Y) / dpr + 'px'; };
     const parts = {}, bakes = [], st3 = { parts, look, sc, dpr };
-    if (d3) r.classList.add('d3');
     for (const l of D.layers) {
       if (l.kind === 'hit') {
         const h = doc.createElement('div'); h.className = 'rp-hit'; h.dataset.act = l.act;
@@ -1033,20 +1069,20 @@
       if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
       let el;
       if (l.d3) {      // a picture of the 3D mode
-        el = doc.createElement('canvas'); el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px';
+        el = doc.createElement('canvas'); el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px'; if (!/^(hub|motor)$/.test(l.d3.kind)) plain(el); sharp(el, box, l, false);
         wrap.appendChild(el); r.appendChild(wrap); parts[l.name] = { wrap, el, l, svg: l.svg };
         continue;
       }
       if (l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name)) {
-        el = doc.createElement('canvas');
+        el = plain(doc.createElement('canvas'));
         el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px';
-        bakes.push(bakeInto(el, l, sc, dpr, P, sc * dpr));
+        sharp(el, box, l, true); bakes.push(bakeInto(el, l, sc, dpr, P, sc * dpr));
       } else {
         el = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
         el.setAttribute('viewBox', `0 0 ${l.w} ${l.h}`);
         el.setAttribute('width', l.w * sc); el.setAttribute('height', l.h * sc);
         el.innerHTML = l.svg;
-        if (ANIMATED.test(l.name) || /Skirt|Pointer|sw\d|wheel|disc|slider\d|reel[LR]Pack/.test(l.name)) el.style.willChange = 'transform';
+        if (OWN_LAYER.test(l.name)) el.style.willChange = 'transform';
       }
       wrap.appendChild(el); r.appendChild(wrap);
       parts[l.name] = { wrap, el, l, svg: l.svg };
@@ -1161,14 +1197,18 @@
   function fillDrawer() { if (!stage) return; stage.drawerEl.querySelector('.rp-in').innerHTML = drawerHTML(); safe('drawer', () => paintTray(stage)); }
   function paintTray(st, press) {
     const r = st.root, el = st.drawerEl, cv = el.querySelector('.rp-metal'), on = !!(st.look.d3 && D3 && D3.has(d3Id(st.look)) && D3.tray);
-    r.classList.toggle('d3', on); if (!on || !(S.drawer || press === 'warm')) return;
+    if (!on) { r.classList.remove('d3'); return; } if (!S.drawer) return;
     const sc = st.sc, dpr = st.dpr, w = Math.round(st.D.w * sc * dpr), h = Math.round(drawerH() * sc * dpr); if (!(w > 0 && h > 0)) return;
+    const lk = lampsOf(st.look); if (!D3.trayReady(lk, w / st.D.w, w, h)) {      // its bare metal is worked out beside what is shown, without holding anything up
+      const id = ui.trayId = (ui.trayId || 0) + 1; D3.trayAhead(lk, w / st.D.w, w, h, () => ui.trayId === id && stage === st).then(() => { if (ui.trayId === id && stage === st && S.drawer) safe('drawer', () => paintTray(st)); }); return;
+    }
+    r.classList.add('d3');      // (only now: until its picture is there the drawer's plain metal shows, never words on nothing)
     const o = el.getBoundingClientRect(), box = (e) => { const b = e.getBoundingClientRect(); return { x: (b.left - o.left) / sc, y: (b.top - o.top) / sc, w: b.width / sc, h: b.height / sc }; }, items = [], P = 1.5;
     for (const g of el.querySelectorAll('.rp-seg, .rp-btn, .rp-chip')) {
       if (g.classList.contains('rp-btn')) { const b = box(g); if (!g.parentElement.classList.contains('rp-seg')) items.push({ kind: 'well', x: b.x - P, y: b.y - P, w: b.w + 2 * P, h: b.h + 2 * P }); items.push(Object.assign(b, { kind: g.classList.contains('on') || g === press ? 'down' : 'up' })); }
       else items.push(Object.assign(box(g), { kind: 'well' }));
     }
-    const lk = lampsOf(st.look), res = D3.tray(lk, w / st.D.w, w, h, items);
+    const res = D3.tray(lk, w / st.D.w, w, h, items);
     cv.width = w; cv.height = h; cv.style.width = w / dpr + 'px'; cv.style.height = h / dpr + 'px'; cv.getContext('2d').drawImage(res.cv, 0, 0);
     // the lettering in the ink that reads best on what the light makes of the metal
     const con = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05), lum = (c) => { const v = c.map((x) => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
@@ -1271,8 +1311,15 @@
     if (l.rotate) t += `rotate(${l.rotate.toFixed(2)}deg) `;
     if (l.scale) t += `scale(${l.scale.toFixed(4)}) `;
     if (l.origin) p.el.style.transformOrigin = `${l.origin[0] * sc}px ${l.origin[1] * sc}px`;
-    if (/reel[LR]Pack/.test(l.name)) p.el.style.transition = 'transform 1.2s linear';
-    else if (l.name === 'arm') p.el.style.transition = calm() ? 'none' : 'transform 1.1s cubic-bezier(.45,.05,.35,1)';      // the tonearm swings over unhurried
+    // the tape on the reels and the tonearm creep a few thousandths of a pixel at a time: gliding there would keep the screen
+    // refreshing 60 times a second all song long. They take a step once it makes a third of a pixel, and glide only over a real jump
+    const creep = /reel[LR]Pack/.test(l.name) ? [l.scale, l.origin[0]] : l.name === 'arm' ? [(l.rotate || 0) * Math.PI / 180, l.h] : null; let jump = true;
+    if (creep) {
+      const by = p.crept && p.crept[1] === sc ? Math.abs(creep[0] - p.crept[0]) * creep[1] * sc * stage.dpr : 99; if (by < .34) return;
+      p.crept = [creep[0], sc]; jump = by > 1.5;
+    }
+    if (/reel[LR]Pack/.test(l.name)) p.el.style.transition = jump ? 'transform 1.2s linear' : 'none';
+    else if (l.name === 'arm') p.el.style.transition = calm() || !jump ? 'none' : 'transform 1.1s cubic-bezier(.45,.05,.35,1)';      // the tonearm swings over unhurried
     else if (/^sw\d$/.test(l.name)) p.el.style.transition = 'transform .14s cubic-bezier(.3,.7,.4,1)';
     else if (/(vol|knob)(Skirt|Pointer)$/.test(l.name) || l.name === 'disc') p.el.style.transition = ui.knob ? 'none' : 'transform .12s ease-out';
     else if (/^mode(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .18s cubic-bezier(.3,1.5,.5,1)';
@@ -1293,9 +1340,9 @@
       updatePlaybackRate(r) { hold(); rate = r; }, play() { hold(); on = true; }, pause() { hold(); on = false; }, cancel() { hold(); on = false; } };
   }
   function startReels() {
+    floorSoon(stage, 900);
     if (stage.parts.record) {
-      const p = stage.parts.record; p.el.style.transformOrigin = '50% 50%'; p.anim = p.el.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 1000, iterations: Infinity });
-      p.anim.currentTime = Math.random() * 1000; p.anim.pause(); p.rate = 1;
+      const p = stage.parts.record; p.el.style.transformOrigin = '50% 50%'; p.anim = clockwork(Math.random() * 1000); p.rate = 1; p.spin = 360;
     }
     for (const n of ['reelLHub', 'reelRHub']) {
       const p = stage.parts[n]; if (!p) continue;
@@ -1303,11 +1350,75 @@
         p.anim = clockwork(Math.random() * 1000); p.rate = 1; continue;
       }
       p.el.style.transformOrigin = `${p.l.origin[0] * stage.sc}px ${p.l.origin[1] * stage.sc}px`;
-      p.anim = p.el.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-360deg)' }], { duration: 1000, iterations: Infinity });
-      p.anim.currentTime = Math.random() * 1000;
-      p.anim.pause(); p.rate = 1;
+      p.anim = clockwork(Math.random() * 1000); p.rate = 1; p.spin = -360;
+    }
+    turnAll();
+  }
+  /* ------------------------------------------------------------------ the floor
+     Every canvas is a sheet of its own to the graphics chip, and all sheets under something that moves are laid over each other
+     again in every frame: some sixty of them for keys, lamps and panels that stand still. So once nothing has changed for a
+     moment, all the still pictures are drawn into one (the floor) and hidden. Whatever happens to one of them (pressed, lit,
+     opened, drawn anew) shows it again by itself in the same frame and takes it out of the floor; a moment later it lies back in */
+  const FLOOR_NOT = /^(hub|motor|gears)$/;
+  function floorBox(st, p) {      // where the browser puts it: on whole pixels of the screen
+    const q = st.dpr, x = (parseFloat(p.wrap.style.left) + (parseFloat(p.el.style.left) || 0)) * q, y = (parseFloat(p.wrap.style.top) + (parseFloat(p.el.style.top) || 0)) * q, w = (parseFloat(p.el.style.width) || p.el.width / q) * q, h = (parseFloat(p.el.style.height) || p.el.height / q) * q;
+    const X = Math.round(x), Y = Math.round(y); return [X, Y, Math.round(x + w) - X, Math.round(y + h) - Y];
+  }
+  const meets = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  function floorPatch(st, box) {      // draws one place of the floor anew from what lies in it
+    const F = st.floor, g = F.cv.getContext('2d'); g.save(); g.beginPath(); g.rect(...box); g.clip(); g.clearRect(...box);
+    for (const p of F.order) if (p.flat && meets(p.flat, box)) g.drawImage(p.el, ...p.flat);
+    g.restore();
+  }
+  function floorLift(st, p) {
+    if (!p.flat) return; const box = p.flat, now = performance.now(); p.flat = null; p.wrap.classList.remove('rp-flat'); floorPatch(st, box);
+    p.lifts = now - (p.liftAt || 0) < 6000 ? (p.lifts || 0) + 1 : 0; p.liftAt = now;      // what is lifted again and again stays out
+  }
+  function floorSoon(st, ms = 700) { cancel(st.floorT); st.floorT = later(() => { if (stage === st) safe('floor', () => floorLay(st)); }, ms); }
+  function floorLay(st) {
+    if (!visible) return; if (st.busy || ui.down || performance.now() - VIS.powerOn < 1500) return floorSoon(st);
+    const base = st.parts.base, view_ = doc.defaultView || window; if (!base || base.el.tagName !== 'CANVAS') return;
+    if (!st.floor) {
+      const F = st.floor = { cv: doc.createElement('canvas'), order: [], wrap: doc.createElement('div') }; F.wrap.className = 'rp-l rp-floor'; F.wrap.style.cssText = base.wrap.style.cssText; delete F.wrap.dataset.act;
+      const b = floorBox(st, base); F.cv.width = b[2]; F.cv.height = b[3]; F.cv.style.width = b[2] / st.dpr + 'px'; F.cv.style.height = b[3] / st.dpr + 'px'; F.wrap.appendChild(F.cv); st.root.insertBefore(F.wrap, base.wrap);
+      F.eye = new view_.MutationObserver((l) => { const seen = new Set(l.map((m) => m.target)); let any = false; for (const p of F.order) if (p.flat && (seen.has(p.wrap) || seen.has(p.el))) { floorLift(st, p); any = true; } F.eye.takeRecords(); if (any || l.length) floorSoon(st); });
+      for (const p of Object.values(st.parts)) if (p.el.tagName === 'CANVAS') F.eye.observe(p.wrap, { attributes: true, childList: true, subtree: true });
+    }
+    const F = st.floor, live = [], of = new Map(Object.values(st.parts).map((p) => [p.wrap, p])), full = [0, 0, F.cv.width, F.cv.height]; F.order = []; let later_ = false;
+    for (const w of st.root.children) {
+      const p = of.get(w); if (!p) { if (w.classList.contains('rp-shade')) live.push([parseFloat(w.style.left) * st.dpr, parseFloat(w.style.top) * st.dpr, parseFloat(w.style.width) * st.dpr, parseFloat(w.style.height) * st.dpr]); continue; }
+      const c = p.el, cs = view_.getComputedStyle(c), ws = view_.getComputedStyle(w); let ok = c.tagName === 'CANVAS' && c.width > 0 && c !== p.cv && !(p.l.d3 && FLOOR_NOT.test(p.l.d3.kind)) && !p.l.clip && (p.lifts || 0) < 4 && w.children.length === 1;
+      if (!ok && (cs.display === 'none' || c.tagName !== 'CANVAS' && !(c.innerHTML || '').trim())) continue;      // nothing to see
+      const b = c.tagName === 'CANVAS' && c.width > 0 ? floorBox(st, p) : [parseFloat(w.style.left) * st.dpr, parseFloat(w.style.top) * st.dpr, parseFloat(w.style.width) * st.dpr, parseFloat(w.style.height) * st.dpr];
+      for (const q of ok ? [cs, ws] : []) if (q.opacity !== '1' || q.transform !== 'none' || q.translate !== 'none' || q.scale !== 'none' || q.rotate !== 'none' || q.filter !== 'none' || q.mixBlendMode !== 'normal' || q.clipPath !== 'none' || (q.maskImage || 'none') !== 'none' || q.display === 'none') ok = false;
+      if (ok && (c.getAnimations().length || w.getAnimations().length)) { ok = false; later_ = true; }
+      if (ok && (b[0] < -.5 || b[1] < -.5 || b[0] + b[2] > full[2] + 1 || b[1] + b[3] > full[3] + 1)) ok = false;      // it stands out over the body's edge
+      if (ok && live.some((o) => meets(o, b))) ok = false;      // something that lives lies between it and the floor
+      if (window.__rpFloor && !ok) window.__rpFloor.push([p.l.name, c.tagName, live.length]);
+      if (!ok) { if (p.flat) { p.flat = null; p.wrap.classList.remove('rp-flat'); F.stale = true; } live.push(b); continue; }
+      F.order.push(p); if (!p.flat) F.stale = true; p.next = b;
+    }
+    if (F.stale) { for (const p of F.order) p.flat = p.next; floorPatch(st, full); for (const p of F.order) p.wrap.classList.add('rp-flat'); F.stale = false; }
+    F.eye.takeRecords(); if (later_) floorSoon(st);
+  }
+  function floorDrop(st) { cancel(st.floorT); if (st.floor) { st.floor.eye.disconnect(); st.floor.cv.width = st.floor.cv.height = 0; } }
+  /* what turns or scrolls for a long time moves with the one clock (kick), 30 times a second. An animation of the browser's
+     own would have the whole player put together anew at every refresh of the screen: 60 times a second, on a MacBook Pro 120 */
+  const frac = (t) => ((t % 1000) + 1000) % 1000 / 1000;
+  function turnAll() {
+    for (const n of ['record', 'reelLHub', 'reelRHub']) { const p = stage.parts[n]; if (!p || !p.spin || !p.anim) continue; const a = (frac(p.anim.currentTime) * p.spin).toFixed(1); if (a !== p.shown) { p.shown = a; p.el.style.transform = `rotate(${a}deg)`; } }
+  }
+  const ease = (k) => { let a = 0, b = 1, u = k; for (let i = 0; i < 18; i++) { u = (a + b) / 2; const x = 3 * u * (1 - u) * (1 - u) * .42 + 3 * u * u * (1 - u) * .58 + u * u * u; if (x < k) a = u; else b = u; } return u * u * (3 - 2 * u); };      // CSS's ease-in-out
+  function scrollAll() {
+    for (const n of MARQUEES) {
+      const p = stage.parts[n], m = p && p.anim && p.run; if (!m) continue;
+      const t = p.anim.currentTime / 1000 % m.T; if (t < m.hold && p.anim.currentTime > m.T * 1000 && p.anim.playState === 'running' && !view('playing')) p.anim.pause();      // with the music paused a line runs to its end once more, then stands at its start
+      const k = t < m.hold ? 0 : t < m.hold + m.scroll ? ease((t - m.hold) / m.scroll) : t < m.T - m.back ? 1 : 1 - ease((t - m.T + m.back) / m.back);
+      const x = Math.round((m.a + (m.b - m.a) * k) * stage.dpr) / stage.dpr; if (x !== p.shown) { p.shown = x; p.el.style.transform = `translateX(${x}px)`; }
     }
   }
+  const scrollOn = () => { if (view('playing')) for (const n of MARQUEES) { const p = stage.parts[n]; if (p && p.run && p.anim && p.anim.playState !== 'running') { p.anim.play(); kick(); } } };
+  const turning = () => { for (const n of ['record', 'reelLHub', 'reelRHub', ...MARQUEES]) { const p = stage.parts[n]; if (p && p.anim && p.anim.playState === 'running') return true; } return false; };
   // Lohr's record player: 45 turns a minute. The platter is heavy: it takes a second to come up to speed, and to come to rest
   function spinRecord() {
     const p = stage.parts.record, on = view('playing') || !!ui.wind; if (!p.anim) return;
@@ -1321,6 +1432,7 @@
   }
   function updateReels() {
     if (!stage || stage.D.form !== S.form) return;
+    scrollOn();
     if (stage.parts.record) spinRecord();
     if (!stage.parts.reelLHub) return;
     const dur = live.durMs, prog = dur ? clamp(posNow() / dur, 0, 1) : 0;
@@ -1377,12 +1489,17 @@
       const dh = l.h, d = Math.round(-l.shiftY / dh) - 1, prev = stage.drums[i];
       if (prev === d) continue;
       const sc = stage.sc;
-      const setY = (idx, tr) => { p.el.style.transition = tr ? 'transform .3s cubic-bezier(.35,.75,.35,1)' : 'none'; p.el.style.transform = `translateY(${(-idx * dh * sc).toFixed(2)}px)`; };
+      const setY = (idx, tr) => { if (tr && rafOn && view('playing') && p.at != null) { p.el.style.transition = 'none'; p.roll = { a: p.at, b: idx, t: performance.now(), dh }; p.at = idx; return; }
+        p.roll = null; p.at = idx; p.el.style.transition = tr ? 'transform .3s cubic-bezier(.35,.75,.35,1)' : 'none'; p.el.style.transform = `translateY(${(-idx * dh * sc).toFixed(2)}px)`; };
       if (prev == null) setY(d + 1, false);
       else if (d === 0 && prev === 9) { setY(11, true); later(() => { if (stage && stage.drums[i] === 0) setY(1, false); }, 340); }
       else setY(d + 1, Math.abs(d - prev) === 1 || (d === 9 && prev === 0) ? true : false);
       stage.drums[i] = d;
     }
+  }
+  // while music plays the drums move on the one clock, so that they never ask the screen for pictures of their own
+  function rollDrums(now) {
+    for (let i = 0; i < 4; i++) { const p = stage.parts['drum' + i], m = p && p.roll; if (!m) continue; const u = Math.min(1, (now - m.t) / 300), k = 1 - (1 - u) ** 3 * (1 + .6 * u); if (u >= 1) p.roll = null; p.el.style.transform = `translateY(${(-(m.a + (m.b - m.a) * k) * m.dh * stage.sc).toFixed(2)}px)`; }
   }
   /* long titles scroll: pause, glide to the end, pause, glide back (the browser runs it) */
   function updateMarquee() {
@@ -1394,7 +1511,7 @@
     const m = p.l.marquee, key = (p.svg || p.el.textContent) + '|' + m.viewW + '|' + stage.sc + '|' + S.scroll;      // the drawing itself: a dot-matrix line has no text in it
     if (p.mq === key) return;
     if (p.anim) { p.anim.cancel(); p.anim = null; }
-    p.el.style.transform = '';
+    p.el.style.transform = p.el.style.willChange = '';
     // measure the line as it is drawn (fonts, capitals, letter spacing all included) against the window it shows through
     let tl = Infinity, tr = -Infinity;
     for (const t of p.el.querySelectorAll('text, use')) { if (t.closest('[filter]')) continue; const r = t.getBoundingClientRect(); if (r.width) { tl = Math.min(tl, r.left); tr = Math.max(tr, r.right); } }
@@ -1411,10 +1528,7 @@
     const a = m.rtl ? -Math.max(0, cutR) : Math.max(0, cutL), b = m.rtl ? Math.max(0, cutL) + pad : -(Math.max(0, cutR) + pad);
     const over = Math.abs(b - a) / sc;
     const scroll = over / ({ slow: 12, normal: 22, fast: 40 }[S.scroll] || 22), back = over / 90, hold = 2.2, hold2 = 1.4, T = hold + scroll + hold2 + back;
-    p.anim = p.el.animate([
-      { transform: `translateX(${a}px)`, offset: 0 }, { transform: `translateX(${a}px)`, offset: hold / T, easing: 'ease-in-out' },
-      { transform: `translateX(${b}px)`, offset: (hold + scroll) / T }, { transform: `translateX(${b}px)`, offset: (hold + scroll + hold2) / T, easing: 'ease-in-out' },
-      { transform: `translateX(${a}px)`, offset: 1 }], { duration: T * 1000, iterations: Infinity });
+    p.run = { a, b, hold, scroll, back, T }; p.shown = null; p.el.style.willChange = 'transform'; p.anim = clockwork(0); p.anim.play(); scrollAll(); kick();
   }
   function updateDial() {
     if (!stage) return;
@@ -1428,8 +1542,7 @@
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
   const metered = () => S.form === 'M' || S.form === 'L' || !!(stage && (stage.parts.needle0 || stage.parts.bars));      // is there a meter to move (some of the small ones have one too)
-  function wantFrames() { return !!stage && visible && (metered() && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy() || hubsRun()); }
-  const hubsRun = () => { const p = stage.d3door && stage.parts.reelLHub; return !!(p && p.anim && p.anim.playState === 'running'); };      // the studio's hubs are drawn by this loop, also on a player without a meter
+  function wantFrames() { return !!stage && visible && (metered() && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy() || turning()); }
   /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
      it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
   let loopWin = null, loopId = 0, lastTick = 0;
@@ -1448,7 +1561,10 @@
         const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000); lastFrame = now; frames++;
         if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
         safe('meters', () => frameMeters(now, dt));
-        if (stage.d3door) safe('hubs', () => drawHubs(stage));
+        // the Technix: its reels turn slowly on the left, its display lives on the right. Drawn in turns, 15 times a second each, the
+        // screen never has to be made anew all the way across for them
+        const even = S.model === 'dat' && frames % 2 === 0 && !ui.wind && !datSearch();
+        safe('turning', () => { if (!even) turnAll(); scrollAll(); rollDrums(now); if (stage.d3door && !even) drawHubs(stage); });
         safe('dat', () => frameDat(now, dt));
         safe('dial', () => frameDial(now, dt));
         safe('wind', () => frameWind(now, dt));
@@ -1487,7 +1603,7 @@
       if (VIS.dl[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.dl[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
     }
     if (bars) drawBars(bars, dt);
-    if (stage.parts.spec) drawSpec(stage.parts.spec, now, dt);
+    const sp = stage.parts.spec; if (sp) { sp.dt = (sp.dt || 0) + dt; if (frames % 2 === 0 || sp.dt > .09) { drawSpec(sp, now, sp.dt); sp.dt = 0; } }      // an analyser's display is renewed 15 times a second, between the reels' own turns
     if (ptr && ptr.l.pointer) {      // from the meter's own stop at the left to +3
       const f = clamp(Math.max(VIS.df[0], VIS.df[1]), 0, 1.02), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
       if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
@@ -1621,7 +1737,7 @@
     if (bl) { const o = (1 - vis).toFixed(2); if (bl.el.style.opacity !== o) bl.el.style.opacity = o; }
     // switched on: every segment lights for a moment
     const t = p.datTest && p.datTest.el.querySelector('[data-test]');
-    if (t) { const on = !calm() && now - VIS.powerOn < 900; if (t.getAttribute('opacity') !== (on ? '1' : '0')) t.setAttribute('opacity', on ? '1' : '0'); }
+    if (t) { const on = !calm() && now - VIS.powerOn < 900; if (t.on3 !== on) { t.on3 = on; t.setAttribute('opacity', on ? '1' : '0'); p.datTest.el.style.display = on ? '' : 'none'; } }      // (hidden outright: unseen, it would still be laid over the screen in every frame)
     // the lamps and words that follow the transport (LOAD, LOADING), and the reels, change only at the steps between
     const cat = DATS.load <= 0 ? 0 : DATS.load < 1 ? 1 : DATS.pin < 1 ? 2 : 3;
     if (cat !== DATS.cat || search !== !!DATS.wasSearch) { DATS.cat = cat; DATS.wasSearch = search; sync(); updateReels(); }
@@ -1734,7 +1850,7 @@
         else if (what === 'tapepick') { const L = tapeList(); let i = L.indexOf(tapeNow()); i = (i + +val + L.length) % L.length; S.tapePick[S.model] = L[i]; S.tape = 'pick'; refresh(true); }
         else if (what === 'screen') { S.screen = val; save(); setLook({}); }
         else if (what === 'condition') { S.condition = val; save(); setLook({}); }
-        else if (what === 'd3') { S.d3 = val === 'on'; ui.fadeNext = true; save(); setLook({}); }
+        else if (what === 'd3') { S.d3 = val === 'on'; if (!S.d3) later(() => { if (!S.d3 && D3) { D3.drop(); PICS.clear(); picsB = 0; AHEAD.clear(); } }, 3000); ui.fadeNext = true; save(); setLook({}); }
         else if (what === 'legs') { S.legs = val === 'on'; save(); setLook({}, true); }      // the window grows or shrinks by the feet      // wear is its own layer: the player is rebuilt
         save(); sound('small');
         if (stage && S.drawer) fillDrawer();
@@ -1875,7 +1991,7 @@
       const lid = p.datLid, mech2 = p.datMech;
       if (lid) { lid.el.style.transition = fast ? 'none' : `${lid.l.d3 ? 'opacity' : 'transform'} .32s cubic-bezier(.4,0,.4,1) ${open ? delay + .12 : .36}s`; placePart(lid, lid.l); }
       // brought forward, the cassette hides the posts that stand in its mouth
-      if (mech2) { mech2.el.style.transition = fast ? 'none' : `clip-path .01s linear ${open ? delay + .3 : .7}s`; mech2.el.style.clipPath = open ? `inset(${((RPE.DG.casY + RPE.DAT.H * RPE.DG.casK + .6 - RPE.DG.win[1]) * sc).toFixed(1)}px 0 0 0)` : 'inset(0 0 0 0)'; }
+      if (mech2) { mech2.el.style.transition = fast ? 'none' : `clip-path .01s linear ${open ? delay + .3 : .7}s`; mech2.el.style.clipPath = open ? `inset(${((RPE.DG.casY + RPE.DAT.H * RPE.DG.casK + .6 - RPE.DG.win[1]) * RPE.BAY[0] * sc).toFixed(1)}px 0 0 0)` : 'inset(0 0 0 0)'; }
       for (const n of ['post0', 'post1', 'roller']) { const q = p[n]; if (q) { q.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? delay + .3 : .66}s`; q.wrap.style.opacity = open ? '0' : '1'; } }
       if (st.d3door) drawHubs(st, true);
       if (!open && !fast) DATS.seatAt = performance.now() + 800;      // the posts wait until the tray is down and the lid is up
@@ -2286,6 +2402,7 @@
   async function buildAndSwap(resize) {
     const prev = stage;
     const ns = await buildStage();
+    if (S.drawer && ns.look.d3 && D3.has(d3Id(ns.look))) await trayAhead(ns.look, ns.D.w, () => true);      // the drawer is open: its metal too
     if (!visible) return;
     const [nw, nh] = dims(ns);
     const doSwap = () => {
@@ -2307,6 +2424,7 @@
       }
       if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; host.style.borderRadius = ((stage.D.radius || 0) * stage.sc).toFixed(1) + 'px'; anchorHost(nw, nh); keepInside(); }      // the window is cut to the body's own corner
       if (hadFocus) try { root.focus({ preventScroll: true }); } catch (e) {}       // the keys keep working after a change of look
+      if (S.drawer) safe('drawer', () => paintTray(stage));      // in the same moment, or the words would stand on nothing
       startReels(); stage.drums = {}; refresh(true); updateMarquee(); updateDial(); safe('meters', () => frameMeters(performance.now(), 0)); kick(); prewarm();
     };
     if (pip && resize !== false) { await new Promise((res) => resizeThen(nw, nh, () => { doSwap(); res(); })); later(keepOnScreen, 120); }
@@ -2325,6 +2443,7 @@
       backgroundImage: tex ? `url(${tex})` : 'none', backgroundSize: `${720 * sc}px ${250 * sc}px`, backgroundBlendMode: tex ? (light ? 'multiply' : 'luminosity') : 'normal' });
   }
   function cleanup(st) {
+    floorDrop(st);
     for (const p of Object.values(st.parts)) { if (p.anim) p.anim.cancel(); if (p.el.tagName.toLowerCase() === 'canvas') { p.el.width = p.el.height = 0; } }
     st.root.remove();
   }
@@ -2335,7 +2454,7 @@
   let looking = false, lookQueued = null;
   async function setLook(ch, fromUser) {
     if (looking) { lookQueued = Object.assign(lookQueued || {}, ch); return; }
-    looking = true;
+    looking = true; aheadId++;      // (what is being drawn ahead stops)
     try {
       if (ch.form) { S.form = ch.form; }
       if (ch.model) { S.model = ch.model; S.mat = MODELS[ch.model].mat; S.light = MODELS[ch.model].light; ui.fadeNext = true; }
@@ -2387,6 +2506,7 @@
     el.classList.remove('in'); later(() => el.remove(), calm() ? 0 : 180);
   }
   async function toggleDrawer() {
+    if (!S.drawer && stage.look.d3 && D3.has(d3Id(stage.look))) { const st = stage; await trayAhead(st.look, st.D.w, () => stage === st); if (stage !== st) return; }      // (its metal is ready before it slides out)
     S.drawer = !S.drawer;
     if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('door', 'close'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round(fullH(D) * sc)]; })();
@@ -2488,6 +2608,7 @@
     VIS.powerOn = performance.now(); VIS.lv = [-45, -45]; VIS.df = [0, 0]; VIS.v = [0, 0];
     if (S.model === 'dat' && !calm()) { DATS.load = 0; DATS.spin = 0; DATS.pin = 0; DATS.cat = -1; DATS.lastLoad = -1; DATS.len = -1; }
     for (const [n, p] of Object.entries(stage.parts)) {
+      if (stage.floor) { floorLift(stage, p); floorSoon(stage, 1600); }
       if (/^lamp/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-in' });
       else if (S.model === 'black84' && /^(vfd(Title|Legends|Time|Seek)|bars|title|artist|time|seekLine|dialStrip|dialSource)$/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: .5, offset: .5 }, { opacity: 1 }], { duration: 520, easing: 'linear' });      // the tube's filaments warm for a moment, then the whole display is there
       else if (S.model === 'silver' && /^(info|title|artist|time|seekLine|dialStrip|dialSource)$/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'ease-in' });
@@ -2550,7 +2671,7 @@
     if (wantFrames() && now - lastTick > 1200) { why.push('frames ' + Math.round(now - lastTick) + ' ms'); rafOn = false; kick(); }
     for (const n of MARQUEES) {
       const p = stage.parts[n];
-      if (p && p.anim && p.anim.playState !== 'running') { why.push('scroll ' + n + ' ' + p.anim.playState); p.mq = null; marqueeOf(p); }
+      if (p && p.anim && view('playing') && p.anim.playState !== 'running') { why.push('scroll ' + n + ' ' + p.anim.playState); p.mq = null; marqueeOf(p); }
     }
     if (why.length && APP && now - FWATCH.last > 5000) { FWATCH.last = now; APP.log('rescued: ' + why.join(', ') + ' | form ' + S.form + ' size ' + scale() + ' model ' + S.model + ' visibility ' + doc.visibilityState + ' errors ' + errors.slice(-3).join(' / ')); }
   }

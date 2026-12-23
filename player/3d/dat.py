@@ -1,9 +1,24 @@
 """Technix DTR-90: one sheet of black glass with the tape transport behind it, a brushed strip with the keys below, and
 the DAT cassette (run by scene.py). What lies deep is placed so that its top is seen exactly where the engine puts it."""
-from layout import DAT, DAT_RECT, DAT_POST, DAT_CAP, DAT_DRUM, DT_KEYS
+from layout import DAT, DAT_RECT, DAT_POST, DAT_CAP, DAT_DRUM, DT_KEYS, DT_WIN, BAY, bayR
 at=lambda x,y,z:(280+(x-280)*(1600-z)/1600,125+(y-125)*(1600-z)/1600)
-KD,DF=DAT['K'],DAT['zF']; dq=lambda x,y,z=DF:at(DAT['x']+x*KD,DAT['y']+y*KD,z); dm=lambda pts,z=DF:[dq(*p,z) for p in pts]; dW,dH,lidY=DAT['W'],DAT['H'],DAT['lid']; wx,wy,ww,wh=LAY['win']
+KD,DF=DAT['K'],DAT['zF']; dq=lambda x,y,z=DF:at(DAT['x']+x*KD,DAT['y']+y*KD,z); dm=lambda pts,z=DF:[dq(*p,z) for p in pts]; dW,dH,lidY=DAT['W'],DAT['H'],DAT['lid']; wx,wy,ww,wh=DT_WIN
 zP=-24
+def to_bay(old):
+    # everything built since old (the transport, in its own units) moves to its place in the deck, BAY[0] times as large. Depth
+    # stays as it is; the small shear keeps every part exactly where the camera has to see it (at, above)
+    s,bx,by=BAY; f=lambda b,c:(b+s*c-c)
+    A=lambda v:Vector((280*U+s*(v[0]-280*U)+f(bx,280)*U*(1600*U-v[2])/(1600*U),(H-125)*U+s*(v[1]-(H-125)*U)-f(by,125)*U*(1600*U-v[2])/(1600*U),v[2]))
+    o_=A((0,0,0)); T=Matrix([[A(e)[i]-o_[i] for e in ((1,0,0),(0,1,0),(0,0,1))]+[o_[i]] for i in range(3)]+[[0,0,0,1]]); vl.update(); done=set()
+    for o in [o for o in bpy.data.objects if o not in old and o.type in('MESH','CURVE')]:
+        m=o.matrix_world.copy(); z=(m@(sum((Vector(c) for c in o.bound_box),Vector())/8)).z
+        for mt_ in o.data.materials:      # turned metal knows where its axis stands
+            if mt_ is None or mt_.name in done or not mt_.use_nodes: continue
+            for n in mt_.node_tree.nodes:
+                if n.type=='VECT_MATH' and n.operation=='SUBTRACT': c=A((*n.inputs[1].default_value[:2],z)); n.inputs[1].default_value=(c[0],c[1],0); done.add(mt_.name)
+        o.data.transform(T@m); o.matrix_world=Matrix.Identity(4)
+        if o.type=='CURVE': o.data.bevel_depth*=s
+    return A
 def curve(p,n=24): return [((1-t)**2*p[0][0]+2*t*(1-t)*p[1][0]+t*t*p[2][0],(1-t)**2*p[0][1]+2*t*(1-t)*p[1][1]+t*t*p[2][1]) for t in [i/n for i in range(n+1)]]
 def slot(pts,w):
     L_,R_=[],[]; n=len(pts)
@@ -17,23 +32,24 @@ def pinch(x,y):
     X,Y=at(x,y,-7); lathe('cap',X,Y,[(6,-19),(6,-8.2),(5.6,-7.6),(2.9,-7.4)],rubber,64,30,False); lathe('cap',X,Y,[(2.9,-7.7),(2.7,-6.9),(1.9,-6.7),(.9,-6.2),(.2,-6.15)],steel,48,30)
 if BODY:
     keyT=anod('tkey',1.,.31,.80); glassM=M('gsheet',Base_Color=(.0032,.0034,.0038),Roughness=.03,IOR=1.5)
-    hole=[] if JOB=='G' else [rr(wx,wy,ww,wh,5,10)]
-    plate('gsheet',rr(0,0,W,168,2.4,8),hole,-3,0,glassM,.35 if JOB=='G' else .22,4)
-    leds=[(x+w/2,176.8) for n,x,w in DT_KEYS if n in('power','play','pause','heart')]; fl=[(18.6+64*i,229) for i in range(4)]; fk=[(25+64*i,222,50,14) for i in range(4)]; wells=[(283,220,92,18,3),(382,220,44,18,3)]; jk=(462,194); kn=(514,194)
-    plate('top',rr(0,170.2,W,H-170.2,2.4,8),[rr(x-.55,181.45,w+1.1,22.5,2.8) for n,x,w in DT_KEYS]+[rr(x-.5,y-.5,w+1,h+1,2.4) for x,y,w,h in fk]+[rr(*w) for w in wells]+[circ(x,y,2.35,32) for x,y in leds+fl]+[circ(*jk,6.9,64)],-3.2,-.2,face,.5,4)
-    box('chassis',1.5,1.5,W-3,H-3,-64,-34,wellM,.5,1.5); box('rib',2,166,W-4,6,-6,-3.4,wellM,.1,.2)
+    hole=[] if JOB=='G' else [rr(*LAY['win'],5*BAY[0],10)]
+    plate('gsheet',rr(0,0,W,179,2.4,8),hole,-3,0,glassM,.35 if JOB=='G' else .22,4)
+    leds=[(x+w/2,185) for n,x,w in DT_KEYS if n in('power','play','pause','heart')]; fl=[(18.6+62*i,234) for i in range(4)]; fk=[(25+62*i,227.5,49,13) for i in range(4)]; wells=[(283,225.5,92,18,3),(382,225.5,44,18,3)]; jk=(450,199); kn=(518,207); kk=.85
+    plate('top',rr(0,181.2,W,H-181.2,2.4,8),[rr(x-.55,189.45,w+1.1,18.5,2.6) for n,x,w in DT_KEYS]+[rr(x-.5,y-.5,w+1,h+1,2.4) for x,y,w,h in fk]+[rr(*w) for w in wells]+[circ(x,y,2.35,32) for x,y in leds+fl]+[circ(*jk,6.9,64)],-3.2,-.2,face,.5,4)
+    box('chassis',1.5,1.5,W-3,H-3,-64,-34,wellM,.5,1.5); box('rib',2,177,W-4,6,-6,-3.4,wellM,.1,.2)
     for w in wells: ring('ch',w[0]+.1,w[1]+.1,w[2]-.2,w[3]-.2,2.9,.5,-.65,-.16,edge); recess('well',*w,-9,-.8,wellM)
-    for n,x,w in DT_KEYS: recess('well',x-.55,181.45,w+1.1,22.5,2.8,-9,-.8,wellM); cap('tkey',x,182,w,21.4,2.3,-9,(1.5 if DOWN else 3.9),keyT,1.0,.4)
+    for n,x,w in DT_KEYS: recess('well',x-.55,189.45,w+1.1,18.5,2.6,-9,-.8,wellM); cap('tkey',x,190,w,17.4,2.1,-9,(1.5 if DOWN else 3.9),keyT,1.0,.4)
     for x,y,w,h in fk: recess('well',x-.5,y-.5,w+1,h+1,2.4,-9,-.8,wellM); cap('tkey',x,y,w,h,2.1,-9,(.9 if DOWN else 2.7),keyT,.85,.25)
     lensM=lens('lensm',(.022,.022,.024),9.)
     for x,y in leds+fl: recess('lw',x-2.3,y-2.3,4.6,4.6,2.299,-3,-.6,wellM); group(lathe('lampl',x,y,[(2.05,-2.2),(1.95,-.3),(1.55,.35),(.9,.75),(.2,.9)],lensM,32,80),'led')
-    btns(283,220,btnM)
+    btns(283,225.5,btnM)
     # the headphone socket, turned from brass and gilt; the output knob, smooth and black
     gold=spun('gold',*jk,0,.20,.5,.7); gold.b.inputs[0].default_value=(.80,.56,.22,1)
     lathe('jack',*jk,[(6.8,-1.5),(6.8,1.2),(6.4,1.7),(5.3,1.8),(4.5,1.2),(3.7,.9),(3.15,.4),(3.1,-9)],gold,96,30,False); lathe('jackh',*jk,[(3.3,-8.8),(.1,-8.9)],black0,32)
-    kb=satin('kblack',(.013,.0135,.0145),.30,.5); lathe('kb',*kn,[(21.4,-.3),(20.9,.35),(20,.5)],edge,128,30,False)
-    lathe('knob',*kn,[(20,.4),(20,9.6),(19.6,10.6),(18.6,11.2),(16.2,11.4),(15.5,11.2)],kb,160,25,False); lathe('knobt',*kn,[(15.5,11.2),(15.3,14.4),(14.6,15.3),(13.2,15.7),(6,15.5),(.2,15.4)],kb,160,25)
-    lathe('knobr',*kn,[(16.6,11.42),(16.3,11.75),(15.9,11.8),(15.6,11.5)],edge,128,40,False)
+    kb=satin('kblack',(.013,.0135,.0145),.30,.5); lathe('kb',*kn,[(21.4*kk,-.3),(20.9*kk,.35),(20*kk,.5)],edge,128,30,False)
+    lathe('knob',*kn,[(a*kk,b*kk) for a,b in ((20,.4),(20,9.6),(19.6,10.6),(18.6,11.2),(16.2,11.4),(15.5,11.2))],kb,160,25,False); lathe('knobt',*kn,[(a*kk,b*kk) for a,b in ((15.5,11.2),(15.3,14.4),(14.6,15.3),(13.2,15.7),(6,15.5),(.2,15.4))],kb,160,25)
+    lathe('knobr',*kn,[(a*kk,b*kk) for a,b in ((16.6,11.42),(16.3,11.75),(15.9,11.8),(15.6,11.5))],edge,128,40,False)
+    before=set(bpy.data.objects)
     # ---- the transport: a dark plate with the slots the guide posts run in, the tray, the head drum, the capstan
     pm=M('tplate',Base_Color=(.050,.052,.057),Metallic=.9,Roughness=.42,Anisotropic=.6); tt=pm.n('ShaderNodeCombineXYZ'); tt.inputs[1].default_value=1; pm.l(tt.outputs[0],pm.inp('Tangent'))
     recess('tw',wx-1.5,wy-1.5,ww+3,wh+3,6,zP-4,-2.6,wellM)
@@ -108,9 +124,12 @@ if BODY:
     lathe('mb',X,Y,[(4.7,-18.52),(4.7,-17.7),(4.4,-17.4),(3.3,-17.35),(3.1,-17.6)],blued,64,30,False); lathe('mbr',X,Y,[(3.2,-17.6),(3.1,-16.9),(2.8,-16.7),(1.7,-16.7)],brass('mbrm',X,Y),64,30,False); lathe('msh',X,Y,[(1.7,-17),(1.7,-15.9),(1.4,-15.6),(.1,-15.55)],steel,32,40)
     for a in (-pi/2,pi/6,5*pi/6):
         x_,y_=X+19*cos(a),Y+19*sin(a); cyl('mlug',x_,y_,2.9,zP,-20.6,blued,.3); lathe('mls',x_,y_,[(1.75,-20.7),(1.7,-20),(1.35,-19.7),(.7,-19.7),(.65,-20.2),(.1,-20.2)],steel,24,30)
+    A_=to_bay(before); gearparts=[(*[(v/U if i==0 else H-v/U) for i,v in enumerate(A_(P(x,y,-19))[:2])],k,ps) for x,y,k,ps in gearparts]; c_=A_(P(*at(mx_,my_,-19),-19)); MOTOR=(c_[0]/U,H-c_[1]/U)
 if JOB in('post','roller'):
+    before=set(bpy.data.objects)
     if JOB=='post': post(*DAT_POST[1][2]); R_=(DAT_POST[1][2][0]-6,DAT_POST[1][2][1]-6,12,12)
     else: pinch(160,110); R_=(152,102,16,16)
+    to_bay(before); R_=bayR(*R_)
 # ---- the cassette: shell, label recess, window; the lid stands open in the deck and is shut outside it
 SHUT=args.get('lid')=='shut'; clearD=CLS=='DC'; hk=.672
 if JOB in('dshell','dshellT'):
@@ -148,6 +167,6 @@ if JOB=='dhub':
 RD=lambda c,r:(c[0]-r,c[1]-r,2*r,2*r); hn=(DAT['x']+DAT['hubs'][0][0]*KD,DAT['y']+DAT['hubs'][0][1]*KD)
 DEFD={'dshell':DAT_RECT,'dshellT':DAT_RECT,'dirr':DAT_RECT,'dpack':RD(hn,17),'dhub':RD(hn,8.5)}
 if JOB in('post','roller'): DEFD[JOB]=R_
-def tlamp(): bulb(117,wy+2.5,-3.2,(117,95,-20),130,2.6,2.1,'bay')      # the transport's own lamp, a short tube behind the glass's upper edge
+def tlamp(): s,bx,by=BAY; bulb(bx+117*s,by+(wy+2.5)*s,-3.2,(bx+117*s,by+95*s,-20),130*s,2.6*s,2.1*s*s,'bay')      # the transport's own lamp, a short tube behind the glass's upper edge
 if JOB!='G': tlamp()
 MECH=('drum','drumi','drumb','dlow','ds','mring','mb','mbr','capr','gear','gb','gr','coil','mls','rot','rotr','msh','ga','clip','gs','screw','cap','capstan')      # turned and wound parts: small lamps beside the glass draw the light on them in fans (light.py)

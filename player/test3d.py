@@ -1,14 +1,15 @@
-"""The 3D mode, tested in the stand-in Spotify: python3 test3d.py [black84|silver|bauhaus|dat ...]  (a deck's two halves: silver:1 silver:2, its small and large player: silver:3; pictures: tools/play3d.py)"""
-import asyncio, json, os, sys
+"""The 3D mode, tested in the stand-in Spotify: python3 test3d.py [black84|silver|bauhaus|dat ...]  (a deck's two halves: silver:1 silver:2, its small and large player: silver:3, its settings while things change: silver:4; pictures: tools/play3d.py)"""
+import asyncio, json, os, re, sys
 from playwright.async_api import async_playwright
 H = os.path.dirname(os.path.abspath(__file__)); URL = "file://" + H + "/harness.html"
 PACK = "file://" + os.path.abspath(os.environ.get("PACK", H + "/../dist/3d")) + "/"; res = []; MD = ''
+FORMS = re.search(r"D3_FORMS = '(\w+)'", open(H + '/runtime.js').read()).group(1)      # the sizes that have pictures
 # what differs from deck to deck: how many tapes it takes, where its lettering stands, what its colours measure
 SPEC = {
-    'black84': dict(tapes=12, ink={'TC-K84': [95, 17, 31, 9], 'LOGIC CONTROL': [140, 18, 59, 8], 'OPEN / CLOSE': [92, 219, 48, 8], 'VOLUME': [496, 144, 27, 8]}, cw=lambda c: c[1]['g'] > 1.7 * c[0]['g'] and c[2]['r'] > 1.6 * c[2]['g'] and c[3]['g'] > 1.3 * c[3]['r']),
+    'black84': dict(tapes=12, ink={'TC-K84': [95, 17, 31, 9], 'LOGIC CONTROL': [140, 18, 59, 8], 'OPEN / CLOSE': [92, 219, 48, 8], 'VOLUME': [496, 144, 27, 8]}, cw=lambda c: c[1]['g'] > 1.7 * c[0]['g'] and c[2]['r'] > 1.12 * c[2]['b'] and c[3]['b'] > 1.12 * c[3]['r']),
     'silver': dict(tapes=12, ink={'OZAKI': [22, 16, 42, 9], 'STEREO CASSETTE DECK': [80, 18, 164, 7], 'COUNTER': [474, 69, 46, 8], 'VOLUME': [480, 203, 39, 8], 'SHUFFLE': [257, 137, 43, 8], 'TAPE POSITION': [362, 231, 74, 8]}, cw=lambda c: c[1]['r'] > 1.12 * c[1]['b'] and c[2]['g'] < .6 * c[0]['g'] and c[3]['b'] > 1.4 * c[3]['r']),
     'bauhaus': dict(tapes=12, ink={'LOHR': [24, 21, 34, 10], 'tc 600': [70, 22, 27, 9], 'cassette player': [102, 22, 62, 10], 'volume': [471, 132, 30, 8], 'level': [222, 194, 19, 8], 'repeat': [460, 211, 26, 9]}, cw=lambda c: c[1]['g'] < .65 * c[0]['g'] and c[2]['g'] > 1.02 * c[2]['r'] and c[3]['b'] > 1.03 * c[3]['r']),
-    'dat': dict(tapes=5, ink={'TECHNIX': [236, 19, 73, 10], 'DTR-90': [510, 20, 34, 9], 'ROTARY HEAD': [62, 143, 110, 8], 'POWER': [18, 208, 26, 8], 'PLAY': [240, 208, 19, 8], 'PHONES': [447, 208, 29, 8], 'OUTPUT': [499, 218, 29, 8]}, cw=lambda c: c[1]['r'] > 1.15 * c[1]['b'] and 1.15 * c[2]['b'] < c[2]['r'] < 1.3 * c[2]['b'] and c[2]['r'] < .75 * c[1]['r'] and c[3]['g'] < .8 * c[0]['g']),
+    'dat': dict(tapes=5, ink={'TECHNIX': [236, 19, 73, 10], 'DTR-90': [510, 20, 34, 9], 'ROTARY HEAD': [68, 161, 128, 9], 'POWER': [17, 212, 26, 8], 'PLAY': [217, 212, 19, 8], 'PHONES': [435, 212, 30, 8], 'OUTPUT': [503, 229, 30, 8]}, cw=lambda c: c[1]['r'] > 1.15 * c[1]['b'] and 1.15 * c[2]['b'] < c[2]['r'] < 1.3 * c[2]['b'] and c[2]['r'] < .75 * c[1]['r'] and c[3]['g'] < .8 * c[0]['g']),
 }
 KEYS = ('rew', 'play', 'pause', 'stop', 'ff', 'eject', 'heart', 'power')
 def check(n, ok, info=''): res.append(bool(ok)); print(('PASS ' if ok else 'FAIL ') + MD + ': ' + n + (f'  [{info}]' if info != '' else ''))
@@ -25,7 +26,7 @@ WORDS = """()=>{const s=T.st(),b=s.parts.base.l,e=document.createElementNS('http
   for(const t of e.querySelectorAll('text')){if(t.dataset.scale)continue;const r=t.getBoundingClientRect(),n=t.textContent.trim();if(n&&r.width>3)o[n]=[r.x,r.y+r.height*.2,r.width,r.height*.62]}e.remove();return o}"""
 async def forms(pg, md, boot, quiet, upto, base):
     ev = pg.evaluate; act = lambda a: ev("a=>T.I().act(a)", a); pause = pg.wait_for_timeout; dat = md == 'dat'
-    for f in 'SL':
+    for f in [f for f in 'SL' if f in FORMS]:
         n = 'small' if f == 'S' else 'large'
         await boot(PACK, dict(base, d3=True, form=f, size={f: 1.2})); check(f'{n}: opens in 3D', await upto("T.st().look.d3")); await quiet()
         check(f'{n}: the front is whole', (await ev("T.sum('base')"))['clear'] < .02)
@@ -50,6 +51,32 @@ async def forms(pg, md, boot, quiet, upto, base):
         for z in (.8, 2):
             await ev("z=>__retro.setLook({size:z})", z); await quiet(); r = await ev("""()=>{const s=T.st(),q=s.sc*s.dpr,b=s.parts.base,h=s.parts.reelLHub,d=h?(parseFloat(h.wrap.style.left)*s.dpr)%1:0;return [b.el.width===Math.round(b.l.w*q)&&b.el.height===Math.round(b.l.h*q),Math.abs(d-Math.round(d))<.01]}"""); check(f'{n}, size {z}: drawn at the exact size', all(r), r)
         await ev("__retro.setLook({size:1})"); await quiet(); b1 = await ev("T.sum('base').h"); await act('opt:condition:lived'); check(f'{n}: Lived-in shows', await upto(f"T.sum('base').h!=={b1}")); await act('opt:condition:mint'); await quiet()
+# the settings, left open while the player, its colour or its size changes: in every single frame they lie on something solid
+# (the studio's metal, painted, or the flat panel), and every word on them can be read
+WATCH = """()=>{window.W={bad:0,n:0,on:true};const solid=()=>{const r=document.querySelector('.rp-root'),c=r.querySelector('.rp-metal'),t=r.querySelector('.rp-tray');if(!t)return true;
+  if(r.classList.contains('d3')){if(!c||c.width<400)return false;const x=c.getContext('2d');return [.1,.5,.9].every(k=>x.getImageData(c.width*k|0,c.height*.6|0,1,1).data[3]>250)}
+  return [t,...t.querySelectorAll('*'),r.querySelector('.rp-drawer')].some(e=>getComputedStyle(e).backgroundImage!=='none'||e.tagName==='svg')};
+  const f=()=>{if(!W.on)return;W.n++;if(!solid())W.bad++;requestAnimationFrame(f)};f()}"""
+READ = """()=>{const r=document.querySelector('.rp-root'),c=r.querySelector('.rp-metal'),L=(v)=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4},b=c.getBoundingClientRect(),q=c.width/b.width,x=c.getContext('2d'),low=[];let n=0;
+  const w=document.createTreeWalker(r.querySelector('.rp-in'),4);while(w.nextNode()){const t=w.currentNode,e=t.parentElement;if(!t.textContent.trim())continue;const g=document.createRange();g.selectNodeContents(t);const k=g.getBoundingClientRect();if(k.width<4||k.left<b.left||k.right>b.right||k.top<b.top||k.bottom>b.bottom||getComputedStyle(e).visibility==='hidden')continue;
+    let o=1;for(let a=e;a&&a!==r;a=a.parentElement)o*=+getComputedStyle(a).opacity;const cl=getComputedStyle(e).color,v=cl.match(/[\\d.]+/g).map(Number).map((k,i)=>/^color/.test(cl)&&i<3?k*255:k),d=x.getImageData((k.left-b.left)*q|0,(k.top-b.top)*q|0,Math.max(1,k.width*q|0),Math.max(1,k.height*q|0)).data,m=[0,0,0];for(let i=0;i<d.length;i+=4)for(let j=0;j<3;j++)m[j]+=d[i+j]*4/d.length;
+    const al=(v[3]==null?1:v[3])*o,A=.2126*L(v[0]*al+m[0]*(1-al))+.7152*L(v[1]*al+m[1]*(1-al))+.0722*L(v[2]*al+m[2]*(1-al)),B=.2126*L(m[0])+.7152*L(m[1])+.0722*L(m[2]),y=(Math.max(A,B)+.05)/(Math.min(A,B)+.05);n++;if(y<4)low.push(t.textContent.trim()+' '+y.toFixed(1))}return {n,low}}"""
+async def drawer(pg, md, boot, quiet, upto, base):
+    ev = pg.evaluate; act = lambda a: ev("a=>T.I().act(a)", a)
+    await boot(PACK, dict(base, d3=True)); await upto("T.st().look.d3"); await quiet(); await act('drawer'); check('settings: they open', await upto("document.querySelector('.rp-root').classList.contains('drawer-in')")); await quiet(); await ev(WATCH)
+    rows = [(f'cw:{i}', f'T.st().look.cw==={i}') for i in (1, 2, 3)] + [('form:Z', "T.st().look.form==='Z'"), ('form:M', "T.st().look.form==='M'")] + [('model:' + m, f"T.st().look.model==='{m}'") for m in SPEC if m != md] + [('model:' + md, f"T.st().look.model==='{md}'")]
+    low = []; late = []
+    for a, done in rows:
+        await act(a)
+        if not await upto(f'T.st().look.d3&&{done}'): late.append(a)
+        await quiet()
+        if a != 'form:Z':
+            if not await ev("document.querySelector('.rp-root').classList.contains('drawer-in')"): await act('drawer'); await quiet()
+            for t in ('look', 'tape', '3d', 'sound'):
+                await act('tab:' + t); await pg.wait_for_timeout(260); k = await ev(READ)
+                if k['low'] or k['n'] < 4: low.append([a, t, k])
+            await act('tab:look')
+    w = await ev("(W.on=false,W)"); check('settings: every switch is made', not late, late); check('settings: solid behind the words in every frame', w['n'] > 100 and w['bad'] == 0, w); check('settings: every word can be read on every player and colour', not low, low[:3])
 async def deck(p, md, half):
     global MD
     MD = md; X = SPEC[md]; dat = md == 'dat'; lohr = md == 'bauhaus'
@@ -122,6 +149,7 @@ async def deck(p, md, half):
         seen = set()
         for i in range(X['tapes']): await act('opt:tapepick:1'); await quiet(); seen.add(await ev(f"T.sum('{pic}').h"))
         check(f"all {X['tapes']} tapes have their own picture", len(seen) == X['tapes'], len(seen)); await act('opt:tape:matched')
+    if half in ('', '4'): await drawer(pg, md, boot, quiet, upto, base)
     if half in ('', '3'): await forms(pg, md, boot, quiet, upto, base)
     if half in ('', '2'):
         await boot(PACK, dict(base, d3=True)); await upto("T.st().look.d3"); await quiet()
@@ -140,15 +168,15 @@ async def deck(p, md, half):
         for z in (.8, 1.5, 2):
             await ev("z=>__retro.setLook({size:z})", z); await quiet(); r = await ev("""()=>{const s=T.st(),q=s.sc*s.dpr,b=s.parts.base.el,h=s.parts.reelLHub,d=(parseFloat(h.wrap.style.left)*s.dpr)%1;return [b.width===Math.round(560*q)&&b.height===Math.round(250*q),Math.abs(d-Math.round(d))<.01]}"""); check(f'size {z}: drawn at the exact size, hubs on whole pixels', all(r), r)
         await ev("__retro.setLook({size:1})"); await quiet(); b1 = await ev("T.sum('base').h"); await act('opt:condition:lived'); check('Lived-in shows on the front', await upto(f"T.sum('base').h!=={b1}")); await act('opt:condition:mint'); check('and as new again', await upto(f"T.sum('base').h==={b1}"))
-        # every size has it, and so does the next player; only the pictures in use are kept
+        # every size has it, and so does the next player; the pictures are kept until 3D is switched off, so that going back is quick
         a = []
-        for f in 'SL': await act('form:' + f); a.append(await upto(f"T.st().look.d3&&T.st().look.form==='{f}'")); await quiet(); a.append(await ev("(()=>{const b=T.st().parts.base.el,d=b.getContext&&b.getContext('2d').getImageData(b.width/2,6,1,1).data;return !!d&&d[3]>200})()"))
-        a.append(await ev("Object.keys(RP3D.PACKS).every(k=>/L$|U$/.test(k))")); await act('form:Z'); z = await upto("T.st().look.d3&&T.st().look.form==='Z'"); await quiet(); z = z and await ev("(()=>{const b=T.st().parts.base.el,d=b.getContext&&b.getContext('2d').getImageData(4,4,1,1).data;return !!d&&d[3]>200})()"); check('the slim strip has it', z)
-        await act('form:M'); ok = await upto("T.st().look.d3&&T.st().look.form==='M'"); check('the small and the large one have it too, with only their own pictures kept, and the deck comes back', all(a) and ok, [a, ok])
+        for f in 'SL': await act('form:' + f); a.append(await upto(f"{'' if f in FORMS else '!'}T.st().look.d3&&T.st().look.form==='{f}'")); await quiet(); a.append(await ev("(()=>{const b=T.st().parts.base.el,d=b.getContext&&b.getContext('2d').getImageData(b.width/2,6,1,1).data;return !!d&&d[3]>200})()"))
+        await act('form:Z'); z = await upto("T.st().look.d3&&T.st().look.form==='Z'"); await quiet(); z = z and await ev("(()=>{const b=T.st().parts.base.el,d=b.getContext&&b.getContext('2d').getImageData(4,4,1,1).data;return !!d&&d[3]>200})()"); check('the slim strip has it', z)
+        await act('form:M'); ok = await upto("T.st().look.d3&&T.st().look.form==='M'"); check('the small and the large one have it too, and the deck comes back', all(a) and ok, [a, ok])
         # the drawer is made of the same metal: its front, its keys and their wells are the studio's
         await quiet(); await act('drawer'); await upto("document.querySelector('.rp-root').classList.contains('drawer-in')"); t = await upto("(()=>{const c=document.querySelector('.rp-metal'); if(!c||c.width<900)return false; const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data, q=new Set(); for(let i=0;i<d.length;i+=4*997)q.add(d[i]); return d[3]>200&&q.size>25})()"); check('the drawer is drawn in 3D', t); await act('drawer'); await quiet()
-        nx = 'dat' if md == 'silver' else 'silver'; await act('model:' + nx); ok = await upto(f"T.st().look.d3&&T.st().look.model==='{nx}'"); await quiet(); k = await ev("Object.keys(RP3D.PACKS)"); check('the next player opens in 3D too, and the last one\'s pictures are let go', ok and md not in k, k)
-        await act('model:' + md); await upto(f"T.st().look.d3&&T.st().look.model==='{md}'"); await ev("__retro._internals.act('opt:d3:off')"); check('and off again', await upto("!T.st().look.d3"))
+        nx = 'dat' if md == 'silver' else 'silver'; await act('model:' + nx); ok = await upto(f"T.st().look.d3&&T.st().look.model==='{nx}'"); await quiet(); check('the next player opens in 3D too', ok)
+        await act('model:' + md); await upto(f"T.st().look.d3&&T.st().look.model==='{md}'"); await ev("__retro._internals.act('opt:d3:off')"); check('and off again', await upto("!T.st().look.d3")); check('switched off, all pictures are let go', await upto("!Object.keys(RP3D.PACKS).length", 9000))
     e = await ev("__retro.errors.slice()"); check('no errors', not errs and not [x for x in e if 'not found' not in x], (errs + e)[:4]); await b.close()
 async def main():
     async with async_playwright() as p:

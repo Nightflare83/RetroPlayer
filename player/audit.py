@@ -186,7 +186,7 @@ async def inside_pocket(b):
     rep("Pocket: next", "Teardrop" in await p.ev("Spicetify.Player.data.item.name"))
     await pg.wait_for_timeout(600)
     an = await p.ev("(()=>{const p=__retro._internals.stage.parts.title;return p.anim?p.anim.playState:'none'})()")
-    rep("Pocket: a long title scrolls (run by the browser)", an == "running", an)
+    rep("Pocket: a long title scrolls", an == "running", an)
     v0 = await p.ev("Spicetify.Player.getVolume()")
     await p.drag("knob:vol", 0, -50)
     rep("Pocket: volume knob turns the volume up", await p.ev("Spicetify.Player.getVolume()") > v0 + 0.15)

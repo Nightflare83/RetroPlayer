@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sp.goto('http://localhost:8765/player/harness.html');
   const app = await _electron.launch({ executablePath: ELECTRON, args: ['--no-sandbox', S + '/appt'], env: { ...process.env, RETROPLAYER_TEST_ORIGIN: 'http://localhost:8765', HOME: S + '/home' } });
   const w = await app.firstWindow();
-  const errs = []; w.on('pageerror', (e) => errs.push(e.message)); w.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  const errs = []; w.on('pageerror', (e) => errs.push(e.message)); w.on('console', (m) => { if (m.type() === 'error') errs.push(m.text() + ' ' + (m.location().url || '').split('/').slice(-2).join('/')); });
   await sp.waitForFunction(() => window.__retro && window.__retro.link().ok, null, { timeout: 30000 });
   ok(true, 'Spotify side connects to the app');
   await w.waitForFunction(() => window.__retro && window.__retro.isOpen() && window.__retro._internals.stage, null, { timeout: 30000 });
@@ -101,7 +101,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   ok(bad.length === 0, 'Meters and scrolling title keep going through every change of form and size (3 players)', bad.slice(0, 4));
   // and if they ever freeze, they are set going again within a second or two, and the app notes it in its log
-  await w.evaluate(() => { const I = window.__retro._internals; for (const p of Object.values(I.stage.parts)) if (p.anim && p.l && p.l.marquee) p.anim.pause(); });
+  await w.evaluate(() => { const I = window.__retro._internals; for (const p of Object.values(I.stage.parts)) if (p.anim && p.l && p.l.marquee) { p.anim.play = () => {}; p.anim.pause(); } });      // (a line that will not start again by itself)
   await sleep(2500);
   const back = await alive();
   ok(back.meters && back.scroll, 'A stopped scroll is set going again', back);
@@ -116,20 +116,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(flat && d3 && c3 > 15, 'The 3D mode loads its pictures only when switched on, and shows them', { flat, d3, c3 });
   const a3 = await alpha([[.5, -3], [.5, 40]]); ok(a3[0] < 90 && a3[1] === 255, '...still clear between the feet', a3);
   if (process.env.SHOT3D) fs.writeFileSync(process.env.SHOT3D, Buffer.from(await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')), 'base64'));
-  // and so do the other three: each one's own pictures arrive, the last one's are let go
+  // and so do the other three: each one's own pictures arrive, and stay for a quick way back until 3D is switched off
   for (const m of ['silver', 'bauhaus', 'dat']) {
     await w.evaluate((m) => window.__retro._internals.act('model:' + m), m);
     const on = await w.waitForFunction((m) => { const s = window.__retro._internals.stage; return s.look.d3 && s.look.model === m && !s.busy; }, m, { timeout: 15000 }).then(() => true, () => false); await sleep(700);
-    const kept = await w.evaluate(() => Object.keys(RP3D.PACKS)); const own = [m, m + 'U', m === 'dat' ? 'dtapes' : 'tapes'].sort().join(); ok(on && kept.sort().join() === own, `...and ${m} has its own: deck, drawer and tapes, nothing else`, kept);
+    const kept = await w.evaluate(() => Object.keys(RP3D.PACKS)); ok(on && [m, m + 'U', m === 'dat' ? 'dtapes' : 'tapes'].every((k) => kept.includes(k)), `...and ${m} has its own: deck, drawer and tapes`, kept);
     if (process.env.SHOT3D) fs.writeFileSync(process.env.SHOT3D.replace(/\.png$/, `_${m}.png`), Buffer.from(await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')), 'base64'));
   }
   await w.evaluate(() => window.__retro._internals.act('model:black84')); await sleep(1500);
+  const forms = /D3_FORMS = '(\w+)'/.exec(fs.readFileSync(path.join(ROOT, 'player/runtime.js'), 'utf8'))[1];      // the sizes that have pictures
   for (const [f, name] of [['S', 'small player'], ['L', 'large player'], ['Z', 'slim strip']]) {
     await w.evaluate((f) => window.__retro._internals.act('form:' + f), f);
-    const zz = await w.waitForFunction((f) => { const s = window.__retro._internals.stage; return s.look.d3 && s.look.form === f && !s.busy && !!RP3D.PACKS['black84' + f]; }, f, { timeout: 15000 }).then(() => true, () => false); ok(zz, `...and the ${name} has its own`);
+    const zz = await w.waitForFunction(([f, has]) => { const s = window.__retro._internals.stage; return s.look.form === f && !s.busy && s.look.d3 === has && has === !!RP3D.PACKS['black84' + f]; }, [f, forms.includes(f)], { timeout: 15000 }).then(() => true, () => false); ok(zz, `...and the ${name} ${forms.includes(f) ? 'has its own' : 'stays flat'}`);
   }
   await w.evaluate(() => window.__retro._internals.act('form:M')); await sleep(1500);
-  await w.evaluate(() => window.__retro._internals.act('opt:d3:off')); await sleep(900);
+  await w.evaluate(() => window.__retro._internals.act('opt:d3:off')); 
+  const gone = await w.waitForFunction(() => !Object.keys(RP3D.PACKS).length, null, { timeout: 9000 }).then(() => true, () => false); ok(gone, 'Switching 3D off lets all pictures go');
   // drag the player by its body with the mouse
   const g0 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
   const iw = await w.evaluate(() => [innerWidth, innerHeight]);

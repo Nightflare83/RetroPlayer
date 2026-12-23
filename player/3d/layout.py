@@ -3,12 +3,15 @@ cas: how far this deck's cassette lies from Vectonic's (the cassette's own pictu
 keys: the strips of the front that are also kept with every key pressed. door: the closed door. dark: windows whose light is
 drawn by the player and not kept. two: painted, not anodised; what the paint scatters is kept apart from what it mirrors."""
 OZ_KEYS=[('eject',34),('rew',42),('stop',42),('play',58),('pause',42),('ff',42),('heart',32)]
-DT_KEYS=[('power',16,30),('eject',51,30),('rew',95,38),('ff',138,38),('stop',181,38),('play',224,52),('pause',281,38),('heart',324,34)]
+DT_KEYS=[('power',16,28),('eject',49,28),('rew',90,33),('ff',128,33),('stop',166,33),('play',204,45),('pause',254,33),('heart',292,30)]
+# the Technix's transport and its cassette are made at 1.2 units to a millimetre; in the deck they stand BAY[0] times as large
+# at BAY[1], BAY[2] (as in engine.js): 1.4 to a millimetre
+BAY=(1.17,-4.38,-6.38); bay=lambda x,y:(BAY[1]+x*BAY[0],BAY[2]+y*BAY[0]); bayR=lambda x,y,w,h:(*bay(x,y),w*BAY[0],h*BAY[0]); DT_WIN=(14,14,206,140)
 L={
 'black84':dict(cas=(0,0),keys=[(228,150,316,44),(16,210,72,26),(230,210,314,26),(380,8,150,24)],door=(15,39,210,156),dark=[(236.5,42.5,305,91)],bulbs=[(72,49.5),(168,49.5)]),
 'silver':dict(cas=(11,0),keys=[(18,200,322,40),(254,146,200,32),(380,8,150,24),(472,86,18,32)],door=(18,38,226,156),dark=[(256.5,108.5,197,17)],bulbs=[(82,50),(180,50)],knob=(462,126,76,76),knobN=(5.,4),cap=(410.5,209.5,19,17)),
 'bauhaus':dict(cas=(198,-15),keys=[(218,202,200,34),(380,8,150,24),(180,18,16,16)],door=(218,34,200,138),dark=[],bulbs=[],two=1,knob=(450,56,72,72),knobN=(7.5,5),cap=(474,145.5,24,17)),
-'dat':dict(cas=(0,0),keys=[(12,171,350,38),(12,218,262,20),(280,217,150,24)],door=None,dark=[(222,2,336,165)],bulbs=[],win=(14,14,206,140),gears=(173,81,28,41),motor=(30,99,26,26)),
+'dat':dict(cas=(0,0),keys=[(12,179,314,31),(12,224,254,20),(280,222,150,25)],door=None,dark=[(256,2,302,176)],bulbs=[],win=bayR(*DT_WIN),gears=bayR(173,81,28,41),motor=bayR(30,99,26,26)),
 }
 # the DAT cassette in the Technix: millimetres, 1.2 units each, its corner at x, y
 DAT=dict(K=1.2,W=73,H=54,x=117-73*.6,y=20,hubs=[(21.2,25.2),(51.8,25.2)],win=(12.4,19.2,48.2,13.6),lab=(4.6,2.4,63.8,14.8),lid=44.2,zF=-5.,DK=.56)
