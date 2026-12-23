@@ -9,6 +9,7 @@ const S = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-app-'));
 const ELECTRON = process.env.ELECTRON || '/tmp/rp-electron/node_modules/electron/dist/electron';
 fs.cpSync(path.join(ROOT, 'app'), S + '/appt', { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'dist/retroplayer.js'), S + '/appt/retroplayer.js');
+fs.copyFileSync(path.join(ROOT, 'dist/deck3d.js'), S + '/appt/deck3d.js');
 fs.mkdirSync(S + '/home');
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : 'text/javascript' }); r.end(d); }); }).listen(8765);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -106,6 +107,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(back.meters && back.scroll, 'A stopped scroll is set going again', back);
   const logged = fs.existsSync(S + '/home/.config/Retro Player/retroplayer.log') ? fs.readFileSync(S + '/home/.config/Retro Player/retroplayer.log', 'utf8') : '';
   ok(/rescued: scroll/.test(logged), 'and the rescue is written to the app log', logged.split('\n').filter((l) => /rescued/.test(l)).slice(-1));
+  // the 3D mode: its pictures are read from the app's own folder, under the page's own safety rules
+  await w.evaluate(() => window.__retro.setLook({ form: 'M', model: 'black84', size: 1.2 })); await sleep(900);
+  const flat = await w.evaluate(() => !window.__RETRO_3D);
+  await w.evaluate(() => window.__retro._internals.act('opt:d3:on'));
+  const d3 = await w.waitForFunction(() => window.__retro._internals.stage.look.d3, null, { timeout: 15000 }).then(() => true, () => false); await sleep(900);
+  const c3 = await w.evaluate(() => { const e = window.__retro._internals.stage.parts.base.el, d = e.getContext('2d').getImageData(0, 0, e.width, e.height).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += d[i + 1]; return Math.round(t / (d.length / 4)); });
+  ok(flat && d3 && c3 > 15, 'The 3D mode loads its pictures only when switched on, and shows them', { flat, d3, c3 });
+  const a3 = await alpha([[.5, -3], [.5, 40]]); ok(a3[0] < 90 && a3[1] === 255, '...still clear between the feet', a3);
+  if (process.env.SHOT3D) fs.writeFileSync(process.env.SHOT3D, Buffer.from(await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')), 'base64'));
+  await w.evaluate(() => window.__retro._internals.act('opt:d3:off')); await sleep(900);
   // drag the player by its body with the mouse
   const g0 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
   const iw = await w.evaluate(() => [innerWidth, innerHeight]);

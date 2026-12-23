@@ -663,6 +663,7 @@ function discLight(P, r) {
 /* ------------------------------------------------------------------ soft-touch keys (Black '84): flat, quiet, a small lamp above each */
 // a soft-touch rubber key: a skirt you see the thickness of, a slightly domed matte cap, the legend pressed in
 function softKey(p, m, L, w, h, icon, state, lit) {
+  if (FLAT) return `<g transform="translate(${r2(w / 2 - softIc(h - 2.2) / 2)} ${r2(h / 2 - .3 - softIc(h - 2.2) / 2)}) scale(${Math.round(softIc(h - 2.2) / 24 * 1e4) / 1e4})" opacity="${state === 'locked' ? .3 : 1}"><path d="${ICON[icon]}" fill="#d3d5d8"/></g>`;
   const down = state === 'down', locked = state === 'locked', t = down ? 1 : 0, g = U(p), capH = h - 2.2;
   return `<rect x=".4" y="1.6" width="${w - .8}" height="${h}" rx="2.4" fill="#000" opacity=".65" filter="url(#${p}b1)"/>
   <rect x="0" y="${1 + t}" width="${w}" height="${h - 1 - t}" rx="2.4" fill="#0c0d0e"/>
@@ -731,6 +732,7 @@ function drumShade(dw, dh) {
    kind 'still' = baked once per look; 'part' = moves (transform); 'label' = re-baked per song */
 
 function smlBtn(p, m, L, f, on) {
+  if (FLAT) return `<text x="8.6" y="10" font-family="${FONT}" font-size="${fz(8)}" font-weight="700" text-anchor="middle" fill="${m.key.icon || m.ink}">${f}</text>`;
   const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc');
   const t = on ? 1.2 : 0, ink = k.icon || m.ink;
   return `<g transform="translate(0 ${t})"><rect x="0" y="0" width="20" height="${13 - t}" rx="2" fill="${fill}"/>
@@ -773,6 +775,7 @@ function pushBtn(p, m, L, label, w, lit) {
    ${lit ? `<circle cx="${w - 5.5}" cy="6" r="2.6" fill="${rgba(L, .6)}" filter="url(#${p}b1)"/>` : ''}</g>`;
 }
 function winBtn(p, m, kind) {
+  if (FLAT) return `<g transform="translate(0 .5)" fill="${m.key.icon || m.ink}" stroke="${m.key.icon || m.ink}">${WIN_ICON[kind]}</g>`;
   const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc'), ink = k.icon || m.ink;
   return `<rect x="0" y="0" width="18" height="13" rx="2" fill="${fill}"/>
    <rect x="0" y="0" width="18" height="13" rx="2" fill="url(#${p}lightTL)" opacity=".35"/>
@@ -796,6 +799,7 @@ function addSeek(add, P, m, x, y, w, st) {
   add('hitSeek', 'hit', x - 4, y - 8, w + 8, 20, '', { act: 'seek', seek: { x0: x + 6, w: travel } });
 }
 function setBtn(p, m, on) {
+  if (FLAT) return [5.4, 9, 12.6].map((x) => `<circle cx="${x}" cy="6.9" r="1.05" fill="${m.key.icon || m.ink}"/>`).join('');
   const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc');
   const t = on ? 1.2 : 0, ink = k.icon || m.ink;
   return `<g transform="translate(0 ${t})"><rect x="0" y="0" width="18" height="${13 - t}" rx="2" fill="${fill}"/>
@@ -1044,6 +1048,7 @@ function inkFrom(pal, key, def, bg, o = {}) {
 
 /* ------------------------------------------------------------------ the compact cassette (drawn in millimetres) */
 const CAS = { W: 100.4, H: 63.8, hubL: [28.8, 27.6], hubR: [71.6, 27.6], hubR0: 10.6, packMax: 23.4, win: [20.5, 18.2, 59.4, 18.8] };
+let FLAT = false;          // true while Vectonic is drawn for its 3D mode: only what is printed, no light and no thickness
 const CAS_K = 1.72;          // one scale for every deck: the tape is the same size whichever player holds it
 function packRadii(prog) {
   const a = CAS.hubR0 ** 2, b = CAS.packMax ** 2;
@@ -1107,19 +1112,23 @@ const HOLES_P = CAS_HOLES.map(([x, w]) => `M${x} ${CAS.H - NOTCH}h${w}v${NOTCH}h
 const SPIN_R = 5.6, SPIN_P = [CAS.hubL, CAS.hubR].map(([x, y]) => circP(x, y, SPIN_R)).join('');      // the round holes the deck's spindles come through
 const SCREW5 = [[4.2, 4.2], [CAS.W - 4.2, 4.2], [4.2, CAS.H - 4.2], [CAS.W - 4.2, CAS.H - 4.2], [CAS.W / 2, 53.6]];
 function casScrews(pts, metal, sink) {
+  if (FLAT) return '';
   return pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="1.5" fill="rgb(${sink})"/><circle cx="${x}" cy="${y}" r="1.05" fill="${metal[0]}"/><circle cx="${x - .25}" cy="${y - .3}" r=".5" fill="${metal[1]}" opacity=".7"/><path d="M${x - .75} ${y}H${x + .75}M${x} ${y - .75}V${y + .75}" stroke="${metal[2] || '#2a2a2a'}" stroke-width=".3" transform="rotate(${[12, 40, 75, 25, 60, 50][i % 6]} ${x} ${y})"/>`).join('');
 }
 // a welded shell: no screws, a fine seam all round where the two halves were fused, two moulded locating pins
 function casWeld(shell, r, light) {
+  if (FLAT) return '';
   return `<path d="${rrect(.9, .9, CAS.W - 1.8, CAS.H - 1.8, Math.max(.6, r - .8))}" fill="none" stroke="${light ? '#000' : '#fff'}" stroke-opacity="${light ? .12 : .1}" stroke-width=".25"/>` +
     [[5.4, 5.4], [CAS.W - 5.4, 5.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1" fill="rgb(${darken(shell, .3)})" opacity=".55"/><circle cx="${x - .2}" cy="${y - .25}" r=".45" fill="#fff" opacity=".18"/>`).join('');
 }
 // the write-protect tabs: in place on a blank tape, broken out on a pre-recorded one
 function casTabs(shell, out) {
+  if (FLAT) return '';
   return [9.5, CAS.W - 13.5].map((x) => out ? `<rect x="${x}" y="0" width="4" height="2.4" fill="#070708"/>` : `<rect x="${x}" y="0" width="4" height="1.6" fill="rgb(${darken(shell, .3)})"/><path d="M${x} 1.6h4" stroke="#000" stroke-opacity=".35" stroke-width=".2"/>`).join('');
 }
 // the head end: thicker than the rest of the shell, wider at the edge, with its openings
 function casHead(d, shell, op = 1) {
+  if (FLAT) return '';
   const W = CAS.W, H = CAS.H, hd = darken(shell, .1), light = lumOf(shell) > 150;
   let s = `<path d="M21.6 49.4 H${W - 21.6} L${W - 13.8} ${H} H13.8Z${HOLES_P}" fill="${rgb(hd)}" opacity="${op}" fill-rule="evenodd"/>
   <path d="M14.1 ${H - .4} L21.8 49.6 H${W - 21.8}" fill="none" stroke="#fff" stroke-opacity="${light ? .55 : .2}" stroke-width=".35" stroke-linejoin="round"/>
@@ -1128,6 +1137,7 @@ function casHead(d, shell, op = 1) {
 }
 // each opening's own thickness: its upper edge in shade, the lip of every round hole catching the light below
 function casEdges(light) {
+  if (FLAT) return '';
   return CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${r2(CAS.H - NOTCH)}" width="${w}" height=".5" fill="#000" opacity=".5"/>`).join('') +
     PIN_HOLES.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".3"/><path d="M${r2(x - r * .8)} ${r2(y + r * .75)} A${r2(r * 1.1)} ${r2(r * 1.1)} 0 0 0 ${r2(x + r * .8)} ${r2(y + r * .75)}" fill="none" stroke="#fff" stroke-opacity="${light ? .6 : .2}" stroke-width=".25"/>`).join('');
 }
@@ -1167,12 +1177,14 @@ const casDeck = () => PIN_HOLES.slice(0, 2).map(([x, y]) => `<circle cx="${x}" c
   PIN_HOLES.slice(2).map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3" fill="#060607"/>` + (i ? `<circle cx="${x}" cy="${y + .6}" r="1.2" fill="#9ba1a7"/><circle cx="${x}" cy="${y + .6}" r=".75" fill="#d3d8dc"/><circle cx="${x - .35}" cy="${y + .25}" r=".32" fill="#fff"/>` : '')).join('');
 // the light on the hubs, and the rims of the round holes in the shell above them: these stay put while the hubs turn
 function hubLight(d, id, hubs = [CAS.hubL, CAS.hubR], k = 1, hole = true) {
+  if (FLAT) return '';
   const dark = d.hub === 'black', dim = d.op < 1 && d.op > .3 ? .45 : 1, a = (dark ? .3 : .75) * dim, g = id + 'hl', n = (v) => r2(v * k);
   return `<linearGradient id="${g}" x1=".1" y1=".05" x2=".85" y2=".95"><stop offset="0" stop-color="#fff" stop-opacity="${r2(a)}"/><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
   <linearGradient id="${g}i" x1=".1" y1=".05" x2=".85" y2=".95"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="${r2(a * .9)}"/></linearGradient>` +
     hubs.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n(10.1)}" fill="none" stroke="url(#${g})" stroke-width="${n(.7)}"/>` + (hole ? `<circle cx="${x}" cy="${y}" r="${n(SPIN_R)}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="${n(.45)}"/><circle cx="${x}" cy="${y}" r="${n(SPIN_R + .4)}" fill="none" stroke="url(#${g}i)" stroke-width="${n(.4)}"/>` : '')).join('');
 }
 function casGloss(r, k = .1) {
+  if (FLAT) return '';
   return `<path d="M${r} 0 H${CAS.W * .62} L${CAS.W * .38} ${CAS.H} H0 V${r}Z" fill="#fff" opacity="${k}"/>`;
 }
 const lines2 = (x, y, w, gap, col, op = .35, n = 2) => Array.from({ length: n }, (_, i) => `<line x1="${x}" y1="${r2(y + i * gap)}" x2="${x + w}" y2="${r2(y + i * gap)}" stroke="${col}" stroke-opacity="${op}" stroke-width=".22"/>`).join('');
@@ -1202,7 +1214,7 @@ const CASD = {
   // Ozaki · Champagne — 1979, a chrome high-position tape: smoked amber shell, brushed gold top label, gold ink on the plastic
   akita: {
     name: 'Akita SX 90', year: 1979, tape: 'chrome', hub: 'cream', shell: [118, 78, 38], r: 2.4, op: .56, clear: true, sheet: [240, 210, 160],
-    text: { x: 9.2, y: 4.2, w: 76, font: F_ARCH, w1: 600, w2: 500, ink: '#241a0c', ink2: '#3f3016', size: 1 },
+    text: { x: 9.2, y: 4.2, w: 74, font: F_ARCH, w1: 600, w2: 500, ink: '#241a0c', ink2: '#3f3016', size: 1 },
     art(c) {
       const gold = [214, 184, 118], gid = c.id + 'g', lab = [6.4, 3.2, 87.6, 13.8];
       const acc = inkFrom(c.pal, 'vivid', [150, 40, 28], gold, { min: 2.2, l1: .45 });
@@ -1225,11 +1237,14 @@ const CASD = {
     art(c) {
       const W = CAS.W, H = CAS.H, fid = c.id + 'f', plate = [22.6, 3.6, 55.2, 14.6];
       const acc = inkFrom(c.pal, 'vivid', [196, 160, 80], [20, 20, 22], { min: 3.5, l0: .45, l1: .7 });
-      let s = `<linearGradient id="${fid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dde1"/><stop offset=".45" stop-color="#9ba1a8"/><stop offset=".55" stop-color="#b9bec4"/><stop offset="1" stop-color="#7d838a"/></linearGradient>`;
+      let s = '';
+      if (!FLAT) {
+        s = `<linearGradient id="${fid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dde1"/><stop offset=".45" stop-color="#9ba1a8"/><stop offset=".55" stop-color="#b9bec4"/><stop offset="1" stop-color="#7d838a"/></linearGradient>`;
       // the frame: a ring round the edge and the head end, cast and machined
-      s += `<path d="${rrect(0, 0, W, H, 2.6)}${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}${HOLES_P}" fill="url(#${fid})" fill-rule="evenodd"/>`;
-      s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".3"/><path d="${rrect(.3, .3, W - .6, H - .6, 2.4)}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".3"/>`;
-      s += Array.from({ length: 30 }, (_, i) => `<line x1="0" y1="${r2(48.4 + i * .5)}" x2="${W}" y2="${r2(48.4 + i * .5)}" stroke="#fff" stroke-opacity="${i % 2 ? .06 : .02}" stroke-width=".2"/>`).join('');
+        s += `<path d="${rrect(0, 0, W, H, 2.6)}${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}${HOLES_P}" fill="url(#${fid})" fill-rule="evenodd"/>`;
+        s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".3"/><path d="${rrect(.3, .3, W - .6, H - .6, 2.4)}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".3"/>`;
+        s += Array.from({ length: 30 }, (_, i) => `<line x1="0" y1="${r2(48.4 + i * .5)}" x2="${W}" y2="${r2(48.4 + i * .5)}" stroke="#fff" stroke-opacity="${i % 2 ? .06 : .02}" stroke-width=".2"/>`).join('');
+      }
       s += `<path d="${rrect(...plate, .8)}" fill="#141416"/><path d="${rrect(...plate, .8)}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".25"/>`;
       s += `<rect x="${plate[0]}" y="${plate[1] + plate[3] - .9}" width="${plate[2]}" height=".9" fill="${rgb(acc)}"/>`;
       s += `<g data-deco="1">${ptxt(6.4, 52.4, 'METAL', 2.6, F_ARCH, 700, '#2c3036', ' letter-spacing=".8"')}${ptxt(W - 6.4, 52.4, 'MX 90', 2.6, F_ARCH, 700, '#2c3036', ' text-anchor="end" letter-spacing=".5"')}${ptxt(W / 2, 46, 'KAIDO', 2.4, F_ARCH, 700, '#d6dade', ' text-anchor="middle" letter-spacing="1.2" opacity=".85"')}</g>`;
@@ -1241,7 +1256,7 @@ const CASD = {
   // Vectonic · Graphite — 1984, a clear tape: welded, see-through shell, white ink printed on the plastic, colour italics
   vecClear: {
     name: 'Vector CX 90', year: 1984, tape: 'chrome', hub: 'white', shell: [226, 234, 238], r: 3, op: .12, clear: true, weld: true, sheet: [190, 230, 236], sheetOp: .22,
-    text: { x: 9.2, y: 4.3, w: 76, font: F_BARC, w1: 600, w2: 500, ink: '#16191c', ink2: '#3c4248', size: 1.06, upper: true },
+    text: { x: 9.2, y: 4.3, w: 74, font: F_BARC, w1: 600, w2: 500, ink: '#16191c', ink2: '#3c4248', size: 1.06, upper: true },
     art(c) {
       const W = CAS.W, lab = [6.4, 3.4, 87.6, 13.8];
       const acc = inkFrom(c.pal, 'vivid', [64, 214, 196], [20, 22, 24], { min: 5, l0: .5, l1: .72, s0: .5 }), acc2 = inkFrom(c.pal, 'second', mix(acc, [255, 255, 255], .35), [20, 22, 24], { min: 4, l0: .55, l1: .78 });
@@ -1467,6 +1482,7 @@ function cas2Over(p, L, st, k = CAS_K) {
   };
   const sg = id + 's', light = lumOf(d.shell) > 150;
   // the plastic: opaque with the window cut out, or smoked and clear all over (a clear window panel reads clearer still)
+  if (FLAT) return d.art(c) + (COND === 'lived' ? casWear(d, c) : '');
   let s = `<linearGradient id="${sg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(tintW(d.shell, .16))}"/><stop offset=".5" stop-color="${rgb(d.shell)}"/><stop offset="1" stop-color="${rgb(darken(d.shell, .18))}"/></linearGradient>`;
   if (d.frame) s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}${SPIN_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>`;
   else if (d.op < 1) s += `<path d="${shellPath}${HOLES_P}${SPIN_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>${win ? `<path d="${win}" fill="#fff" opacity=".04"/>` : ''}`;
@@ -1669,6 +1685,40 @@ function silver(o) {
   return recolor({ form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: br(RADIUS.silver) }, CWY.map);
 }
 
+/* ------------------------------------------------------------------ Vectonic in 3D
+   The same layers, names and hit areas, so everything keeps working; what was drawn as an object is now a place for one
+   of the studio's pictures (studio.js). A cell is one key with its lamp: up or pressed, dark or lit */
+const D3_DOOR = [15, 39, 210, 156], D3_TO = (v, mid, z) => r2(mid + (v - mid) * 1600 / (1600 - z));      // the camera of the renders sees what lies deeper a little nearer the middle
+function studioLayers(layers, o, st) {
+  const out = [], by = {}; layers.forEach((l) => { by[l.name] = l; });
+  const pic = (name, kind, r, svg, d3, extra) => out.push(Object.assign({ name, kind, x: r[0], y: r[1], w: r[2], h: r[3], svg, d3 }, extra));
+  const cellOf = (n, r, down, lit) => pic('cell_' + n, 'part', r, `<!--${down ? 1 : 0}${lit ? 1 : 0}-->`, { kind: 'cell', down: !!down, lit: !!lit });
+  const TR = { key_rew: [232.5, 44], key_play: [276.5, 59], key_pause: [335.5, 43], key_stop: [378.5, 43], key_ff: [421.5, 44], vol0: [480.6, 29.9], vol1: [510.5, 29] };
+  const BT = { btnS: [385.4, 23.6], btnM: [409, 22], btnL: [431, 23], btnSet: [454, 22.6], btnShade: [484.4, 21.6], btnClose: [506, 18.6] };
+  const on = { key_play: !!st.playing, key_pause: !st.playing && st.posS > 0, fkey0: !!st.shuffle, fkey1: !!st.repeat, fkey2: !!st.liked, fkey3: !!st.counterLeft };
+  for (const l of layers) {
+    const n = l.name;
+    if (/^(casBack|reel[LR]Pack|tapeRun|casLight|led_\w+|fled\d)$/.test(n)) continue;
+    if (n === 'nip') {      // the window is in front of everything here, so the reels, the shell and the door come first, as one picture
+      const d = casOf(st), id = st.cas || CAS_ID, prog = Math.round((st.prog || 0) * 100) / 100, c = by.cassette;
+      pic('door', 'still', D3_DOOR, `${c.svg}<!--${id} ${prog}-->`, { kind: 'door', id, d, prog, radii: packRadii(prog), runs: d.clear ? tapeRuns([CAS.hubL, CAS.hubR], packRadii(prog), CAS_ROLL) : null, art: c.svg }, { door: true });
+      const hub = (nm, i, h, rot) => pic(nm, 'part', [c.x + h[0] * CAS_K - 19, c.y + h[1] * CAS_K - 20, 40, 40], '', { kind: 'hub', i }, { origin: [20, 20], rotate: rot });
+      hub('reelLHub', 0, CAS.hubL, 0); hub('reelRHub', 1, CAS.hubR, 40);
+      const bare = (g) => (d.clear && !d.frame ? g.replace(/<g class="rp-pad"[\s\S]*?<\/g>/, '') : `<clipPath id="d3nip"><path d="${CAS_HOLES.map(([x, w]) => `M${x * CAS_K} ${(CAS.H - NOTCH) * CAS_K}h${w * CAS_K}v${NOTCH * CAS_K}h${-w * CAS_K}Z`).join('')}"/></clipPath><g clip-path="url(#d3nip)">${g}</g>`);
+      out.push(Object.assign({}, l, { x: D3_TO(l.x, 280, -14), y: D3_TO(l.y, 125, -14), svg: bare(l.svg), svgStill: bare(l.svgStill) }));
+      const hy = c.y + (CAS.H - 6) * CAS_K; pic('heads', 'part', [c.x + 38, hy, 96, 24], '', { kind: 'heads' }, { shiftY: by.heads.shiftY, clip: [0, 0, 96, r2(182.8 - hy)] });
+      continue;
+    }
+    if (/^(heads|cassette|door|reel[LR]Hub)$/.test(n)) continue;
+    if (TR[n]) cellOf(n, [TR[n][0], 156.6, TR[n][1], 33], on[n], on[n]);
+    else if (n === 'key_eject') cellOf(n, [18, 213.6, 68, 18.6], false, false);
+    else if (/^fkey\d$/.test(n)) cellOf(n, [l.x - 11.8, 214, 63.2, 18], on[n], on[n]);
+    else if (BT[n]) cellOf(n, [BT[n][0], 12.4, BT[n][1], 17.2], n === 'btnM' || n === 'btnSet' && !!st.drawer, n === 'btnM');
+    out.push(/^cas(Title|Artist)$/.test(n) ? Object.assign({}, l, { x: D3_TO(l.x, 280, -5.5), y: D3_TO(l.y, 125, -5.5) }) : l);
+  }
+  return out;
+}
+
 /* ================================================================== BLACK '84: the logic-control deck */
 const B84L = [94, 238, 208], B84HOT = [255, 128, 64], B84SEG = 30, B84SW = 196 / 30;
 const b84Seg = (db) => Math.max(0, Math.min(B84SEG, Math.round((db + 33) / 39 * B84SEG)));
@@ -1685,25 +1735,29 @@ const B84 = { w: 560, h: 250 };
 function black84(o) {
   UID = 0; useFace('black84'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   CAS_ID = CAS_FOR.black84[CW.black84.indexOf(cwOf('black84', o.cw))] || CAS_FOR.black84[0];
-  const CWY = cwOf('black84', o.cw), m = mergeMat(MATS.anod, CWY.m), L = scrL(o.screen, CWY.L || [94, 238, 208]), HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
+  const d3 = FLAT = !!o.d3;
+  const CWY = cwOf('black84', o.cw), m0 = mergeMat(MATS.anod, CWY.m), m = d3 ? Object.assign({}, m0, { engraved: false, under: null, legendGlow: null }) : m0, L = scrL(o.screen, CWY.L || [94, 238, 208]), HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const door = [18, 42, 204, 150], vfd = [236, 42, 306, 92], keysY = 166, fnY = 216;      // the same 560 x 250 as the other two
-  let s = face(P, m, L, 0, 0, W, H, px) + hairCatch(P, W, H, SEED.black84 + (o.cw | 0));
+  // for the 3D mode (studio.js) `s` holds only the lettering; body, wells, keys and door come from the renders
+  const solid = (f) => (d3 ? '' : f());
+  let s = solid(() => face(P, m, L, 0, 0, W, H, px) + hairCatch(P, W, H, SEED.black84 + (o.cw | 0)));
   // hairline silver rules, the way these decks were finished
-  [32, 204].forEach((y) => { s += `<rect x="0" y="${y}" width="${W}" height=".6" fill="#000" opacity=".6"/><rect x="0" y="${y + .6}" width="${W}" height=".5" fill="#d9dde1" opacity=".38"/>`; });
-  s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
+  if (!d3) [32, 204].forEach((y) => { s += `<rect x="0" y="${y}" width="${W}" height=".6" fill="#000" opacity=".6"/><rect x="0" y="${y + .6}" width="${W}" height=".5" fill="#d9dde1" opacity=".38"/>`; });
+  if (!d3) s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
   const mx = r2(20 + makerW('black84') + 14), gold = m.metal ? m.ink : '#d1ab55';
   makerHit(add, 'black84', 20, 26);
-  s += makerLogo('black84', P, m, 20, 26) + txt(P, m, mx, 25.5, 'TC-K84', { size: 9.5, weight: 600, ls: 1.2 });
+  s += solid(() => makerLogo('black84', P, m, 20, 26)) + txt(P, m, mx, 25.5, 'TC-K84', { size: 9.5, weight: 600, ls: 1.2 });
   s += txt(P, m, r2(mx + textW('TC-K84', 9.5 * SZF[FACEK], 600) + 9 * LSF[FACEK] + 12), 25.5, 'LOGIC CONTROL', { size: 7.6, weight: 700, ls: 1.4, fill: gold, flat: true });
-  s += buttonWells(P, m, [W - 32 - FB_W, 14]);
+  s += solid(() => buttonWells(P, m, [W - 32 - FB_W, 14]));
   // a lit cassette compartment behind a smoked door with a thin silver trim
-  s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
+  if (!d3) s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
   const k = CAS_K, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 1;
-  s += addCassette(add, P, L, st, cx, cy, k, [255, 246, 226], door[1] + door[3]);
+  { const back = addCassette(add, P, L, st, cx, cy, k, [255, 246, 226], door[1] + door[3]); s += solid(() => back); }
+  const print = s; if (d3) s = '';
   // the fluorescent display: one window for everything
-  s += vfdWindow(P, m, ...vfd, L);
+  s += solid(() => vfdWindow(P, m, ...vfd, L));
   const [vx, vy, vw, vh] = vfd, bx0 = vx + 22, bw = 196, nseg = 30, sw = bw / nseg;
   [0, 1].forEach((r) => {
     s += `<text x="${vx + 8}" y="${vy + 59.4 + r * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" fill="${rgba(L, .8)}">${r ? 'R' : 'L'}</text>`;
@@ -1711,23 +1765,25 @@ function black84(o) {
   });
   [['-30', 2], ['-20', 8], ['-10', 15], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text data-scale="1" x="${r2(bx0 + i * sw - .65)}" y="${vy + 81.5}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? HOT : L, .78)}">${t}</text>`; });
   s += `<rect x="${vx + 224}" y="${vy + 50}" width=".5" height="34" fill="${rgba(L, .12)}"/>`;
+  const face2 = s; if (d3) s = print;
   // soft-touch transport: a lamp above each key
   const TK = [['rew', 38], ['play', 54], ['pause', 38], ['stop', 38], ['ff', 38]];
   let kx = vx;
   const kxs = TK.map(([, w]) => { const x0 = kx; kx += w + 5; return x0; });
-  s += well(P, m, vx - 4, keysY - 10, kx - vx + 3, 34, 3, '#0b0c0d');
+  s += solid(() => well(P, m, vx - 4, keysY - 10, kx - vx + 3, 34, 3, '#0b0c0d'));
   // volume: two keys, the level shown on the display
   const vk = [vx + 248, keysY];
-  s += well(P, m, vk[0] - 4, keysY - 10, 60, 34, 3, '#0b0c0d') + txt(P, m, vk[0] + 26, keysY - 15, 'VOLUME', { size: 7.6, anchor: 'middle', ls: 1.2 });
+  s += solid(() => well(P, m, vk[0] - 4, keysY - 10, 60, 34, 3, '#0b0c0d')) + txt(P, m, vk[0] + 26, keysY - 15, 'VOLUME', { size: 7.6, anchor: 'middle', ls: 1.2 });
   // the function keys, each with its own small lamp
   const FK = [['SHUFFLE', 'switch:shuffle', !!st.shuffle], ['REPEAT', 'switch:repeat', !!st.repeat], ['♥ LIKE', 'key:heart', !!st.liked], ['REMAIN', 'counter', !!st.counterLeft], ['DISPLAY', 'info', false]];
   s += txt(P, m, 92, fnY + 10.2, 'OPEN / CLOSE', { size: 7.6, ls: 1, op: .85 });
-  add('base', 'still', 0, 0, W, H, s);
+  add('base', 'still', 0, 0, W, H, s, d3 ? { d3: { kind: 'body' } } : {});
   // lived-in: dust settled along the lower edge and under each opening, dirt packed into the seams of the wells
   if (COND === 'lived') add('wear', 'still', 0, 0, W, H, grime(P, [[...door, 4], [vx - 4, keysY - 10, kx - vx + 3, 34, 3], [vk[0] - 4, keysY - 10, 60, 34, 3]], 1.1) + dust(P, [[6, H - 12, W - 12, 10, 160], [door[0] + 9, door[1] + door[3] - 14, 26, 5, 45], [door[0] + door[2] - 35, door[1] + door[3] - 14, 26, 5, 45], [vx - 4, keysY + 26, kx - vx + 1, 4, 40]], SEED.black84 + 7));
   addCassette.pending();
 
   add('door', 'still', ...door, doorPanel(P, door[2], door[3], { swirl: SEED.black84 + 3, frameScratch: 8, printK: 1.25, frame: 9, r: 4, frameStops: '<stop offset="0" stop-color="#34363a"/><stop offset="1" stop-color="#1c1d20"/>', frameTex: `url(#${P}t_anod)`, frameTexOp: .5, edgeHi: .3, tint: '#0c1110', tintOp: .2, pin: '#55585d' }), { door: true });
+  if (d3) add('vfdBack', 'still', vx, vy, vw, vh, `<g transform="translate(${-vx} ${-vy})">${face2}</g>`);
   // display contents
   const dm = dotMask(P, vw, 22);
   const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
@@ -1746,7 +1802,7 @@ function black84(o) {
   const pw = vw - 20, pf = r2(pw * (st.prog || 0));
   add('vfdSeek', 'part', vx + 10, vy + vh - 8, pw, 4, `<rect width="${pw}" height="2" y="1" fill="${rgba(L, .1)}"/><rect width="${pf}" height="2" y="1" fill="${rgba(tintW(L, .15), 1)}"/><rect x="${pf - 1.2}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .4), 1)}"/>`);
   add('hitSeek', 'hit', vx + 6, vy + vh - 14, pw + 8, 14, '', { act: 'seek', seek: { x0: vx + 10, w: pw } });
-  add('vfdGlass', 'still', vx, vy, vw, vh, vfdMesh(P, vw, vh) + glassOver(P, vw, vh, 3));
+  add('vfdGlass', 'still', vx, vy, vw, vh, vfdMesh(P, vw, vh) + solid(() => glassOver(P, vw, vh, 3)));
   TK.forEach(([n, w], i) => {
     const on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0);
     add('led_' + n, 'part', kxs[i] + w / 2 - 3.5, keysY - 6, 7, 2.4, softLed(P, L, on));
@@ -1759,10 +1815,11 @@ function black84(o) {
   FK.forEach(([t, act, on], i) => {
     const x = vx + i * 61;
     add('fled' + i, 'part', x, fnY + 5.8, 7, 2.4, softLed(P, L, on));
-    add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
+    add('fkey' + i, 'part', x + 10, fnY, 50, 14, solid(() => `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/>`) + `<text x="25" y="10" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
   });
   formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'black84' }));
-  return recolor({ form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: br(RADIUS.black84) }, CWY.map);
+  FLAT = false;
+  return recolor({ form: 'M', model: 'black84', w: W, h: H, layers: d3 ? studioLayers(layers, o, st) : layers, mat: m, light: L, prefix: P, px, radius: br(RADIUS.black84) }, CWY.map);
 }
 
 /* ================================================================== TECHNIX: the DAT deck (1989)

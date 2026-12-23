@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.7.0';
+  const VERSION = '4.8.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -24,7 +24,7 @@
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', tapePick: {}, screen: 'own', condition: 'mint', legs: true };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', tapePick: {}, screen: 'own', condition: 'mint', legs: true, d3: false, lamp: {} };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -44,6 +44,12 @@
   if (!RPE.SCREENS[S.screen]) S.screen = 'own';
   S.legs = S.legs !== false;
   if (!['mint', 'lived'].includes(S.condition)) S.condition = 'mint';
+  // the 3D mode's lamps: how strong the light is, where it comes from, how much of it the metal and glass mirror, its
+  // warmth, the glow of the display and the key lamps, the lamp in the tape bay
+  const LAMP = { light: { dim: .5, normal: 1, bright: 1.4 }, from: { L: 'L', C: 'C', R: 'R' }, refl: { off: 0, soft: .45, medium: 1, strong: 1.7 }, warm: { cool: 'cool', neutral: 'neutral', warm: 'warm' }, glow: { soft: .45, normal: 1, strong: 1.8 }, bay: { off: 0, on: 1 } };
+  const LAMP0 = { light: 'normal', from: 'L', refl: 'medium', warm: 'neutral', glow: 'normal', bay: 'on' };
+  S.d3 = S.d3 === true; S.lamp = Object.assign({}, LAMP0, typeof S.lamp === 'object' && S.lamp || {});
+  for (const k in S.lamp) if (!LAMP[k]) delete S.lamp[k]; else if (!(S.lamp[k] in LAMP[k])) S.lamp[k] = LAMP0[k];
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
   if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'black84', enamel: 'bauhaus' }[S.mat] || 'silver';      // Black glass (retired in 3.6) opens as Black '84
@@ -844,7 +850,7 @@
     const narrow = S.form === 'Z' || S.form === 'S';
     if (ui.library) { const rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4)); return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42)); }
     // the tabs, then the longest tab's rows: on a narrow player each label sits over its row, and the speakers may wrap
-    const n = Math.max(...DR_TABS.map(([k]) => drawerRows(k).length));
+    const n = Math.max(...drTabs().map(([k]) => drawerRows(k).length));
     const row = narrow ? 2.5 : 1.75, gap = narrow ? .5 : .62;
     return Math.round(12 * (1.55 + 1.75 + .5 + n * row + (n - 1) * gap + (narrow ? 1.6 : .9)));
   }
@@ -859,14 +865,65 @@
     // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and draws its own border: there the
     // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear.
     // the app's window is clear and cut by nobody: there the body keeps its own edge and corners
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip && !APP ? PIP_CORNER / look.sc : null, bleed: !!pip && !APP, condition: S.condition, screen: S.screen });
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip && !APP ? PIP_CORNER / look.sc : null, bleed: !!pip && !APP, condition: S.condition, screen: S.screen, d3: !!look.d3 });
   }
+  /* ------------------------------------------------------------------ the 3D mode (studio.js): Vectonic's deck, in the Mac app.
+     Its pictures are a file of their own, read only when the mode is on */
+  const D3 = typeof RP3D !== 'undefined' ? RP3D : window.RP3D;
+  const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && S.model === 'black84' && S.form === 'M');
+  const d3Want = () => d3Can() && S.d3;
+  const lampsOf = (look) => { const o = {}; for (const k in LAMP) o[k] = LAMP[k][S.lamp[k]]; const c = RPE.CW.black84[look.cw]; o.cw = ['graphite', 'silver84', 'wine', 'pine'][look.cw] || 'graphite'; o.L = ((RPE.SCREENS[S.screen] || {}).L) || c && c.L || RPE.LIGHTS.mint.c; return o; };
+  async function d3Load() {
+    if (D3.ready) return true;
+    try { await D3.load(window.__rp3dSrc || 'deck3d.js', document); return true; }
+    catch (e) { errors.push('3D: ' + e.message); S.d3 = false; save(); sp.notify('Retro Player: the 3D pictures are missing. Run the update command once more'); return false; }
+  }
+  const showPic = (el, pic) => { el.width = pic.width; el.height = pic.height; el.getContext('2d').drawImage(pic, 0, 0); };
+  // the lettering or a cassette's print, drawn flat; the studio lights it
+  async function inkOf(svg, x, y, w, h, q, P) {
+    const x0 = Math.round(x * q), y0 = Math.round(y * q), W = Math.round((x + w) * q) - x0, H = Math.round((y + h) * q) - y0, c = document.createElement('canvas');
+    await bakeFresh(c, { svg, w, h }, W, H, P, q); return c;
+  }
+  /* paints one of the studio's layers. Slow ones (the front, the door) are worked out beside the old picture and swapped
+     in when done; a newer request makes an older one give up */
+  async function paint3d(st, p, l, fade) {
+    const look = st.look, q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, el = p.el, id = p.job = (p.job || 0) + 1, alive = () => p.job === id;
+    if (d.kind === 'body') {
+      const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return;
+      const pic = await D3.body(o, q, ink, alive); if (pic && alive()) showPic(el, pic);
+    } else if (d.kind === 'door') {
+      const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${D3.deep(D3.SZ).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], q, look.P); if (!alive()) return;
+      const r = await D3.door(o, q, art, { id: d.id, d: d.d, radii: d.radii, runs: d.runs }, alive); if (!r || !alive()) return;
+      showPic(el, r.pic); st.d3door = r; drawHubs(st, true);
+    } else if (d.kind === 'heads') {
+      const r = D3.heads(o, q); showPic(el, r.pic); el.style.width = r.w * look.sc + 'px'; el.style.height = r.h * look.sc + 'px';
+    } else if (d.kind === 'cell') {
+      const down = d.down || !!p.held, pic = D3.cell(o, q, [l.x, l.y, l.w, l.h], down, d.lit);
+      if (fade && !calm()) {      // the key is on its way: the two positions melt into each other, as fast as it travels
+        const g = el.cloneNode(false); g.getContext('2d').drawImage(el, 0, 0); g.classList.add('rp-ghost'); for (const e of p.wrap.querySelectorAll('.rp-ghost')) e.remove();
+        g.style.position = 'absolute'; g.style.left = g.style.top = '0'; p.wrap.appendChild(g); showPic(el, pic);
+        g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
+      } else showPic(el, pic);
+    }
+  }
+  const hubDeg = (p) => { const t = p.anim && p.anim.effect.getComputedTiming().progress; return (p.l.rotate || 0) - 360 * (t || 0); };
+  function drawHubs(st, force) {
+    if (!st || !st.d3door) return;
+    ['reelLHub', 'reelRHub'].forEach((n, i) => {
+      const p = st.parts[n]; if (!p) return;
+      const a = hubDeg(p), k = Math.round(a / 2) * 2 + (ui.doorOpen ? 'o' : ''); if (!force && k === p.deg) return;
+      p.deg = k; D3.hub(p.el, st.d3door, i, a, ui.doorOpen);
+      const h = st.d3door.hubs[i], sc = st.sc;      // on whole pixels, exactly where its hole in the door's picture is
+      p.wrap.style.left = h.x * sc + 'px'; p.wrap.style.top = h.y * sc + 'px'; p.el.style.width = p.el.style.height = h.n / st.dpr + 'px';
+    });
+  }
+  function relight() { if (stage && stage.look.d3) for (const p of Object.values(stage.parts)) if (p.l.d3) paint3d(stage, p, p.l).catch((e) => errors.push('3D ' + p.l.name + ': ' + e.message)); }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
   function prewarm() {
     cancel(prewarmT);
     prewarmT = later(() => safe('prewarm', async () => {
-      if (!stage || !visible || S.drawer || drag.active) return;
+      if (!stage || !visible || S.drawer || drag.active || stage.look.d3) return;
       const next = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length], md = MODELS[next];
       const sc = scale(), dpr = dprOf(), P = 'rp' + ((gen + 1) % 2), look = { form: S.form, model: next, cw: S.cw[next] || 0, mat: md.mat, light: md.light, sc, dpr, P }, D = describe(look);
       for (const l of D.layers) {
@@ -882,7 +939,8 @@
     await ensureAssets();
     if (!DEV.asked) { DEV.asked = true; later(() => safe('speakers', loadDevices), 1500); }      // the drawer's speakers list is ready before it is first opened
     gen++;
-    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
+    const d3 = d3Want() && await d3Load() && d3Want();
+    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P, d3 }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root' + (calm() ? ' calm' : ''); r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = fullH(D) * sc + 'px';
     // the body's colour behind the player and the drawer, cut to the body's own corners. Never behind the feet, nor outside
@@ -901,7 +959,8 @@
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
     defsSvg.innerHTML = defsFor(P, sc * dpr, D.layers.filter((l) => l.kind === 'part').map((l) => l.svg).join(''));
     r.appendChild(defsSvg);
-    const parts = {}, bakes = [];
+    const parts = {}, bakes = [], st3 = { parts, look, sc, dpr };
+    if (d3) r.classList.add('d3');
     for (const l of D.layers) {
       if (l.kind === 'hit') {
         const h = doc.createElement('div'); h.className = 'rp-hit'; h.dataset.act = l.act;
@@ -909,11 +968,17 @@
         h.title = tip(l.act); r.appendChild(h); continue;
       }
       const box = l.clip ? { x: l.x + l.clip[0], y: l.y + l.clip[1], w: l.clip[2], h: l.clip[3] } : { x: l.x, y: l.y, w: l.w, h: l.h };
-      const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || GLASS.test(l.name) ? ' clip' : '');
+      const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || GLASS.test(l.name) && !l.d3 ? ' clip' : '');
       Object.assign(wrap.style, { left: box.x * sc + 'px', top: box.y * sc + 'px', width: box.w * sc + 'px', height: box.h * sc + 'px' });
       if (rad && box.x <= 0 && box.y <= 0 && box.w >= D.w && box.h >= D.h) { wrap.style.borderRadius = rad + 'px'; wrap.style.overflow = 'hidden'; }      // a layer over the whole body keeps to its corners
       if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
       let el;
+      if (l.d3) {      // a picture of the 3D mode
+        el = doc.createElement('canvas'); el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px';
+        wrap.appendChild(el); r.appendChild(wrap); const p = parts[l.name] = { wrap, el, l, svg: l.svg };
+        if (l.d3.kind !== 'hub') bakes.push(paint3d(st3, p, l));
+        continue;
+      }
       if (l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name)) {
         el = doc.createElement('canvas');
         el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px';
@@ -952,7 +1017,7 @@
     if (S.drawer) r.classList.add('drawer-in');
     const diag = doc.createElement('div'); diag.className = 'rp-diag'; diag.style.display = ui.diag ? 'block' : 'none'; r.appendChild(diag);
     await Promise.all(bakes);
-    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, legsEl, diagEl: diag, sig: '', drums: {}, anim: {} };
+    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, legsEl, diagEl: diag, sig: '', drums: {}, anim: {}, d3door: st3.d3door };
     if (ui.doorOpen) doorAnim(true, st0, true);
     return st0;
   }
@@ -965,7 +1030,7 @@
       'knob:vol': 'Volume (drag or scroll)', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
   /* the settings, in three tabs so that no row is crowded: how it looks, the tape and what the display shows, sound */
-  const DR_TABS = [['look', 'LOOK'], ['tape', 'TAPE & DISPLAY'], ['sound', 'SOUND']];
+  const DR_ALL = [['look', 'LOOK'], ['3d', '3D'], ['tape', 'TAPE & DISPLAY'], ['sound', 'SOUND']], drTabs = () => DR_ALL.filter(([k]) => k !== '3d' || d3Can());
   const legsRow = () => !!((APP || window.__rpLegsAnywhere) && (S.form === 'M' || S.form === 'L'));      // the feet need the Mac app's see-through window; the pocket and the strip have none
   function drawerRows(tab, h = null) {
     // without helpers it only counts: the drawer's height is that of its longest tab, so it never jumps between tabs
@@ -979,6 +1044,20 @@
       ...(legsRow() ? [['FEET', seg([[false, 'Off', 'opt:legs:off'], [true, 'On', 'opt:legs:on']], !!S.legs, 'The feet it stands on (the deck and the tuner)')]] : []),
       ['SIZE', `<div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div>`],
     ];
+    if (tab === '3d') {
+      const lamp = (k, tip, names) => seg(names.map(([v, t]) => [v, t, `lamp:${k}:${v}`]), S.lamp[k], tip);
+      return [
+        ['3D MODE', seg([[false, 'Off', 'opt:d3:off'], [true, 'On', 'opt:d3:on']], S.d3, 'The deck as a photograph, lit by the lamps below')],
+        ...(S.d3 || !h ? [
+          ['LIGHT', lamp('light', 'Light', [['dim', 'Dim'], ['normal', 'Normal'], ['bright', 'Bright']])],
+          ['LIGHT FROM', lamp('from', 'The light comes from', [['L', 'Left'], ['C', 'Above'], ['R', 'Right']])],
+          ['REFLECTIONS', lamp('refl', 'Reflections on metal and glass', [['off', 'Off'], ['soft', 'Soft'], ['medium', 'Medium'], ['strong', 'Strong']])],
+          ['WARMTH', lamp('warm', 'Colour of the light', [['cool', 'Cool'], ['neutral', 'Neutral'], ['warm', 'Warm']])],
+          ['GLOW', lamp('glow', 'Glow of the display and the key lamps', [['soft', 'Soft'], ['normal', 'Normal'], ['strong', 'Strong']])],
+          ['TAPE LAMP', lamp('bay', 'The lamp behind the door', [['off', 'Off'], ['on', 'On']])],
+        ] : []),
+      ];
+    }
     if (tab === 'tape') return [
       ['TAPE', seg([['matched', 'Matched', 'opt:tape:matched'], ['random', 'Random', 'opt:tape:random']], S.tape, 'Tape: made for this player, or a different one for each song')],
       ['CHOOSE TAPE', `<div class="rp-seg"><div class="rp-btn" data-act="opt:tapepick:-1" title="Previous tape">‹</div><div class="rp-btn rp-name${S.tape === 'pick' ? ' on' : ''}" data-act="opt:tapepick:0" title="Load this tape">${h ? esc(tapeName()) : ''}</div><div class="rp-btn" data-act="opt:tapepick:1" title="Next tape">›</div></div>`],
@@ -1002,10 +1081,10 @@
     if (ui.library) return `<div class="rp-dr" style="grid-auto-rows:auto"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
     const seg = (opts, cur, tip) => `<div class="rp-seg">${opts.map(([v, t, act]) => `<div class="rp-btn${v === cur ? ' on' : ''}" data-act="${act}" title="${esc(tip + ': ' + t)}">${esc(t)}</div>`).join('')}</div>`;
-    const narrow = S.form === 'S' || S.form === 'Z', tab = DR_TABS.some(([k]) => k === ui.drTab) ? ui.drTab : 'look';
+    const narrow = S.form === 'S' || S.form === 'Z', tab = drTabs().some(([k]) => k === ui.drTab) ? ui.drTab : 'look';
     const rows = drawerRows(tab, { seg, esc, chips, devs, narrow });
     return `<div class="rp-dr${narrow ? ' narrow' : ''}">
-      <div class="rp-tabs">${DR_TABS.map(([k, t]) => `<div class="rp-tab${k === tab ? ' on' : ''}" data-act="tab:${k}" title="${t}">${t}</div>`).join('')}</div>
+      <div class="rp-tabs">${drTabs().map(([k, t]) => `<div class="rp-tab${k === tab ? ' on' : ''}" data-act="tab:${k}" title="${t}">${t}</div>`).join('')}</div>
       ${rows.map(([label, html]) => `<div class="rp-g"><b>${label}</b>${html}</div>`).join('')}
 </div>`;
   }
@@ -1018,6 +1097,7 @@
       const p = stage.parts[l.name]; if (!p || p.cv) continue;      // a meter drawn live keeps its own canvas
       if (l.svg !== p.svg) {
         const was = p.svg; p.svg = l.svg;
+        if (l.d3) { if (l.d3.kind !== 'hub') paint3d(stage, p, l, l.d3.kind === 'cell' ? 70 : 0).catch((e) => errors.push('3D ' + l.name + ': ' + e.message)); p.l = l; continue; }
         if (!calm()) cooling(p, l);
         if (p.el.tagName.toLowerCase() === 'canvas') bakeInto(p.el, l, stage.sc, stage.dpr, P, stage.sc * stage.dpr).catch((e) => errors.push('bake ' + l.name + ': ' + e.message));
         else {
@@ -1045,6 +1125,11 @@
       node = bank.el.querySelectorAll(':scope > g')[+m[2]]; if (!node) return; node = node.firstElementChild && [...node.children].find((q) => q.tagName === 'g'); p = bank; if (!node) return;
     } else if (!/^(key_|fkey|btn|vol\d)/.test(name)) return;
     if (ui.down) liftPart();
+    const c3 = stage.parts['cell_' + name];
+    if (c3) {      // in 3D the key goes in, away from you: the pressed picture, and its symbol a touch smaller and darker
+      ui.down = { p, c3 }; c3.held = true; paint3d(stage, c3, c3.l, 60);
+      p.el.style.transition = calm() ? 'none' : 'scale 60ms, filter 60ms'; p.el.style.scale = '.985'; p.el.style.filter = 'brightness(.8)'; return;
+    }
     const T = TRAVEL[S.model] || TRAVEL.silver, small = /^btn/.test(name || ''), latched = p.el === node && depthOf(p.svg) > 0, d = (small ? .9 : latched ? T.d * .3 : T.d) * (p.el === node ? stage.sc : 1);      // a key already down has only its overtravel left
     ui.down = { p, node, svg: p.svg, T };
     node.style.transition = calm() ? 'none' : `translate ${T.dn}ms cubic-bezier(.3,0,.6,1), filter ${T.dn}ms`;
@@ -1052,6 +1137,7 @@
   }
   function liftPart() {
     const q = ui.down; if (!q) return; ui.down = null;
+    if (q.c3) { q.c3.held = false; if (stage && Object.values(stage.parts).includes(q.c3)) paint3d(stage, q.c3, q.c3.l, 120); q.p.el.style.transition = calm() ? 'none' : 'scale 120ms, filter 120ms'; q.p.el.style.scale = ''; q.p.el.style.filter = ''; return; }
     q.node.style.transition = calm() ? 'none' : `translate ${q.T.up}, filter 120ms`; q.node.style.translate = '0 0'; q.node.style.filter = '';
   }
   // what the finger left behind when a key's drawing changes: latched, it is down in the drawing now; let go by another
@@ -1097,7 +1183,7 @@
     else if (/^src(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .16s cubic-bezier(.3,1.4,.5,1)';
     else if (l.name === 'seekCap') p.el.style.transition = 'none';
     else if (l.name === 'heads') p.el.style.transition = calm() ? 'none' : 'transform .15s cubic-bezier(.3,.8,.3,1)';      // the head block snaps up into the tape
-    else if (GLASS.test(l.name)) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
+    else if (GLASS.test(l.name) && !l.d3) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
     p.el.style.transform = t.trim();
   }
 
@@ -1105,6 +1191,10 @@
   function startReels() {
     for (const n of ['reelLHub', 'reelRHub']) {
       const p = stage.parts[n]; if (!p) continue;
+      if (p.l.d3) {      // the same clock, without an element to turn: the studio draws the hub at the angle it gives
+        const w = doc.defaultView || window; p.anim = new w.Animation(new w.KeyframeEffect(null, [], { duration: 1000, iterations: Infinity }), doc.timeline);
+        p.anim.currentTime = Math.random() * 1000; p.anim.pause(); p.rate = 1; continue;
+      }
       p.el.style.transformOrigin = `${p.l.origin[0] * stage.sc}px ${p.l.origin[1] * stage.sc}px`;
       p.anim = p.el.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-360deg)' }], { duration: 1000, iterations: Infinity });
       p.anim.currentTime = Math.random() * 1000;
@@ -1235,6 +1325,7 @@
         const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000); lastFrame = now; frames++;
         if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
         safe('meters', () => frameMeters(now, dt));
+        if (stage.d3door) safe('hubs', () => drawHubs(stage));
         safe('dat', () => frameDat(now, dt));
         safe('dial', () => frameDial(now, dt));
         safe('wind', () => frameWind(now, dt));
@@ -1507,11 +1598,13 @@
         else if (what === 'tapepick') { const L = tapeList(); let i = L.indexOf(tapeNow()); i = (i + +val + L.length) % L.length; S.tapePick[S.model] = L[i]; S.tape = 'pick'; refresh(true); }
         else if (what === 'screen') { S.screen = val; save(); setLook({}); }
         else if (what === 'condition') { S.condition = val; save(); setLook({}); }
+        else if (what === 'd3') { S.d3 = val === 'on'; ui.fadeNext = true; save(); setLook({}); }
         else if (what === 'legs') { S.legs = val === 'on'; save(); setLook({}, true); }      // the window grows or shrinks by the feet      // wear is its own layer: the player is rebuilt
         save(); sound('small');
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
         return;
       }
+      case 'lamp': { const val = a.split(':')[2]; if (!LAMP[v] || !(val in LAMP[v])) return; S.lamp[v] = val; save(); sound('small'); relight(); if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML(); return; }
       case 'tab': ui.drTab = v; if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML(); return;
       case 'switch': { const pv = a.split(':')[2]; return switchAct(v, ev, pv != null ? +pv : null); }      // a latching button names its position
       case 'mat': return setLook({ mat: v });
@@ -1655,6 +1748,11 @@
     };
     swing(door, true);
     for (const n of DOOR_PARTS) { const q = p[n]; if (q) swing(q, n === 'cassette'); }
+    if (st.d3door) {      // the heads stay in the deck, and so do the spindles: behind the door they are out of sight
+      for (const n of ['reelLHub', 'reelRHub']) if (p[n]) swing(p[n], true);
+      const h = p.heads; if (h) { h.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? '0s' : '.26s'}`; h.wrap.style.opacity = open ? '0' : '1'; }
+      drawHubs(st, true);
+    }
   }
   /* NOW: put the needle on what is playing (it becomes a station if it isn't one yet) */
   async function nowAct() {
@@ -1918,7 +2016,7 @@
     if (RM || !stage) return;
     const [L, , Wd] = scr(); if (!Wd) return;
     ui.glassX = clamp(((x - L) / Math.max(1, Wd - (pip ? pip.outerWidth : 0)) - 0.5) * 8, -4, 4);
-    for (const [n, p] of Object.entries(stage.parts)) if (GLASS.test(n)) p.el.style.transform = `translateX(${(ui.glassX * stage.sc).toFixed(2)}px)`;
+    for (const [n, p] of Object.entries(stage.parts)) if (GLASS.test(n) && !p.l.d3) p.el.style.transform = `translateX(${(ui.glassX * stage.sc).toFixed(2)}px)`;
   }
   function dims(st) {
     const D = (st || stage) && (st || stage).D; if (!D) return [0, 0];

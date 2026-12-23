@@ -26,7 +26,7 @@ fontcss = ''.join(f"@font-face{{font-family:'{fam}';font-weight:{w};font-style:{
 head = ('// Retro Player for Spotify (Spicetify extension). Fonts: Jost, IBM Plex Sans Arabic, Archivo, Barlow Condensed, Barlow Semi Condensed, '
         'Hanken Grotesk, Krona One, Courier Prime and Caveat, all under the SIL Open Font License 1.1.\n'
         'window.__RETRO_ASSETS=' + json.dumps({'tex': tex, 'fonts': fonts, 'faces': faces}) + ';\n')
-out = head + open('engine.js').read() + '\n' + open('runtime.js').read()
+out = head + '\n'.join(open(f).read() for f in ('engine.js', 'studio.js', 'runtime.js'))
 os.makedirs('../dist', exist_ok=True)
 open('../dist/retroplayer.js', 'w').write(out)
 open('assets.js', 'w').write('window.RP_TEX=' + json.dumps(tex) + ';\nwindow.RP_FONTCSS=' + json.dumps(fontcss) + ';\n')

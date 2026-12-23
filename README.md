@@ -37,6 +37,7 @@ retroplayer uninstall   remove Retro Player from Spotify
 
 - `player/engine.js`: draws every player form and material as SVG
 - `player/runtime.js`: the player (controls, Spotify, animation, window)
+- `player/studio.js` + `player/3d/`: Vectonic's 3D mode (the lights, and the Blender model its pictures come from)
 - `player/tex/`: textures and fonts (Jost and IBM Plex Sans Arabic, SIL Open Font License 1.1)
 - `player/build.py`: bundles them into `dist/retroplayer.js`, the file Spicetify loads
 - `player/harness.html` + `player/audit.py`: a stand-in Spotify for testing, and the 158-check audit

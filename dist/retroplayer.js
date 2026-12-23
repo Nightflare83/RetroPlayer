@@ -665,6 +665,7 @@ function discLight(P, r) {
 /* ------------------------------------------------------------------ soft-touch keys (Black '84): flat, quiet, a small lamp above each */
 // a soft-touch rubber key: a skirt you see the thickness of, a slightly domed matte cap, the legend pressed in
 function softKey(p, m, L, w, h, icon, state, lit) {
+  if (FLAT) return `<g transform="translate(${r2(w / 2 - softIc(h - 2.2) / 2)} ${r2(h / 2 - .3 - softIc(h - 2.2) / 2)}) scale(${Math.round(softIc(h - 2.2) / 24 * 1e4) / 1e4})" opacity="${state === 'locked' ? .3 : 1}"><path d="${ICON[icon]}" fill="#d3d5d8"/></g>`;
   const down = state === 'down', locked = state === 'locked', t = down ? 1 : 0, g = U(p), capH = h - 2.2;
   return `<rect x=".4" y="1.6" width="${w - .8}" height="${h}" rx="2.4" fill="#000" opacity=".65" filter="url(#${p}b1)"/>
   <rect x="0" y="${1 + t}" width="${w}" height="${h - 1 - t}" rx="2.4" fill="#0c0d0e"/>
@@ -733,6 +734,7 @@ function drumShade(dw, dh) {
    kind 'still' = baked once per look; 'part' = moves (transform); 'label' = re-baked per song */
 
 function smlBtn(p, m, L, f, on) {
+  if (FLAT) return `<text x="8.6" y="10" font-family="${FONT}" font-size="${fz(8)}" font-weight="700" text-anchor="middle" fill="${m.key.icon || m.ink}">${f}</text>`;
   const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc');
   const t = on ? 1.2 : 0, ink = k.icon || m.ink;
   return `<g transform="translate(0 ${t})"><rect x="0" y="0" width="20" height="${13 - t}" rx="2" fill="${fill}"/>
@@ -775,6 +777,7 @@ function pushBtn(p, m, L, label, w, lit) {
    ${lit ? `<circle cx="${w - 5.5}" cy="6" r="2.6" fill="${rgba(L, .6)}" filter="url(#${p}b1)"/>` : ''}</g>`;
 }
 function winBtn(p, m, kind) {
+  if (FLAT) return `<g transform="translate(0 .5)" fill="${m.key.icon || m.ink}" stroke="${m.key.icon || m.ink}">${WIN_ICON[kind]}</g>`;
   const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc'), ink = k.icon || m.ink;
   return `<rect x="0" y="0" width="18" height="13" rx="2" fill="${fill}"/>
    <rect x="0" y="0" width="18" height="13" rx="2" fill="url(#${p}lightTL)" opacity=".35"/>
@@ -798,6 +801,7 @@ function addSeek(add, P, m, x, y, w, st) {
   add('hitSeek', 'hit', x - 4, y - 8, w + 8, 20, '', { act: 'seek', seek: { x0: x + 6, w: travel } });
 }
 function setBtn(p, m, on) {
+  if (FLAT) return [5.4, 9, 12.6].map((x) => `<circle cx="${x}" cy="6.9" r="1.05" fill="${m.key.icon || m.ink}"/>`).join('');
   const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc');
   const t = on ? 1.2 : 0, ink = k.icon || m.ink;
   return `<g transform="translate(0 ${t})"><rect x="0" y="0" width="18" height="${13 - t}" rx="2" fill="${fill}"/>
@@ -1046,6 +1050,7 @@ function inkFrom(pal, key, def, bg, o = {}) {
 
 /* ------------------------------------------------------------------ the compact cassette (drawn in millimetres) */
 const CAS = { W: 100.4, H: 63.8, hubL: [28.8, 27.6], hubR: [71.6, 27.6], hubR0: 10.6, packMax: 23.4, win: [20.5, 18.2, 59.4, 18.8] };
+let FLAT = false;          // true while Vectonic is drawn for its 3D mode: only what is printed, no light and no thickness
 const CAS_K = 1.72;          // one scale for every deck: the tape is the same size whichever player holds it
 function packRadii(prog) {
   const a = CAS.hubR0 ** 2, b = CAS.packMax ** 2;
@@ -1109,19 +1114,23 @@ const HOLES_P = CAS_HOLES.map(([x, w]) => `M${x} ${CAS.H - NOTCH}h${w}v${NOTCH}h
 const SPIN_R = 5.6, SPIN_P = [CAS.hubL, CAS.hubR].map(([x, y]) => circP(x, y, SPIN_R)).join('');      // the round holes the deck's spindles come through
 const SCREW5 = [[4.2, 4.2], [CAS.W - 4.2, 4.2], [4.2, CAS.H - 4.2], [CAS.W - 4.2, CAS.H - 4.2], [CAS.W / 2, 53.6]];
 function casScrews(pts, metal, sink) {
+  if (FLAT) return '';
   return pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="1.5" fill="rgb(${sink})"/><circle cx="${x}" cy="${y}" r="1.05" fill="${metal[0]}"/><circle cx="${x - .25}" cy="${y - .3}" r=".5" fill="${metal[1]}" opacity=".7"/><path d="M${x - .75} ${y}H${x + .75}M${x} ${y - .75}V${y + .75}" stroke="${metal[2] || '#2a2a2a'}" stroke-width=".3" transform="rotate(${[12, 40, 75, 25, 60, 50][i % 6]} ${x} ${y})"/>`).join('');
 }
 // a welded shell: no screws, a fine seam all round where the two halves were fused, two moulded locating pins
 function casWeld(shell, r, light) {
+  if (FLAT) return '';
   return `<path d="${rrect(.9, .9, CAS.W - 1.8, CAS.H - 1.8, Math.max(.6, r - .8))}" fill="none" stroke="${light ? '#000' : '#fff'}" stroke-opacity="${light ? .12 : .1}" stroke-width=".25"/>` +
     [[5.4, 5.4], [CAS.W - 5.4, 5.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1" fill="rgb(${darken(shell, .3)})" opacity=".55"/><circle cx="${x - .2}" cy="${y - .25}" r=".45" fill="#fff" opacity=".18"/>`).join('');
 }
 // the write-protect tabs: in place on a blank tape, broken out on a pre-recorded one
 function casTabs(shell, out) {
+  if (FLAT) return '';
   return [9.5, CAS.W - 13.5].map((x) => out ? `<rect x="${x}" y="0" width="4" height="2.4" fill="#070708"/>` : `<rect x="${x}" y="0" width="4" height="1.6" fill="rgb(${darken(shell, .3)})"/><path d="M${x} 1.6h4" stroke="#000" stroke-opacity=".35" stroke-width=".2"/>`).join('');
 }
 // the head end: thicker than the rest of the shell, wider at the edge, with its openings
 function casHead(d, shell, op = 1) {
+  if (FLAT) return '';
   const W = CAS.W, H = CAS.H, hd = darken(shell, .1), light = lumOf(shell) > 150;
   let s = `<path d="M21.6 49.4 H${W - 21.6} L${W - 13.8} ${H} H13.8Z${HOLES_P}" fill="${rgb(hd)}" opacity="${op}" fill-rule="evenodd"/>
   <path d="M14.1 ${H - .4} L21.8 49.6 H${W - 21.8}" fill="none" stroke="#fff" stroke-opacity="${light ? .55 : .2}" stroke-width=".35" stroke-linejoin="round"/>
@@ -1130,6 +1139,7 @@ function casHead(d, shell, op = 1) {
 }
 // each opening's own thickness: its upper edge in shade, the lip of every round hole catching the light below
 function casEdges(light) {
+  if (FLAT) return '';
   return CAS_HOLES.map(([x, w]) => `<rect x="${x}" y="${r2(CAS.H - NOTCH)}" width="${w}" height=".5" fill="#000" opacity=".5"/>`).join('') +
     PIN_HOLES.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".3"/><path d="M${r2(x - r * .8)} ${r2(y + r * .75)} A${r2(r * 1.1)} ${r2(r * 1.1)} 0 0 0 ${r2(x + r * .8)} ${r2(y + r * .75)}" fill="none" stroke="#fff" stroke-opacity="${light ? .6 : .2}" stroke-width=".25"/>`).join('');
 }
@@ -1169,12 +1179,14 @@ const casDeck = () => PIN_HOLES.slice(0, 2).map(([x, y]) => `<circle cx="${x}" c
   PIN_HOLES.slice(2).map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3" fill="#060607"/>` + (i ? `<circle cx="${x}" cy="${y + .6}" r="1.2" fill="#9ba1a7"/><circle cx="${x}" cy="${y + .6}" r=".75" fill="#d3d8dc"/><circle cx="${x - .35}" cy="${y + .25}" r=".32" fill="#fff"/>` : '')).join('');
 // the light on the hubs, and the rims of the round holes in the shell above them: these stay put while the hubs turn
 function hubLight(d, id, hubs = [CAS.hubL, CAS.hubR], k = 1, hole = true) {
+  if (FLAT) return '';
   const dark = d.hub === 'black', dim = d.op < 1 && d.op > .3 ? .45 : 1, a = (dark ? .3 : .75) * dim, g = id + 'hl', n = (v) => r2(v * k);
   return `<linearGradient id="${g}" x1=".1" y1=".05" x2=".85" y2=".95"><stop offset="0" stop-color="#fff" stop-opacity="${r2(a)}"/><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
   <linearGradient id="${g}i" x1=".1" y1=".05" x2=".85" y2=".95"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="${r2(a * .9)}"/></linearGradient>` +
     hubs.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n(10.1)}" fill="none" stroke="url(#${g})" stroke-width="${n(.7)}"/>` + (hole ? `<circle cx="${x}" cy="${y}" r="${n(SPIN_R)}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="${n(.45)}"/><circle cx="${x}" cy="${y}" r="${n(SPIN_R + .4)}" fill="none" stroke="url(#${g}i)" stroke-width="${n(.4)}"/>` : '')).join('');
 }
 function casGloss(r, k = .1) {
+  if (FLAT) return '';
   return `<path d="M${r} 0 H${CAS.W * .62} L${CAS.W * .38} ${CAS.H} H0 V${r}Z" fill="#fff" opacity="${k}"/>`;
 }
 const lines2 = (x, y, w, gap, col, op = .35, n = 2) => Array.from({ length: n }, (_, i) => `<line x1="${x}" y1="${r2(y + i * gap)}" x2="${x + w}" y2="${r2(y + i * gap)}" stroke="${col}" stroke-opacity="${op}" stroke-width=".22"/>`).join('');
@@ -1204,7 +1216,7 @@ const CASD = {
   // Ozaki · Champagne — 1979, a chrome high-position tape: smoked amber shell, brushed gold top label, gold ink on the plastic
   akita: {
     name: 'Akita SX 90', year: 1979, tape: 'chrome', hub: 'cream', shell: [118, 78, 38], r: 2.4, op: .56, clear: true, sheet: [240, 210, 160],
-    text: { x: 9.2, y: 4.2, w: 76, font: F_ARCH, w1: 600, w2: 500, ink: '#241a0c', ink2: '#3f3016', size: 1 },
+    text: { x: 9.2, y: 4.2, w: 74, font: F_ARCH, w1: 600, w2: 500, ink: '#241a0c', ink2: '#3f3016', size: 1 },
     art(c) {
       const gold = [214, 184, 118], gid = c.id + 'g', lab = [6.4, 3.2, 87.6, 13.8];
       const acc = inkFrom(c.pal, 'vivid', [150, 40, 28], gold, { min: 2.2, l1: .45 });
@@ -1227,11 +1239,14 @@ const CASD = {
     art(c) {
       const W = CAS.W, H = CAS.H, fid = c.id + 'f', plate = [22.6, 3.6, 55.2, 14.6];
       const acc = inkFrom(c.pal, 'vivid', [196, 160, 80], [20, 20, 22], { min: 3.5, l0: .45, l1: .7 });
-      let s = `<linearGradient id="${fid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dde1"/><stop offset=".45" stop-color="#9ba1a8"/><stop offset=".55" stop-color="#b9bec4"/><stop offset="1" stop-color="#7d838a"/></linearGradient>`;
+      let s = '';
+      if (!FLAT) {
+        s = `<linearGradient id="${fid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dde1"/><stop offset=".45" stop-color="#9ba1a8"/><stop offset=".55" stop-color="#b9bec4"/><stop offset="1" stop-color="#7d838a"/></linearGradient>`;
       // the frame: a ring round the edge and the head end, cast and machined
-      s += `<path d="${rrect(0, 0, W, H, 2.6)}${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}${HOLES_P}" fill="url(#${fid})" fill-rule="evenodd"/>`;
-      s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".3"/><path d="${rrect(.3, .3, W - .6, H - .6, 2.4)}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".3"/>`;
-      s += Array.from({ length: 30 }, (_, i) => `<line x1="0" y1="${r2(48.4 + i * .5)}" x2="${W}" y2="${r2(48.4 + i * .5)}" stroke="#fff" stroke-opacity="${i % 2 ? .06 : .02}" stroke-width=".2"/>`).join('');
+        s += `<path d="${rrect(0, 0, W, H, 2.6)}${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}${HOLES_P}" fill="url(#${fid})" fill-rule="evenodd"/>`;
+        s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".3"/><path d="${rrect(.3, .3, W - .6, H - .6, 2.4)}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".3"/>`;
+        s += Array.from({ length: 30 }, (_, i) => `<line x1="0" y1="${r2(48.4 + i * .5)}" x2="${W}" y2="${r2(48.4 + i * .5)}" stroke="#fff" stroke-opacity="${i % 2 ? .06 : .02}" stroke-width=".2"/>`).join('');
+      }
       s += `<path d="${rrect(...plate, .8)}" fill="#141416"/><path d="${rrect(...plate, .8)}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".25"/>`;
       s += `<rect x="${plate[0]}" y="${plate[1] + plate[3] - .9}" width="${plate[2]}" height=".9" fill="${rgb(acc)}"/>`;
       s += `<g data-deco="1">${ptxt(6.4, 52.4, 'METAL', 2.6, F_ARCH, 700, '#2c3036', ' letter-spacing=".8"')}${ptxt(W - 6.4, 52.4, 'MX 90', 2.6, F_ARCH, 700, '#2c3036', ' text-anchor="end" letter-spacing=".5"')}${ptxt(W / 2, 46, 'KAIDO', 2.4, F_ARCH, 700, '#d6dade', ' text-anchor="middle" letter-spacing="1.2" opacity=".85"')}</g>`;
@@ -1243,7 +1258,7 @@ const CASD = {
   // Vectonic · Graphite — 1984, a clear tape: welded, see-through shell, white ink printed on the plastic, colour italics
   vecClear: {
     name: 'Vector CX 90', year: 1984, tape: 'chrome', hub: 'white', shell: [226, 234, 238], r: 3, op: .12, clear: true, weld: true, sheet: [190, 230, 236], sheetOp: .22,
-    text: { x: 9.2, y: 4.3, w: 76, font: F_BARC, w1: 600, w2: 500, ink: '#16191c', ink2: '#3c4248', size: 1.06, upper: true },
+    text: { x: 9.2, y: 4.3, w: 74, font: F_BARC, w1: 600, w2: 500, ink: '#16191c', ink2: '#3c4248', size: 1.06, upper: true },
     art(c) {
       const W = CAS.W, lab = [6.4, 3.4, 87.6, 13.8];
       const acc = inkFrom(c.pal, 'vivid', [64, 214, 196], [20, 22, 24], { min: 5, l0: .5, l1: .72, s0: .5 }), acc2 = inkFrom(c.pal, 'second', mix(acc, [255, 255, 255], .35), [20, 22, 24], { min: 4, l0: .55, l1: .78 });
@@ -1469,6 +1484,7 @@ function cas2Over(p, L, st, k = CAS_K) {
   };
   const sg = id + 's', light = lumOf(d.shell) > 150;
   // the plastic: opaque with the window cut out, or smoked and clear all over (a clear window panel reads clearer still)
+  if (FLAT) return d.art(c) + (COND === 'lived' ? casWear(d, c) : '');
   let s = `<linearGradient id="${sg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(tintW(d.shell, .16))}"/><stop offset=".5" stop-color="${rgb(d.shell)}"/><stop offset="1" stop-color="${rgb(darken(d.shell, .18))}"/></linearGradient>`;
   if (d.frame) s += `<path d="${rrect(3.4, 3.2, W - 6.8, 44.6, 1.8)}${SPIN_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>`;
   else if (d.op < 1) s += `<path d="${shellPath}${HOLES_P}${SPIN_P}" fill="url(#${sg})" opacity="${d.op}" fill-rule="evenodd"/>${win ? `<path d="${win}" fill="#fff" opacity=".04"/>` : ''}`;
@@ -1671,6 +1687,40 @@ function silver(o) {
   return recolor({ form: 'M', model: 'silver', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: br(RADIUS.silver) }, CWY.map);
 }
 
+/* ------------------------------------------------------------------ Vectonic in 3D
+   The same layers, names and hit areas, so everything keeps working; what was drawn as an object is now a place for one
+   of the studio's pictures (studio.js). A cell is one key with its lamp: up or pressed, dark or lit */
+const D3_DOOR = [15, 39, 210, 156], D3_TO = (v, mid, z) => r2(mid + (v - mid) * 1600 / (1600 - z));      // the camera of the renders sees what lies deeper a little nearer the middle
+function studioLayers(layers, o, st) {
+  const out = [], by = {}; layers.forEach((l) => { by[l.name] = l; });
+  const pic = (name, kind, r, svg, d3, extra) => out.push(Object.assign({ name, kind, x: r[0], y: r[1], w: r[2], h: r[3], svg, d3 }, extra));
+  const cellOf = (n, r, down, lit) => pic('cell_' + n, 'part', r, `<!--${down ? 1 : 0}${lit ? 1 : 0}-->`, { kind: 'cell', down: !!down, lit: !!lit });
+  const TR = { key_rew: [232.5, 44], key_play: [276.5, 59], key_pause: [335.5, 43], key_stop: [378.5, 43], key_ff: [421.5, 44], vol0: [480.6, 29.9], vol1: [510.5, 29] };
+  const BT = { btnS: [385.4, 23.6], btnM: [409, 22], btnL: [431, 23], btnSet: [454, 22.6], btnShade: [484.4, 21.6], btnClose: [506, 18.6] };
+  const on = { key_play: !!st.playing, key_pause: !st.playing && st.posS > 0, fkey0: !!st.shuffle, fkey1: !!st.repeat, fkey2: !!st.liked, fkey3: !!st.counterLeft };
+  for (const l of layers) {
+    const n = l.name;
+    if (/^(casBack|reel[LR]Pack|tapeRun|casLight|led_\w+|fled\d)$/.test(n)) continue;
+    if (n === 'nip') {      // the window is in front of everything here, so the reels, the shell and the door come first, as one picture
+      const d = casOf(st), id = st.cas || CAS_ID, prog = Math.round((st.prog || 0) * 100) / 100, c = by.cassette;
+      pic('door', 'still', D3_DOOR, `${c.svg}<!--${id} ${prog}-->`, { kind: 'door', id, d, prog, radii: packRadii(prog), runs: d.clear ? tapeRuns([CAS.hubL, CAS.hubR], packRadii(prog), CAS_ROLL) : null, art: c.svg }, { door: true });
+      const hub = (nm, i, h, rot) => pic(nm, 'part', [c.x + h[0] * CAS_K - 19, c.y + h[1] * CAS_K - 20, 40, 40], '', { kind: 'hub', i }, { origin: [20, 20], rotate: rot });
+      hub('reelLHub', 0, CAS.hubL, 0); hub('reelRHub', 1, CAS.hubR, 40);
+      const bare = (g) => (d.clear && !d.frame ? g.replace(/<g class="rp-pad"[\s\S]*?<\/g>/, '') : `<clipPath id="d3nip"><path d="${CAS_HOLES.map(([x, w]) => `M${x * CAS_K} ${(CAS.H - NOTCH) * CAS_K}h${w * CAS_K}v${NOTCH * CAS_K}h${-w * CAS_K}Z`).join('')}"/></clipPath><g clip-path="url(#d3nip)">${g}</g>`);
+      out.push(Object.assign({}, l, { x: D3_TO(l.x, 280, -14), y: D3_TO(l.y, 125, -14), svg: bare(l.svg), svgStill: bare(l.svgStill) }));
+      const hy = c.y + (CAS.H - 6) * CAS_K; pic('heads', 'part', [c.x + 38, hy, 96, 24], '', { kind: 'heads' }, { shiftY: by.heads.shiftY, clip: [0, 0, 96, r2(182.8 - hy)] });
+      continue;
+    }
+    if (/^(heads|cassette|door|reel[LR]Hub)$/.test(n)) continue;
+    if (TR[n]) cellOf(n, [TR[n][0], 156.6, TR[n][1], 33], on[n], on[n]);
+    else if (n === 'key_eject') cellOf(n, [18, 213.6, 68, 18.6], false, false);
+    else if (/^fkey\d$/.test(n)) cellOf(n, [l.x - 11.8, 214, 63.2, 18], on[n], on[n]);
+    else if (BT[n]) cellOf(n, [BT[n][0], 12.4, BT[n][1], 17.2], n === 'btnM' || n === 'btnSet' && !!st.drawer, n === 'btnM');
+    out.push(/^cas(Title|Artist)$/.test(n) ? Object.assign({}, l, { x: D3_TO(l.x, 280, -5.5), y: D3_TO(l.y, 125, -5.5) }) : l);
+  }
+  return out;
+}
+
 /* ================================================================== BLACK '84: the logic-control deck */
 const B84L = [94, 238, 208], B84HOT = [255, 128, 64], B84SEG = 30, B84SW = 196 / 30;
 const b84Seg = (db) => Math.max(0, Math.min(B84SEG, Math.round((db + 33) / 39 * B84SEG)));
@@ -1687,25 +1737,29 @@ const B84 = { w: 560, h: 250 };
 function black84(o) {
   UID = 0; useFace('black84'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
   CAS_ID = CAS_FOR.black84[CW.black84.indexOf(cwOf('black84', o.cw))] || CAS_FOR.black84[0];
-  const CWY = cwOf('black84', o.cw), m = mergeMat(MATS.anod, CWY.m), L = scrL(o.screen, CWY.L || [94, 238, 208]), HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
+  const d3 = FLAT = !!o.d3;
+  const CWY = cwOf('black84', o.cw), m0 = mergeMat(MATS.anod, CWY.m), m = d3 ? Object.assign({}, m0, { engraved: false, under: null, legendGlow: null }) : m0, L = scrL(o.screen, CWY.L || [94, 238, 208]), HOT = [255, 128, 64], st = o.state, px = o.px || 2, P = o.prefix || 'bk', W = B84.w, H = B84.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const door = [18, 42, 204, 150], vfd = [236, 42, 306, 92], keysY = 166, fnY = 216;      // the same 560 x 250 as the other two
-  let s = face(P, m, L, 0, 0, W, H, px) + hairCatch(P, W, H, SEED.black84 + (o.cw | 0));
+  // for the 3D mode (studio.js) `s` holds only the lettering; body, wells, keys and door come from the renders
+  const solid = (f) => (d3 ? '' : f());
+  let s = solid(() => face(P, m, L, 0, 0, W, H, px) + hairCatch(P, W, H, SEED.black84 + (o.cw | 0)));
   // hairline silver rules, the way these decks were finished
-  [32, 204].forEach((y) => { s += `<rect x="0" y="${y}" width="${W}" height=".6" fill="#000" opacity=".6"/><rect x="0" y="${y + .6}" width="${W}" height=".5" fill="#d9dde1" opacity=".38"/>`; });
-  s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
+  if (!d3) [32, 204].forEach((y) => { s += `<rect x="0" y="${y}" width="${W}" height=".6" fill="#000" opacity=".6"/><rect x="0" y="${y + .6}" width="${W}" height=".5" fill="#d9dde1" opacity=".38"/>`; });
+  if (!d3) s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
   const mx = r2(20 + makerW('black84') + 14), gold = m.metal ? m.ink : '#d1ab55';
   makerHit(add, 'black84', 20, 26);
-  s += makerLogo('black84', P, m, 20, 26) + txt(P, m, mx, 25.5, 'TC-K84', { size: 9.5, weight: 600, ls: 1.2 });
+  s += solid(() => makerLogo('black84', P, m, 20, 26)) + txt(P, m, mx, 25.5, 'TC-K84', { size: 9.5, weight: 600, ls: 1.2 });
   s += txt(P, m, r2(mx + textW('TC-K84', 9.5 * SZF[FACEK], 600) + 9 * LSF[FACEK] + 12), 25.5, 'LOGIC CONTROL', { size: 7.6, weight: 700, ls: 1.4, fill: gold, flat: true });
-  s += buttonWells(P, m, [W - 32 - FB_W, 14]);
+  s += solid(() => buttonWells(P, m, [W - 32 - FB_W, 14]));
   // a lit cassette compartment behind a smoked door with a thin silver trim
-  s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
+  if (!d3) s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
   const k = CAS_K, cw = CAS.W * k, ch = CAS.H * k, cx = door[0] + (door[2] - cw) / 2, cy = door[1] + (door[3] - ch) / 2 + 1;
-  s += addCassette(add, P, L, st, cx, cy, k, [255, 246, 226], door[1] + door[3]);
+  { const back = addCassette(add, P, L, st, cx, cy, k, [255, 246, 226], door[1] + door[3]); s += solid(() => back); }
+  const print = s; if (d3) s = '';
   // the fluorescent display: one window for everything
-  s += vfdWindow(P, m, ...vfd, L);
+  s += solid(() => vfdWindow(P, m, ...vfd, L));
   const [vx, vy, vw, vh] = vfd, bx0 = vx + 22, bw = 196, nseg = 30, sw = bw / nseg;
   [0, 1].forEach((r) => {
     s += `<text x="${vx + 8}" y="${vy + 59.4 + r * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" fill="${rgba(L, .8)}">${r ? 'R' : 'L'}</text>`;
@@ -1713,23 +1767,25 @@ function black84(o) {
   });
   [['-30', 2], ['-20', 8], ['-10', 15], ['-3', 22], ['0', 25], ['+3', 28]].forEach(([t, i]) => { s += `<text data-scale="1" x="${r2(bx0 + i * sw - .65)}" y="${vy + 81.5}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(+t > 0 ? HOT : L, .78)}">${t}</text>`; });
   s += `<rect x="${vx + 224}" y="${vy + 50}" width=".5" height="34" fill="${rgba(L, .12)}"/>`;
+  const face2 = s; if (d3) s = print;
   // soft-touch transport: a lamp above each key
   const TK = [['rew', 38], ['play', 54], ['pause', 38], ['stop', 38], ['ff', 38]];
   let kx = vx;
   const kxs = TK.map(([, w]) => { const x0 = kx; kx += w + 5; return x0; });
-  s += well(P, m, vx - 4, keysY - 10, kx - vx + 3, 34, 3, '#0b0c0d');
+  s += solid(() => well(P, m, vx - 4, keysY - 10, kx - vx + 3, 34, 3, '#0b0c0d'));
   // volume: two keys, the level shown on the display
   const vk = [vx + 248, keysY];
-  s += well(P, m, vk[0] - 4, keysY - 10, 60, 34, 3, '#0b0c0d') + txt(P, m, vk[0] + 26, keysY - 15, 'VOLUME', { size: 7.6, anchor: 'middle', ls: 1.2 });
+  s += solid(() => well(P, m, vk[0] - 4, keysY - 10, 60, 34, 3, '#0b0c0d')) + txt(P, m, vk[0] + 26, keysY - 15, 'VOLUME', { size: 7.6, anchor: 'middle', ls: 1.2 });
   // the function keys, each with its own small lamp
   const FK = [['SHUFFLE', 'switch:shuffle', !!st.shuffle], ['REPEAT', 'switch:repeat', !!st.repeat], ['♥ LIKE', 'key:heart', !!st.liked], ['REMAIN', 'counter', !!st.counterLeft], ['DISPLAY', 'info', false]];
   s += txt(P, m, 92, fnY + 10.2, 'OPEN / CLOSE', { size: 7.6, ls: 1, op: .85 });
-  add('base', 'still', 0, 0, W, H, s);
+  add('base', 'still', 0, 0, W, H, s, d3 ? { d3: { kind: 'body' } } : {});
   // lived-in: dust settled along the lower edge and under each opening, dirt packed into the seams of the wells
   if (COND === 'lived') add('wear', 'still', 0, 0, W, H, grime(P, [[...door, 4], [vx - 4, keysY - 10, kx - vx + 3, 34, 3], [vk[0] - 4, keysY - 10, 60, 34, 3]], 1.1) + dust(P, [[6, H - 12, W - 12, 10, 160], [door[0] + 9, door[1] + door[3] - 14, 26, 5, 45], [door[0] + door[2] - 35, door[1] + door[3] - 14, 26, 5, 45], [vx - 4, keysY + 26, kx - vx + 1, 4, 40]], SEED.black84 + 7));
   addCassette.pending();
 
   add('door', 'still', ...door, doorPanel(P, door[2], door[3], { swirl: SEED.black84 + 3, frameScratch: 8, printK: 1.25, frame: 9, r: 4, frameStops: '<stop offset="0" stop-color="#34363a"/><stop offset="1" stop-color="#1c1d20"/>', frameTex: `url(#${P}t_anod)`, frameTexOp: .5, edgeHi: .3, tint: '#0c1110', tintOp: .2, pin: '#55585d' }), { door: true });
+  if (d3) add('vfdBack', 'still', vx, vy, vw, vh, `<g transform="translate(${-vx} ${-vy})">${face2}</g>`);
   // display contents
   const dm = dotMask(P, vw, 22);
   const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
@@ -1748,7 +1804,7 @@ function black84(o) {
   const pw = vw - 20, pf = r2(pw * (st.prog || 0));
   add('vfdSeek', 'part', vx + 10, vy + vh - 8, pw, 4, `<rect width="${pw}" height="2" y="1" fill="${rgba(L, .1)}"/><rect width="${pf}" height="2" y="1" fill="${rgba(tintW(L, .15), 1)}"/><rect x="${pf - 1.2}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .4), 1)}"/>`);
   add('hitSeek', 'hit', vx + 6, vy + vh - 14, pw + 8, 14, '', { act: 'seek', seek: { x0: vx + 10, w: pw } });
-  add('vfdGlass', 'still', vx, vy, vw, vh, vfdMesh(P, vw, vh) + glassOver(P, vw, vh, 3));
+  add('vfdGlass', 'still', vx, vy, vw, vh, vfdMesh(P, vw, vh) + solid(() => glassOver(P, vw, vh, 3)));
   TK.forEach(([n, w], i) => {
     const on = (n === 'play' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0);
     add('led_' + n, 'part', kxs[i] + w / 2 - 3.5, keysY - 6, 7, 2.4, softLed(P, L, on));
@@ -1761,10 +1817,11 @@ function black84(o) {
   FK.forEach(([t, act, on], i) => {
     const x = vx + i * 61;
     add('fled' + i, 'part', x, fnY + 5.8, 7, 2.4, softLed(P, L, on));
-    add('fkey' + i, 'part', x + 10, fnY, 50, 14, `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/><text x="25" y="10" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
+    add('fkey' + i, 'part', x + 10, fnY, 50, 14, solid(() => `<rect x="0" y="0" width="50" height="14" rx="2" fill="#1b1c1f"/><rect x=".4" y=".3" width="49.2" height=".6" fill="#fff" opacity=".18"/><rect x="0" y="12.8" width="50" height="1.2" rx=".6" fill="#000" opacity=".5"/>`) + `<text x="25" y="10" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" letter-spacing=".5" text-anchor="middle" fill="#d6d9dd">${t}</text>`, { act });
   });
   formButtons(add, P, m, L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'black84' }));
-  return recolor({ form: 'M', model: 'black84', w: W, h: H, layers, mat: m, light: L, prefix: P, px, radius: br(RADIUS.black84) }, CWY.map);
+  FLAT = false;
+  return recolor({ form: 'M', model: 'black84', w: W, h: H, layers: d3 ? studioLayers(layers, o, st) : layers, mat: m, light: L, prefix: P, px, radius: br(RADIUS.black84) }, CWY.map);
 }
 
 /* ================================================================== TECHNIX: the DAT deck (1989)
@@ -2800,13 +2857,227 @@ function legs(model, cw, w, cond) {
 G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* The studio: Vectonic's 3D mode. The deck was modelled and rendered once, every lamp on its own (player/3d); here
+   those pictures are added up again as light really adds up, each lamp as strong as the settings say, the metal takes
+   its colour and its brushing, the print its light, and a film curve turns the sum into a picture. It is worked out when
+   something changes, never while nothing does: only the two hubs are redrawn as they turn. */
+(function (G) {
+'use strict';
+const K = 1.72, CX = 33.656, CY = 63.132, CW_ = 100.4, CH_ = 63.8, HUBS = [[28.8, 27.6], [71.6, 27.6]], ROLL = [[9.7, 59.5, 2.6], [90.7, 59.5, 2.6]];
+const DOOR = [15, 39, 210, 156], EYE = 1600, CASR = [CX - 3, CY - 3, CW_ * K + 6, CH_ * K + 6], HEADS = [CX + 38, CY + (CH_ - 6) * K, 96, 24], W = 560, H = 250;
+// the camera stands in front of the middle of the deck, 1600 units away: what lies deeper is drawn a little nearer the middle
+const deep = (z) => EYE / (EYE - z), px_ = (x, z) => 280 + (x - 280) * deep(z), py_ = (y, z) => 125 + (y - 125) * deep(z), HZ = -9.4, PZ = -10.2, RZ = -14, SZ = -5.5;
+/* what each player's metal is made of: the tint its anodising gives (face, door, small keys, the maker's name), how much
+   the brushing shows, how far the lens is opened, how strong the soft light over it is */
+const FINISH = {
+  graphite: { face: [.052, .0545, .060], door: [.043, .045, .050], btn: [.078, .081, .088], logo: [.80, .815, .84], grain: .105, open: 1, amb: 1 },
+  silver84: { face: [.58, .59, .605], door: [.36, .37, .385], btn: [.60, .61, .625], logo: [.030, .032, .036], bare: true, grain: .050, open: .62, amb: .92 },
+  wine: { face: [.066, .0125, .0175], door: [.054, .0112, .0155], btn: [.092, .021, .027], logo: [.74, .60, .52], grain: .10, open: 1.05, amb: 1.05 },
+  pine: { face: [.0135, .044, .030], door: [.0118, .037, .0255], btn: [.0225, .064, .045], logo: [.62, .70, .64], grain: .10, open: 1.05, amb: 1.05 },
+};
+/* the cassettes: which moulding, the plastic's colour, how much light it lets through */
+const SHELL = {
+  maruno: { cls: 'O1' }, umi: { cls: 'O1' }, nordIvory: { cls: 'O1' }, vecSAX: { cls: 'O2' }, nordBlack: { cls: 'O3' }, nordOrange: { cls: 'O3' }, nordGrey: { cls: 'O4' },
+  akita: { cls: 'C1', tint: [.72, .42, .17] }, vecClear: { cls: 'C2', tint: [.90, .955, .96] }, rubin: { cls: 'C2', tint: [.70, .075, .12] }, kestrel: { cls: 'C2', tint: [.42, .46, .45] }, kaido: { cls: 'C3', tint: [.60, .63, .66] },
+};
+const WOUND = { ferric: [.27, .145, .085], chrome: [.115, .072, .054], metal: [.088, .090, .096] }, RUN = { ferric: [.20, .105, .06], chrome: [.10, .062, .045], metal: [.075, .077, .082] };
+const HUBC = { white: [.92, .895, .84], cream: [.88, .80, .64], black: [.07, .07, .074] };
+let PK = null, wait = null, img = {};
+const lin = (v) => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+const SRGB = new Float32Array(256); for (let i = 0; i < 256; i++) SRGB[i] = lin(i);
+/* the film: a soft shoulder, so highlights roll off instead of burning out, and a toe that keeps black black.
+   Looked up by the square root of the light, so there are enough steps in the dark */
+const FN = 4096, FMAX = 9, FILM = new Float32Array(FN + 1), FK = FN / Math.sqrt(FMAX);
+for (let i = 0; i <= FN; i++) { const x = Math.pow(i / FN, 2) * FMAX * .92, y = x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), t = Math.min(1, y); FILM[i] = 255 * (t <= .0031308 ? t * 12.92 : 1.055 * Math.pow(t, 1 / 2.4) - .055); }
+const film = (x) => FILM[x <= 0 ? 0 : x >= FMAX ? FN : Math.sqrt(x) * FK | 0];
+/* a fine, even grain of half a step, the same everywhere: it hides the steps of eight bits, and cannot itself be seen */
+const DN = 128, DITH = new Float32Array(DN * DN);
+{ let s = 7; const rn = () => (s = (s * 16807) % 2147483647) / 2147483647, a = new Float32Array(DN * DN); for (let i = 0; i < a.length; i++) a[i] = rn(); // high-passed, so that no clumps are left
+  for (let y = 0; y < DN; y++) for (let x = 0; x < DN; x++) { let m = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m += a[((y + j) & 127) * DN + ((x + i) & 127)]; DITH[y * DN + x] = Math.max(-.85, Math.min(.85, (a[y * DN + x] - m / 9) * 1.35)); } }
+
+function load(src, doc) {
+  if (PK) return Promise.resolve(true);
+  if (wait) return wait;
+  wait = new Promise((ok, no) => {
+    if (G.__RETRO_3D) return ok();
+    const s = doc.createElement('script'); s.src = src; s.onload = () => (G.__RETRO_3D ? ok() : no(new Error('3D pictures: empty'))); s.onerror = () => no(new Error('3D pictures: not found')); (doc.head || doc.documentElement).appendChild(s);
+  }).then(async () => {
+    const P = G.__RETRO_3D;
+    await Promise.all(Object.entries(P.img).map(async ([n, [r, max, url]]) => {
+      const i = new Image(); i.src = url; await i.decode();
+      const g = /_(mask|t|a)$/.test(n) ? 1 : 2.4, lut = new Float32Array(256); for (let v = 0; v < 256; v++) lut[v] = Math.pow(v / 255, g) * max;
+      img[n] = { i, r, lut };
+    }));
+    for (const n in P.img) P.img[n][2] = '';      // the text of the pictures is not needed twice
+    PK = P; return true;
+  }).catch((e) => { wait = null; throw e; });
+  return wait;
+}
+const cvs = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
+let scratch = null;
+/* one picture's values over a rectangle of the deck (x, y in output pixels, q pixels to a unit), one byte per pixel */
+function bytes(n, x0, y0, w, h, q, at) {
+  const m = img[n], r = at || m.r;
+  if (!scratch || scratch.width < w || scratch.height < h) { scratch = cvs(Math.max(w, scratch ? scratch.width : 0), Math.max(h, scratch ? scratch.height : 0)); scratch.x = scratch.getContext('2d', { willReadFrequently: true }); }
+  const c = scratch.x; c.globalCompositeOperation = 'copy'; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over';
+  c.drawImage(m.i, r[0] * q - x0, r[1] * q - y0, r[2] * q, r[3] * q);
+  const d = c.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h); for (let i = 0, j = 1; i < o.length; i++, j += 4) o[i] = d[j]; return { d: o, l: m.lut };
+}
+function pixels(c, x, y, w, h) { return c.getContext('2d', { willReadFrequently: true }).getImageData(x, y, w, h).data; }
+/* brushing: hairlines of three lengths laid along the metal, worked out line by line */
+const hash = (y) => { let t = Math.imul(y ^ 0x5bd1e995, 0x27d4eb2d); t ^= t >>> 15; t = Math.imul(t, 0x85ebca6b); return (t ^ t >>> 13) >>> 0 || 1; };
+function brushLine(o, at, y, w, q) {
+  let s = hash(y + 11), a = 0, b = 0, c = 0; const rn = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296 - .5; };
+  const ka = Math.exp(-1 / (26 * q)), kb = Math.exp(-1 / (5 * q)), kc = Math.exp(-1 / (.9 * q)), na = Math.sqrt(1 - ka * ka) * 3.4, nb = Math.sqrt(1 - kb * kb) * 3.4, nc = Math.sqrt(1 - kc * kc) * 3.4;
+  a = rn() * 3.4; b = rn() * 3.4;
+  for (let x = 0; x < w; x++) { a = a * ka + rn() * na; b = b * kb + rn() * nb; c = c * kc + rn() * nc; o[at + x] = a * .58 + b * .34 + c * .16; }
+}
+
+/* the settings as lamps: [name, red, green, blue] */
+function lamps(o) {
+  const F = FINISH[o.cw] || FINISH.graphite, w = { cool: -1, neutral: 0, warm: 1 }[o.warm] || 0, tone = (r, g, b) => [r * (1 + .085 * w), g * (1 + .012 * w), b * (1 - .13 * w)];
+  const am = o.light * F.open * F.amb * 1.12, st = o.refl * F.open * Math.pow(o.light, .5), s = tone(1, .996, .985), a = tone(1, .994, .982), ang = { L: 'L', C: 'C', R: 'R' }[o.from] || 'L';
+  return { F, ang, amb: a.map((v) => v * am), strip: s.map((v) => v * st * .8), sheen: .20, room: a.map((v) => v * am * .045), bay: [1, .90, .74].map((v) => v * 3.1 * o.bay * (o.cw === 'silver84' ? .8 : 1)), glow: o.L.map((v) => SRGB[v] * o.glow), open: F.open };
+}
+const E = (x0, y0, w, h, q, LA) => ({ a: bytes('i_amb', x0, y0, w, h, q), s: bytes('i_' + LA.ang, x0, y0, w, h, q) });
+// a colour printed on it: the ink's own colour under the light that falls there
+function inkOver(px, k, r, g, b, er, eg, eb, out) { const al = px[k + 3] / 255; if (!al) { out[0] = r; out[1] = g; out[2] = b; return; } const m = 1 - al; out[0] = r * m + al * SRGB[px[k]] * er; out[1] = g * m + al * SRGB[px[k + 1]] * eg; out[2] = b * m + al * SRGB[px[k + 2]] * eb; }
+// anodised metal scatters what it mirrors: its brightest streak levels off, so the lettering on it stays readable
+const TOP = [.05, .075], level = (F, t, r, g, b) => { if (F.bare) return 1; const l = 5 * (.2126 * t[0] * r + .7152 * t[1] * g + .0722 * t[2] * b), e = l - TOP[0]; return e <= 0 ? 1 : (TOP[0] + e / (1 + e / TOP[1])) / l; };
+const LT = [0, 0, 0], mixT = (a, b, f, o) => { for (let i = 0; i < 3; i++) o[i] = a[i] + (b[i] - a[i]) * f; return o; };
+/* the whole front. ink: a canvas of the same size with the lettering, or null */
+async function body(o, q, ink, alive) {
+  const LA = lamps(o), F = LA.F, w = Math.round(W * q), h = Math.round(H * q), out = cvs(w, h), cx = out.getContext('2d'), BAND = 96, br = new Float32Array(w), tmp = [0, 0, 0], ga = F.grain * Math.min(1.15, .55 + q * .14);
+  for (let y0 = 0; y0 < h; y0 += BAND) {
+    const bh = Math.min(BAND, h - y0), A = bytes('b_amb', 0, y0, w, bh, q), S = bytes('b_' + LA.ang, 0, y0, w, bh, q), V = bytes('b_vfd', 0, y0, w, bh, q), M = bytes('b_mask', 0, y0, w, bh, q), hasBay = y0 + bh > DOOR[1] * q && y0 < (DOOR[1] + DOOR[3]) * q, B = hasBay ? bytes('b_bay', 0, y0, w, bh, q) : null;
+    const e = ink ? E(0, y0, w, bh, q, LA) : null, ip = ink ? pixels(ink, 0, y0, w, bh) : null, im = cx.createImageData(w, bh), d = im.data;
+    const Al = A.l, Sl = S.l, Vl = V.l, Bl = B && B.l, [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [gr, gg, gb] = LA.glow.map((v) => v * 70), [br_, bg_, bb_] = LA.bay;
+    for (let y = 0; y < bh; y++) {
+      const Y = y0 + y, u = Y / q; brushLine(br, 0, Y, w, q);
+      for (let x = 0, i = y * w, k = i * 4; x < w; x++, i++, k += 4) {
+        const X = x / q, lg = u < 30 && u > 13 && X < 84 && X > 18; let m = M.d[i] / 255, t = F.face, lf = 1; if (lg) { lf = Math.max(0, 2 * m - 1); t = mixT(F.logo, F.face, lf, LT); m = Math.min(1, m * 2); } else if (u < 28.4 && u > 13.6 && X > 387 && X < 523.6 && !(X > 475.6 && X < 482.6)) t = F.btn;
+        const a = Al[A.d[i]], s = Sl[S.d[i]] * (1 - m * (1 - LA.sheen)), v = Vl[V.d[i]], bv = B ? Bl[B.d[i]] : 0;
+        let r = a * ar + s * sr + v * gr + bv * br_, g = a * ag + s * sg + v * gg + bv * bg_, b = a * ab + s * sb + v * gb + bv * bb_;
+        if (m > 0) { const z = 1 - m; r += m * LA.room[0]; g += m * LA.room[1]; b += m * LA.room[2]; const n = (1 + ga * br[x]) * (lg ? 1 + (level(F, F.face, r, g, b) - 1) * lf : level(F, t, r, g, b)); r *= z + m * t[0] * 5 * n; g *= z + m * t[1] * 5 * n; b *= z + m * t[2] * 5 * n; }
+        if (ip && ip[k + 3]) { const ea = e.a.l[e.a.d[i]], es = e.s.l[e.s.d[i]], wr = 1 + .25 * ga * br[x]; inkOver(ip, k, r, g, b, (ea * ar + es * sr) * wr, (ea * ag + es * sg) * wr, (ea * ab + es * sb) * wr, tmp); r = tmp[0]; g = tmp[1]; b = tmp[2]; }
+        const dt = DITH[(Y & 127) * DN + (x & 127)]; d[k] = film(r) + dt + .5; d[k + 1] = film(g) + dt + .5; d[k + 2] = film(b) + dt + .5; d[k + 3] = 255;
+      }
+    }
+    cx.putImageData(im, 0, y0);
+    if (alive) { await new Promise((r) => setTimeout(r, 0)); if (!alive()) return null; }
+  }
+  return out;
+}
+/* one key's place in the front, pressed or not, its lamp lit or not */
+function cell(o, q, rect, down, lit, base) {
+  const LA = lamps(o), F = LA.F, x0 = Math.round(rect[0] * q), y0 = Math.round(rect[1] * q), w = Math.round((rect[0] + rect[2]) * q) - x0, h = Math.round((rect[1] + rect[3]) * q) - y0, st = PK.keys.find((k) => rect[0] >= k[0] && rect[0] + rect[2] <= k[0] + k[2] + .01 && rect[1] >= k[1] && rect[1] + rect[3] <= k[1] + k[3] + .01);
+  const out = cvs(w, h), cx = out.getContext('2d'), im = cx.createImageData(w, h), d = im.data, P = down ? 'k_' : 'b_', at = (n) => { const r = img[n].r; return [st[0], st[1] - st[4], r[2], r[3]]; }, get = (n) => bytes(P + n, x0, y0, w, h, q, down ? at(P + n) : null), up = down ? ['amb', LA.ang].map((n) => bytes('b_' + n, x0, y0, w, h, q)) : null;
+  const A = get('amb'), S = get(LA.ang), V = get('vfd'), M = bytes('b_mask', x0, y0, w, h, q), ln = down ? 'l_dn' : 'l_up', N = lit ? bytes(ln, x0, y0, w, h, q, at(ln)) : null, br = new Float32Array(w), ga = F.grain * Math.min(1.15, .55 + q * .14);
+  const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [gr, gg, gb] = LA.glow.map((v) => v * 70), L = o.L.map((v) => SRGB[v] * (.25 + .75 * Math.min(1.6, o.glow)) * 1.5), fx = 3.5 * q, fy = 2 * q, full = new Float32Array(Math.round(W * q));
+  for (let y = 0; y < h; y++) {
+    brushLine(full, 0, y0 + y, Math.min(full.length, x0 + w), q);
+    const ey = Math.min(1, (Math.min(y, h - 1 - y) + 1) / fy);
+    for (let x = 0, i = y * w, k = i * 4; x < w; x++, i++, k += 4) {
+      const m = M.d[i] / 255; let a = A.l[A.d[i]], s = S.l[S.d[i]]; const v = V.l[V.d[i]];
+      if (up) { const e = Math.min(1, (Math.min(x, w - 1 - x) + .5) / (1.8 * q)) * Math.min(1, (Math.min(y, h - 1 - y) + .5) / (1.8 * q)); if (e < 1) { a += (up[0].l[up[0].d[i]] - a) * (1 - e); s += (up[1].l[up[1].d[i]] - s) * (1 - e); } }      // beside the key the well melts into the still picture
+      s *= 1 - m * (1 - LA.sheen); let r = a * ar + s * sr + v * gr, g = a * ag + s * sg + v * gg, b = a * ab + s * sb + v * gb;
+      if (m > 0) { const X = (x0 + x) / q, Y = (y0 + y) / q, t = Y < 28.4 && Y > 13.6 && X > 387 && X < 523.6 && !(X > 475.6 && X < 482.6) ? F.btn : F.face, z = 1 - m; r += m * LA.room[0]; g += m * LA.room[1]; b += m * LA.room[2]; const n = (1 + ga * full[x0 + x]) * level(F, t, r, g, b); r *= z + m * t[0] * 5 * n; g *= z + m * t[1] * 5 * n; b *= z + m * t[2] * 5 * n; }
+      if (N) { const e = Math.min(1, (Math.min(x, w - 1 - x) + 1) / fx) * ey, n = N.l[N.d[i]] * e, c = Math.min(n, 9), hot = Math.max(0, c - 1.2) * .16; r += c * L[0] + hot; g += c * L[1] + hot; b += c * L[2] + hot; }
+      const dt = DITH[((y0 + y) & 127) * DN + ((x0 + x) & 127)]; d[k] = film(r) + dt + .5; d[k + 1] = film(g) + dt + .5; d[k + 2] = film(b) + dt + .5; d[k + 3] = 255;
+    }
+  }
+  cx.putImageData(im, 0, 0); return out;
+}
+/* the closed door with the cassette behind its pane. art: a canvas of the cassette's own print (100.4 x 63.8 mm);
+   t: {id, d (the tape's data), radii (mm), runs (the tape's path)}. Returns the picture and what the turning hubs need */
+async function door(o, q, art, t, alive) {
+  const LA = lamps(o), F = LA.F, x0 = Math.round(DOOR[0] * q), y0 = Math.round(DOOR[1] * q), w = Math.round((DOOR[0] + DOOR[2]) * q) - x0, h = Math.round((DOOR[1] + DOOR[3]) * q) - y0, out = cvs(w, h), cx = out.getContext('2d');
+  const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [br_, bg_, bb_] = LA.bay, ga = F.grain * .9 * Math.min(1.15, .55 + q * .14), N3 = w * h * 3, acc = new Float32Array(N3);
+  { // the door itself: its frame, its pane with what is mirrored in it, the dark holder behind
+    const A = bytes('d_amb', x0, y0, w, h, q), S = bytes('d_' + LA.ang, x0, y0, w, h, q), B = bytes('d_bay', x0, y0, w, h, q), M = bytes('d_mask', x0, y0, w, h, q), full = new Float32Array(x0 + w);
+    for (let y = 0, i = 0, k = 0; y < h; y++) { brushLine(full, 0, 7000 + y, x0 + w, q); for (let x = 0; x < w; x++, i++, k += 3) { const m = M.d[i] / 255, a = A.l[A.d[i]], s = S.l[S.d[i]] * (1 - m * (1 - LA.sheen)), b = B.l[B.d[i]] * .8; let R = a * ar + s * sr + b * br_, V = a * ag + s * sg + b * bg_, Z = a * ab + s * sb + b * bb_; if (m > 0) { const z = 1 - m; R += m * LA.room[0]; V += m * LA.room[1]; Z += m * LA.room[2]; const n = (1 + ga * full[x0 + x]) * level(F, F.door, R, V, Z); R *= z + m * F.door[0] * 5 * n; V *= z + m * F.door[1] * 5 * n; Z *= z + m * F.door[2] * 5 * n; } acc[k] = R; acc[k + 1] = V; acc[k + 2] = Z; } }
+  }
+  if (alive) { await new Promise((r) => setTimeout(r, 0)); if (!alive()) return null; }
+  const C = SHELL[t.id] || SHELL.vecClear, d = t.d, cl = C.cls[0] === 'C', c0 = Math.round(CASR[0] * q), r0 = Math.round(CASR[1] * q), cw = Math.round((CASR[0] + CASR[2]) * q) - c0, ch = Math.round((CASR[1] + CASR[3]) * q) - r0, get = (n) => bytes(n, c0, r0, cw, ch, q), at = (n, r) => bytes(n, c0, r0, cw, ch, q, r);
+  const I = get(cl ? 'inC_amb' : 'inO_amb'), Ib = get(cl ? 'inC_bay' : 'inO_bay'), T = get('s_' + C.cls + '_t'), Sa = get('s_' + C.cls + '_amb'), Sc = get('s_' + C.cls + '_C'), Sb = get('s_' + C.cls + '_bay'), Da = cl ? null : get('s_' + C.cls + '_damb'), Db = cl ? null : get('s_' + C.cls + '_dbay'), Ea = get('ci_amb'), Ec = get('ci_C'), Eb = get('ci_bay');
+  // the wound tape on both reels, cut to their size, and the straight runs of tape in a clear shell
+  const mk = cvs(cw, ch), mx = mk.getContext('2d', { willReadFrequently: true }), hubAt = HUBS.map(([x, y]) => [px_(CX + x * K, PZ) * q - c0, py_(CY + y * K, PZ) * q - r0]);
+  mx.fillStyle = '#f00'; HUBS.forEach((_, i) => { mx.beginPath(); mx.arc(hubAt[i][0], hubAt[i][1], t.radii[i] * K * q * deep(PZ), 0, 7); mx.fill(); });
+  const wind = pixels(mk, 0, 0, cw, ch); let runs = null;
+  if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(K * q * deep(RZ), 0, 0, K * q * deep(RZ), px_(CX, RZ) * q - c0, py_(CY, RZ) * q - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .62; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, cw, ch); }
+  const pr = img.pack_amb.r, packs = HUBS.map(([x]) => { const r = [pr[0] + (x - HUBS[0][0]) * K * deep(PZ), pr[1], pr[2], pr[3]]; return [at('pack_amb', r), at('pack_bay', r)]; });
+  const hr = img.hub_a.r, tw = WOUND[d.tape] || WOUND.ferric, tr = RUN[d.tape] || RUN.ferric, sh = (d.shell || [200, 200, 200]).map((v) => SRGB[v]), tint = C.tint, met = C.cls === 'C3', ap = art ? pixels(art, 0, 0, cw, ch) : null;
+  const half = (hubAt[0][0] + hubAt[1][0]) / 2, under = new Float32Array(cw * ch * 3), Tr = new Float32Array(cw * ch * 3), Ad = new Float32Array(cw * ch * 3), tmp = [0, 0, 0], paneT = .86;
+  const cEdge = 2.6 * q;
+  for (let y = 0, i = 0, k = 0; y < ch; y++) for (let x = 0; x < cw; x++, i++, k += 3) {
+    let ia = I.l[I.d[i]], ib = Ib.l[Ib.d[i]]; ia *= cl ? .72 : .42; ib *= cl ? .8 : .6;
+    let r = ia * ar + ib * br_, g = ia * ag + ib * bg_, b = ia * ab + ib * bb_;
+    if (runs && runs[i * 4 + 3]) { const m = runs[i * 4 + 3] / 255, e = Ea.l[Ea.d[i]] * .75, e2 = Eb.l[Eb.d[i]] * .4; r += m * (tr[0] * (e * ar + e2 * br_) - r); g += m * (tr[1] * (e * ag + e2 * bg_) - g); b += m * (tr[2] * (e * ab + e2 * bb_) - b); }
+    const wm = wind[i * 4 + 3] / 255;
+    if (wm) { const p = packs[x < half ? 0 : 1], a = p[0].l[p[0].d[i]] * 5, s = p[1].l[p[1].d[i]] * 5; r += wm * (tw[0] * (a * ar + s * br_) - r); g += wm * (tw[1] * (a * ag + s * bg_) - g); b += wm * (tw[2] * (a * ab + s * bb_) - b); }
+    under[k] = r; under[k + 1] = g; under[k + 2] = b;
+    const th = T.l[T.d[i]], sa = Sa.l[Sa.d[i]], sc = Sc.l[Sc.d[i]], sB = Sb.l[Sb.d[i]]; let R = sa * ar + sc * sr * .8 + sB * br_, V = sa * ag + sc * sg * .8 + sB * bg_, Z = sa * ab + sc * sb * .8 + sB * bb_, t0 = th, t1 = th, t2 = th;
+    if (cl) { if (met) { R *= .46; V *= .475; Z *= .5; } else { const m = .35; R *= m + (1 - m) * tint[0]; V *= m + (1 - m) * tint[1]; Z *= m + (1 - m) * tint[2]; } if (th < .985) { t0 *= tint[0]; t1 *= tint[1]; t2 *= tint[2]; } }
+    else { R *= .42; V *= .42; Z *= .42; const a = Da.l[Da.d[i]] * .8, s = Db.l[Db.d[i]] * .8; R += sh[0] * (a * ar + s * br_ + sc * 0); V += sh[1] * (a * ag + s * bg_); Z += sh[2] * (a * ab + s * bb_); }
+    if (ap) { const al = ap[i * 4 + 3] / 255; if (al) { const up = y > 0 ? ap[(i - cw) * 4 + 3] : 0, dn = y < ch - 1 ? ap[(i + cw) * 4 + 3] : 0, ed = 1 + (dn - up) / 255 * .22, ea = Ea.l[Ea.d[i]] * .62 * ed, ec = Ec.l[Ec.d[i]] * .2 * ed, eb = Eb.l[Eb.d[i]] * .8 * ed, m = 1 - al; inkOver(ap, i * 4, R, V, Z, ea * ar + ec * sr + eb * br_, ea * ag + ec * sg + eb * bg_, ea * ab + ec * sb + eb * bb_, tmp); R = tmp[0]; V = tmp[1]; Z = tmp[2]; t0 *= m; t1 *= m; t2 *= m; } }
+    const pT = paneT;
+    // round the shell the view of the bay melts into the door's own picture of it: no seam
+    const X = x + c0 - x0, Y = y + r0 - y0, j = (Y * w + X) * 3, e0 = Math.min(x, y, cw - 1 - x, ch - 1 - y) / cEdge , f = e0 >= 1 ? 1 : e0 * e0 * (3 - 2 * e0);
+    Tr[k] = t0 * pT * f; Tr[k + 1] = t1 * pT * f; Tr[k + 2] = t2 * pT * f; Ad[k] = R * pT * f + acc[j]; Ad[k + 1] = V * pT * f + acc[j + 1]; Ad[k + 2] = Z * pT * f + acc[j + 2];
+    acc[j] = r * Tr[k] + Ad[k]; acc[j + 1] = g * Tr[k + 1] + Ad[k + 1]; acc[j + 2] = b * Tr[k + 2] + Ad[k + 2];
+  }
+  const im = cx.createImageData(w, h), dd = im.data; for (let i = 0, k = 0, y = 0; y < h; y++) for (let x = 0; x < w; x++, i += 3, k += 4) { const dt = DITH[(y & 127) * DN + (x & 127)]; dd[k] = film(acc[i]) + dt + .5; dd[k + 1] = film(acc[i + 1]) + dt + .5; dd[k + 2] = film(acc[i + 2]) + dt + .5; dd[k + 3] = 255; }
+  cx.putImageData(im, 0, 0);
+  // the door's own outline, everything outside it is the front
+  cx.globalCompositeOperation = 'destination-in'; cx.beginPath(); cx.roundRect(17.05 * q - x0, 41.05 * q - y0, 205.9 * q, 151.9 * q, 5 * q); cx.fill(); cx.globalCompositeOperation = 'source-over';
+  // what each hub's own patch needs: what is under it, what the shell lets through and adds
+  const n = Math.round(hr[2] * q), hubs = HUBS.map(([hx]) => { const X = Math.round((hr[0] + (hx - HUBS[0][0]) * K * deep(HZ)) * q), Y = Math.round(hr[1] * q), u = new Float32Array(n * n * 3), tq = new Float32Array(n * n * 3), a = new Float32Array(n * n * 3); for (let y = 0; y < n; y++) for (let x = 0; x < n * 3; x++) { const s = ((Y - r0 + y) * cw + X - c0) * 3 + x, e = y * n * 3 + x; u[e] = under[s]; tq[e] = Tr[s]; a[e] = Ad[s]; } return { x: X / q, y: Y / q, n, u, t: tq, a }; });
+  return { pic: out, x: x0 / q, y: y0 / q, hubs, LA, col: HUBC[d.hub] || HUBC.white };
+}
+/* the hubs' sixty positions, two degrees apart (three fins and six teeth look the same every 120 degrees), as bytes at
+   this size */
+let HF = { q: 0, f: null };
+function hubFrames(n) {
+  if (HF.n === n) return HF.f;
+  const [N, cols] = PK.hub, c = cvs(n, n), x = c.getContext('2d', { willReadFrequently: true }), f = [], take = (m, i) => { const s = m.i.width / cols; x.imageSmoothingQuality = 'high'; x.drawImage(m.i, i % cols * s, Math.floor(i / cols) * s, s, s, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, o = new Uint8Array(n * n); for (let k = 0, j = 1; k < o.length; k++, j += 4) o[k] = d[j]; return o; };
+  for (let i = 0; i < N; i++) f.push([take(img.hub_amb, i), take(img.hub_bay, i)]);
+  x.clearRect(0, 0, n, n); x.fillRect(0, 0, n, n); x.drawImage(img.hub_a.i, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, a = new Uint8Array(n * n); for (let k = 0, j = 1; k < a.length; k++, j += 4) a[k] = d[j];
+  HF = { n, f, a }; return f;
+}
+/* one hub, turned to deg (clockwise), into its canvas. out: the door is open, the spindle has stayed in the deck */
+function hub(canvas, dr, i, deg, out) {
+  const P = dr.hubs[i], n = P.n, F = hubFrames(n), N = F.length, a = ((deg % 360) + 360) % 360, f = F[Math.round(a / 2) % N], A = HF.a, la = img.hub_amb.lut, lb = img.hub_bay.lut, c = dr.col, [ar, ag, ab] = dr.LA.amb, [br_, bg_, bb_] = dr.LA.bay;
+  if (canvas.width !== n) { canvas.width = canvas.height = n; canvas.im = null; }
+  const x = canvas.getContext('2d'), im = canvas.im || (canvas.im = x.createImageData(n, n)), d = im.data, u = P.u, t = P.t, ad = P.a, q = n / img.hub_a.r[2], mid = (px_(CX + HUBS[0][0] * K, HZ) - img.hub_a.r[0]) * q, midy = (py_(CY + HUBS[0][1] * K, HZ) - img.hub_a.r[1]) * q, hole = Math.pow(3.45 * K * q, 2), r2 = Math.pow(5.15 * K * q, 2);
+  // the clamp that holds the tape's end, and two moulding marks: they show that it turns
+  const th = a * Math.PI / 180, marks = [[-.27, .035], [.27, .035]], rin = 7.7 * K * q, rout = 10.2 * K * q, dots = [[2.1, 8.8], [4.2, 8.8]].map(([g, r]) => [mid + Math.sin(g + th) * r * K * q, midy - Math.cos(g + th) * r * K * q]), dr_ = Math.pow(.62 * K * q, 2);
+  for (let y = 0, k = 0, o = 0, j = 0; y < n; y++) for (let X = 0; X < n; X++, k++, o += 3, j += 4) {
+    const al = A[k] / 255; if (!al) { d[j + 3] = 0; continue; }
+    const dx = X + .5 - mid, dy = y + .5 - midy, rr = dx * dx + dy * dy; let va = la[f[0][k]], vb = lb[f[1][k]], cr = c[0], cg = c[1], cb = c[2];
+    if (rr < r2 && c[0] > .5) { const m = (r2 - rr) / r2; if (rr < hole) { cr = cg = cb = .86; } }
+    if (out && rr < hole) { va *= .03; vb *= .03; }
+    if (rr > rin * rin && rr < rout * rout) { const g = Math.atan2(dx, -dy) - th; let e = 1; for (const [m, wd] of marks) { let z = g - m; z -= Math.round(z / 6.283185) * 6.283185; const s = Math.abs(z) * Math.sqrt(rr) / (.22 * K * q); if (s < 1) e *= 1 - .34 * (1 - s); } for (const [px, py] of dots) { const s = ((X + .5 - px) ** 2 + (y + .5 - py) ** 2) / dr_; if (s < 1.25) e *= s > .55 ? .8 : .95; } va *= e; vb *= e; }
+    const m = 1 - al, r = (va * ar + vb * br_) * cr, g = (va * ag + vb * bg_) * cg, b = (va * ab + vb * bb_) * cb, dt = DITH[(y & 127) * DN + (X & 127)];
+    d[j] = film((r + u[o] * m) * t[o] + ad[o]) + dt + .5; d[j + 1] = film((g + u[o + 1] * m) * t[o + 1] + ad[o + 1]) + dt + .5; d[j + 2] = film((b + u[o + 2] * m) * t[o + 2] + ad[o + 2]) + dt + .5; d[j + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+}
+/* the head block, a picture of its own that rises into the tape and drops */
+function heads(o, q, clipH) {
+  const LA = lamps(o), r = img.heads_a.r, w = Math.round(r[2] * q), h = Math.round(Math.min(r[3], clipH || r[3]) * q), x0 = r[0] * q, y0 = r[1] * q, A = bytes('heads_amb', x0, y0, w, h, q), B = bytes('heads_bay', x0, y0, w, h, q), M = bytes('heads_a', x0, y0, w, h, q), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data;
+  for (let i = 0, k = 0; i < w * h; i++, k += 4) { const al = M.d[i]; if (!al) continue; const z = 255 / al * .86, a = A.l[A.d[i]] * z, b = B.l[B.d[i]] * z; d[k] = film(a * LA.amb[0] + b * LA.bay[0]) + .5; d[k + 1] = film(a * LA.amb[1] + b * LA.bay[1]) + .5; d[k + 2] = film(a * LA.amb[2] + b * LA.bay[2]) + .5; d[k + 3] = al; }
+  cx.putImageData(im, 0, 0); return { pic: c, x: r[0], y: r[1], w: w / q, h: h / q };
+}
+G.RP3D = { load, deep, at: (x, y, z) => [px_(x, z), py_(y, z)], SZ, RZ, get ready() { return !!PK; }, body, cell, door, hub, heads, FINISH, SHELL, DOOR, CASR, K, CX, CY, film, img };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Retro Player: the running player. Uses the drawing engine (RPE) for every pixel.
    Still layers are baked into bitmaps once per look and size; moving parts are small
    vector layers moved only by transforms; the reels and the scrolling title are run by
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.7.0';
+  const VERSION = '4.8.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -2826,7 +3097,7 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', tapePick: {}, screen: 'own', condition: 'mint', legs: true };
+  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', tapePick: {}, screen: 'own', condition: 'mint', legs: true, d3: false, lamp: {} };
   let S = JSON.parse(JSON.stringify(DEF));
   try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
@@ -2846,6 +3117,12 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
   if (!RPE.SCREENS[S.screen]) S.screen = 'own';
   S.legs = S.legs !== false;
   if (!['mint', 'lived'].includes(S.condition)) S.condition = 'mint';
+  // the 3D mode's lamps: how strong the light is, where it comes from, how much of it the metal and glass mirror, its
+  // warmth, the glow of the display and the key lamps, the lamp in the tape bay
+  const LAMP = { light: { dim: .5, normal: 1, bright: 1.4 }, from: { L: 'L', C: 'C', R: 'R' }, refl: { off: 0, soft: .45, medium: 1, strong: 1.7 }, warm: { cool: 'cool', neutral: 'neutral', warm: 'warm' }, glow: { soft: .45, normal: 1, strong: 1.8 }, bay: { off: 0, on: 1 } };
+  const LAMP0 = { light: 'normal', from: 'L', refl: 'medium', warm: 'neutral', glow: 'normal', bay: 'on' };
+  S.d3 = S.d3 === true; S.lamp = Object.assign({}, LAMP0, typeof S.lamp === 'object' && S.lamp || {});
+  for (const k in S.lamp) if (!LAMP[k]) delete S.lamp[k]; else if (!(S.lamp[k] in LAMP[k])) S.lamp[k] = LAMP0[k];
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
   if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'black84', enamel: 'bauhaus' }[S.mat] || 'silver';      // Black glass (retired in 3.6) opens as Black '84
@@ -3646,7 +3923,7 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
     const narrow = S.form === 'Z' || S.form === 'S';
     if (ui.library) { const rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4)); return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42)); }
     // the tabs, then the longest tab's rows: on a narrow player each label sits over its row, and the speakers may wrap
-    const n = Math.max(...DR_TABS.map(([k]) => drawerRows(k).length));
+    const n = Math.max(...drTabs().map(([k]) => drawerRows(k).length));
     const row = narrow ? 2.5 : 1.75, gap = narrow ? .5 : .62;
     return Math.round(12 * (1.55 + 1.75 + .5 + n * row + (n - 1) * gap + (narrow ? 1.6 : .9)));
   }
@@ -3661,14 +3938,65 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
     // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and draws its own border: there the
     // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear.
     // the app's window is clear and cut by nobody: there the body keeps its own edge and corners
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip && !APP ? PIP_CORNER / look.sc : null, bleed: !!pip && !APP, condition: S.condition, screen: S.screen });
+    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip && !APP ? PIP_CORNER / look.sc : null, bleed: !!pip && !APP, condition: S.condition, screen: S.screen, d3: !!look.d3 });
   }
+  /* ------------------------------------------------------------------ the 3D mode (studio.js): Vectonic's deck, in the Mac app.
+     Its pictures are a file of their own, read only when the mode is on */
+  const D3 = typeof RP3D !== 'undefined' ? RP3D : window.RP3D;
+  const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && S.model === 'black84' && S.form === 'M');
+  const d3Want = () => d3Can() && S.d3;
+  const lampsOf = (look) => { const o = {}; for (const k in LAMP) o[k] = LAMP[k][S.lamp[k]]; const c = RPE.CW.black84[look.cw]; o.cw = ['graphite', 'silver84', 'wine', 'pine'][look.cw] || 'graphite'; o.L = ((RPE.SCREENS[S.screen] || {}).L) || c && c.L || RPE.LIGHTS.mint.c; return o; };
+  async function d3Load() {
+    if (D3.ready) return true;
+    try { await D3.load(window.__rp3dSrc || 'deck3d.js', document); return true; }
+    catch (e) { errors.push('3D: ' + e.message); S.d3 = false; save(); sp.notify('Retro Player: the 3D pictures are missing. Run the update command once more'); return false; }
+  }
+  const showPic = (el, pic) => { el.width = pic.width; el.height = pic.height; el.getContext('2d').drawImage(pic, 0, 0); };
+  // the lettering or a cassette's print, drawn flat; the studio lights it
+  async function inkOf(svg, x, y, w, h, q, P) {
+    const x0 = Math.round(x * q), y0 = Math.round(y * q), W = Math.round((x + w) * q) - x0, H = Math.round((y + h) * q) - y0, c = document.createElement('canvas');
+    await bakeFresh(c, { svg, w, h }, W, H, P, q); return c;
+  }
+  /* paints one of the studio's layers. Slow ones (the front, the door) are worked out beside the old picture and swapped
+     in when done; a newer request makes an older one give up */
+  async function paint3d(st, p, l, fade) {
+    const look = st.look, q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, el = p.el, id = p.job = (p.job || 0) + 1, alive = () => p.job === id;
+    if (d.kind === 'body') {
+      const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return;
+      const pic = await D3.body(o, q, ink, alive); if (pic && alive()) showPic(el, pic);
+    } else if (d.kind === 'door') {
+      const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${D3.deep(D3.SZ).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], q, look.P); if (!alive()) return;
+      const r = await D3.door(o, q, art, { id: d.id, d: d.d, radii: d.radii, runs: d.runs }, alive); if (!r || !alive()) return;
+      showPic(el, r.pic); st.d3door = r; drawHubs(st, true);
+    } else if (d.kind === 'heads') {
+      const r = D3.heads(o, q); showPic(el, r.pic); el.style.width = r.w * look.sc + 'px'; el.style.height = r.h * look.sc + 'px';
+    } else if (d.kind === 'cell') {
+      const down = d.down || !!p.held, pic = D3.cell(o, q, [l.x, l.y, l.w, l.h], down, d.lit);
+      if (fade && !calm()) {      // the key is on its way: the two positions melt into each other, as fast as it travels
+        const g = el.cloneNode(false); g.getContext('2d').drawImage(el, 0, 0); g.classList.add('rp-ghost'); for (const e of p.wrap.querySelectorAll('.rp-ghost')) e.remove();
+        g.style.position = 'absolute'; g.style.left = g.style.top = '0'; p.wrap.appendChild(g); showPic(el, pic);
+        g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
+      } else showPic(el, pic);
+    }
+  }
+  const hubDeg = (p) => { const t = p.anim && p.anim.effect.getComputedTiming().progress; return (p.l.rotate || 0) - 360 * (t || 0); };
+  function drawHubs(st, force) {
+    if (!st || !st.d3door) return;
+    ['reelLHub', 'reelRHub'].forEach((n, i) => {
+      const p = st.parts[n]; if (!p) return;
+      const a = hubDeg(p), k = Math.round(a / 2) * 2 + (ui.doorOpen ? 'o' : ''); if (!force && k === p.deg) return;
+      p.deg = k; D3.hub(p.el, st.d3door, i, a, ui.doorOpen);
+      const h = st.d3door.hubs[i], sc = st.sc;      // on whole pixels, exactly where its hole in the door's picture is
+      p.wrap.style.left = h.x * sc + 'px'; p.wrap.style.top = h.y * sc + 'px'; p.el.style.width = p.el.style.height = h.n / st.dpr + 'px';
+    });
+  }
+  function relight() { if (stage && stage.look.d3) for (const p of Object.values(stage.parts)) if (p.l.d3) paint3d(stage, p, p.l).catch((e) => errors.push('3D ' + p.l.name + ': ' + e.message)); }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
   function prewarm() {
     cancel(prewarmT);
     prewarmT = later(() => safe('prewarm', async () => {
-      if (!stage || !visible || S.drawer || drag.active) return;
+      if (!stage || !visible || S.drawer || drag.active || stage.look.d3) return;
       const next = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length], md = MODELS[next];
       const sc = scale(), dpr = dprOf(), P = 'rp' + ((gen + 1) % 2), look = { form: S.form, model: next, cw: S.cw[next] || 0, mat: md.mat, light: md.light, sc, dpr, P }, D = describe(look);
       for (const l of D.layers) {
@@ -3684,7 +4012,8 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
     await ensureAssets();
     if (!DEV.asked) { DEV.asked = true; later(() => safe('speakers', loadDevices), 1500); }      // the drawer's speakers list is ready before it is first opened
     gen++;
-    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P }, D = describe(look);
+    const d3 = d3Want() && await d3Load() && d3Want();
+    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P, d3 }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root' + (calm() ? ' calm' : ''); r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = fullH(D) * sc + 'px';
     // the body's colour behind the player and the drawer, cut to the body's own corners. Never behind the feet, nor outside
@@ -3703,7 +4032,8 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
     defsSvg.innerHTML = defsFor(P, sc * dpr, D.layers.filter((l) => l.kind === 'part').map((l) => l.svg).join(''));
     r.appendChild(defsSvg);
-    const parts = {}, bakes = [];
+    const parts = {}, bakes = [], st3 = { parts, look, sc, dpr };
+    if (d3) r.classList.add('d3');
     for (const l of D.layers) {
       if (l.kind === 'hit') {
         const h = doc.createElement('div'); h.className = 'rp-hit'; h.dataset.act = l.act;
@@ -3711,11 +4041,17 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
         h.title = tip(l.act); r.appendChild(h); continue;
       }
       const box = l.clip ? { x: l.x + l.clip[0], y: l.y + l.clip[1], w: l.clip[2], h: l.clip[3] } : { x: l.x, y: l.y, w: l.w, h: l.h };
-      const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || GLASS.test(l.name) ? ' clip' : '');
+      const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || GLASS.test(l.name) && !l.d3 ? ' clip' : '');
       Object.assign(wrap.style, { left: box.x * sc + 'px', top: box.y * sc + 'px', width: box.w * sc + 'px', height: box.h * sc + 'px' });
       if (rad && box.x <= 0 && box.y <= 0 && box.w >= D.w && box.h >= D.h) { wrap.style.borderRadius = rad + 'px'; wrap.style.overflow = 'hidden'; }      // a layer over the whole body keeps to its corners
       if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
       let el;
+      if (l.d3) {      // a picture of the 3D mode
+        el = doc.createElement('canvas'); el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px';
+        wrap.appendChild(el); r.appendChild(wrap); const p = parts[l.name] = { wrap, el, l, svg: l.svg };
+        if (l.d3.kind !== 'hub') bakes.push(paint3d(st3, p, l));
+        continue;
+      }
       if (l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name)) {
         el = doc.createElement('canvas');
         el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px';
@@ -3754,7 +4090,7 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
     if (S.drawer) r.classList.add('drawer-in');
     const diag = doc.createElement('div'); diag.className = 'rp-diag'; diag.style.display = ui.diag ? 'block' : 'none'; r.appendChild(diag);
     await Promise.all(bakes);
-    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, legsEl, diagEl: diag, sig: '', drums: {}, anim: {} };
+    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, legsEl, diagEl: diag, sig: '', drums: {}, anim: {}, d3door: st3.d3door };
     if (ui.doorOpen) doorAnim(true, st0, true);
     return st0;
   }
@@ -3767,7 +4103,7 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
       'knob:vol': 'Volume (drag or scroll)', 'vol:+': 'Volume up', 'vol:-': 'Volume down', 'key:eject': 'Eject: choose another tape (your playlists)', 'wheel:vol': 'Volume (drag or scroll)', 'knob:source': 'Source: playlists, albums, liked songs, radio', 'knob:tune': 'Tuning: drag up or right for the next station, or click its left or right half', 'tune:-': 'Previous station', 'tune:+': 'Next station', dial: 'Your stations (drag or click a name)' })[act] || '';
   }
   /* the settings, in three tabs so that no row is crowded: how it looks, the tape and what the display shows, sound */
-  const DR_TABS = [['look', 'LOOK'], ['tape', 'TAPE & DISPLAY'], ['sound', 'SOUND']];
+  const DR_ALL = [['look', 'LOOK'], ['3d', '3D'], ['tape', 'TAPE & DISPLAY'], ['sound', 'SOUND']], drTabs = () => DR_ALL.filter(([k]) => k !== '3d' || d3Can());
   const legsRow = () => !!((APP || window.__rpLegsAnywhere) && (S.form === 'M' || S.form === 'L'));      // the feet need the Mac app's see-through window; the pocket and the strip have none
   function drawerRows(tab, h = null) {
     // without helpers it only counts: the drawer's height is that of its longest tab, so it never jumps between tabs
@@ -3781,6 +4117,20 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
       ...(legsRow() ? [['FEET', seg([[false, 'Off', 'opt:legs:off'], [true, 'On', 'opt:legs:on']], !!S.legs, 'The feet it stands on (the deck and the tuner)')]] : []),
       ['SIZE', `<div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div>`],
     ];
+    if (tab === '3d') {
+      const lamp = (k, tip, names) => seg(names.map(([v, t]) => [v, t, `lamp:${k}:${v}`]), S.lamp[k], tip);
+      return [
+        ['3D MODE', seg([[false, 'Off', 'opt:d3:off'], [true, 'On', 'opt:d3:on']], S.d3, 'The deck as a photograph, lit by the lamps below')],
+        ...(S.d3 || !h ? [
+          ['LIGHT', lamp('light', 'Light', [['dim', 'Dim'], ['normal', 'Normal'], ['bright', 'Bright']])],
+          ['LIGHT FROM', lamp('from', 'The light comes from', [['L', 'Left'], ['C', 'Above'], ['R', 'Right']])],
+          ['REFLECTIONS', lamp('refl', 'Reflections on metal and glass', [['off', 'Off'], ['soft', 'Soft'], ['medium', 'Medium'], ['strong', 'Strong']])],
+          ['WARMTH', lamp('warm', 'Colour of the light', [['cool', 'Cool'], ['neutral', 'Neutral'], ['warm', 'Warm']])],
+          ['GLOW', lamp('glow', 'Glow of the display and the key lamps', [['soft', 'Soft'], ['normal', 'Normal'], ['strong', 'Strong']])],
+          ['TAPE LAMP', lamp('bay', 'The lamp behind the door', [['off', 'Off'], ['on', 'On']])],
+        ] : []),
+      ];
+    }
     if (tab === 'tape') return [
       ['TAPE', seg([['matched', 'Matched', 'opt:tape:matched'], ['random', 'Random', 'opt:tape:random']], S.tape, 'Tape: made for this player, or a different one for each song')],
       ['CHOOSE TAPE', `<div class="rp-seg"><div class="rp-btn" data-act="opt:tapepick:-1" title="Previous tape">‹</div><div class="rp-btn rp-name${S.tape === 'pick' ? ' on' : ''}" data-act="opt:tapepick:0" title="Load this tape">${h ? esc(tapeName()) : ''}</div><div class="rp-btn" data-act="opt:tapepick:1" title="Next tape">›</div></div>`],
@@ -3804,10 +4154,10 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
     if (ui.library) return `<div class="rp-dr" style="grid-auto-rows:auto"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
     const seg = (opts, cur, tip) => `<div class="rp-seg">${opts.map(([v, t, act]) => `<div class="rp-btn${v === cur ? ' on' : ''}" data-act="${act}" title="${esc(tip + ': ' + t)}">${esc(t)}</div>`).join('')}</div>`;
-    const narrow = S.form === 'S' || S.form === 'Z', tab = DR_TABS.some(([k]) => k === ui.drTab) ? ui.drTab : 'look';
+    const narrow = S.form === 'S' || S.form === 'Z', tab = drTabs().some(([k]) => k === ui.drTab) ? ui.drTab : 'look';
     const rows = drawerRows(tab, { seg, esc, chips, devs, narrow });
     return `<div class="rp-dr${narrow ? ' narrow' : ''}">
-      <div class="rp-tabs">${DR_TABS.map(([k, t]) => `<div class="rp-tab${k === tab ? ' on' : ''}" data-act="tab:${k}" title="${t}">${t}</div>`).join('')}</div>
+      <div class="rp-tabs">${drTabs().map(([k, t]) => `<div class="rp-tab${k === tab ? ' on' : ''}" data-act="tab:${k}" title="${t}">${t}</div>`).join('')}</div>
       ${rows.map(([label, html]) => `<div class="rp-g"><b>${label}</b>${html}</div>`).join('')}
 </div>`;
   }
@@ -3820,6 +4170,7 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
       const p = stage.parts[l.name]; if (!p || p.cv) continue;      // a meter drawn live keeps its own canvas
       if (l.svg !== p.svg) {
         const was = p.svg; p.svg = l.svg;
+        if (l.d3) { if (l.d3.kind !== 'hub') paint3d(stage, p, l, l.d3.kind === 'cell' ? 70 : 0).catch((e) => errors.push('3D ' + l.name + ': ' + e.message)); p.l = l; continue; }
         if (!calm()) cooling(p, l);
         if (p.el.tagName.toLowerCase() === 'canvas') bakeInto(p.el, l, stage.sc, stage.dpr, P, stage.sc * stage.dpr).catch((e) => errors.push('bake ' + l.name + ': ' + e.message));
         else {
@@ -3847,6 +4198,11 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
       node = bank.el.querySelectorAll(':scope > g')[+m[2]]; if (!node) return; node = node.firstElementChild && [...node.children].find((q) => q.tagName === 'g'); p = bank; if (!node) return;
     } else if (!/^(key_|fkey|btn|vol\d)/.test(name)) return;
     if (ui.down) liftPart();
+    const c3 = stage.parts['cell_' + name];
+    if (c3) {      // in 3D the key goes in, away from you: the pressed picture, and its symbol a touch smaller and darker
+      ui.down = { p, c3 }; c3.held = true; paint3d(stage, c3, c3.l, 60);
+      p.el.style.transition = calm() ? 'none' : 'scale 60ms, filter 60ms'; p.el.style.scale = '.985'; p.el.style.filter = 'brightness(.8)'; return;
+    }
     const T = TRAVEL[S.model] || TRAVEL.silver, small = /^btn/.test(name || ''), latched = p.el === node && depthOf(p.svg) > 0, d = (small ? .9 : latched ? T.d * .3 : T.d) * (p.el === node ? stage.sc : 1);      // a key already down has only its overtravel left
     ui.down = { p, node, svg: p.svg, T };
     node.style.transition = calm() ? 'none' : `translate ${T.dn}ms cubic-bezier(.3,0,.6,1), filter ${T.dn}ms`;
@@ -3854,6 +4210,7 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
   }
   function liftPart() {
     const q = ui.down; if (!q) return; ui.down = null;
+    if (q.c3) { q.c3.held = false; if (stage && Object.values(stage.parts).includes(q.c3)) paint3d(stage, q.c3, q.c3.l, 120); q.p.el.style.transition = calm() ? 'none' : 'scale 120ms, filter 120ms'; q.p.el.style.scale = ''; q.p.el.style.filter = ''; return; }
     q.node.style.transition = calm() ? 'none' : `translate ${q.T.up}, filter 120ms`; q.node.style.translate = '0 0'; q.node.style.filter = '';
   }
   // what the finger left behind when a key's drawing changes: latched, it is down in the drawing now; let go by another
@@ -3899,7 +4256,7 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
     else if (/^src(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .16s cubic-bezier(.3,1.4,.5,1)';
     else if (l.name === 'seekCap') p.el.style.transition = 'none';
     else if (l.name === 'heads') p.el.style.transition = calm() ? 'none' : 'transform .15s cubic-bezier(.3,.8,.3,1)';      // the head block snaps up into the tape
-    else if (GLASS.test(l.name)) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
+    else if (GLASS.test(l.name) && !l.d3) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
     p.el.style.transform = t.trim();
   }
 
@@ -3907,6 +4264,10 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
   function startReels() {
     for (const n of ['reelLHub', 'reelRHub']) {
       const p = stage.parts[n]; if (!p) continue;
+      if (p.l.d3) {      // the same clock, without an element to turn: the studio draws the hub at the angle it gives
+        const w = doc.defaultView || window; p.anim = new w.Animation(new w.KeyframeEffect(null, [], { duration: 1000, iterations: Infinity }), doc.timeline);
+        p.anim.currentTime = Math.random() * 1000; p.anim.pause(); p.rate = 1; continue;
+      }
       p.el.style.transformOrigin = `${p.l.origin[0] * stage.sc}px ${p.l.origin[1] * stage.sc}px`;
       p.anim = p.el.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-360deg)' }], { duration: 1000, iterations: Infinity });
       p.anim.currentTime = Math.random() * 1000;
@@ -4037,6 +4398,7 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
         const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000); lastFrame = now; frames++;
         if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
         safe('meters', () => frameMeters(now, dt));
+        if (stage.d3door) safe('hubs', () => drawHubs(stage));
         safe('dat', () => frameDat(now, dt));
         safe('dial', () => frameDial(now, dt));
         safe('wind', () => frameWind(now, dt));
@@ -4309,11 +4671,13 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
         else if (what === 'tapepick') { const L = tapeList(); let i = L.indexOf(tapeNow()); i = (i + +val + L.length) % L.length; S.tapePick[S.model] = L[i]; S.tape = 'pick'; refresh(true); }
         else if (what === 'screen') { S.screen = val; save(); setLook({}); }
         else if (what === 'condition') { S.condition = val; save(); setLook({}); }
+        else if (what === 'd3') { S.d3 = val === 'on'; ui.fadeNext = true; save(); setLook({}); }
         else if (what === 'legs') { S.legs = val === 'on'; save(); setLook({}, true); }      // the window grows or shrinks by the feet      // wear is its own layer: the player is rebuilt
         save(); sound('small');
         if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML();
         return;
       }
+      case 'lamp': { const val = a.split(':')[2]; if (!LAMP[v] || !(val in LAMP[v])) return; S.lamp[v] = val; save(); sound('small'); relight(); if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML(); return; }
       case 'tab': ui.drTab = v; if (stage && S.drawer) stage.drawerEl.innerHTML = drawerHTML(); return;
       case 'switch': { const pv = a.split(':')[2]; return switchAct(v, ev, pv != null ? +pv : null); }      // a latching button names its position
       case 'mat': return setLook({ mat: v });
@@ -4457,6 +4821,11 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
     };
     swing(door, true);
     for (const n of DOOR_PARTS) { const q = p[n]; if (q) swing(q, n === 'cassette'); }
+    if (st.d3door) {      // the heads stay in the deck, and so do the spindles: behind the door they are out of sight
+      for (const n of ['reelLHub', 'reelRHub']) if (p[n]) swing(p[n], true);
+      const h = p.heads; if (h) { h.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? '0s' : '.26s'}`; h.wrap.style.opacity = open ? '0' : '1'; }
+      drawHubs(st, true);
+    }
   }
   /* NOW: put the needle on what is playing (it becomes a station if it isn't one yet) */
   async function nowAct() {
@@ -4720,7 +5089,7 @@ G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, D
     if (RM || !stage) return;
     const [L, , Wd] = scr(); if (!Wd) return;
     ui.glassX = clamp(((x - L) / Math.max(1, Wd - (pip ? pip.outerWidth : 0)) - 0.5) * 8, -4, 4);
-    for (const [n, p] of Object.entries(stage.parts)) if (GLASS.test(n)) p.el.style.transform = `translateX(${(ui.glassX * stage.sc).toFixed(2)}px)`;
+    for (const [n, p] of Object.entries(stage.parts)) if (GLASS.test(n) && !p.l.d3) p.el.style.transform = `translateX(${(ui.glassX * stage.sc).toFixed(2)}px)`;
   }
   function dims(st) {
     const D = (st || stage) && (st || stage).D; if (!D) return [0, 0];
