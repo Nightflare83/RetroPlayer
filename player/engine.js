@@ -62,7 +62,7 @@ const TEXV = {
   alu_champ: ['alu', [['#cfae78', .62, 'multiply'], ['#fff0d0', .24, 'screen']]],
   alu_gun: ['alu', [['#41444a', .88, 'multiply'], ['#9a9ea4', .11, 'screen']]],
   alu_ti: ['alu', [['#4e5155', .88, 'multiply'], ['#bcb8b1', .13, 'screen']]],
-  alu_bronze: ['alu', [['#6c4a2c', .86, 'multiply'], ['#e8bb8c', .15, 'screen']]],
+  alu_bronze: ['alu', [['#684f38', .87, 'multiply'], ['#e4c19b', .155, 'screen']]],
   alu_gunKey: ['alu', [['#5c6067', .84, 'multiply'], ['#b6b9be', .17, 'screen']]],
   alu_pale: ['alu', [['#e8ecf0', .25, 'screen']]],
   anod_wine: ['anod', [['#4a1219', .78, 'color'], ['#5a4246', .64, 'multiply'], ['#2a0d11', .1, 'screen']]],
@@ -662,7 +662,8 @@ function edgeMeter(P, x, y, w, h, pad, fs) {
   let s = FLAT ? '' : `<rect x="${x - .8}" y="${y - .8}" width="${w + 1.6}" height="${h + 1.6}" rx="2.6" fill="#8f8d87"/><rect x="${x + .4}" y="${r2(y + h + .7)}" width="${w - .8}" height=".5" rx=".25" fill="#fff" opacity=".55"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#f7f6f2"/>
   <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><rect x="${x}" y="${y}" width="${w}" height="3" rx="1.5" fill="url(#${id})"/>
   <rect x="${r2(at(0))}" y="${r2(y + h - 2.6)}" width="${r2(at(3) - at(0))}" height="1.5" fill="${O}"/><rect x="${r2(at(-20))}" y="${r2(y + h - 2)}" width="${r2(at(0) - at(-20))}" height=".5" fill="#2a2a29"/>`;
-  if (FLAT) s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f7f6f2"/><rect x="${r2(at(0))}" y="${r2(y + h - 2.6)}" width="${r2(at(3) - at(0))}" height="1.5" fill="${O}"/><rect x="${r2(at(-20))}" y="${r2(y + h - 2)}" width="${r2(at(0) - at(-20))}" height=".5" fill="#2a2a29"/>`;
+  // in 3D the card lies deep in its frame, behind the pane: the frame's shadow falls over its top and its left end
+  if (FLAT) s = `<clipPath id="${id}k"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.6"/></clipPath><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15130f" stop-opacity=".62"/><stop offset=".18" stop-color="#15130f" stop-opacity=".34"/><stop offset=".48" stop-color="#15130f" stop-opacity=".10"/><stop offset="1" stop-color="#15130f" stop-opacity="0"/></linearGradient><linearGradient id="${id}l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#15130f" stop-opacity=".42"/><stop offset=".5" stop-color="#15130f" stop-opacity=".12"/><stop offset="1" stop-color="#15130f" stop-opacity="0"/></linearGradient><g clip-path="url(#${id}k)"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#e6e1d3"/><rect x="${x}" y="${y}" width="${w}" height="8.5" fill="url(#${id}t)"/><rect x="${x}" y="${y}" width="6" height="${h}" fill="url(#${id}l)"/></g><rect x="${r2(at(0))}" y="${r2(y + h - 2.6)}" width="${r2(at(3) - at(0))}" height="1.5" fill="${O}"/><rect x="${r2(at(-20))}" y="${r2(y + h - 2)}" width="${r2(at(0) - at(-20))}" height=".5" fill="#2a2a29"/>`;
   [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3].forEach((v) => {
     const num = [-20, -10, -5, 0, 3].includes(v), c = v > 0 ? O : '#2a2a29', X = at(v);
     s += `<rect x="${r2(X - .3)}" y="${r2(y + h - (num ? 5.4 : 4))}" width=".6" height="${num ? 3.6 : 2.2}" fill="${c}"/>`;
@@ -1500,7 +1501,7 @@ function cas2Over(p, L, st, k = CAS_K) {
   const small = k < 1.6, ct = casText(k, d);
   const c = {
     id, pal, win, shellPath,
-    label: (lab, r, fill) => `<clipPath id="${id}l"><path d="${rrect(...lab, r)}${win}" clip-rule="evenodd"/></clipPath><path d="${rrect(...lab, r)}${win}" fill="${fill}" fill-rule="evenodd"/><path d="${rrect(lab[0] + .1, lab[1] + .15, lab[2] - .2, lab[3] - .1, r)}" fill="none" stroke="#000" stroke-opacity=".22" stroke-width=".3"/><path d="M${lab[0] + r} ${lab[1] + .12} H${lab[0] + lab[2] - r}" stroke="#fff" stroke-opacity="${lumOf((String(fill).match(/\d+/g) || [0, 0, 0]).map(Number)) > 120 ? .6 : .12}" stroke-width=".25"/>`,
+    label: (lab, r, fill) => `<clipPath id="${id}l"><path d="${rrect(...lab, r)}${win}" clip-rule="evenodd"/></clipPath><path d="${rrect(...lab, r)}${win}" fill="${fill}" fill-rule="evenodd"/><path d="${rrect(lab[0] + .1, lab[1] + .15, lab[2] - .2, lab[3] - .1, r)}" fill="none" stroke="#000" stroke-opacity=".22" stroke-width=".3"/><linearGradient id="${id}le" gradientUnits="userSpaceOnUse" x1="0" y1="${lab[1] + .12}" x2="0" y2="${r2(lab[1] + r)}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><path d="M${r2(lab[0] + .12)} ${r2(lab[1] + r)}A${r2(r - .12)} ${r2(r - .12)} 0 0 1 ${lab[0] + r} ${r2(lab[1] + .12)}H${r2(lab[0] + lab[2] - r)}A${r2(r - .12)} ${r2(r - .12)} 0 0 1 ${r2(lab[0] + lab[2] - .12)} ${r2(lab[1] + r)}" clip-path="url(#${id}l)" fill="none" stroke="url(#${id}le)" stroke-opacity="${lumOf((String(fill).match(/\d+/g) || [0, 0, 0]).map(Number)) > 120 ? .6 : .12}" stroke-width=".25"/>`,
     sideMark: (x, y, ink) => `<g data-deco="1"><circle cx="${x}" cy="${y}" r="2.1" fill="none" stroke="${ink}" stroke-width=".3"/>${ptxt(x, y + 1.15, 'A', 3.1, F_JOST, 700, ink, ' text-anchor="middle"')}</g>`,
     ticks: (col, op) => { const [wx, wy, ww, wh] = d.win || CAS.win; let s = ''; for (let i = 0; i <= 12; i++) { const x = wx + 8 + i * (ww - 16) / 12; s += `<line x1="${r2(x)}" y1="${wy + wh - .6}" x2="${r2(x)}" y2="${wy + wh - (i % 3 ? 1.5 : 2.6)}" stroke="${col}" stroke-opacity="${op}" stroke-width=".2"/>`; }
       // a printed index scale stands on a rule; ticks without one read as a broken dashed line
@@ -1748,8 +1749,12 @@ function studio(md, layers, st) {
       const d = casOf(st), id = st.cas || CAS_ID, c = by.cassette, [ox, oy] = D.cas;
       pic('door', 'still', D.door, `${c.svg}<!--${id} ${prog}-->`, { kind: 'door', id, d, prog, radii: packRadii(prog), runs: d.clear ? tapeRuns([CAS.hubL, CAS.hubR], packRadii(prog), CAS_ROLL) : null, art: c.svg }, { door: true });
       hub('reelLHub', 0, c.x + CAS.hubL[0] * CAS_K, c.y + CAS.hubL[1] * CAS_K, 0); hub('reelRHub', 1, c.x + CAS.hubR[0] * CAS_K, c.y + CAS.hubR[1] * CAS_K, 40);
-      const bare = (g) => (d.clear && !d.frame ? g.replace(/<g class="rp-pad"[\s\S]*?<\/g>/, '') : `<clipPath id="d3nip"><path d="${CAS_HOLES.map(([x, w]) => `M${x * CAS_K} ${(CAS.H - NOTCH) * CAS_K}h${w * CAS_K}v${NOTCH * CAS_K}h${-w * CAS_K}Z`).join('')}"/></clipPath><g clip-path="url(#d3nip)">${g}</g>`);
-      out.push(Object.assign({}, l, { x: r2(D3_TO(l.x - ox, 280, -14) + ox), y: r2(D3_TO(l.y - oy, 125, -14) + oy), svg: bare(l.svg), svgStill: bare(l.svgStill) }));
+      // what is seen of the tape through each opening: it lies deep inside, so the opening's front edge and its back edge both cut it off
+      const nx = r2(D3_TO(l.x - ox, 280, -14) + ox), ny = r2(D3_TO(l.y - oy, 125, -14) + oy), eg = (v, mid, o, n) => [-4, -12].map((z) => D3_TO(v - o, mid, z) + o - n), open = CAS_HOLES.map(([a, w]) => {
+        const x0 = Math.max(...eg(l.x + a * CAS_K, 280, ox, nx)) + .15, x1 = Math.min(...eg(l.x + (a + w) * CAS_K, 280, ox, nx)) - .15, y0 = Math.max(...eg(l.y + (CAS.H - NOTCH) * CAS_K, 125, oy, ny)) + .15, y1 = Math.min(...eg(l.y + CAS.H * CAS_K, 125, oy, ny));
+        return `M${r2(x0)} ${r2(y0)}H${r2(x1)}V${r2(y1)}H${r2(x0)}Z`; }).join('');
+      const bare = (g) => (d.clear && !d.frame ? g.replace(/<g class="rp-pad"[\s\S]*?<\/g>/, '') : `<clipPath id="d3nip"><path d="${open}"/></clipPath><g clip-path="url(#d3nip)">${g}</g>`);
+      out.push(Object.assign({}, l, { x: nx, y: ny, svg: bare(l.svg), svgStill: bare(l.svgStill) }));
       const hy = c.y + (CAS.H - 6) * CAS_K; pic('heads', 'part', [c.x + 38, hy, 96, 24], '', { kind: 'heads' }, { shiftY: by.heads.shiftY, clip: [0, 0, 96, r2(D.floor - hy)] });
       continue;
     }
@@ -1770,7 +1775,7 @@ function studio(md, layers, st) {
     const b = D3_BT[n], c = b ? [[b[0] + D.bt[0], 12.4 + D.bt[1], b[1], 17.2], n === 'btnM' || n === 'btnSet' && !!st.drawer, n === 'btnM', D.lamp] : D.cell(n, l, on[n], st);
     if (c) { cellOf(n, ...c); if (/^lamp/.test(n)) continue; }
     if (l.kind !== 'hit' && !(l.svg || '').trim()) continue;
-    if (n === 'datMech') { pic('gears', 'part', [173, 81, 28, 41], '', { kind: 'gears' }, { turn: datGear(datAt(st).t) }); out.push(l); for (const s of ['post0', 'post1', 'roller']) { const r = s === 'roller' ? 8 : 6; pic(s, 'part', [-r, -r, 2 * r, 2 * r], '', { kind: 'sprite', n: s.replace(/\d/, ''), flat: true }, { at: datAt(st)[s] }); } continue; }
+    if (n === 'datMech') { pic('motor', 'part', [30, 99, 26, 26], '', { kind: 'motor' }); pic('gears', 'part', [173, 81, 28, 41], '', { kind: 'gears' }, { turn: datGear(datAt(st).t) }); out.push(l); for (const s of ['post0', 'post1', 'roller']) { const r = s === 'roller' ? 8 : 6; pic(s, 'part', [-r, -r, 2 * r, 2 * r], '', { kind: 'sprite', n: s.replace(/\d/, ''), flat: true }, { at: datAt(st)[s] }); } continue; }
     if (/^cas(Title|Artist)$/.test(n) && md !== 'dat') { const [ox, oy] = D.cas; out.push(Object.assign({}, l, { x: r2(D3_TO(l.x - ox, 280, -5.5) + ox), y: r2(D3_TO(l.y - oy, 125, -5.5) + oy) })); continue; }
     out.push(l);
   }
@@ -2505,7 +2510,7 @@ const CW = {
   dat: [
     { id: 'titanium', name: 'Titanium', bg: '#5a5d61', strip: DAT_STRIP.titanium },
     { id: 'champagne', name: 'Champagne', bg: '#cdbb94', m: { ink: '#d4c4a0' }, strip: DAT_STRIP.champagne },
-    { id: 'bronze', name: 'Bronze', bg: '#6e5238', m: { ink: '#cfac86' }, strip: DAT_STRIP.bronze },
+    { id: 'bronze', name: 'Bronze', bg: '#66503d', m: { ink: '#ceb08f' }, strip: DAT_STRIP.bronze },
     // all black: glass above, black anodised metal below, as the best units of 1989 were
     { id: 'onyx', name: 'Onyx', bg: '#1f2023', m: { ink: '#c4c2bb' }, strip: DAT_STRIP.onyx },
   ],

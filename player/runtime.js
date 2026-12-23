@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.9.1';
+  const VERSION = '4.9.2';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -801,7 +801,7 @@
   .rp-dev{max-width:9em;overflow:hidden;white-space:nowrap;letter-spacing:.04em}
   .rp-val{font-size:.74em;min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums;color:var(--dr-text)}
   /* the drawer belongs to the player it slides out of: its material, lettering and keys */
-  .rp-root{--dr-font:Jost,'IBM Plex Sans Arabic',sans-serif;--dr-label:#a29d93;--dr-text:#e8e3d8;--dr-btn:linear-gradient(#55565b,#3a3b3f 45%,#2a2b2e 78%,#1c1d1f);--dr-btn-ink:#d9d5cc;--dr-btn-on:linear-gradient(#232427,#2c2d30);--dr-on-ink:var(--lit);--dr-edge:#08080a}
+  .rp-root{--dr-font:Jost,'IBM Plex Sans Arabic',sans-serif;--dr-label:#bdb8ad;--dr-text:#e8e3d8;--dr-btn:linear-gradient(#55565b,#3a3b3f 45%,#2a2b2e 78%,#1c1d1f);--dr-btn-ink:#d9d5cc;--dr-btn-on:linear-gradient(#232427,#2c2d30);--dr-on-ink:var(--lit);--dr-edge:#08080a}
   .rp-root[data-model="silver"]{--dr-font:Archivo,Jost,'IBM Plex Sans Arabic',sans-serif}
   .rp-root[data-model="black84"],.rp-root[data-model="dat"]{--dr-font:'Barlow Condensed',Jost,'IBM Plex Sans Arabic',sans-serif}
   .rp-root[data-model="bauhaus"]{--dr-font:'Hanken Grotesk',Jost,'IBM Plex Sans Arabic',sans-serif}
@@ -909,6 +909,7 @@
     else if (d.kind === 'glass') { const pic = D3.glass(o, q, d.r); put(() => showPic(el, pic)); }
     else if (d.kind === 'sprite') sized(D3.sprite(o, q, d.n, d.tint, d.flat));
     else if (d.kind === 'gears') { p.gt = l.turn || 0; const pic = D3.gears(o, q, rect, p.gt); put(() => showPic(el, pic)); }
+    else if (d.kind === 'motor') { p.mk = null; p.at3 = p.at3 || 0; const n = p.at3, pic = D3.gears(o, q, rect, n, 'motor'); put(() => showPic(el, pic)); }
     else if (d.kind === 'knob') { p.at3 = D3.knobAt(o, l.deg || 0); const pic = D3.knob(o, q, rect, p.at3, d.rad); put(() => showPic(el, pic)); }
     else if (d.kind === 'cell') {
       const pic = D3.cell(o, q, rect, d.down || !!p.held, d.lit, d.L);
@@ -1018,16 +1019,22 @@
       wrap.appendChild(el); r.appendChild(wrap);
       parts[l.name] = { wrap, el, l, svg: l.svg };
     }
+    let shade = null;
+    if (S.form === 'M' && S.model !== 'dat' && parts.door) {      // lies over the door and everything in it; dark only while that is open (doorAnim)
+      const w = doc.createElement('div'), last = Math.max(...['door', ...DOOR_PARTS].map((n) => (parts[n] ? [...r.children].indexOf(parts[n].wrap) : -1))), u = d3 && D3.DECK[S.model].out || [parts.door.l.x, parts.door.l.y, parts.door.l.w, parts.door.l.h, 5]; w.className = 'rp-l rp-shade';
+      Object.assign(w.style, { left: u[0] * sc + 'px', top: u[1] * sc + 'px', width: u[2] * sc + 'px', height: u[3] * sc + 'px', borderRadius: u[4] * sc + 'px', background: '#000', opacity: '0', pointerEvents: 'none' });
+      r.insertBefore(w, r.children[last].nextSibling); shade = { wrap: w };
+    }
     // the drawer: material, light, size, close
     const dr = doc.createElement('div'); dr.className = 'rp-drawer';
     Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 12 * sc + 'px', display: 'block' });      // always laid out (hidden below the player), so it opens complete
     const tray = doc.createElement('div'); tray.className = 'rp-tray';
     {
-      const light = r.dataset.tone === 'light', tex = S.model === 'bauhaus' ? null : light ? A.tex.alu : A.tex.anod;
-      tray.style.backgroundColor = cwNow().bg;
-      tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,${light ? .3 : .06}),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,${light ? .18 : .35}))` + (tex ? `,linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,.03) 76%,rgba(255,255,255,0)),url(${tex})` : '');      // (the sheen across belongs to metal; on enamel it only bands)
-      // the panel's own texture, taking the colourway's colour (lighter metals multiply, dark ones lighten)
-      tray.style.backgroundBlendMode = tex ? `normal,normal,${light ? 'multiply' : 'luminosity'}` : 'normal';
+      const light = r.dataset.tone === 'light', tan = cwNow().id === 'bronze', tex = S.model === 'bauhaus' ? null : light || tan ? A.tex.alu : A.tex.anod;
+      tray.style.backgroundColor = tan ? '#534539' : cwNow().bg;
+      tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,${light ? .3 : .06}),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,${light ? .18 : .35}))` + (tex ? `,linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,${tan ? .1 : .05}) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,${tan ? .055 : .03}) 76%,rgba(255,255,255,0)),url(${tex})` : '');      // (the sheen across belongs to metal; on enamel it only bands)
+      // the panel's own texture, taking the colourway's colour (lighter metals and bronze multiply, dark ones lighten: that would make bronze look like wood)
+      tray.style.backgroundBlendMode = tex ? `normal,normal,${light || tan ? 'multiply' : 'luminosity'}` : 'normal';
     }
     tray.innerHTML = drawerHTML(); dr.appendChild(tray); r.appendChild(dr);
     let legsEl = null;
@@ -1043,7 +1050,7 @@
     const diag = doc.createElement('div'); diag.className = 'rp-diag'; diag.style.display = ui.diag ? 'block' : 'none'; r.appendChild(diag);
     if (d3) bakes.push(paintAll(st3, () => true));
     await Promise.all(bakes);
-    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, legsEl, diagEl: diag, sig: '', drums: {}, anim: {}, d3door: st3.d3door };
+    const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, legsEl, diagEl: diag, sig: '', drums: {}, anim: {}, d3door: st3.d3door, shade };
     if (ui.doorOpen) doorAnim(true, st0, true);
     return st0;
   }
@@ -1300,7 +1307,7 @@
     for (const n of MARQUEES) marqueeOf(stage.parts[n]);
   }
   function marqueeOf(p) {
-    if (!p || !p.l.marquee) return;
+    if (!p || !p.l.marquee || p.tilt) return;
     const m = p.l.marquee, key = (p.svg || p.el.textContent) + '|' + m.viewW + '|' + stage.sc + '|' + S.scroll;      // the drawing itself: a dot-matrix line has no text in it
     if (p.mq === key) return;
     if (p.anim) { p.anim.cancel(); p.anim = null; }
@@ -1472,6 +1479,14 @@
             cassette while the drum still turns, and only then does the drum coast down. EJECT then brings the cassette out.
      FF/REW the roller lifts and the tape runs past the spinning heads at speed while they read the start marks; then
             the roller presses again. Held down, it winds until the key is let go. */
+  // the motor turns with the tape, faster and either way while it winds; the pictures of its thirty positions are kept, so a turn costs next to nothing
+  const MOT = { v: 0, a: 0 };
+  function turnMotor(m, dt, search) {
+    if (!m || stage.busy) return;
+    const to = calm() ? 0 : search ? 720 * ((ui.wind ? ui.wind.dir : DATS.sdir) || 1) : 240 * DATS.pin; MOT.v += (to - MOT.v) * Math.min(1, dt / .18); if (!to && Math.abs(MOT.v) < 6) MOT.v = 0;
+    MOT.a = (MOT.a + MOT.v * dt + 360) % 60; const L = stage.look, n = Math.round(MOT.a / 2) % 30; if (n === m.at3) return; m.at3 = n;
+    const k = m.mk || (m.mk = {}), pic = k[n] || (k[n] = D3.gears(lampsOf(L), L.sc * L.dpr, [m.l.x, m.l.y, m.l.w, m.l.h], n, 'motor')); m.el.getContext('2d').drawImage(pic, 0, 0);
+  }
   function frameDat(now, dt) {
     if (!datOn()) return;
     const p = stage.parts, g = datGoal(), heard = now - (SFX.pressAt || 0) < 1500, was = [DATS.load, DATS.spin, DATS.pin], search = datSearch();
@@ -1495,6 +1510,7 @@
     if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin); p.datMech.el.innerHTML = svg; p.datMech.svg = svg;
       if (p.post0) { const at = RPE.datPlaces(ld, DATS.pin); for (const n in at) { const q = p[n]; if (q) { q.l.at = at[n]; placePart(q, q.l); } }
         const g = p.gears, n = RPE.datGear(ld); if (g && g.gt !== n && !stage.busy) { g.l.turn = n; paint3d(stage, g, g.l); } } }
+    turnMotor(p.motor, dt, search);
     // the supply reel pays out the tape the posts pull from the cassette, and takes it back as they return
     const len = RPE.datTapeLen(ld), hub = p.reelLHub;
     if (DATS.len >= 0 && len !== DATS.len && hub && hub.anim) {
@@ -1771,19 +1787,23 @@
       kick(); return;
     }
     const hx = (l.x + l.w / 2) * sc, hy = (l.y + l.h) * sc, persp = Math.round(900 * sc);      // the hinge line, and the eye in front
-    const tr = fast ? 'none' : `transform ${open ? mech.open : mech.close}, filter ${open ? mech.open : mech.close}`;
-    const swing = (q, dim) => {
+    const tr = fast ? 'none' : `transform ${open ? mech.open : mech.close}`;
+    const swing = (q) => {
       const x = parseFloat(q.wrap.style.left) || 0, y = parseFloat(q.wrap.style.top) || 0;
       q.wrap.style.transformOrigin = `${(hx - x).toFixed(1)}px ${(hy - y).toFixed(1)}px`;
       q.wrap.style.transition = tr;
       q.wrap.style.transform = open ? `perspective(${persp}px) rotateX(${-mech.deg}deg)` : '';
-      // tilted forward, the door's face turns down from the light above
-      if (dim) q.wrap.style.filter = open ? 'brightness(.8)' : '';
     };
-    swing(door, true);
-    for (const n of DOOR_PARTS) { const q = p[n]; if (q) swing(q, n === 'cassette'); }
+    swing(door);
+    for (const n of DOOR_PARTS) { const q = p[n]; if (q) swing(q); }
+    // what is cut to its frame would be drawn coarsely once tilted: while the door is open the line of text stands at its start, cut by its own drawing instead
+    const cut = Object.values(p).filter((q) => q.wrap.classList.contains('clip') && (q === door || DOOR_PARTS.includes(q.l.name)));
+    cancel(st.tiltT); if (open) for (const q of cut) { q.tilt = true; if (q.anim && q.l.marquee) { q.anim.cancel(); q.anim = null; q.el.style.transform = ''; } q.wrap.style.overflow = 'visible'; if (q !== door) q.el.style.overflow = 'hidden'; }
+    else st.tiltT = later(() => { for (const q of cut) { q.tilt = false; q.mq = null; q.wrap.style.overflow = q.el.style.overflow = ''; marqueeOf(q); } }, fast ? 0 : 420);
+    // tilted forward, the door's face turns down from the light above: a shade over all of it. (A filter would do it too, but makes the browser redraw what is tilted in coarse steps)
+    const sh = st.shade; if (sh) { swing(sh); sh.wrap.style.transition = fast ? 'none' : `${tr}, opacity ${open ? mech.open : mech.close}`; sh.wrap.style.opacity = open ? '.2' : '0'; }
     if (st.d3door) {      // the heads stay in the deck, and so do the spindles: behind the door they are out of sight
-      for (const n of ['reelLHub', 'reelRHub']) if (p[n]) swing(p[n], true);
+      for (const n of ['reelLHub', 'reelRHub']) if (p[n]) swing(p[n]);
       const h = p.heads; if (h) { h.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? '0s' : '.26s'}`; h.wrap.style.opacity = open ? '0' : '1'; }
       drawHubs(st, true);
     }

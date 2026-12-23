@@ -93,8 +93,9 @@ else:
     if 'cap' in LAY:
         k,c=lamps_of(['cap'+s for s in sfx],('amb','L','C','R')); r=box(LAY['cap']); [enc('c_'+g,k[g],r,pack['img']['b_'+g][1]) for g in k]; enc('c_a',c['Combined.A'],r,1.,g=1)
     if MODEL=='dat':
-        fr=[load(f) for f in sorted(glob.glob(R+'gears[0-9][0-9].exr'))]; r=box(LAY['gears']); pack['gears']=len(fr)
-        for g in ('amb','L','C','R','bay'): enc('t_'+g,np.vstack([gray(grp(f,g)) for f in fr]),(r[0],r[1],r[2],r[3]*len(fr)),pack['img']['b_'+g][1],q=90)
+        for part,pre in (('gears','t_'),('motor','m_')):
+          fr=[load(f) for f in sorted(glob.glob(R+part+'[0-9][0-9].exr'))]; r=box(LAY[part]); pack[part]=len(fr)
+          for g in ('amb','L','C','R','bay'): enc(pre+g,np.vstack([gray(grp(f,g)) for f in fr]),(r[0],r[1],r[2],r[3]*len(fr)),pack['img']['b_'+g][1],q=90)
         c=load(R+'G.exr'); [enc('g_'+g,gray(grp(c,g)),box(LAY['win']),None) for g in ('amb','L','C','R')]
         x,y=DAT_POST[1][2]; sprite('post','post',(x-6,y-6,12,12),LAMPS+(('bay',None),)); sprite('roller','roller',(152,102,16,16),LAMPS+(('bay',None),))
 os.makedirs(os.path.dirname(OUT) or '.',exist_ok=True); open(OUT,'w').write('(window.__RETRO_3D=window.__RETRO_3D||{})[%s]='%json.dumps(MODEL)+json.dumps(pack,separators=(',',':'))+';\n'); print('%s: %.2f MB'%(MODEL,size*4/3/1048576))

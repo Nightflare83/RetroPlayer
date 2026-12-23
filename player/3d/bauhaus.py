@@ -3,7 +3,7 @@ painted is rendered twice, white and black (paint=w|k): the difference is what t
 colourway's colour; what the black one shows is what it mirrors, which has none."""
 enam=satin('enamel',PAINT,.34,.46,Coat_Weight=.7,Coat_Roughness=.13); pl=satin('plast',PAINT,.40,.42); ply=satin('playk',PAINT,.36,.46)
 greyM=satin('grey',(.17,.168,.16),.42,.4); darkP=satin('darkp',(.020,.0205,.0195),.40,.45); capP=satin('capp',PAINT,.38,.44)
-win=(220,36,196,134,5.6); lvl=(223,173,118,17,2.2); tm=(354,174,58,15,2.5); disc=(486,92); wells=[(385,12,92,18,3),(481,12,44,18,3)]
+win=(220,36,196,134,5.6); lvl=(223,173,118,17,2.2); tm=(354,174,58,15,2.5); disc=(486,92); wells=[(385,12,92,18,3),(484,12,44,18,3)]
 keys_=[(222+33.4*i,206,25,25,2.0) for i in range(6)]; slots=[(460,150,52,8,4),(460,196,52,8,4)]; lampP=(188,26); gc=(118,142)
 R0=16; T=.9; E0=4.0
 # the case: a flat sheet, every edge rolled as pressed steel is
@@ -11,7 +11,7 @@ holes_g=[]
 for k in range(12):
     r=6.4*k; n=1 if k==0 else 6*k
     for i in range(n): a=2*pi*i/n; holes_g.append((gc[0]+r*cos(a),gc[1]+r*sin(a)))
-boxes=[(win,1.2),*[(w,.8) for w in wells],(lvl,.7),(grow(tm,2.0),.5),*[(k,.8) for k in keys_],*[(s_,.7) for s_ in slots]]
+boxes=[(win,1.2),*[(w,.8) for w in wells],(grow(lvl,1.6),.5),(grow(tm,2.0),.5),*[(k,.8) for k in keys_],*[(s_,.7) for s_ in slots]]
 hr=1.62; ht=.42
 sheet('top',rr(E0,E0,W-2*E0,H-2*E0,R0-E0,36),[rr(*grow(b,t),10) for b,t in boxes]+[circ(x,y,hr+ht,20) for x,y in holes_g]+[circ(*lampP,3.4+.5,40),rr(disc[0]-34.1,disc[1]-34.1,68.2,68.2,34.099,36)],enam)
 lips('lipb',[(0,0,W,H,R0)],E0/1.25,20,enam,outer=True,n=12)
@@ -27,7 +27,7 @@ btns(385,12,pl)
 dz=-2.0 if DOWN else 0
 for i,k in enumerate(keys_): cap('pkey' if i==1 else 'key',k[0]+.45,k[1]+.45,k[2]-.9,k[3]-.9,1.6,-8,1.9+dz,ply if i==1 else pl,1.0,.75)
 # the level meter's scale and the liquid crystal, each a card under a window
-recess('mbox',*lvl,-5,-.6,greyM); pane('card',lvl[0],lvl[1],lvl[2],lvl[3],-3.6,cardM); pane('mglass',lvl[0]-.3,lvl[1]-.3,lvl[2]+.6,lvl[3]+.6,-.9,filt)
+recess('mbox',*lvl,-5,-.6,greyM); plate('lcdf',rr(*grow(lvl,1.7)),[rr(*lvl)],-3,.35,darkP,.5,4); pane('card',lvl[0],lvl[1],lvl[2],lvl[3],-3.6,cardM); pane('mglass',lvl[0]-.3,lvl[1]-.3,lvl[2]+.6,lvl[3]+.6,-.9,filt)
 plate('lcdf',rr(*grow(tm,2.1)),[rr(*tm)],-3,.35,darkP,.5,4); pane('card',*tm[:4],-2.0,cardM); pane('mglass',tm[0]-.3,tm[1]-.3,tm[2]+.6,tm[3]+.6,-.75,filt)
 # the small green lamp
 lensM=lens('lensm',(.010,.045,.024),9.); group(lathe('lampl',*lampP,[(3.1,-1.2),(2.9,.2),(2.3,.9),(1.4,1.35),(.3,1.5)],lensM,40,80),'led'); recess('lw',lampP[0]-3.4,lampP[1]-3.4,6.8,6.8,3.399,-2.5,-.6,darkP)

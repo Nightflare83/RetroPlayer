@@ -65,7 +65,7 @@ sc.render.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SPP; cy.use
 sc.render.use_persistent_data=True; vl.cycles.denoising_store_passes=True
 sc.render.resolution_x=int(W*SC); sc.render.resolution_y=int(H*SC); sc.render.film_transparent=True
 if MODEL!='dat': CAS=(CX-3,CY-3,cw*K+6,ch*K+6); DEF={'shell':CAS,'shellT':CAS,'irrcas':CAS,'inside':CAS,'pack':(CX+28.8*K-42,CY+27.6*K-43,86,86),'hub':(CX+28.8*K-19,CY+27.6*K-20,40,40),'heads':(CX+38,CY+(ch-6)*K,96,24)}
-if BODY: DEF={'knob':LAY.get('knob'),'cap':LAY.get('cap'),'G':LAY.get('win'),'gears':LAY.get('gears')}
+if BODY: DEF={'knob':LAY.get('knob'),'cap':LAY.get('cap'),'G':LAY.get('win'),'gears':LAY.get('gears'),'motor':LAY.get('motor')}
 if MODEL=='dat' and not BODY: DEF=DEFD
 a=[float(v) for v in CROP.split(',')] if CROP else DEF.get(JOB)
 if a:
@@ -80,9 +80,11 @@ if JOB in('hub','dhub','knob'):
         R=Matrix.Translation(piv)@Matrix.Rotation(-math.radians(f*stp),4,'Z')@Matrix.Translation(-piv)
         for o,mw in base: o.matrix_world=R@mw
         sc.render.filepath=OUT.replace('#','%02d'%f); bpy.ops.render.render(write_still=True)
-elif JOB=='gears':      # one of the large gear's five spokes to the next: 72 degrees, in steps of two; the pinion goes round twice as fast, the other way
-    vl.update(); base=[(o,o.matrix_world.copy(),Vector(P(x,y,0)),k) for x,y,k,ps in gearparts for o in ps]; a,b=[int(v) for v in args.get('frames','0-36').split('-')]
+elif JOB=='motor':      # six holes: sixty degrees, in steps of two
+    X_,Y_=at(mx_,my_,-19); gearparts=[(X_,Y_,1,rotparts)]; JOB='gears'
+if JOB=='gears':      # one of the large gear's five spokes to the next: 72 degrees, in steps of two; the pinion goes round twice as fast, the other way
+    vl.update(); base=[(o,o.matrix_world.copy(),Vector(P(x,y,0)),k) for x,y,k,ps in gearparts for o in ps]; a,b=[int(v) for v in args.get('frames','0-30' if args.get('job')=='motor' else '0-36').split('-')]
     for f in range(a,b):
         for o,mw,piv,k in base: o.matrix_world=Matrix.Translation(piv)@Matrix.Rotation(-math.radians(f*2*k),4,'Z')@Matrix.Translation(-piv)@mw
         sc.render.filepath=OUT.replace('#','%02d'%f); bpy.ops.render.render(write_still=True)
-else: sc.render.filepath=OUT; bpy.ops.render.render(write_still=True)
+elif JOB not in('hub','dhub','knob'): sc.render.filepath=OUT; bpy.ops.render.render(write_still=True)

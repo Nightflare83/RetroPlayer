@@ -19,7 +19,7 @@ if BODY:
     keyT=anod('tkey',1.,.31,.80); glassM=M('gsheet',Base_Color=(.0032,.0034,.0038),Roughness=.03,IOR=1.5)
     hole=[] if JOB=='G' else [rr(wx,wy,ww,wh,5,10)]
     plate('gsheet',rr(0,0,W,168,2.4,8),hole,-3,0,glassM,.35 if JOB=='G' else .22,4)
-    leds=[(x+w/2,176.8) for n,x,w in DT_KEYS if n in('power','play','pause','heart')]; fl=[(18.6+64*i,229) for i in range(4)]; fk=[(25+64*i,222,50,14) for i in range(4)]; wells=[(283,220,92,18,3),(379,220,44,18,3)]; jk=(462,194); kn=(514,194)
+    leds=[(x+w/2,176.8) for n,x,w in DT_KEYS if n in('power','play','pause','heart')]; fl=[(18.6+64*i,229) for i in range(4)]; fk=[(25+64*i,222,50,14) for i in range(4)]; wells=[(283,220,92,18,3),(382,220,44,18,3)]; jk=(462,194); kn=(514,194)
     plate('top',rr(0,170.2,W,H-170.2,2.4,8),[rr(x-.55,181.45,w+1.1,22.5,2.8) for n,x,w in DT_KEYS]+[rr(x-.5,y-.5,w+1,h+1,2.4) for x,y,w,h in fk]+[rr(*w) for w in wells]+[circ(x,y,2.35,32) for x,y in leds+fl]+[circ(*jk,6.9,64)],-3.2,-.2,face,.5,4)
     box('chassis',1.5,1.5,W-3,H-3,-64,-34,wellM,.5,1.5); box('rib',2,166,W-4,6,-6,-3.4,wellM,.1,.2)
     for w in wells: ring('ch',w[0]+.1,w[1]+.1,w[2]-.2,w[3]-.2,2.9,.5,-.65,-.16,edge); recess('well',*w,-9,-.8,wellM)
@@ -89,18 +89,22 @@ if BODY:
         if web: ring_=[(X+2.55*cos(t),Y+2.55*sin(t)) for t in [2*pi*j/30 for j in range(31)]]; ribbon('clip',ring_,z+1.9,z+2.2,.5,steel)      # the ring that holds it on its shaft
         gearparts.append((X,Y,1 if web else -2,[o for o in bpy.data.objects if o not in n0]))
     gear(187,95,40,-19,nylon,pi/2,True); gear(187,95+MOD*30,20,-17.6,brass('pin',*at(187,95+MOD*30,-17.6)),-pi/2+pi/20,False)
-    # the direct-drive motor, seen from its stator: six coils of enamelled copper round a bronze bearing, on a dark board
+    # a direct-drive motor: a turned rotor over a ring of coils; the wire shows round its edge and through its six holes
     mx_,my_=43,112; X,Y=at(mx_,my_,-19); board=satin('board',(.010,.016,.013),.30,.5); copper=M('copper',Base_Color=(.62,.27,.12),Metallic=.9,Roughness=.30,Coat_Weight=.5,Coat_Roughness=.12)
-    lathe('mring',X,Y,[(17.2,zP),(17.2,-19.6),(16.8,-19.1),(15.5,-19.0),(15.1,-19.4),(15.1,-22.4)],turned('mringm',X,Y,.30,.20),160,30,False); lathe('board',X,Y,[(15.2,-22.3),(.2,-22.3)],board,96)
-    for k in range(6):
-        c0=2*pi*(k+.5)/6
+    lathe('mring',X,Y,[(17.2,zP),(17.2,-19.6),(16.8,-19.1),(15.9,-19.0),(15.5,-19.4),(15.5,-22.4)],turned('mringm',X,Y,.30,.20),160,30,False); lathe('board',X,Y,[(15.6,-22.3),(.2,-22.3)],board,96)
+    for k in range(9):      # nine flat coils, each wound round its own core
+        c0=2*pi*(k+.5)/9; hw_=pi/9-.018
         for t_ in range(6):
-            d=.42+t_*.46; ro=14.4-d; ri=max(5.6+d,(d+.95)/.5); hw=lambda r_:pi/6-math.asin(min(.95,(.12+d)/r_)); p_=[]
-            p_+=[(ro,-hw(ro)+2*hw(ro)*j/10) for j in range(11)]+[(ri,hw(ri)-2*hw(ri)*j/6) for j in range(7)]
+            d=t_*.50; ro=15.0-d; ri=8.6+d*.6; p_=[]
+            for r_,s_ in ((ro,1),(ri,-1)): h_=max(.02,hw_-(d+.1)/r_); p_+=[(r_,s_*(-h_+2*h_*j/12)) for j in range(13)]
             q_=[(X+r_*cos(c0+a_),Y+r_*sin(c0+a_)) for r_,a_ in p_]
-            for _ in range(2): q_=[z_ for i,p in enumerate(q_) for z_ in ((p[0]*.78+q_[(i+1)%len(q_)][0]*.22,p[1]*.78+q_[(i+1)%len(q_)][1]*.22),(p[0]*.22+q_[(i+1)%len(q_)][0]*.78,p[1]*.22+q_[(i+1)%len(q_)][1]*.78))]
-            for lay in range(2): tube('coil',q_,-21.6+lay*.5+(.18 if t_ in(2,3) else 0),.25,copper)
-    lathe('mb',X,Y,[(5.3,-22.3),(5.3,-19.2),(4.9,-18.7),(3.4,-18.6),(3.1,-19)],blued,64,30,False); lathe('mbr',X,Y,[(3.2,-19),(3.1,-18.2),(2.8,-18),(1.7,-18)],brass('mbrm',X,Y),64,30,False); lathe('msh',X,Y,[(1.7,-18.6),(1.7,-16.8),(1.4,-16.5),(.1,-16.45)],steel,32,40)
+            for _ in range(3): q_=[z_ for i,p in enumerate(q_) for z_ in ((p[0]*.75+q_[(i+1)%len(q_)][0]*.25,p[1]*.75+q_[(i+1)%len(q_)][1]*.25),(p[0]*.25+q_[(i+1)%len(q_)][0]*.75,p[1]*.25+q_[(i+1)%len(q_)][1]*.75))]
+            tube('coil',q_,-20.9,.235,copper)
+    rotM=turned('rotm',X,Y,.36,.62,.9,.30); n0=set(bpy.data.objects); hs=[(X+7.3*cos(2*pi*k/6),Y+7.3*sin(2*pi*k/6)) for k in range(6)]
+    plate('rot',circ(X,Y,11.7,160),[circ(*h_,1.75,40) for h_ in hs],-19.7,-18.5,rotM,.22,3)
+    rotparts=[o for o in bpy.data.objects if o not in n0]      # job=motor turns it through the sixty degrees after which it looks the same
+    lathe('rotr',X,Y,[(11.0,-18.52),(10.8,-18.15),(10.1,-18.1),(9.9,-18.52)],turned('rotrm',X,Y,.30,.70,.9,.2),160,30,False)
+    lathe('mb',X,Y,[(4.7,-18.52),(4.7,-17.7),(4.4,-17.4),(3.3,-17.35),(3.1,-17.6)],blued,64,30,False); lathe('mbr',X,Y,[(3.2,-17.6),(3.1,-16.9),(2.8,-16.7),(1.7,-16.7)],brass('mbrm',X,Y),64,30,False); lathe('msh',X,Y,[(1.7,-17),(1.7,-15.9),(1.4,-15.6),(.1,-15.55)],steel,32,40)
     for a in (-pi/2,pi/6,5*pi/6):
         x_,y_=X+19*cos(a),Y+19*sin(a); cyl('mlug',x_,y_,2.9,zP,-20.6,blued,.3); lathe('mls',x_,y_,[(1.75,-20.7),(1.7,-20),(1.35,-19.7),(.7,-19.7),(.65,-20.2),(.1,-20.2)],steel,24,30)
 if JOB in('post','roller'):
@@ -144,4 +148,4 @@ DEFD={'dshell':DAT_RECT,'dshellT':DAT_RECT,'dirr':DAT_RECT,'dpack':RD(hn,17),'dh
 if JOB in('post','roller'): DEFD[JOB]=R_
 def tlamp(): bulb(117,wy+2.5,-3.2,(117,95,-20),130,2.6,2.1,'bay')      # the transport's own lamp, a short tube behind the glass's upper edge
 if JOB!='G': tlamp()
-MECH=('drum','drumi','drumb','dlow','ds','mring','mb','mbr','capr','gear','gb','gr','coil','mls','msh','ga','clip','gs','screw','cap','capstan')      # turned and wound parts: small lamps beside the glass draw the light on them in fans (light.py)
+MECH=('drum','drumi','drumb','dlow','ds','mring','mb','mbr','capr','gear','gb','gr','coil','mls','rot','rotr','msh','ga','clip','gs','screw','cap','capstan')      # turned and wound parts: small lamps beside the glass draw the light on them in fans (light.py)

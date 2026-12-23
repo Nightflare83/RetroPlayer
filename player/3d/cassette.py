@@ -58,7 +58,9 @@ if JOB in('shell','shellT'):
     else:
         win=eye or [mm(rr(*CLASS['win'],2.6))]
         plate('front',outline(r),win+ph+sh,zF-2.2,zF,body,.5,5)
-        plate('headend',mm([(21.6,49.4),(cw-21.6,49.4),(cw-13.9,ch-.1)]+[p for x,w in reversed(notch) for p in ([(x+w,ch-.1),(x+w,ch-4.6),(x,ch-4.6),(x,ch-.1)] if x>13.9 and x+w<cw-13.9 else [])]+[(13.9,ch-.1)]),ph+sh[4:],zF-.4,zF+1.7,body,.55,5)
+        hx=lambda y:21.6-7.7*(y-49.4)/(ch-.1-49.4); yo=ch-4.6      # where the slanting side is at that height
+        inner=[p for x,w in reversed(notch[1:-1]) for p in ((x+w,ch-.1),(x+w,yo),(x,yo),(x,ch-.1))]; xa=notch[0][0]+notch[0][1]
+        plate('headend',mm([(21.6,49.4),(cw-21.6,49.4),(cw-hx(yo),yo),(cw-xa,yo),(cw-xa,ch-.1)]+inner+[(xa,ch-.1),(xa,yo),(hx(yo),yo)]),ph+sh[4:],zF-.4,zF+1.7,body,.55,5)
         if not eye: plate('winp',mm(rr(CLASS['win'][0]-.4,CLASS['win'][1]-.4,CLASS['win'][2]+.8,CLASS['win'][3]+.8,3)),spin,zF-1.6,zF-.5,poly,.2)
         for x in (9.5,cw-13.5): box('tab',*q(x,-.1),4*K,1.7*K,zF-3,zF-.35,body,.15,.2)
     for x,y,a in scr: screw(x,y,a)

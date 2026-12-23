@@ -56,6 +56,13 @@ in plain words, never assume he can read code, and never leave him a step he has
   Its metal is satin and turned, never mirror-like (he disliked that): the parts named in `MECH` (dat.py) get their own small
   lamps (light.py) that draw fans of light. Copper and brass are `hue` circles in `DECK.dat`. The loading gears turn with the
   posts (`datGear`, job `gears`, 36 positions); the drum's screws turn with the heads (`datHeads`).
+  The motor's rotor turns with the tape, faster and either way while it winds (`turnMotor`, job `motor`, 30 positions, kept as
+  canvases); its copper is tinted round the rotor and through its six holes (`rotor` in studio.js). Turned parts (Ozaki's knob)
+  have hairlines in rings (`turnedLines`), never the panel's straight brushing. Tape seen in a cassette's openings is cut at
+  the opening's front and back edge (`open` in `studio()`). A few parts can be rendered alone (`crop=x,y,w,h`) and laid in.
+- Nothing on the tilted (open) door may have a CSS filter or `overflow: hidden`: Chromium then draws it coarsely and lettering
+  turns jagged. The shade is an element of its own (`st.shade`); a long title stands still at its start while the door is open.
+- Bronze is a metal, never wood: little red, a wide sheen, and its drawer multiplies the light aluminium texture (`tan`).
 - v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
   A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
   build further units until he says which comes next.

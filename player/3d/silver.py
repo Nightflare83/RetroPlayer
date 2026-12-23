@@ -3,7 +3,7 @@ meters in polished frames, piano keys that stand out of their bed, interlocking 
 TH=3.2; bezM=anod('bez',1.,.15,.3); keyO=anod('okey',1.,.30,.72); latM=anod('lat',1.,.30,.72)
 skM=anod('skirt',1.,.30,.0); capM=anod('capm',1.,.26,.6)
 door=(20,40,222,152,5); met=[(256,42,94,58,3),(360,42,94,58,3)]; cnt=(474,44,60,22,2.5); info=(256,108,198,18,4); lat=[(257,149,90,26,2.5),(361,149,90,26,2.5)]
-kbed=(20,203,316,34,2.5); wells=[(385,12,92,18,3),(481,12,44,18,3)]; lamps_=[(480,94),(480,110)]; kn=(500,164)
+kbed=(20,203,316,34,2.5); wells=[(385,12,92,18,3),(484,12,44,18,3)]; lamps_=[(480,94),(480,110)]; kn=(500,164)
 G=.30; edgeB=.9
 # the panel in two pieces, so that a real groove runs under the maker's name
 plate('top',rr(0,0,W,31.4-G,2.4,8),[rr(*w) for w in wells],-TH,0,face,.45,4)
@@ -17,7 +17,7 @@ rim(grow(door,.9),.8,.7); rim(sl,.4,.4)
 def well(w,d,m=None): recess('well',*w,-d,-.6,m or wellM)
 [well(w,9) for w in wells]; [well(w,12) for w in lat]; well(kbed,14); well(sl,5)
 well(cnt,9); box('drumbed',477,46,54,18,-8,-3,wellM,.5,1)
-for i,(x,y) in enumerate(((9,9),(W-9,9),(9,H-9),(W-9,H-9))): pscrew(x,y,(.35,1.1,1.9,.6)[i])
+for i,(x,y) in enumerate(((9,9),(W-9,9),(9,H-9),(W-9,H-9))): pscrew(x,y,(.35,1.1,1.9,.6)[i],mat=spun('scrm%d'%i,x,y,0,.46,.72,.30))      # satin, turned: a polished head would only mirror the lamp
 # the meters: a card behind glass, two small lamps under it, a polished frame round it
 for x,y,w,h,r in met:
     recess('mbox',x,y,w,h,r,-9,-.5,satin('mwall',(.10,.09,.075),.6,.3)); pane('card',x,y,w,h,-6.5,cardM); pane('mglass',x-.3,y-.3,w+.6,h+.6,-1.3,M('mg',Base_Color=(1,1,1),Roughness=.02,Transmission_Weight=1.,IOR=1.0) if JOB in('irr',) else filt)
