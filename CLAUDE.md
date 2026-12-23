@@ -41,14 +41,18 @@ in plain words, never assume he can read code, and never leave him a step he has
   A dial's light stays still while the disc turns (`discLight`). Fluorescent windows take the tint of their own light.
 - Sound: recipes `R` are played in four takes, through the player's own case and room (`BODY`, `soundPath`), from where
   the key is (`panAt`); `windSound` loops while a winding key is held; a relay clicks at power-on (Vectonic, Technix).
-- 3D mode (`S.d3`, off by default; drawer tab 3D, `S.lamp`): Vectonic's deck (form M) only, and only in the Mac app
-  (tests: `__rp3dAnywhere`, `__rp3dSrc`). The deck was modelled in Blender and rendered once per lamp in neutral grey
-  (`player/3d/`); `player/studio.js` (`RP3D`) adds the lamps up as the settings say, tints the metal (`FINISH`), brushes
-  it, lights the lettering and the cassette's print, and puts a film curve and dither on top. It works only when
-  something changes; while the tape runs only the two hubs are redrawn (60 rendered positions). In the engine `o.d3`
-  sets `FLAT`: helpers that draw light or thickness return nothing, and `studioLayers` swaps objects for pictures with
-  the same names and hit areas (`l.d3`). In the runtime: `paint3d`, `drawHubs`, `relight`. Display, song text and
-  lettering stay the engine's own. The other three players have no 3D mode yet.
+- 3D mode (`S.d3`, off by default; drawer tab 3D, `S.lamp`): every player's deck (form M), and only in the Mac app
+  (tests: `__rp3dAnywhere`, `__rp3dSrc` = a folder with a slash at the end). The decks were modelled in Blender and
+  rendered once per lamp in neutral grey (`player/3d/`); `player/studio.js` (`RP3D`, one entry per player in `DECK`:
+  finishes, tinted zones, lamp strength) adds the lamps up as the settings say, tints and brushes the metal, lights the
+  lettering and the cassette's print, and puts a film curve and dither on top. Lohr's enamel is two sets of pictures (the
+  paint's own colour, and what it mirrors). It works only when something changes; `paintAll` paints every part, then shows
+  them all at once (`st.busy` while it does); `warm` keeps the pictures at the size in use for 4 s. While the tape runs
+  only the two hubs are redrawn (60 positions). In the engine `o.d3` sets `FLAT`: helpers that draw light or thickness
+  return nothing, and `studio()` with the table `D3D` swaps objects for pictures with the same names and hit areas
+  (`l.d3`). In the runtime: `paint3d`, `drawHubs`, `relight`. Displays, song text and lettering stay the engine's own;
+  a key's symbol is printed in fresh ink (`data-fresh`, after the colourway's `map`). Lived-in: grime where little light
+  falls, keys rubbed smooth. Technix's transport lies behind smoked glass (`smoke`), its posts, roller and tape are live.
 - v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
   A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
   build further units until he says which comes next.
@@ -67,10 +71,12 @@ in plain words, never assume he can read code, and never leave him a step he has
 - `kit/app.sh`: builds `~/Applications/Retro Player.app` on his Mac from Electron's official zip (pinned version and
   SHA-256, cached in `~/.config/retroplayer/cache`), ad-hoc signed, plus a login item that starts it hidden.
   Version 2 of the plan: stackable decks (several windows that snap together). Not built yet.
-- `player/3d/`: `scene.py` (the Blender model, run with a python that has `bpy`), `render.sh PYTHON OUTDIR 4 56` (every
-  picture, about a quarter of an hour on 4 cores), `pack.py OUTDIR ../../dist/deck3d.js` (needs numpy, scipy, OpenEXR,
-  pyoidn, pillow). `dist/deck3d.js` is committed, copied into the app by `kit/app.sh`, never sent to Spotify. The
-  camera has perspective: what lies deeper is nearer the middle (`deep` in studio.js, `D3_TO` in engine.js).
+- `player/3d/`: `scene.py model=... job=...` (Blender, run with a python that has `bpy`) runs `base.py` (materials, shapes),
+  one deck (`black84.py`, `silver.py`, `bauhaus.py`, `dat.py`), `cassette.py`, `light.py`; `layout.py` holds the places.
+  `render.sh PYTHON OUTDIR 4 56 MODEL` (tapes black84 silver bauhaus dat dtapes; 10 to 25 minutes each on 4 cores), then
+  `pack.py OUTDIR MODEL ../../dist/3d/MODEL.js` (needs numpy, scipy, OpenEXR, pyoidn, pillow). `dist/3d/` is committed,
+  copied into the app by `kit/app.sh`, never sent to Spotify; only the deck on show and its cassettes are read. The camera
+  has perspective: what lies deeper is nearer the middle (`deep` in studio.js, `D3_TO` in engine.js).
 - `python3 player/build.py` writes `dist/retroplayer.js` and `dist/assets.js` (fonts in `player/tex`, OFL).
 
 ## Checks (all must pass before shipping)
@@ -79,7 +85,8 @@ Run from `player/`. The audit is long: run it in two halves.
 - `python3 audit.py feat fix3 fix4 cap tape read wear`
 - `python3 collection_test.py`, `python3 rules.py` (type/size/spacing rules), `python3 fuzz.py`
 - `STATE=long|arabic|empty CW=0|1|2 [COND=lived] python3 legib.py` (text contrast ≥ 4.5) and `layout.py`
-- `python3 test3d.py` (3D mode: lamps, keys, hubs, door, tapes, colours, sizes); look at it with `tools/play3d.py`.
+- `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves: lamps, keys, hubs, door, tapes;
+  contrast in every colour, sizes); look at it with `tools/play3d.py`.
 - App: `xvfb-run -a -s "-screen 0 1920x1080x24" node tools/app_test.js` (real Electron against the harness; needs
   `npm i --prefix /tmp/rp-electron electron@<version in kit/app.sh>` once). The Mac packaging itself can only be
   tried on a Mac.

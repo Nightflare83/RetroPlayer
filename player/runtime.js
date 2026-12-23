@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.8.0';
+  const VERSION = '4.9.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -46,7 +46,7 @@
   if (!['mint', 'lived'].includes(S.condition)) S.condition = 'mint';
   // the 3D mode's lamps: how strong the light is, where it comes from, how much of it the metal and glass mirror, its
   // warmth, the glow of the display and the key lamps, the lamp in the tape bay
-  const LAMP = { light: { dim: .5, normal: 1, bright: 1.4 }, from: { L: 'L', C: 'C', R: 'R' }, refl: { off: 0, soft: .45, medium: 1, strong: 1.7 }, warm: { cool: 'cool', neutral: 'neutral', warm: 'warm' }, glow: { soft: .45, normal: 1, strong: 1.8 }, bay: { off: 0, on: 1 } };
+  const LAMP = { light: { dim: .58, normal: 1, bright: 1.4 }, from: { L: 'L', C: 'C', R: 'R' }, refl: { off: 0, soft: .45, medium: 1, strong: 1.7 }, warm: { cool: 'cool', neutral: 'neutral', warm: 'warm' }, glow: { soft: .45, normal: 1, strong: 1.8 }, bay: { off: 0, on: 1 } };
   const LAMP0 = { light: 'normal', from: 'L', refl: 'medium', warm: 'neutral', glow: 'normal', bay: 'on' };
   S.d3 = S.d3 === true; S.lamp = Object.assign({}, LAMP0, typeof S.lamp === 'object' && S.lamp || {});
   for (const k in S.lamp) if (!LAMP[k]) delete S.lamp[k]; else if (!(S.lamp[k] in LAMP[k])) S.lamp[k] = LAMP0[k];
@@ -867,15 +867,19 @@
     // the app's window is clear and cut by nobody: there the body keeps its own edge and corners
     return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip && !APP ? PIP_CORNER / look.sc : null, bleed: !!pip && !APP, condition: S.condition, screen: S.screen, d3: !!look.d3 });
   }
-  /* ------------------------------------------------------------------ the 3D mode (studio.js): Vectonic's deck, in the Mac app.
+  /* ------------------------------------------------------------------ the 3D mode (studio.js): every player's deck, in the Mac app.
      Its pictures are a file of their own, read only when the mode is on */
   const D3 = typeof RP3D !== 'undefined' ? RP3D : window.RP3D;
-  const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && S.model === 'black84' && S.form === 'M');
+  const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && D3.DECK[S.model] && S.form === 'M');
   const d3Want = () => d3Can() && S.d3;
-  const lampsOf = (look) => { const o = {}; for (const k in LAMP) o[k] = LAMP[k][S.lamp[k]]; const c = RPE.CW.black84[look.cw]; o.cw = ['graphite', 'silver84', 'wine', 'pine'][look.cw] || 'graphite'; o.L = ((RPE.SCREENS[S.screen] || {}).L) || c && c.L || RPE.LIGHTS.mint.c; return o; };
+  const LIGHT0 = { silver: 'amber', black84: 'mint', bauhaus: 'pearl', dat: 'ice' };
+  const lampsOf = (look) => {
+    const md = look.model, o = { model: md, cw: look.cw, aged: S.condition === 'lived' }; for (const k in LAMP) o[k] = LAMP[k][S.lamp[k]];
+    const c = RPE.CW[md][look.cw], scr = RPE.SCREENS[S.screen] || {}; o.L = (md !== 'bauhaus' && scr.L) || (md === 'dat' ? RPE.SCREENS.ice.L : c && c.L) || RPE.LIGHTS[LIGHT0[md]].c; return o;
+  };
   async function d3Load() {
-    if (D3.ready) return true;
-    try { await D3.load(window.__rp3dSrc || 'deck3d.js', document); return true; }
+    if (D3.has(S.model)) return true;
+    try { await D3.load(S.model, window.__rp3dSrc || '3d/', document); return true; }
     catch (e) { errors.push('3D: ' + e.message); S.d3 = false; save(); sp.notify('Retro Player: the 3D pictures are missing. Run the update command once more'); return false; }
   }
   const showPic = (el, pic) => { el.width = pic.width; el.height = pic.height; el.getContext('2d').drawImage(pic, 0, 0); };
@@ -886,24 +890,32 @@
   }
   /* paints one of the studio's layers. Slow ones (the front, the door) are worked out beside the old picture and swapped
      in when done; a newer request makes an older one give up */
-  async function paint3d(st, p, l, fade) {
-    const look = st.look, q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, el = p.el, id = p.job = (p.job || 0) + 1, alive = () => p.job === id;
+  async function paint3d(st, p, l, fade, hold) {
+    const look = st.look, q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, el = p.el, id = p.job = (p.job || 0) + 1, alive = () => p.job === id && D3.has(look.model), put = (f) => (hold ? hold.push(() => { if (p.job === id) f(); }) : f()), rect = [l.x, l.y, l.w, l.h];
+    const sized = (r) => put(() => { showPic(el, r.pic); el.style.width = r.w * look.sc + 'px'; el.style.height = r.h * look.sc + 'px'; });
+    if (!D3.has(look.model)) return;
     if (d.kind === 'body') {
       const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return;
-      const pic = await D3.body(o, q, ink, alive); if (pic && alive()) showPic(el, pic);
+      const pic = await D3.body(o, q, ink, alive, d.cards); if (pic && alive()) put(() => showPic(el, pic));
     } else if (d.kind === 'door') {
       const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${D3.deep(D3.SZ).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], q, look.P); if (!alive()) return;
       const r = await D3.door(o, q, art, { id: d.id, d: d.d, radii: d.radii, runs: d.runs }, alive); if (!r || !alive()) return;
-      showPic(el, r.pic); st.d3door = r; drawHubs(st, true);
-    } else if (d.kind === 'heads') {
-      const r = D3.heads(o, q); showPic(el, r.pic); el.style.width = r.w * look.sc + 'px'; el.style.height = r.h * look.sc + 'px';
-    } else if (d.kind === 'cell') {
-      const down = d.down || !!p.held, pic = D3.cell(o, q, [l.x, l.y, l.w, l.h], down, d.lit);
+      put(() => { showPic(el, r.pic); st.d3door = r; drawHubs(st, true); });
+    } else if (d.kind === 'dcas') {      // the DAT cassette, open in the deck or (shut) as it looks outside it
+      const art = await inkOf(`<g transform="translate(${(73.2 - l.x).toFixed(3)} ${(20 - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P); if (!alive()) return;
+      const r = D3.dcas(o, q, art, { d: d.d, radii: d.radii, runs: d.runs }, d.shut); put(() => { showPic(el, r.pic); if (!d.shut) { st.d3door = r; drawHubs(st, true); } });
+    } else if (d.kind === 'heads') sized(D3.heads(o, q));
+    else if (d.kind === 'card') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (alive()) { const pic = D3.card(o, q, rect, ink); put(() => showPic(el, pic)); } }
+    else if (d.kind === 'glass') { const pic = D3.glass(o, q, d.r); put(() => showPic(el, pic)); }
+    else if (d.kind === 'sprite') sized(D3.sprite(o, q, d.n, d.tint, d.flat));
+    else if (d.kind === 'knob') { p.at3 = D3.knobAt(o, l.deg || 0); const pic = D3.knob(o, q, rect, p.at3, d.rad); put(() => showPic(el, pic)); }
+    else if (d.kind === 'cell') {
+      const pic = D3.cell(o, q, rect, d.down || !!p.held, d.lit, d.L);
       if (fade && !calm()) {      // the key is on its way: the two positions melt into each other, as fast as it travels
         const g = el.cloneNode(false); g.getContext('2d').drawImage(el, 0, 0); g.classList.add('rp-ghost'); for (const e of p.wrap.querySelectorAll('.rp-ghost')) e.remove();
         g.style.position = 'absolute'; g.style.left = g.style.top = '0'; p.wrap.appendChild(g); showPic(el, pic);
         g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
-      } else showPic(el, pic);
+      } else put(() => showPic(el, pic));
     }
   }
   const hubDeg = (p) => { const t = p.anim && p.anim.effect.getComputedTiming().progress; return (p.l.rotate || 0) - 360 * (t || 0); };
@@ -917,7 +929,20 @@
       p.wrap.style.left = h.x * sc + 'px'; p.wrap.style.top = h.y * sc + 'px'; p.el.style.width = p.el.style.height = h.n / st.dpr + 'px';
     });
   }
-  function relight() { if (stage && stage.look.d3) for (const p of Object.values(stage.parts)) if (p.l.d3) paint3d(stage, p, p.l).catch((e) => errors.push('3D ' + p.l.name + ': ' + e.message)); }
+/* every picture of a stage, one after another with room for a frame between them, then all shown at once */
+  async function paintAll(st, still) {
+    const L = st.look, id = st.lit = (st.lit || 0) + 1, on = () => st.lit === id && still() && D3.has(L.model), hold = [];
+    if (!on()) return; st.busy = id;
+    await D3.warm(lampsOf(L), L.sc * L.dpr, on);
+    for (const p of Object.values(st.parts)) {
+      if (!p.l.d3 || p.l.d3.kind === 'hub') continue; if (!on()) { if (st.busy === id) st.busy = 0; return; }
+      try { await paint3d(st, p, p.l, 0, hold); } catch (e) { errors.push('3D ' + p.l.name + ': ' + e.message); }
+      await D3.breathe();
+    }
+    if (on()) for (const f of hold) f();
+    if (st.busy === id) st.busy = 0;
+  }
+  function relight() { const st = stage; if (st && st.look.d3) paintAll(st, () => stage === st); }
   /* in a quiet moment, draw the next player's panels ahead, so the player button changes look at once */
   let prewarmT = null;
   function prewarm() {
@@ -975,8 +1000,7 @@
       let el;
       if (l.d3) {      // a picture of the 3D mode
         el = doc.createElement('canvas'); el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px';
-        wrap.appendChild(el); r.appendChild(wrap); const p = parts[l.name] = { wrap, el, l, svg: l.svg };
-        if (l.d3.kind !== 'hub') bakes.push(paint3d(st3, p, l));
+        wrap.appendChild(el); r.appendChild(wrap); parts[l.name] = { wrap, el, l, svg: l.svg };
         continue;
       }
       if (l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name)) {
@@ -1016,6 +1040,7 @@
     r.style.setProperty('--lit', `rgb(${RPE.LIGHTS[S.light].c.join(',')})`);
     if (S.drawer) r.classList.add('drawer-in');
     const diag = doc.createElement('div'); diag.className = 'rp-diag'; diag.style.display = ui.diag ? 'block' : 'none'; r.appendChild(diag);
+    if (d3) bakes.push(paintAll(st3, () => true));
     await Promise.all(bakes);
     const st0 = { root: r, parts, D, sc, dpr, gen, look, drawerEl: tray, drawerBox: dr, legsEl, diagEl: diag, sig: '', drums: {}, anim: {}, d3door: st3.d3door };
     if (ui.doorOpen) doorAnim(true, st0, true);
@@ -1054,7 +1079,7 @@
           ['REFLECTIONS', lamp('refl', 'Reflections on metal and glass', [['off', 'Off'], ['soft', 'Soft'], ['medium', 'Medium'], ['strong', 'Strong']])],
           ['WARMTH', lamp('warm', 'Colour of the light', [['cool', 'Cool'], ['neutral', 'Neutral'], ['warm', 'Warm']])],
           ['GLOW', lamp('glow', 'Glow of the display and the key lamps', [['soft', 'Soft'], ['normal', 'Normal'], ['strong', 'Strong']])],
-          ['TAPE LAMP', lamp('bay', 'The lamp behind the door', [['off', 'Off'], ['on', 'On']])],
+          ...(S.model === 'bauhaus' ? [] : [['TAPE LAMP', lamp('bay', S.model === 'dat' ? 'The lamp over the transport' : 'The lamp behind the door', [['off', 'Off'], ['on', 'On']])]]),      // Lohr has none: its lid is lit by the room
         ] : []),
       ];
     }
@@ -1097,7 +1122,7 @@
       const p = stage.parts[l.name]; if (!p || p.cv) continue;      // a meter drawn live keeps its own canvas
       if (l.svg !== p.svg) {
         const was = p.svg; p.svg = l.svg;
-        if (l.d3) { if (l.d3.kind !== 'hub') paint3d(stage, p, l, l.d3.kind === 'cell' ? 70 : 0).catch((e) => errors.push('3D ' + l.name + ': ' + e.message)); p.l = l; continue; }
+        if (l.d3) { if (l.d3.kind !== 'hub') paint3d(stage, p, l, l.d3.kind !== 'cell' ? 0 : S.model === 'silver' && /lamp/.test(l.name) ? 190 : 70).catch((e) => errors.push('3D ' + l.name + ': ' + e.message)); p.l = l; if (l.d3.kind !== 'heads') continue; }
         if (!calm()) cooling(p, l);
         if (p.el.tagName.toLowerCase() === 'canvas') bakeInto(p.el, l, stage.sc, stage.dpr, P, stage.sc * stage.dpr).catch((e) => errors.push('bake ' + l.name + ': ' + e.message));
         else {
@@ -1107,6 +1132,7 @@
         }
       }
       p.l = l;
+      if (l.d3 && l.d3.kind === 'knob' && D3.has(stage.look.model) && D3.knobAt(lampsOf(stage.look), l.deg || 0) !== p.at3) paint3d(stage, p, l);
       if (!ANIMATED.test(l.name)) placePart(p, l);
     }
     stage.D = D;
@@ -1121,7 +1147,8 @@
     if (!stage || !el) return;
     const name = Object.keys(stage.parts).find((n) => stage.parts[n].wrap === el); let p = name && stage.parts[name], node = p && p.el;
     if (!p) {      // one button of a latching bank: the button itself, inside the bank's drawing
-      const m = /^switch:(\w+):(\d)$/.exec(el.dataset.act || ''), bank = m && stage.parts['latch_' + m[1]]; if (!bank) return;
+      const m = /^switch:(\w+):(\d)$/.exec(el.dataset.act || ''), bank = m && (stage.parts['latch_' + m[1]] || stage.parts['cell_latch_' + m[1] + '_0']); if (!bank) return;
+      const c = stage.parts[`cell_latch_${m[1]}_${m[2]}`]; if (c) { if (ui.down) liftPart(); ui.down = { p: bank, c3: c }; c.held = true; paint3d(stage, c, c.l, 60); return; }
       node = bank.el.querySelectorAll(':scope > g')[+m[2]]; if (!node) return; node = node.firstElementChild && [...node.children].find((q) => q.tagName === 'g'); p = bank; if (!node) return;
     } else if (!/^(key_|fkey|btn|vol\d)/.test(name)) return;
     if (ui.down) liftPart();
@@ -1137,7 +1164,7 @@
   }
   function liftPart() {
     const q = ui.down; if (!q) return; ui.down = null;
-    if (q.c3) { q.c3.held = false; if (stage && Object.values(stage.parts).includes(q.c3)) paint3d(stage, q.c3, q.c3.l, 120); q.p.el.style.transition = calm() ? 'none' : 'scale 120ms, filter 120ms'; q.p.el.style.scale = ''; q.p.el.style.filter = ''; return; }
+    if (q.c3) { q.c3.held = false; if (stage && Object.values(stage.parts).includes(q.c3)) paint3d(stage, q.c3, q.c3.l, 120); if (!q.p.l.d3) { q.p.el.style.transition = calm() ? 'none' : 'scale 120ms, filter 120ms'; q.p.el.style.scale = ''; q.p.el.style.filter = ''; } return; }
     q.node.style.transition = calm() ? 'none' : `translate ${q.T.up}, filter 120ms`; q.node.style.translate = '0 0'; q.node.style.filter = '';
   }
   // what the finger left behind when a key's drawing changes: latched, it is down in the drawing now; let go by another
@@ -1168,7 +1195,9 @@
   }
   function placePart(p, l) {
     const sc = stage.sc; let t = '';
+    if (l.at) { p.el.style.transform = `translate(${(l.at[0] * sc).toFixed(2)}px, ${(l.at[1] * sc).toFixed(2)}px)`; return; }      // the Technix's posts and roller
     if (l.name === 'nip') { p.el.classList.toggle('rp-up', !!l.up); return; }      // the tape and its felt pad give way as the heads come up
+    if (l.name === 'datLid' && l.d3) { p.el.style.opacity = ui.doorOpen ? '1' : '0'; return; }
     if (l.name === 'datLid') { p.el.style.transformOrigin = '50% 0'; p.el.style.transform = ui.doorOpen ? 'none' : `translateY(${(-1 * RPE.DG.casK * sc).toFixed(2)}px) scaleY(${l.scaleY})`; return; }      // open in the deck, shut outside it
     if (l.shiftX) t += `translateX(${(l.shiftX * sc).toFixed(2)}px) `;
     if (l.shiftY) t += `translateY(${(l.shiftY * sc).toFixed(2)}px) `;
@@ -1179,9 +1208,9 @@
     else if (/^sw\d$/.test(l.name)) p.el.style.transition = 'transform .14s cubic-bezier(.3,.7,.4,1)';
     else if (/(vol|knob)(Skirt|Pointer)$/.test(l.name) || l.name === 'disc') p.el.style.transition = ui.knob ? 'none' : 'transform .12s ease-out';
     else if (/^mode(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .18s cubic-bezier(.3,1.5,.5,1)';
-    else if (/^slider\d$/.test(l.name)) p.el.style.transition = 'transform .12s cubic-bezier(.3,.7,.4,1)';
+    else if (/^(cap_)?slider\d$/.test(l.name)) p.el.style.transition = 'transform .12s cubic-bezier(.3,.7,.4,1)';
     else if (/^src(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .16s cubic-bezier(.3,1.4,.5,1)';
-    else if (l.name === 'seekCap') p.el.style.transition = 'none';
+    else if (/^(cap_)?seekCap$/.test(l.name)) p.el.style.transition = 'none';
     else if (l.name === 'heads') p.el.style.transition = calm() ? 'none' : 'transform .15s cubic-bezier(.3,.8,.3,1)';      // the head block snaps up into the tape
     else if (GLASS.test(l.name) && !l.d3) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
     p.el.style.transform = t.trim();
@@ -1462,7 +1491,8 @@
     }
     // the tape, the posts and the roller
     const ld = easeIO(DATS.load), key = Math.round(ld * 400) * 100 + Math.round(DATS.pin * 40);
-    if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin); p.datMech.el.innerHTML = svg; p.datMech.svg = svg; }
+    if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin); p.datMech.el.innerHTML = svg; p.datMech.svg = svg;
+      if (p.post0) { const at = RPE.datPlaces(ld, DATS.pin); for (const n in at) { const q = p[n]; if (q) { q.l.at = at[n]; placePart(q, q.l); } } } }
     // the supply reel pays out the tape the posts pull from the cassette, and takes it back as they return
     const len = RPE.datTapeLen(ld), hub = p.reelLHub;
     if (DATS.len >= 0 && len !== DATS.len && hub && hub.anim) {
@@ -1730,9 +1760,11 @@
       }
       // the lid folds down over the tape as the tray leaves the posts, and is pushed up again at the end of its way back
       const lid = p.datLid, mech2 = p.datMech;
-      if (lid) { lid.el.style.transition = fast ? 'none' : `transform .32s cubic-bezier(.4,0,.4,1) ${open ? delay + .12 : .36}s`; placePart(lid, lid.l); }
+      if (lid) { lid.el.style.transition = fast ? 'none' : `${lid.l.d3 ? 'opacity' : 'transform'} .32s cubic-bezier(.4,0,.4,1) ${open ? delay + .12 : .36}s`; placePart(lid, lid.l); }
       // brought forward, the cassette hides the posts that stand in its mouth
       if (mech2) { mech2.el.style.transition = fast ? 'none' : `clip-path .01s linear ${open ? delay + .3 : .7}s`; mech2.el.style.clipPath = open ? `inset(${((RPE.DG.casY + RPE.DAT.H * RPE.DG.casK + .6 - RPE.DG.win[1]) * sc).toFixed(1)}px 0 0 0)` : 'inset(0 0 0 0)'; }
+      for (const n of ['post0', 'post1']) { const q = p[n]; if (q) { q.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? delay + .3 : .66}s`; q.wrap.style.opacity = open ? '0' : '1'; } }
+      if (st.d3door) drawHubs(st, true);
       if (!open && !fast) DATS.seatAt = performance.now() + 800;      // the posts wait until the tray is down and the lid is up
       kick(); return;
     }

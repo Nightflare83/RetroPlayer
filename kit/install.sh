@@ -65,7 +65,7 @@ if [[ "$SRC" != "$HOME_DIR" ]]; then
 	mkdir -p "$HOME_DIR/dist" "$HOME_DIR/spicetify"
 	cp -R "$SRC/kit" "$HOME_DIR/kit"
 	cp "$SRC/dist/retroplayer.js" "$HOME_DIR/dist/"
-	[[ -f "$SRC/dist/deck3d.js" ]] && cp "$SRC/dist/deck3d.js" "$HOME_DIR/dist/"
+	[[ -d "$SRC/dist/3d" ]] && cp -R "$SRC/dist/3d" "$HOME_DIR/dist/3d"
 	[[ -f "$SRC/dist/retroplayer-v2.js" ]] && cp "$SRC/dist/retroplayer-v2.js" "$HOME_DIR/dist/"
 	cp -R "$SRC/spicetify/customapp" "$HOME_DIR/spicetify/customapp"
 	[[ -d "$SRC/app" ]] && cp -R "$SRC/app" "$HOME_DIR/app"

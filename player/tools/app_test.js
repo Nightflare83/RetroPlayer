@@ -9,7 +9,7 @@ const S = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-app-'));
 const ELECTRON = process.env.ELECTRON || '/tmp/rp-electron/node_modules/electron/dist/electron';
 fs.cpSync(path.join(ROOT, 'app'), S + '/appt', { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'dist/retroplayer.js'), S + '/appt/retroplayer.js');
-fs.copyFileSync(path.join(ROOT, 'dist/deck3d.js'), S + '/appt/deck3d.js');
+fs.cpSync(path.join(ROOT, 'dist/3d'), S + '/appt/3d', { recursive: true });
 fs.mkdirSync(S + '/home');
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : 'text/javascript' }); r.end(d); }); }).listen(8765);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -86,9 +86,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const alive = () => w.evaluate(async () => {
     const st = window.__retro._internals.stage;
     const sig = () => Object.entries(st.parts).filter(([n]) => /bars|needle|levelPointer|^spec$/.test(n)).map(([n, p]) => { if (p.el.tagName === 'CANVAS') { const d = p.el.getContext('2d').getImageData(0, 0, p.el.width, p.el.height).data; let t = 0; for (let i = 3; i < d.length; i += 4) t += d[i]; return t; } return p.el.style.transform; }).join(';');
-    const a = sig(); await new Promise((r) => setTimeout(r, 700)); const b = sig();
+    const a = sig(); let moved = false; for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r, 190)); if (sig() !== a) moved = true; }      // two moments alone can show the same bars by chance
     const mq = Object.values(st.parts).filter((p) => p.anim && p.l && p.l.marquee);
-    return { meters: st.D && window.__retro.settings.form !== 'S' ? a !== b && a !== '' : true, scroll: mq.length > 0 && mq.every((p) => p.anim.playState === 'running') };
+    return { meters: st.D && window.__retro.settings.form !== 'S' ? moved && a !== '' : true, scroll: mq.length > 0 && mq.every((p) => p.anim.playState === 'running') };
   });
   const bad = [];
   for (const md of ['silver', 'black84', 'bauhaus', 'dat']) {
@@ -116,6 +116,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(flat && d3 && c3 > 15, 'The 3D mode loads its pictures only when switched on, and shows them', { flat, d3, c3 });
   const a3 = await alpha([[.5, -3], [.5, 40]]); ok(a3[0] < 90 && a3[1] === 255, '...still clear between the feet', a3);
   if (process.env.SHOT3D) fs.writeFileSync(process.env.SHOT3D, Buffer.from(await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')), 'base64'));
+  // and so do the other three: each one's own pictures arrive, the last one's are let go
+  for (const m of ['silver', 'bauhaus', 'dat']) {
+    await w.evaluate((m) => window.__retro._internals.act('model:' + m), m);
+    const on = await w.waitForFunction((m) => { const s = window.__retro._internals.stage; return s.look.d3 && s.look.model === m && !s.busy; }, m, { timeout: 15000 }).then(() => true, () => false); await sleep(700);
+    const kept = await w.evaluate(() => Object.keys(RP3D.PACKS)); ok(on && kept.length === 2 && kept.includes(m), `...and ${m} has its own`, kept);
+    if (process.env.SHOT3D) fs.writeFileSync(process.env.SHOT3D.replace(/\.png$/, `_${m}.png`), Buffer.from(await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')), 'base64'));
+  }
+  await w.evaluate(() => window.__retro._internals.act('model:black84')); await sleep(1500);
   await w.evaluate(() => window.__retro._internals.act('opt:d3:off')); await sleep(900);
   // drag the player by its body with the mouse
   const g0 = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
