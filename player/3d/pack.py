@@ -81,7 +81,7 @@ else:
     for g,mx in LAMPS: [enc('b_'+p+g,A[p+g],full,mx if not p else {'amb':1.,}.get(g,1.6)) for p in ['']+two]
     if vf: enc('b_vfd',A['vfd'],full)
     if not TWO: enc('b_mask',load(R+'mask.exr')['Combined.G'],full,1.,g=1)
-    if bay: a,r=cut(A['bay'],LAY['win'] if MODEL=='dat' else DOOR); enc('b_bay',a,r,None if MODEL=='dat' else .12)
+    if bay: a,r=cut(A['bay'],DOOR or LAY['win']); enc('b_bay',a,r,.12 if DOOR else None)
     # the keys: up (A) and pressed (B), their strips stacked into one picture
     def strips(a):
         W_=max(px(k)[2]-px(k)[0] for k in KEYS); out=[]
@@ -94,9 +94,10 @@ else:
     if DOOR:
         for g in [p+l for p in ['']+two for l in ('amb','L','C','R')]: a,r=cut(B[g],DOOR); enc('d_'+g,a,r,pack['img']['b_'+g][1])
         if bay: a,r=cut(B['bay'],DOOR); enc('d_bay',a,r,.09)
-        if not TWO: m=load(R+'maskB.exr')['Combined.G']; a,r=(m,box(DOOR)) if m.shape[1]<full[2] else cut(m,DOOR); enc('d_mask',a,r,1.,g=1)
+        # (the small players' cassette window never opens: it is closed in every picture)
+        if not TWO: m=load(R+('mask.exr' if FORM else 'maskB.exr'))['Combined.G']; a,r=(m,box(DOOR)) if m.shape[1]<full[2] else cut(m,DOOR); enc('d_mask',a,r,1.,g=1)
     # what light falls on a flat print: the face, a meter's card (smooth, so small)
-    c=load(R+'irr.exr'); [enc('i_'+g,blur(gray(grp(c,g))/.8,1.),full,mx,q=95) for g,mx in (('amb',1.6),('L',1.6),('C',1.6),('R',1.6))+((('vfd',None),) if vf and MODEL in('silver','silverL') else ())+((('bay',None),) if MODEL=='dat' else ())]
+    c=load(R+'irr.exr'); [enc('i_'+g,blur(gray(grp(c,g))/.8,1.),full,mx,q=95) for g,mx in (('amb',1.6),('L',1.6),('C',1.6),('R',1.6))+((('vfd',None),) if vf and MODEL[:6]=='silver' and MODEL!='silverZ' else ())+((('bay',None),) if MODEL=='dat' else ())]
     if 'knob' in LAY:
         n=LAY['knobN'][1]; fr=[lamps_of(['knob%s%02d'%(s,i) for s in sfx],('amb','L','C','R'))[0] for i in range(n)]; r=box(LAY['knob']); pack['knob']=[n,LAY['knobN'][0]]
         for g in fr[0]: enc('n_'+g,np.vstack([f[g] for f in fr]),(r[0],r[1],r[2],r[3]*n),pack['img']['b_'+g][1],q=93)
@@ -105,6 +106,9 @@ else:
         for g in fr[0]: enc('n%d_'%j+g,np.vstack([f[g] for f in fr]),(r[0],r[1],r[2],r[3]*n),pack['img']['b_'+g][1],q=93)
     if 'cap' in LAY:
         k,c=lamps_of(['cap'+s for s in sfx],('amb','L','C','R')); r=box(LAY['cap']); [enc('c_'+g,k[g],r,pack['img']['b_'+g][1]) for g in k]; enc('c_a',c['Combined.A'],r,1.,g=1)
+    if 'armR' in LAY:
+        k,c=lamps_of(['arm'+s for s in sfx],('amb','L','C','R')); r=box(LAY['armR']); [enc('arm_'+g,k[g],r,pack['img']['b_'+g][1]) for g in k]; enc('arm_a',c['Combined.A'],r,1.,g=1)
+    if MODEL=='datS': c=load(R+'G.exr'); [enc('g_'+g,gray(grp(c,g)),box(LAY['win']),None) for g in ('amb','L','C','R')]
     if MODEL=='dat':
         for part,pre in (('gears','t_'),('motor','m_')):
           fr=[load(f) for f in sorted(glob.glob(R+part+'[0-9][0-9].exr'))]; r=box(LAY[part]); pack[part]=len(fr)

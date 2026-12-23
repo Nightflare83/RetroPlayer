@@ -37,18 +37,24 @@ const DECK = {
     { face: [.116, .092, .073], key: [.160, .128, .103], btn: [.18, .144, .116], grain: .055, open: 1, amb: .84, top: 1.3 },
     { face: [.0235, .0240, .0255], key: [.052, .053, .057], btn: [.066, .067, .072], grain: .11, open: 1.05, amb: 1.05 } ] },
 };
-/* the three smaller sizes: the same finishes on the forms of player/3d/forms.py. Each is an entry of its own (silverS ...),
+/* the three other sizes: the same finishes on the forms of player/3d/forms.py. Each is an entry of its own (silverS ...),
    with its own pictures and its own places of what takes a tint */
 const FORM_Z = { W: 410, H: 44, keys: [['playpause', 264, 13, 32, 18], ['ff', 299, 13, 22, 18]], beds: [[258, 4, 70, 38]], knobs: [] };
 for (const md of Object.keys(DECK)) for (const f of 'SLZ') {
-  const D = DECK[md], lohr = md === 'bauhaus', soft = md === 'black84', vf = soft || md === 'dat', X = G.RPE.FORMDEF[md + f] || FORM_Z, btn = [];
-  if (X.tools) { const [x, y] = X.tools; btn.push([x - 1, y - 1, 90.4, 16.4], [x + 98, y - 1, 42.6, 16.4]); } else btn.push([335, 14, 60, 16.4]);
-  if (X.tune) { const [x, y] = X.tune; btn.push(X.nowOnly ? [x + 43, y - 1, 102, 16.4] : [x - 1, y - 1, 146, 16.4]); }
-  const keys = soft ? [] : [...X.keys, ...(X.vol || [])].map(([n, x, y, w, h]) => [lohr && /^play/.test(n) ? 'play' : 'key', [f === 'Z' && md !== 'silver' && n === 'ff' ? x + 2 : x, f === 'Z' && vf ? y + 3 : y, w, h, 2]]);
-  DECK[md + f] = Object.assign({}, D, { W: X.W, H: X.H, door: null, out: null, hue: null, smoke: null, bed: 1, bay: 1, logo: soft && X.logo ? [X.logo[0] - 2, X.logo[1] - 13, 66, 17] : null, lowIn: X.beds.length ? ((B) => { const x = Math.min(...B.map((b) => b[0])), y = Math.min(...B.map((b) => b[1])); return [x, y, Math.max(...B.map((b) => b[0] + b[2])) - x, Math.max(...B.map((b) => b[1] + b[3])) - y]; })(X.beds) : null, sheetH: X.strip || X.H,
-    zones: [...btn.map((r) => ['btn', r]), ...keys, ...(md === 'dat' ? [] : X.knobs.map(([x, y, d]) => ['knob', [x, y, d / 2 + (lohr ? .3 : 1)]]))],
+  const D = DECK[md], lohr = md === 'bauhaus', soft = md === 'black84', dat = md === 'dat', vf = soft || dat, X = G.RPE.FORMDEF[md + f] || FORM_Z, btn = [], W = X.win;
+  if (X.tools) { const [x, y] = X.tools; btn.push([x - 1, y - 1, 125, 16.4]); } else btn.push([335, 14, 60, 16.4]);
+  if (X.tune) { const [x, y] = X.tune; btn.push([x - 1, y - 1, 100, 16.4]); }
+  const keys = soft ? [] : [...X.keys, ...(X.vol || []), ...(X.pads || [])].map(([n, x, y, w, h]) => [lohr && /^play/.test(n) ? 'play' : 'key', [f === 'Z' && md !== 'silver' && n === 'ff' ? x + 2 : x, f === 'Z' && vf ? y + 3 : y, w, h, 2]]);
+  DECK[md + f] = Object.assign({}, D, { W: X.W, H: X.H, door: null, out: null, hue: null, smoke: null, bed: 1, bay: 1, logo: soft && X.logo ? [X.logo[0] - 2, X.logo[1] - 13, 66, 17] : null, lowIn: X.beds.map((b) => b.slice(0, 4)), sheetH: X.strip || X.H,
+    zones: [...btn.map((r) => ['btn', r]), ...keys, ...(dat ? [] : X.knobs.map(([x, y, d]) => ['knob', [x, y, d / 2 + (lohr ? .3 : 1)]]))],
     finish: D.finish.map((F) => Object.assign({}, F, soft ? { key: F.btn, knob: F.btn.map((v) => v * 1.7) } : null)) });
+  if (W) {      // a small player with a cassette: cs is where that lies in its window (x, y, units to a millimetre); the window never opens
+    const k = X.cas, cw = dat ? 73 : CW_, ch = dat ? 54 : CH_; Object.assign(DECK[md + f], { cs: [W[0] + (W[2] - cw * k) / 2, W[1] + (W[3] - ch * k) / 2, k] }, dat ? null : { door: [W[0] - 2, W[1] - 2, W[2] + 4, W[3] + 4], out: [W[0] + .35, W[1] + .35, W[2] - .7, W[3] - .7, 4.7] });
+    if (dat) Object.assign(DECK[md + f], { smoke: [...W, 4, [.52, .54, .57]], bay: 1.5 });
+  }
 }
+// where this player's cassette lies on the screen, for pictures rendered in the deck's place: pixels to a unit there, and how far off (x, y)
+const seat = (dk, q, dat) => { const c = dk.cs; if (!c) return [q, dat ? 0 : dk.cas[0] * q, dat ? 0 : dk.cas[1] * q]; const z = q * c[2] / (dat ? DK : K); return [z, c[0] * q - (dat ? DX : CX) * z, c[1] * q - (dat ? DY : CY) * z]; };
 /* the cassettes: which moulding, the plastic's colour, how much light it lets through */
 const SHELL = {
   maruno: { cls: 'O1' }, umi: { cls: 'O1' }, nordIvory: { cls: 'O1' }, vecSAX: { cls: 'O2' }, nordBlack: { cls: 'O3' }, nordOrange: { cls: 'O3' }, nordGrey: { cls: 'O4' },
@@ -69,7 +75,7 @@ const DN = 128, DITH = new Float32Array(DN * DN);
 
 /* the picture packs: one for each deck, one for the compact cassettes, one for the DAT cassettes. A pack is read when it is
    first needed; only the deck on show and its cassettes are kept */
-const PACKS = {}, idOf = (o) => o.model + (o.form && o.form !== 'M' ? o.form : ''), need = (md) => (/[SLZ]$/.test(md) ? [md, md.slice(0, -1) + 'U'] : [md, md === 'dat' ? 'dtapes' : 'tapes', md + 'U']), has = (md) => need(md).every((n) => PACKS[n] && PACKS[n].img);
+const PACKS = {}, idOf = (o) => o.model + (o.form && o.form !== 'M' ? o.form : ''), need = (md) => (/[SLZ]$/.test(md) ? [md, ...(DECK[md].cs ? [md === 'datS' ? 'dtapes' : 'tapes'] : []), md.slice(0, -1) + 'U'] : [md, md === 'dat' ? 'dtapes' : 'tapes', md + 'U']), has = (md) => need(md).every((n) => PACKS[n] && PACKS[n].img);
 function read(n, base, doc) {
   if (PACKS[n]) return PACKS[n].wait;
   const p = PACKS[n] = {};
@@ -159,11 +165,11 @@ function area(V, o, q, LA, x0, y0, w, h, { src = 'b_', at = () => null, ink = nu
   const { F, dk } = LA, im = new ImageData(w, h), d = im.data, get = (n) => bytes(V, src + n, x0, y0, w, h, q, at(src + n)), two = dk.two, ga = F.grain * Math.min(1.15, .55 + q * .14), lg = dk.logo;
   const A = get('amb'), S = get(LA.ang), DA = two ? get('damb') : null, DS = two ? get('d' + LA.ang) : null, V_ = V.img.b_vfd && V.img[src + 'vfd'] ? get('vfd') : null, M = two ? null : bytes(V, 'b_mask', x0, y0, w, h, q), br = V.img.b_bay && V.img.b_bay.r, B = br && src === 'b_' && y0 + h > br[1] * q && y0 < (br[1] + br[3]) * q && x0 + w > br[0] * q && x0 < (br[0] + br[2]) * q ? bytes(V, 'b_bay', x0, y0, w, h, q) : src === 't_' || src === 'm_' ? get('bay') : null;
   const e = ink ? E(V, x0, y0, w, h, q, LA) : null, own = PLANE.V === V && PLANE.q === q ? PLANE.br : null, id = new Uint8Array(w), Z = zoning(dk, F), tmp = [0, 0, 0], N = lit && bytes(V, lit[0], x0, y0, w, h, q, lit[1]), LC = lit && lit[2], U = up && ['amb', LA.ang, ...(two ? ['damb', 'd' + LA.ang] : [])].map((n) => bytes(V, 'b_' + n, x0, y0, w, h, q));
-  const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [fr, fg, fb] = LA.flat, [gr, gg, gb] = LA.glow.map((v) => v * 70), [b0, b1, b2] = LA.bay.map((v) => v * (dk.bed || 1)), [r0, r1, r2] = LA.room, lc = LA.bulb, hue = dk.hue && [...dk.hue, ...(more || (dk.smoke ? rotor(0) : []))], ring = turned && ga ? turnedLines(q) : null, sm = dk.smoke, st = sm && sm[5], sheet = dk.pane2 && (V.md === 'dat' ? 168 : dk.sheetH || V.H), low = dk.low && (dk.lowIn || [0, 150, 1e3, 1e3]), inLow = (x, u) => u > low[1] && u < low[1] + low[3] && x > low[0] && x < low[0] + low[2], fx = 3.5 * q, fy = 2 * q, mel = 1.8 * q, old = o.aged && two && !F.dark ? (F.tinted ? .4 : 1) : 0, dirt = o.aged ? (e ? e.a : bytes(V, 'i_amb', x0, y0, w, h, q)) : null;
+  const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [fr, fg, fb] = LA.flat, [gr, gg, gb] = LA.glow.map((v) => v * 70), [b0, b1, b2] = LA.bay.map((v) => v * (dk.bed || 1)), [r0, r1, r2] = LA.room, lc = LA.bulb, hue = dk.hue && [...dk.hue, ...(more || (dk.smoke ? rotor(0) : []))], ring = turned && ga ? turnedLines(q) : null, sm = dk.smoke, st = sm && sm[5], sheet = dk.pane2 && (V.md === 'dat' ? 168 : dk.sheetH || V.H), low = dk.low && (dk.lowIn || [[0, 150, 1e3, 1e3]]), fx = 3.5 * q, fy = 2 * q, mel = 1.8 * q, old = o.aged && two && !F.dark ? (F.tinted ? .4 : 1) : 0, dirt = o.aged ? (e ? e.a : bytes(V, 'i_amb', x0, y0, w, h, q)) : null;
   for (let y = 0; y < h; y++) {
-    const Y = y0 + y, u = Y / q, ey = Math.min(1, (Math.min(y, h - 1 - y) + 1) / fy), inL = lg && u > lg[1] && u < lg[1] + lg[3], hues = hue && hue.filter((c) => Math.abs(u - c[1]) < c[2]), row = cards && cards.filter((c) => u >= c[1] && u < c[1] + c[3]), ye = old * (.26 - .16 * Math.min(1, u / 200)); let line = own ? own[Y] : LN0; if (ga && (!own || !line)) { const n = own ? Math.round(V.W * q) : x0 + w; line = new Float32Array(n); brushLine(line, 0, Y, n, q); if (own) own[Y] = line; } if (!line) line = LN0; Z.line(id, u, x0, w, q);
+    const Y = y0 + y, u = Y / q, ey = Math.min(1, (Math.min(y, h - 1 - y) + 1) / fy), inL = lg && u > lg[1] && u < lg[1] + lg[3], hues = hue && hue.filter((c) => Math.abs(u - c[1]) < c[2]), lows = low && low.filter((c) => u > c[1] && u < c[1] + c[3]), inLow = (x) => { for (const c of lows) if (x > c[0] && x < c[0] + c[2]) return true; return false; }, row = cards && cards.filter((c) => u >= c[1] && u < c[1] + c[3]), ye = old * (.26 - .16 * Math.min(1, u / 200)); let line = own ? own[Y] : LN0; if (ga && (!own || !line)) { const n = own ? Math.round(V.W * q) : x0 + w; line = new Float32Array(n); brushLine(line, 0, Y, n, q); if (own) own[Y] = line; } if (!line) line = LN0; Z.line(id, u, x0, w, q);
     for (let x = 0, i = y * w, k = i * 4; x < w; x++, i++, k += 4) {
-      const X = (x0 + x) / q; let a = A.l[A.d[i]], s = S.l[S.d[i]], da = 0, ds = 0, r, g, b, t = Z.T[id[x]]; const v = V_ ? V_.l[V_.d[i]] * (low && inLow(X, u) ? dk.low : 1) : 0, bv = B ? B.l[B.d[i]] : 0;
+      const X = (x0 + x) / q; let a = A.l[A.d[i]], s = S.l[S.d[i]], da = 0, ds = 0, r, g, b, t = Z.T[id[x]]; const v = V_ ? V_.l[V_.d[i]] * (low && inLow(X) ? dk.low : 1) : 0, bv = B ? B.l[B.d[i]] : 0;
       if (two) { da = DA.l[DA.d[i]]; ds = DS.l[DS.d[i]]; }
       if (U) { const f = Math.min(1, (Math.min(x, w - 1 - x) + .5) / mel) * Math.min(1, (Math.min(y, h - 1 - y) + .5) / mel); if (f < 1) { a += (U[0].l[U[0].d[i]] - a) * (1 - f); s += (U[1].l[U[1].d[i]] - s) * (1 - f); if (two) { da += (U[2].l[U[2].d[i]] - da) * (1 - f); ds += (U[3].l[U[3].d[i]] - ds) * (1 - f); } } }      // beside the key the well melts into the still picture
       if (two) {
@@ -173,7 +179,7 @@ function area(V, o, q, LA, x0, y0, w, h, { src = 'b_', at = () => null, ink = nu
       } else {
         let m = M.d[i] / 255, lf = 1; const il = inL && X < lg[0] + lg[2] && X > lg[0]; if (il) { lf = Math.max(0, 2 * m - 1); t = mixT(F.logo, F.face, lf, LT); m = Math.min(1, m * 2); }
         if (sheet && u < sheet && m < .5) s *= dk.pane2; s *= 1 - m * (1 - LA.sheen); r = a * ar + s * sr + v * gr + bv * b0; g = a * ag + s * sg + v * gg + bv * b1; b = a * ab + s * sb + v * gb + bv * b2;
-        if (low && m < .5 && inLow(X, u)) { const l = .2126 * r + .7152 * g + .0722 * b, e = l - .09; if (e > 0) { const f = (.09 + e / (1 + e / .17)) / l; r *= f; g *= f; b *= f; } }      // so do the rubber keys
+        if (low && m < .5 && inLow(X)) { const l = .2126 * r + .7152 * g + .0722 * b, e = l - .09; if (e > 0) { const f = (.09 + e / (1 + e / .17)) / l; r *= f; g *= f; b *= f; } }      // so do the rubber keys
         if (m > 0) { const z = 1 - m; r += m * r0; g += m * r1; b += m * r2; const n = (1 + (dirt && id[x] ? ga * .55 : ga) * (ring ? .8 * ring[Math.min(ring.length - 1, Math.sqrt((X - turned[0]) ** 2 + (u - turned[1]) ** 2) * q * 2 | 0)] : line[x0 + x])) * (il ? 1 + (level(F, F.face, r, g, b) - 1) * lf : level(F, t, r, g, b)); r *= z + m * t[0] * 5 * n; g *= z + m * t[1] * 5 * n; b *= z + m * t[2] * 5 * n;
           if (dirt) { const face = id[x] === 0, c = face ? Math.min(1, Math.max(0, .86 - dirt.l[dirt.d[i]] / .62) * 1.35) : 0, f = m * (.05 + c * .55 * (1.12 - .24 * line[x0 + x] * (ga ? .5 : 0))); r *= 1 - f * .62; g *= 1 - f * .74; b *= 1 - f; } }
       }
@@ -226,15 +232,23 @@ function gears(o, q, rect, i, of = 'gears') {
   const V = view(o), LA = lamps(o), [x0, y0, w, h] = pxOf(rect, q), n = V[of], mot = of === 'motor', out = cvs(w, h), k = ((i % n) + n) % n;
   out.getContext('2d').putImageData(area(V, o, q, LA, x0, y0, w, h, { src: mot ? 'm_' : 't_', hues: mot ? rotor(k * 2) : null, at: (m) => { const r = V.img[m].r; return [r[0], r[1] - k * r[3] / n, r[2], r[3]]; } }), 0, 0); return out;
 }
-/* a small part that slides: a picture of its own with its shadow. name: c (a cap), post, roller */
-function sprite(o, q, name, tint, flat) {
+/* a small part that slides: a picture of its own with its shadow. name: c (a cap), post, roller, arm; high: how far above
+   the front it stands (the shadow falls that much further off, and softer) */
+function sprite(o, q, name, tint, flat, high) {
   const V = view(o), LA = behind(lamps(o)), I = V.img, r = I[name + '_a'].r, w = Math.ceil(r[2] * q), h = Math.ceil(r[3] * q), x0 = r[0] * q, y0 = r[1] * q, get = (n) => (I[name + '_' + n] ? bytes(V, name + '_' + n, x0, y0, w, h, q) : null), A = get('amb'), S = get(LA.ang), B = get('bay'), DA = get('damb'), DS = get('d' + LA.ang), M = get('a'), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data, t = tint && LA.F[tint], v = (p, i) => (p ? p.l[p.d[i]] : 0), C = [0, 0, 0];
   for (let i = 0, k = 0; i < w * h; i++, k += 4) {
     const al = M.d[i]; if (!al) continue; const z = 255 / al, a = v(A, i) * z, s = v(S, i) * z, b = v(B, i) * z, da = v(DA, i) * z, ds = v(DS, i) * z;
     for (let j = 0; j < 3; j++) C[j] = DA ? a * LA.amb[j] + s * LA.strip[j] + (da * LA.amb[j] + ds * LA.flat[j]) * t[j] : t ? (a * LA.amb[j] + s * LA.strip[j] * LA.sheen + LA.room[j]) * t[j] * 5 : a * LA.amb[j] + s * LA.strip[j] + b * LA.bay[j];
     d[k] = film(C[0]) + .5; d[k + 1] = film(C[1]) + .5; d[k + 2] = film(C[2]) + .5; d[k + 3] = al;
   }
-  cx.putImageData(im, 0, 0); const at = { pic: c, x: r[0], y: r[1], w: w / q, h: h / q }; if (flat) return at; const out = cvs(w, h), g = out.getContext('2d'); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 1.8 * q; g.shadowOffsetY = 1.1 * q; g.shadowOffsetX = ({ L: .8, C: 0, R: -.8 })[LA.ang] * q; g.drawImage(c, 0, 0); at.pic = out; return at;
+  cx.putImageData(im, 0, 0); const at = { pic: c, x: r[0], y: r[1], w: w / q, h: h / q }; if (flat) return at; const out = cvs(w, h), g = out.getContext('2d'), u = high || 1; g.shadowColor = `rgba(0,0,0,${high ? (.62 - .05 * u).toFixed(2) : .55})`; g.shadowBlur = 1.8 * q * (high ? .6 + u * .4 : 1); g.shadowOffsetY = 1.1 * q * u; g.shadowOffsetX = ({ L: .8, C: 0, R: -.8 })[LA.ang] * q * u; g.drawImage(c, 0, 0); at.pic = out; return at;
+}
+/* the light on a round label that turns: it lies over the label and stands still, dark where little falls, a breath of white
+   where there is more than its print was drawn for */
+function shade(o, q, rect) {
+  const V = view(o), LA = lamps(o), [x0, y0, w, h] = pxOf(rect, q), e = E(V, x0, y0, w, h, q, LA), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data, C = .30, own = film(C);
+  for (let y = 0, i = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, i++, k += 4) { const f = film(C * (e.a.l[e.a.d[i]] * LA.amb[1] + e.s.l[e.s.d[i]] * LA.flat[1])) / own, n = DITH[(y & 127) * DN + (x & 127)] + .5; if (f < 1) d[k + 3] = (1 - f) * 255 + n; else { d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = Math.min(.3, (f - 1) * .45) * 255 + n; } }
+  cx.putImageData(im, 0, 0); cx.globalCompositeOperation = 'destination-in'; cx.beginPath(); cx.arc(w / 2, h / 2, w / 2 - .3 * q, 0, 7); cx.fill(); return c;
 }
 /* what a sheet of glass mirrors, to lie over things that move behind it: white, as dense as the light is strong */
 function glass(o, q, rad) {
@@ -245,7 +259,7 @@ function glass(o, q, rad) {
 /* the closed door with the cassette behind its pane. art: a canvas of the cassette's own print (100.4 x 63.8 mm);
    t: {id, d (the tape's data), radii (mm), runs (the tape's path)}. Returns the picture and what the turning hubs need */
 async function door(o, q, art, t, alive) {
-  const V = view(o), LA = lamps(o), { F, dk } = LA, two = dk.two, room = dk.room, ox = dk.cas[0] * q, oy = dk.cas[1] * q, [x0, y0, w, h] = pxOf(dk.door, q), out = cvs(w, h), cx = out.getContext('2d');      // the cassette is worked out where Vectonic has it; ox, oy: how far away this deck's lies
+  const V = view(o), LA = lamps(o), { F, dk } = LA, two = dk.two, room = dk.room, [z, ox, oy] = seat(dk, q), [x0, y0, w, h] = pxOf(dk.door, q), out = cvs(w, h), cx = out.getContext('2d');      // the cassette is worked out where Vectonic has it; z, ox, oy: how large and how far away this player's lies
   const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [br_, bg_, bb_] = LA.bay, ga = F.grain * .9 * Math.min(1.15, .55 + q * .14), N3 = w * h * 3, acc = new Float32Array(N3);
   { // the door itself: its frame, its pane with what is mirrored in it, the dark holder behind
     const get = (n) => bytes(V, 'd_' + n, x0, y0, w, h, q), A = get('amb'), S = get(LA.ang), B = two ? null : get('bay'), M = two ? null : get('mask'), DA = two && get('damb'), DS = two && get('d' + LA.ang), full = new Float32Array(x0 + w), t = F.door.slice(); if (two && o.aged && !F.dark) { const e = F.tinted ? .07 : .17; t[0] *= 1 - e * .12; t[1] *= 1 - e * .35; t[2] *= 1 - e * 1.15; }
@@ -253,17 +267,17 @@ async function door(o, q, art, t, alive) {
     else for (let y = 0, i = 0, k = 0; y < h; y++) { brushLine(full, 0, 7000 + y, x0 + w, q); for (let x = 0; x < w; x++, i++, k += 3) { const m = M.d[i] / 255, a = A.l[A.d[i]], s = S.l[S.d[i]] * (1 - m * (1 - LA.sheen)), b = B.l[B.d[i]] * .8; let R = a * ar + s * sr + b * br_, V = a * ag + s * sg + b * bg_, Z = a * ab + s * sb + b * bb_; if (m > 0) { const z = 1 - m; R += m * LA.room[0]; V += m * LA.room[1]; Z += m * LA.room[2]; const n = (1 + ga * full[x0 + x]) * level(F, F.door, R, V, Z); R *= z + m * F.door[0] * 5 * n; V *= z + m * F.door[1] * 5 * n; Z *= z + m * F.door[2] * 5 * n; } acc[k] = R; acc[k + 1] = V; acc[k + 2] = Z; } }
   }
   if (alive) { await breathe(); if (!alive()) return null; }
-  const C = SHELL[t.id] || SHELL.vecClear, d = t.d, cl = C.cls[0] === 'C', c1 = Math.round(CASR[0] * q + ox), r1 = Math.round(CASR[1] * q + oy), cw = Math.round((CASR[0] + CASR[2]) * q + ox) - c1, ch = Math.round((CASR[1] + CASR[3]) * q + oy) - r1, c0 = c1 - ox, r0 = r1 - oy, get = (n) => bytes(V, n, c0, r0, cw, ch, q), at = (n, r) => bytes(V, n, c0, r0, cw, ch, q, r);
+  const C = SHELL[t.id] || SHELL.vecClear, d = t.d, cl = C.cls[0] === 'C', c1 = Math.round(CASR[0] * z + ox), r1 = Math.round(CASR[1] * z + oy), cw = Math.round((CASR[0] + CASR[2]) * z + ox) - c1, ch = Math.round((CASR[1] + CASR[3]) * z + oy) - r1, c0 = c1 - ox, r0 = r1 - oy, get = (n) => bytes(V, n, c0, r0, cw, ch, z), at = (n, r) => bytes(V, n, c0, r0, cw, ch, z, r);
   const I = get(cl ? 'inC_amb' : 'inO_amb'), Ib = get(cl ? 'inC_bay' : 'inO_bay'), T = get('s_' + C.cls + '_t'), Sa = get('s_' + C.cls + '_amb'), Sc = get('s_' + C.cls + '_C'), Sb = get('s_' + C.cls + '_bay'), Da = cl ? null : get('s_' + C.cls + '_damb'), Db = cl ? null : get('s_' + C.cls + '_dbay'), Ea = get('ci_amb'), Ec = get('ci_C'), Eb = get('ci_bay');
   // the wound tape on both reels, cut to their size, and the straight runs of tape in a clear shell
-  const mk = cvs(cw, ch), mx = mk.getContext('2d', { willReadFrequently: true }), hubAt = HUBS.map(([x, y]) => [px_(CX + x * K, PZ) * q - c0, py_(CY + y * K, PZ) * q - r0]);
-  mx.fillStyle = '#f00'; HUBS.forEach((_, i) => { mx.beginPath(); mx.arc(hubAt[i][0], hubAt[i][1], t.radii[i] * K * q * deep(PZ), 0, 7); mx.fill(); });
+  const mk = cvs(cw, ch), mx = mk.getContext('2d', { willReadFrequently: true }), hubAt = HUBS.map(([x, y]) => [px_(CX + x * K, PZ) * z - c0, py_(CY + y * K, PZ) * z - r0]);
+  mx.fillStyle = '#f00'; HUBS.forEach((_, i) => { mx.beginPath(); mx.arc(hubAt[i][0], hubAt[i][1], t.radii[i] * K * z * deep(PZ), 0, 7); mx.fill(); });
   const wind = pixels(mk, 0, 0, cw, ch); let runs = null;
-  if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(K * q * deep(RZ), 0, 0, K * q * deep(RZ), px_(CX, RZ) * q - c0, py_(CY, RZ) * q - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .62; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, cw, ch); }
+  if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(K * z * deep(RZ), 0, 0, K * z * deep(RZ), px_(CX, RZ) * z - c0, py_(CY, RZ) * z - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .62; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, cw, ch); }
   const pr = V.img.pack_amb.r, packs = HUBS.map(([x]) => { const r = [pr[0] + (x - HUBS[0][0]) * K * deep(PZ), pr[1], pr[2], pr[3]]; return [at('pack_amb', r), at('pack_bay', r)]; });
   const hr = V.img.hub_a.r, tw = WOUND[d.tape] || WOUND.ferric, tr = RUN[d.tape] || RUN.ferric, sh = (d.shell || [200, 200, 200]).map((v) => SRGB[v]), tint = C.tint, met = C.cls === 'C3', ap = art ? pixels(art, 0, 0, cw, ch) : null;
   const half = (hubAt[0][0] + hubAt[1][0]) / 2, under = new Float32Array(cw * ch * 3), Tr = new Float32Array(cw * ch * 3), Ad = new Float32Array(cw * ch * 3), tmp = [0, 0, 0], paneT = dk.pane;
-  const cEdge = 2.6 * q;
+  const cEdge = 2.6 * z;
   for (let y = 0, i = 0, k = 0; y < ch; y++) { if (alive && y && !(y & 31)) { await breathe(); if (!alive()) return null; } for (let x = 0; x < cw; x++, i++, k += 3) {
     let ia = I.l[I.d[i]], ib = Ib.l[Ib.d[i]]; ia *= (cl ? .72 : .42) * room; ib *= cl ? .8 : .6;
     let r = ia * ar + ib * br_, g = ia * ag + ib * bg_, b = ia * ab + ib * bb_;
@@ -286,8 +300,8 @@ async function door(o, q, art, t, alive) {
   // the door's own outline, everything outside it is the front
   cx.globalCompositeOperation = 'destination-in'; cx.beginPath(); const u = dk.out; cx.roundRect(u[0] * q - x0, u[1] * q - y0, u[2] * q, u[3] * q, u[4] * q); cx.fill(); cx.globalCompositeOperation = 'source-over';
   // what each hub's own patch needs: what is under it, what the shell lets through and adds
-  const n = Math.round(hr[2] * q), hubs = HUBS.map(([hx]) => { const X = Math.round((hr[0] + (hx - HUBS[0][0]) * K * deep(HZ)) * q + ox), Y = Math.round(hr[1] * q + oy), u = new Float32Array(n * n * 3), tq = new Float32Array(n * n * 3), a = new Float32Array(n * n * 3); for (let y = 0; y < n; y++) for (let x = 0; x < n * 3; x++) { const s = ((Y - r1 + y) * cw + X - c1) * 3 + x, e = y * n * 3 + x; u[e] = under[s]; tq[e] = Tr[s]; a[e] = Ad[s]; } return { x: X / q, y: Y / q, n, u, t: tq, a }; });
-  return { pic: out, x: x0 / q, y: y0 / q, hubs, LA, V, room, fr: V.hub, pre: 'hub_', turns: true, mid: [(px_(CX + HUBS[0][0] * K, HZ) - hr[0]) * q, (py_(CY + HUBS[0][1] * K, HZ) - hr[1]) * q], hole: 3.45 * K * q, rim: 5.15 * K * q, u: K * q, col: HUBC[d.hub] || HUBC.white };
+  const n = Math.round(hr[2] * z), hubs = HUBS.map(([hx]) => { const X = Math.round((hr[0] + (hx - HUBS[0][0]) * K * deep(HZ)) * z + ox), Y = Math.round(hr[1] * z + oy), u = new Float32Array(n * n * 3), tq = new Float32Array(n * n * 3), a = new Float32Array(n * n * 3); for (let y = 0; y < n; y++) for (let x = 0; x < n * 3; x++) { const s = ((Y - r1 + y) * cw + X - c1) * 3 + x, e = y * n * 3 + x; u[e] = under[s]; tq[e] = Tr[s]; a[e] = Ad[s]; } return { x: X / q, y: Y / q, n, u, t: tq, a }; });
+  return { pic: out, x: x0 / q, y: y0 / q, hubs, LA, V, room, fr: V.hub, pre: 'hub_', turns: true, mid: [(px_(CX + HUBS[0][0] * K, HZ) - hr[0]) * z, (py_(CY + HUBS[0][1] * K, HZ) - hr[1]) * z], hole: 3.45 * K * z, rim: 5.15 * K * z, u: K * z, col: HUBC[d.hub] || HUBC.white };
 }
 /* the hubs' sixty positions, two degrees apart (three fins and six teeth look the same every 120 degrees), as bytes at
    this size */
@@ -322,11 +336,11 @@ function hub(canvas, dr, i, deg, out) {
    radii (units), runs (the tape's path in millimetres)}; shut: only its lid, closed as it is outside the deck */
 const DR = [70.2, 17, 93.6, 70.8], DK = 1.2, DX = 73.2, DY = 20, DH = [[21.2, 25.2], [51.8, 25.2]], LIDY = 44.2;
 function dcas(o, q, art, t, shut) {
-  const V = view(o), LA = behind(lamps(o)), d = t.d, cl = !!d.clear, [c0, r0, w, h] = pxOf(DR, q), n = 'ds_' + (cl ? 'C' : 'D') + (shut ? 'shut_' : 'open_'), get = (k) => bytes(V, k, c0, r0, w, h, q), [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [b0, b1, b2] = LA.bay, N3 = w * h * 3, tmp = [0, 0, 0];
-  const T = get(n + 't'), Al = get(cl ? n.replace('_C', '_D') + 'a' : n + 'a'), Sa = get(n + 'amb'), Sc = get(n + 'C'), Sb = get(n + 'bay'), Da = cl ? null : get(n + 'damb'), Db = cl ? null : get(n + 'dbay'), Ea = get('di_amb'), Eb = get('di_bay'), at = DH.map(([x, y]) => [(DX + x * DK) * q - c0, (DY + y * DK) * q - r0]);
-  const mk = cvs(w, h), mx = mk.getContext('2d', { willReadFrequently: true }); mx.fillStyle = '#f00'; at.forEach(([x, y], i) => { mx.beginPath(); mx.arc(x, y, t.radii[i] * q, 0, 7); mx.fill(); }); const wind = pixels(mk, 0, 0, w, h); let runs = null;
-  if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(DK * q, 0, 0, DK * q, DX * q - c0, DY * q - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .5; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, w, h); }
-  const pr = V.img.dpack_amb.r, step = (DH[1][0] - DH[0][0]) * DK, packs = [0, 1].map((i) => { const r = [pr[0] + i * step, pr[1], pr[2], pr[3]]; return [bytes(V, 'dpack_amb', c0, r0, w, h, q, r), bytes(V, 'dpack_bay', c0, r0, w, h, q, r)]; });
+  const V = view(o), LA = behind(lamps(o)), d = t.d, cl = !!d.clear, [z0, ox, oy] = seat(LA.dk, q, true), S_ = z0 / q, C_ = LA.dk.cs, [x0, y0, w, h] = pxOf(C_ ? [C_[0] - 3 * S_, C_[1] - 3 * S_, DR[2] * S_, DR[3] * S_] : DR, q), c0 = x0 - ox, r0 = y0 - oy, n = 'ds_' + (cl ? 'C' : 'D') + (shut ? 'shut_' : 'open_'), get = (k) => bytes(V, k, c0, r0, w, h, z0), [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [b0, b1, b2] = LA.bay, N3 = w * h * 3, tmp = [0, 0, 0];
+  const T = get(n + 't'), Al = get(cl ? n.replace('_C', '_D') + 'a' : n + 'a'), Sa = get(n + 'amb'), Sc = get(n + 'C'), Sb = get(n + 'bay'), Da = cl ? null : get(n + 'damb'), Db = cl ? null : get(n + 'dbay'), Ea = get('di_amb'), Eb = get('di_bay'), at = DH.map(([x, y]) => [(DX + x * DK) * z0 - c0, (DY + y * DK) * z0 - r0]);
+  const mk = cvs(w, h), mx = mk.getContext('2d', { willReadFrequently: true }); mx.fillStyle = '#f00'; at.forEach(([x, y], i) => { mx.beginPath(); mx.arc(x, y, t.radii[i] * z0, 0, 7); mx.fill(); }); const wind = pixels(mk, 0, 0, w, h); let runs = null;
+  if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(DK * z0, 0, 0, DK * z0, DX * z0 - c0, DY * z0 - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .5; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, w, h); }
+  const pr = V.img.dpack_amb.r, step = (DH[1][0] - DH[0][0]) * DK, packs = [0, 1].map((i) => { const r = [pr[0] + i * step, pr[1], pr[2], pr[3]]; return [bytes(V, 'dpack_amb', c0, r0, w, h, z0, r), bytes(V, 'dpack_bay', c0, r0, w, h, z0, r)]; });
   const tw = WOUND[d.tape] || WOUND.metal, sh = d.shell.map((v) => SRGB[v]), hi = Math.max(...sh), tint = cl ? sh.map((v) => .22 + .70 * v / hi) : null, dens = cl ? .62 : 1, ap = art ? pixels(art, 0, 0, w, h) : null, half = (at[0][0] + at[1][0]) / 2, under = new Float32Array(N3), Tr = new Float32Array(N3), Ad = new Float32Array(N3), out = cvs(w, h), cx = out.getContext('2d'), im = cx.createImageData(w, h), dd = im.data;
   for (let y = 0, i = 0, k = 0, j = 0; y < h; y++) for (let x = 0; x < w; x++, i++, k += 3, j += 4) {
     const al = Al.d[i]; if (!al) continue; const z = cl ? 1 : 255 / al, ea = Ea.l[Ea.d[i]], eb = Eb.l[Eb.d[i]], fl = cl ? .055 : .012; let r = fl * (ea * ar + eb * b0), g = fl * (ea * ag + eb * b1), b = fl * (ea * ab + eb * b2);
@@ -340,13 +354,13 @@ function dcas(o, q, art, t, shut) {
     Tr[k] = t0; Tr[k + 1] = t1; Tr[k + 2] = t2; Ad[k] = R; Ad[k + 1] = V1; Ad[k + 2] = Z; const dt = DITH[(y & 127) * DN + (x & 127)];
     dd[j] = film(r * t0 + R) + dt + .5; dd[j + 1] = film(g * t1 + V1) + dt + .5; dd[j + 2] = film(b * t2 + Z) + dt + .5; dd[j + 3] = al;
   }
-  cx.putImageData(im, 0, 0); if (shut) { cx.clearRect(0, 0, w, Math.round((DY + LIDY * DK) * q - r0)); return { pic: out }; }
-  const hr = V.img.dhub_a.r, m = Math.round(hr[2] * q), hubs = [0, 1].map((e) => { const X = Math.round((hr[0] + e * step) * q), Y = Math.round(hr[1] * q), u = new Float32Array(m * m * 3), tq = new Float32Array(m * m * 3), a = new Float32Array(m * m * 3); for (let y = 0; y < m; y++) for (let x = 0; x < m * 3; x++) { const s = ((Y - r0 + y) * w + X - c0) * 3 + x, f = y * m * 3 + x; u[f] = under[s]; tq[f] = Tr[s]; a[f] = Ad[s]; } return { x: X / q, y: Y / q, n: m, u, t: tq, a }; });
-  return { pic: out, hubs, LA, V, room: 1, fr: V.hub, pre: 'dhub_', turns: false, mid: [m / 2, m / 2], hole: 0, rim: 0, u: DK * .56 * q, col: d.hub === 'clear' ? [.5, .52, .54] : HUBC[d.hub] || HUBC.white };
+  cx.putImageData(im, 0, 0); if (shut) { cx.clearRect(0, 0, w, Math.round((DY + LIDY * DK) * z0 - r0)); return { pic: out }; }
+  const hr = V.img.dhub_a.r, m = Math.round(hr[2] * z0), hubs = [0, 1].map((e) => { const X = Math.round((hr[0] + e * step) * z0 + ox), Y = Math.round(hr[1] * z0 + oy), u = new Float32Array(m * m * 3), tq = new Float32Array(m * m * 3), a = new Float32Array(m * m * 3); for (let y = 0; y < m; y++) for (let x = 0; x < m * 3; x++) { const s = ((Y - y0 + y) * w + X - x0) * 3 + x, f = y * m * 3 + x; u[f] = under[s]; tq[f] = Tr[s]; a[f] = Ad[s]; } return { x: X / q, y: Y / q, n: m, u, t: tq, a }; });
+  return { pic: out, hubs, LA, V, room: 1, fr: V.hub, pre: 'dhub_', turns: false, mid: [m / 2, m / 2], hole: 0, rim: 0, u: DK * .56 * z0, col: d.hub === 'clear' ? [.5, .52, .54] : HUBC[d.hub] || HUBC.white };
 }
 /* the head block, a picture of its own that rises into the tape and drops */
 function heads(o, q, clipH) {
-  const V = view(o), LA = lamps(o), rm = LA.dk.room, r = V.img.heads_a.r, w = Math.round(r[2] * q), h = Math.round(Math.min(r[3], clipH || r[3]) * q), x0 = r[0] * q, y0 = r[1] * q, A = bytes(V, 'heads_amb', x0, y0, w, h, q), B = bytes(V, 'heads_bay', x0, y0, w, h, q), M = bytes(V, 'heads_a', x0, y0, w, h, q), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data;
+  const V = view(o), LA = lamps(o), rm = LA.dk.room, [z0] = seat(LA.dk, q), r = V.img.heads_a.r, w = Math.round(r[2] * z0), h = Math.round(Math.min(r[3], clipH || r[3]) * z0), x0 = r[0] * z0, y0 = r[1] * z0, A = bytes(V, 'heads_amb', x0, y0, w, h, z0), B = bytes(V, 'heads_bay', x0, y0, w, h, z0), M = bytes(V, 'heads_a', x0, y0, w, h, z0), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data;
   for (let i = 0, k = 0; i < w * h; i++, k += 4) { const al = M.d[i]; if (!al) continue; const z = 255 / al * .86, a = A.l[A.d[i]] * z * rm, b = B.l[B.d[i]] * z; d[k] = film(a * LA.amb[0] + b * LA.bay[0]) + .5; d[k + 1] = film(a * LA.amb[1] + b * LA.bay[1]) + .5; d[k + 2] = film(a * LA.amb[2] + b * LA.bay[2]) + .5; d[k + 3] = al; }
   cx.putImageData(im, 0, 0); return { pic: c, x: r[0], y: r[1], w: w / q, h: h / q };
 }
@@ -393,5 +407,5 @@ function tray(o, q, w, h, items) {
   const pick = (r) => lumOf(cx.getImageData(Math.max(0, Math.round(r[0] * q)), Math.max(0, Math.round(r[1] * q)), Math.max(1, Math.round(r[2] * q)), Math.max(1, Math.round(r[3] * q)))), first = (k) => { const l = items.filter((i) => i.kind === k).map((i) => pick([i.x + 2, i.y + 3, i.w - 4, i.h - 6])); return l.length ? [Math.min(...l), Math.max(...l)] : null; };
   return { cv: out, panel: pick([4, 6, w / q - 8, 3]), up: first('up'), down: first('down') };
 }
-G.RP3D = { load, has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)], SZ, RZ, body, cell, card, knob, knobAt, gears, sprite, glass, door, dcas, hub, heads, warm, breathe, DECK, SHELL, CASR, DR, K, CX, CY, film, PACKS, PLANE };
+G.RP3D = { load, casQ: (o, q) => seat(DECK[idOf(o)], q)[0], has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)], SZ, RZ, body, cell, card, knob, knobAt, gears, sprite, glass, shade, door, dcas, hub, heads, warm, breathe, DECK, SHELL, CASR, DR, K, CX, CY, film, PACKS, PLANE };
 })(typeof window !== 'undefined' ? window : globalThis);

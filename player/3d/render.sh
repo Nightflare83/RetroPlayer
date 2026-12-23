@@ -1,14 +1,14 @@
 #!/bin/bash
 # render.sh PYTHON OUTDIR SCALE SPP MODEL [only a pattern of names]: every picture one deck needs, one after another.
 # MODEL: tapes (the compact cassettes) black84 silver bauhaus dat dtapes (the DAT cassettes); a deck's name with S, L or Z
-# behind it is that player's pocket, tuner or strip (silverS ...), with U the pieces of its settings drawer. Then pack.py.
+# behind it is that player's small, large or strip version (silverS ...), with U the pieces of its settings drawer. Then pack.py.
 V=$1; R=$2/$5; S=$3; N=$4; MD=$5; pat=${6:-.}; B=$((N*5/2)); mkdir -p $R; cd "$(dirname "$0")"
 go(){ n=$1; shift; [[ $n =~ $pat ]] || return 0; $V -W ignore scene.py out=$R/$n.exr scale=$S spp=$N "$@" >$R/$n.log 2>&1 || { echo "FAILED $n"; tail -3 $R/$n.log; }; }
 deck(){ go irr job=irr scale=.5 spp=$((N*2)) model=$MD; }
 case $MD in
-*[SLZ]) F=${MD: -1}; M="model=${MD%?} form=$F"; go irr $M job=irr scale=.5 spp=$((N*2)); ks=0; cp=; case $MD in silverS|bauhausS) ks=1;; silverL|bauhausL) ks=2;; esac; case $MD in silverL|datL) cp=1;; esac
+*[SLZ]) F=${MD: -1}; M="model=${MD%?} form=$F"; go irr $M job=irr scale=.5 spp=$((N*2)); ks=0; cp=; case $MD in silverS|bauhausS) ks=1;; silverL|bauhausL) ks=2;; esac; case $MD in silverL) cp=cap;; bauhausL) cp=arm;; esac; [ $MD = datS ] && go G $M job=G spp=$N
   if [ ${MD%?} = bauhaus ]; then ps="w k"; else ps="-"; go mask $M job=mask spp=300; fi
-  for p in $ps; do e=; [ $p = - ] || { e=_$p; }; X="$M"; [ $p = - ] || X="$M paint=$p"; go A$e $X job=A spp=$B; go B$e $X job=B spp=$B; [ -n "$cp" ] && go cap$e $X job=cap spp=$B
+  for p in $ps; do e=; [ $p = - ] || { e=_$p; }; X="$M"; [ $p = - ] || X="$M paint=$p"; go A$e $X job=A spp=$B; go B$e $X job=B spp=$B; [ -n "$cp" ] && go $cp$e $X job=$cp spp=$B
     for ((i=0;i<ks;i++)); do go knob$i$e $X job=knob which=$i frames=0-$([ -n "$e" ] && echo 5 || echo 4) out=$R/knob${i}_${e#_}#.exr spp=$B; done; done;;
 *U) ps=-; [ $MD = bauhausU ] && ps='w k'; for p in $ps; do e=; X=model=${MD%?}; [ $p = - ] || { e=_$p; X="$X paint=$p"; }; go A$e $X form=U job=A spp=$((N*4)); go P$e $X form=P job=A scale=.25 spp=$((N*24)); done; [ $MD = bauhausU ] || go mask model=${MD%?} form=U job=mask spp=300;;
 black84) deck; go A job=A spp=$B; go B job=B spp=$B; go mask job=mask spp=400; go maskB job=mask door=1 spp=400;;

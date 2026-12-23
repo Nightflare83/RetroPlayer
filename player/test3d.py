@@ -1,4 +1,4 @@
-"""The 3D mode, tested in the stand-in Spotify: python3 test3d.py [black84|silver|bauhaus|dat ...]  (a deck's two halves: silver:1 silver:2; pictures: tools/play3d.py)"""
+"""The 3D mode, tested in the stand-in Spotify: python3 test3d.py [black84|silver|bauhaus|dat ...]  (a deck's two halves: silver:1 silver:2, its small and large player: silver:3; pictures: tools/play3d.py)"""
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 H = os.path.dirname(os.path.abspath(__file__)); URL = "file://" + H + "/harness.html"
@@ -14,6 +14,42 @@ KEYS = ('rew', 'play', 'pause', 'stop', 'ff', 'eject', 'heart', 'power')
 def check(n, ok, info=''): res.append(bool(ok)); print(('PASS ' if ok else 'FAIL ') + MD + ': ' + n + (f'  [{info}]' if info != '' else ''))
 JS = """window.T={st:()=>__retro._internals.stage, I:()=>__retro._internals,
  sum:(n)=>{const e=T.st().parts[n].el,d=e.getContext('2d').getImageData(0,0,e.width,e.height).data;let r=0,g=0,b=0,h=7,z=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];z+=d[i+3]<255;h=(Math.imul(h,31)+d[i]+d[i+1]*3+d[i+2]*7)|0}const k=d.length/4;return{r:r/k,g:g/k,b:b/k,h,clear:z/k}}}"""
+# how far lettering and key symbols stand out from what is beside them
+CON = """(R)=>{const s=T.st(),q=s.sc*s.dpr,L=(v)=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4},o={};
+          const con=(el,r,a)=>{const d=el.getContext('2d').getImageData(...r.map(v=>Math.round(v*q))).data,l=[];for(let i=0;i<d.length;i+=4)l.push(.2126*L(d[i])+.7152*L(d[i+1])+.0722*L(d[i+2]));l.sort((a,b)=>a-b);const N=l.length,m=l[N>>1],hi=l[N*(1-a)|0],lo=l[N*a|0];return +Math.max((hi+.05)/(m+.05),(m+.05)/(lo+.05)).toFixed(1)};
+          for(const [n,r] of Object.entries(R))o[n]=con(s.parts.base.el,r,.03);
+          for(const [n,p] of Object.entries(s.parts))if(/^cell_key_/.test(n)){const k=s.parts[n.slice(5)];const h=9,w=11,x=k.l.x+k.l.w/2-p.l.x-w/2,y=k.l.y+k.l.h/2-p.l.y-h/2,e=[...k.el.querySelectorAll('[fill],[stroke]')].map(e=>{const c=getComputedStyle(e);return c.fill!=='none'?c.fill:c.stroke}).find(c=>/^rgb\\(/.test(c)),v=e&&e.match(/[\\d.]+/g).map(Number);if(!v){o[n.slice(9)]=0;continue}
+        const i=.2126*L(v[0])+.7152*L(v[1])+.0722*L(v[2]),d=p.el.getContext('2d').getImageData(...[x,y,w,h].map(v=>Math.round(v*q))).data,l=[];for(let j=0;j<d.length;j+=4){const b=.2126*L(d[j])+.7152*L(d[j+1])+.0722*L(d[j+2]);l.push((Math.max(b,i)+.05)/(Math.min(b,i)+.05))}l.sort((a,b)=>a-b);o[n.slice(9)]=+l[l.length*.05|0].toFixed(1)}return o}"""
+# the small and the large player: whole, legible in every colour and light, keys that move, a tape or a record that turns
+WORDS = """()=>{const s=T.st(),b=s.parts.base.l,e=document.createElementNS('http://www.w3.org/2000/svg','svg'),o={};e.setAttribute('width',b.w);e.setAttribute('height',b.h);e.setAttribute('viewBox',`0 0 ${b.w} ${b.h}`);e.style.cssText='position:fixed;left:0;top:0;visibility:hidden';e.innerHTML=b.svg;document.body.appendChild(e);
+  for(const t of e.querySelectorAll('text')){if(t.dataset.scale)continue;const r=t.getBoundingClientRect(),n=t.textContent.trim();if(n&&r.width>3)o[n]=[r.x,r.y+r.height*.2,r.width,r.height*.62]}e.remove();return o}"""
+async def forms(pg, md, boot, quiet, upto, base):
+    ev = pg.evaluate; act = lambda a: ev("a=>T.I().act(a)", a); pause = pg.wait_for_timeout; dat = md == 'dat'
+    for f in 'SL':
+        n = 'small' if f == 'S' else 'large'
+        await boot(PACK, dict(base, d3=True, form=f, size={f: 1.2})); check(f'{n}: opens in 3D', await upto("T.st().look.d3")); await quiet()
+        check(f'{n}: the front is whole', (await ev("T.sum('base')"))['clear'] < .02)
+        words = await ev(WORDS); check(f'{n}: its lettering is found', len(words) >= 1, list(words)); sums = []
+        for i in range(4):
+            await act(f'cw:{i}'); await upto(f"T.st().look.cw==={i}"); await quiet(); sums.append((await ev("T.sum('base')"))['h']); lows = []; nm = await ev(f"RPE.CW['{md}'][{i}].name")
+            for kv in ('', 'light:bright', 'light:dim', 'refl:strong', 'from:C', 'from:R', 'warm:warm'):
+                if kv: await act("lamp:" + kv); await quiet()
+                c = await ev(CON, words); lows += [f'{kv or "normal"} {w} {v}' for w, v in c.items() if v < (2 if kv else 3) + (1 if kv else 1.5) * (w in words)]
+                if kv: await act({'light': 'lamp:light:normal', 'refl': 'lamp:refl:medium', 'from': 'lamp:from:L', 'warm': 'lamp:warm:neutral'}[kv.split(':')[0]])
+                else: c0 = c
+            check(f'{n}: lettering is legible: {nm}', not lows, lows or c0)
+        check(f'{n}: four colours', len(set(sums)) == 4); await act('cw:0'); await quiet(); await pg.mouse.move(2, 2)
+        key = 'play' if f == 'L' else 'playpause'; c0 = await ev(f"T.sum('cell_key_{key}').h"); w = (await ev(f"T.I().where('key:{key}')"))[:2]; await pg.mouse.move(*w); await pg.mouse.down(); await pause(220); c1 = await ev(f"T.sum('cell_key_{key}').h"); await pg.mouse.up(); await pause(900)
+        check(f'{n}: PLAY goes in under the finger and plays', c0 != c1 and await ev("!Spicetify.Player.data.isPaused"))
+        if f == 'S' and md != 'bauhaus':
+            await pause(900); h = len({(await ev("T.sum('reelLHub').h"), await pause(120))[0] for _ in range(6)}); check('small: the hubs turn', h >= 5, h)
+            seen = set(); pic = 'cassette' if dat else 'casPic'
+            for _ in range(SPEC[md]['tapes']): await act('opt:tapepick:1'); await quiet(); seen.add(await ev(f"T.sum('{pic}').h"))
+            check(f"small: all {SPEC[md]['tapes']} tapes have their own picture", len(seen) == SPEC[md]['tapes'], len(seen)); await act('opt:tape:matched'); await quiet()
+        if f == 'L' and md == 'bauhaus': check('large: the arm is over the record', await upto("Math.abs(parseFloat((T.st().parts.arm.el.style.transform.match(/rotate\\(([-.\\d]+)/)||[0,0])[1]))>10") and await ev("T.sum('recLight').z!==0"))
+        for z in (.8, 2):
+            await ev("z=>__retro.setLook({size:z})", z); await quiet(); r = await ev("""()=>{const s=T.st(),q=s.sc*s.dpr,b=s.parts.base,h=s.parts.reelLHub,d=h?(parseFloat(h.wrap.style.left)*s.dpr)%1:0;return [b.el.width===Math.round(b.l.w*q)&&b.el.height===Math.round(b.l.h*q),Math.abs(d-Math.round(d))<.01]}"""); check(f'{n}, size {z}: drawn at the exact size', all(r), r)
+        await ev("__retro.setLook({size:1})"); await quiet(); b1 = await ev("T.sum('base').h"); await act('opt:condition:lived'); check(f'{n}: Lived-in shows', await upto(f"T.sum('base').h!=={b1}")); await act('opt:condition:mint'); await quiet()
 async def deck(p, md, half):
     global MD
     MD = md; X = SPEC[md]; dat = md == 'dat'; lohr = md == 'bauhaus'
@@ -31,7 +67,7 @@ async def deck(p, md, half):
     pic = 'cassette' if dat else 'door'          # where the tape's picture is
     await pg.add_init_script("Object.defineProperty(window,'documentPictureInPicture',{value:undefined,configurable:true})")
     base = {"form": "M", "inPos": [20, 60], "model": md, "size": {"M": 1.2}, "scroll": "off"}
-    if half != '2':
+    if half in ('', '1'):
         # the pictures missing: the flat deck stays, and it says so
         await boot(PACK + 'none/', dict(base, d3=True)); await upto("!__retro.settings.d3")
         check('pictures missing: the usual deck opens instead', await ev("!T.st().look.d3 && !__retro.settings.d3 && LOG.some(l=>/3D pictures are missing/.test(l))"))
@@ -86,15 +122,11 @@ async def deck(p, md, half):
         seen = set()
         for i in range(X['tapes']): await act('opt:tapepick:1'); await quiet(); seen.add(await ev(f"T.sum('{pic}').h"))
         check(f"all {X['tapes']} tapes have their own picture", len(seen) == X['tapes'], len(seen)); await act('opt:tape:matched')
-    if half != '1':
+    if half in ('', '3'): await forms(pg, md, boot, quiet, upto, base)
+    if half in ('', '2'):
         await boot(PACK, dict(base, d3=True)); await upto("T.st().look.d3"); await quiet()
         # the lettering on the front against what is beside it, and the symbols on the keys, under every lamp, in every colour
         # (WCAG contrast: 4.5 for words and 3 for symbols as it comes; 3 and 2 when a lamp is set to an extreme)
-        CON = """(R)=>{const s=T.st(),q=s.sc*s.dpr,L=(v)=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4},o={};
-          const con=(el,r,a)=>{const d=el.getContext('2d').getImageData(...r.map(v=>Math.round(v*q))).data,l=[];for(let i=0;i<d.length;i+=4)l.push(.2126*L(d[i])+.7152*L(d[i+1])+.0722*L(d[i+2]));l.sort((a,b)=>a-b);const N=l.length,m=l[N>>1],hi=l[N*(1-a)|0],lo=l[N*a|0];return +Math.max((hi+.05)/(m+.05),(m+.05)/(lo+.05)).toFixed(1)};
-          for(const [n,r] of Object.entries(R))o[n]=con(s.parts.base.el,r,.03);
-          for(const [n,p] of Object.entries(s.parts))if(/^cell_key_/.test(n)){const k=s.parts[n.slice(5)];const h=9,w=11,x=k.l.x+k.l.w/2-p.l.x-w/2,y=k.l.y+k.l.h/2-p.l.y-h/2,e=[...k.el.querySelectorAll('[fill],[stroke]')].map(e=>{const c=getComputedStyle(e);return c.fill!=='none'?c.fill:c.stroke}).find(c=>/^rgb\\(/.test(c)),v=e&&e.match(/[\\d.]+/g).map(Number);if(!v){o[n.slice(9)]=0;continue}
-        const i=.2126*L(v[0])+.7152*L(v[1])+.0722*L(v[2]),d=p.el.getContext('2d').getImageData(...[x,y,w,h].map(v=>Math.round(v*q))).data,l=[];for(let j=0;j<d.length;j+=4){const b=.2126*L(d[j])+.7152*L(d[j+1])+.0722*L(d[j+2]);l.push((Math.max(b,i)+.05)/(Math.min(b,i)+.05))}l.sort((a,b)=>a-b);o[n.slice(9)]=+l[l.length*.05|0].toFixed(1)}return o}"""
         cs = []
         for i in range(4):
             await act(f'cw:{i}'); await upto(f"T.st().look.cw==={i}"); await quiet(); cs.append(await ev("T.sum('base')")); lows = []; nm = await ev(f"RPE.CW['{md}'][{i}].name")
@@ -108,9 +140,11 @@ async def deck(p, md, half):
         for z in (.8, 1.5, 2):
             await ev("z=>__retro.setLook({size:z})", z); await quiet(); r = await ev("""()=>{const s=T.st(),q=s.sc*s.dpr,b=s.parts.base.el,h=s.parts.reelLHub,d=(parseFloat(h.wrap.style.left)*s.dpr)%1;return [b.width===Math.round(560*q)&&b.height===Math.round(250*q),Math.abs(d-Math.round(d))<.01]}"""); check(f'size {z}: drawn at the exact size, hubs on whole pixels', all(r), r)
         await ev("__retro.setLook({size:1})"); await quiet(); b1 = await ev("T.sum('base').h"); await act('opt:condition:lived'); check('Lived-in shows on the front', await upto(f"T.sum('base').h!=={b1}")); await act('opt:condition:mint'); check('and as new again', await upto(f"T.sum('base').h==={b1}"))
-        # the other forms do not have it; the next player does, and only the pictures in use are kept
-        await act('form:S'); await upto("T.st().look.form==='S'"); await quiet(); a = await ev("!T.st().look.d3 && !document.querySelector('[data-act=\"tab:3d\"]')"); await act('form:Z'); z = await upto("T.st().look.d3&&T.st().look.form==='Z'"); await quiet(); z = z and await ev("(()=>{const b=T.st().parts.base.el,d=b.getContext&&b.getContext('2d').getImageData(4,4,1,1).data;return !!d&&d[3]>200})()"); check('the slim strip has it', z)
-        await act('form:M'); ok = await upto("T.st().look.d3&&T.st().look.form==='M'"); check('...the small and the large one not yet, and it comes back on', a and ok, [a, ok])
+        # every size has it, and so does the next player; only the pictures in use are kept
+        a = []
+        for f in 'SL': await act('form:' + f); a.append(await upto(f"T.st().look.d3&&T.st().look.form==='{f}'")); await quiet(); a.append(await ev("(()=>{const b=T.st().parts.base.el,d=b.getContext&&b.getContext('2d').getImageData(b.width/2,6,1,1).data;return !!d&&d[3]>200})()"))
+        a.append(await ev("Object.keys(RP3D.PACKS).every(k=>/L$|U$/.test(k))")); await act('form:Z'); z = await upto("T.st().look.d3&&T.st().look.form==='Z'"); await quiet(); z = z and await ev("(()=>{const b=T.st().parts.base.el,d=b.getContext&&b.getContext('2d').getImageData(4,4,1,1).data;return !!d&&d[3]>200})()"); check('the slim strip has it', z)
+        await act('form:M'); ok = await upto("T.st().look.d3&&T.st().look.form==='M'"); check('the small and the large one have it too, with only their own pictures kept, and the deck comes back', all(a) and ok, [a, ok])
         # the drawer is made of the same metal: its front, its keys and their wells are the studio's
         await quiet(); await act('drawer'); await upto("document.querySelector('.rp-root').classList.contains('drawer-in')"); t = await upto("(()=>{const c=document.querySelector('.rp-metal'); if(!c||c.width<900)return false; const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data, q=new Set(); for(let i=0;i<d.length;i+=4*997)q.add(d[i]); return d[3]>200&&q.size>25})()"); check('the drawer is drawn in 3D', t); await act('drawer'); await quiet()
         nx = 'dat' if md == 'silver' else 'silver'; await act('model:' + nx); ok = await upto(f"T.st().look.d3&&T.st().look.model==='{nx}'"); await quiet(); k = await ev("Object.keys(RP3D.PACKS)"); check('the next player opens in 3D too, and the last one\'s pictures are let go', ok and md not in k, k)

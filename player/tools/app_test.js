@@ -124,8 +124,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (process.env.SHOT3D) fs.writeFileSync(process.env.SHOT3D.replace(/\.png$/, `_${m}.png`), Buffer.from(await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')), 'base64'));
   }
   await w.evaluate(() => window.__retro._internals.act('model:black84')); await sleep(1500);
-  await w.evaluate(() => window.__retro._internals.act('form:Z'));
-  const zz = await w.waitForFunction(() => { const s = window.__retro._internals.stage; return s.look.d3 && s.look.form === 'Z' && !s.busy && !!RP3D.PACKS.black84Z; }, null, { timeout: 15000 }).then(() => true, () => false); ok(zz, '...and the slim strip has its own');
+  for (const [f, name] of [['S', 'small player'], ['L', 'large player'], ['Z', 'slim strip']]) {
+    await w.evaluate((f) => window.__retro._internals.act('form:' + f), f);
+    const zz = await w.waitForFunction((f) => { const s = window.__retro._internals.stage; return s.look.d3 && s.look.form === f && !s.busy && !!RP3D.PACKS['black84' + f]; }, f, { timeout: 15000 }).then(() => true, () => false); ok(zz, `...and the ${name} has its own`);
+  }
   await w.evaluate(() => window.__retro._internals.act('form:M')); await sleep(1500);
   await w.evaluate(() => window.__retro._internals.act('opt:d3:off')); await sleep(900);
   // drag the player by its body with the mouse

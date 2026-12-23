@@ -25,7 +25,7 @@ in plain words, never assume he can read code, and never leave him a step he has
   cover as the record's label, the tonearm follows the song), Technix portable DAT and a tuner with cover and jog wheel under one glass.
   Where everything lies stands once, in `FORMDEF` (engine.js, strict JSON between markers: `3d/layout.py` and `studio.js` read it too);
   `formOf` draws it, `formWear` ages it. The three with a cassette use the deck's part names (`reelLHub`...), so the runtime turns them;
-  `spinRecord` turns the record. Before 3D pictures of S and L are rendered he looks at the 2D shapes (`D3_FORMS` in runtime.js says which forms have 3D)
+  `spinRecord` turns the record. A change of shape is shown to him in 2D before its 3D pictures are rendered again (`small.py` builds them from `FORMDEF`)
 - Settings drawer, three tabs (`DR_TABS`, rows in `drawerRows`; opens on LOOK; height = the longest tab):
   LOOK: player, colour, screen (not Lohr), Lived-in, feet (only in the Mac app), size (80 to 200 %).
   TAPE & DISPLAY: tape (Matched/Random), choose tape (‹ ›, kept per player in `S.tapePick`), display, counter, scroll.
@@ -47,7 +47,7 @@ in plain words, never assume he can read code, and never leave him a step he has
   A dial's light stays still while the disc turns (`discLight`). Fluorescent windows take the tint of their own light.
 - Sound: recipes `R` are played in four takes, through the player's own case and room (`BODY`, `soundPath`), from where
   the key is (`panAt`); `windSound` loops while a winding key is held; a relay clicks at power-on (Vectonic, Technix).
-- 3D mode (`S.d3`, off by default; drawer tab 3D, `S.lamp`): every player's deck and slim strip (forms M and Z) and the drawer (`paintTray`, `RP3D.tray`), and only in the Mac app
+- 3D mode (`S.d3`, off by default; drawer tab 3D, `S.lamp`): every player in all four sizes and the drawer (`paintTray`, `RP3D.tray`), and only in the Mac app
   (tests: `__rp3dAnywhere`, `__rp3dSrc` = a folder with a slash at the end). The decks were modelled in Blender and
   rendered once per lamp in neutral grey (`player/3d/`); `player/studio.js` (`RP3D`, one entry per player in `DECK`:
   finishes, tinted zones, lamp strength) adds the lamps up as the settings say, tints and brushes the metal, lights the
@@ -66,6 +66,10 @@ in plain words, never assume he can read code, and never leave him a step he has
   canvases); its copper is tinted round the rotor and through its six holes (`rotor` in studio.js). Turned parts (Ozaki's knob)
   have hairlines in rings (`turnedLines`), never the panel's straight brushing. Tape seen in a cassette's openings is cut at
   the opening's front and back edge (`open` in `studio()`). A few parts can be rendered alone (`crop=x,y,w,h`) and laid in.
+- A small player's cassette uses the deck's own cassette pictures, scaled to its window (`cassette3d` in engine.js, `cs` and `seat` in
+  studio.js); its window never opens. The record's label is the engine's and turns; the light on it lies above and stands still
+  (`shade`). The tonearm is a picture of its own (`arm`), its shadow falls further off when it is up. Players wider than the deck
+  get a wider studio (`LX` in light.py), or the far corner falls into the dark. On a player without a meter `hubsRun` keeps the clock going.
 - Nothing on the tilted (open) door may have a CSS filter or `overflow: hidden`: Chromium then draws it coarsely and lettering
   turns jagged. The shade is an element of its own (`st.shade`); a long title stands still at its start while the door is open.
 - Bronze is a metal, never wood: little red, a wide sheen, and its drawer multiplies the light aluminium texture (`tan`).
@@ -90,7 +94,7 @@ in plain words, never assume he can read code, and never leave him a step he has
 - `player/3d/`: `scene.py model=... job=...` (Blender, run with a python that has `bpy`) runs `base.py` (materials, shapes),
   one deck (`black84.py`, `silver.py`, `bauhaus.py`, `dat.py`), `cassette.py`, `light.py`; `layout.py` holds the places.
   `render.sh PYTHON OUTDIR 4 56 MODEL` (tapes black84 silver bauhaus dat dtapes; 10 to 25 minutes each on 4 cores; `forms.py` and `small.py` draw the
-  strips `silverZ`... and the drawer's pieces `silverU`...), then
+  sizes `silverS`, `silverL`, `silverZ`... and the drawer's pieces `silverU`...), then
   `pack.py OUTDIR MODEL ../../dist/3d/MODEL.js` (needs numpy, scipy, OpenEXR, pyoidn, pillow). `dist/3d/` is committed,
   copied into the app by `kit/app.sh`, never sent to Spotify; only the deck on show and its cassettes are read. The camera
   has perspective: what lies deeper is nearer the middle (`deep` in studio.js, `D3_TO` in engine.js).
@@ -105,7 +109,7 @@ Run from `player/`. The audit is long: run it in two halves.
 - `python3 audit.py feat fix3 fix4 cap tape read wear`
 - `python3 collection_test.py [1 2 3 4 5]` (five parts that can run side by side), `python3 rules.py` (type/size/spacing rules), `python3 fuzz.py [1 2 3]`
 - `STATE=long|arabic|empty CW=0|1|2 [COND=lived] python3 legib.py` (text contrast ≥ 4.5) and `layout.py`
-- `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves: lamps, keys, hubs, door, tapes;
+- `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves and `silver:3`..., its small and large one: lamps, keys, hubs, door, tapes;
   contrast in every colour, sizes); look at it with `tools/play3d.py`.
 - App: `xvfb-run -a -s "-screen 0 1920x1080x24" node tools/app_test.js` (real Electron against the harness; needs
   `npm i --prefix /tmp/rp-electron electron@<version in kit/app.sh>` once). The Mac packaging itself can only be

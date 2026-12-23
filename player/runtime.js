@@ -896,7 +896,7 @@
      Its pictures are a file of their own, read only when the mode is on */
   const D3 = typeof RP3D !== 'undefined' ? RP3D : window.RP3D;
   const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && D3.DECK[S.model]);
-  const D3_FORMS = window.__rp3dForms || 'MZ';      // the sizes that have been rendered so far
+  const D3_FORMS = 'SMLZ';      // the sizes that have been rendered
   const d3Want = () => d3Can() && S.d3 && D3_FORMS.includes(S.form);
   const LIGHT0 = { silver: 'amber', black84: 'mint', bauhaus: 'pearl', dat: 'ice' };
   // the light of a player's lamps and display: the screen colour that was picked, or its own
@@ -928,16 +928,17 @@
       const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return;
       const pic = await D3.body(o, q, ink, alive, d.cards); if (pic && alive()) put(() => showPic(el, pic));
     } else if (d.kind === 'door') {
-      const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${D3.deep(D3.SZ).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], q, look.P); if (!alive()) return;
+      const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${(D3.deep(D3.SZ) / (d.k || 1)).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], D3.casQ(o, q), look.P); if (!alive()) return;
       const r = await D3.door(o, q, art, { id: d.id, d: d.d, radii: d.radii, runs: d.runs }, alive); if (!r || !alive()) return;
       put(() => { showPic(el, r.pic); st.d3door = r; drawHubs(st, true); });
     } else if (d.kind === 'dcas') {      // the DAT cassette, open in the deck or (shut) as it looks outside it
-      const art = await inkOf(`<g transform="translate(${(73.2 - l.x).toFixed(3)} ${(20 - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P); if (!alive()) return;
+      const art = await inkOf(`<g transform="translate(${((d.at ? d.at[0] : 73.2) - l.x).toFixed(3)} ${((d.at ? d.at[1] : 20) - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P); if (!alive()) return;
       const r = D3.dcas(o, q, art, { d: d.d, radii: d.radii, runs: d.runs }, d.shut); put(() => { showPic(el, r.pic); if (!d.shut) { st.d3door = r; drawHubs(st, true); } });
     } else if (d.kind === 'heads') sized(D3.heads(o, q));
     else if (d.kind === 'card') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (alive()) { const pic = D3.card(o, q, rect, ink); put(() => showPic(el, pic)); } }
     else if (d.kind === 'glass') { const pic = D3.glass(o, q, d.r); put(() => showPic(el, pic)); }
-    else if (d.kind === 'sprite') sized(D3.sprite(o, q, d.n, d.tint, d.flat));
+    else if (d.kind === 'shade') { const pic = D3.shade(o, q, rect); put(() => showPic(el, pic)); }
+    else if (d.kind === 'sprite') sized(D3.sprite(o, q, d.n, d.tint, d.flat, d.high));
     else if (d.kind === 'gears') { p.gt = l.turn || 0; const pic = D3.gears(o, q, rect, p.gt); put(() => showPic(el, pic)); }
     else if (d.kind === 'motor') { p.mk = null; p.at3 = p.at3 || 0; const n = p.at3, pic = D3.gears(o, q, rect, n, 'motor'); put(() => showPic(el, pic)); }
     else if (d.kind === 'knob') { p.at3 = D3.knobAt(o, l.deg || 0); const pic = D3.knob(o, q, rect, p.at3, d.rad, d.n); p.mk = null; put(() => showPic(el, pic)); }
@@ -1427,7 +1428,8 @@
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
   const metered = () => S.form === 'M' || S.form === 'L' || !!(stage && (stage.parts.needle0 || stage.parts.bars));      // is there a meter to move (some of the small ones have one too)
-  function wantFrames() { return !!stage && visible && (metered() && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy()); }
+  function wantFrames() { return !!stage && visible && (metered() && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy() || hubsRun()); }
+  const hubsRun = () => { const p = stage.d3door && stage.parts.reelLHub; return !!(p && p.anim && p.anim.playState === 'running'); };      // the studio's hubs are drawn by this loop, also on a player without a meter
   /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
      it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
   let loopWin = null, loopId = 0, lastTick = 0;

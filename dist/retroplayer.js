@@ -1730,6 +1730,7 @@ function silver(o) {
    of the studio's pictures (studio.js). cas: how far this deck's cassette lies from Vectonic's; floor: where its window
    ends. A cell is one key with its lamp: up or pressed, dark or lit, the lamp its own colour or the display's */
 const D3_TO = (v, mid, z) => r2(mid + (v - mid) * 1600 / (1600 - z));      // the camera of the renders sees what lies deeper a little nearer the middle
+const CAS3 = [33.656, 63.132];      // where Vectonic's deck holds its cassette (CX, CY in studio.js)
 const D3_BT = { btnS: [385.4, 23.6], btnM: [409, 22], btnL: [431, 23], btnSet: [454, 22.6], btnShade: [484.4, 21.6], btnClose: [506, 18.6] };
 const D3D = {
   black84: { cas: [0, 0], floor: 182.8, door: [15, 39, 210, 156], bt: [0, 0], cell(n, l, on) {
@@ -1743,6 +1744,22 @@ const D3D = {
     const c = { key_power: [255, 96, 72], key_play: [96, 255, 150], key_pause: [255, 176, 84], key_heart: [255, 128, 64] }[n];
     return /^key_/.test(n) ? [[l.x - 2.5, 171.5, l.w + 5, 33], on && n !== 'key_heart', on || n === 'key_power', c] : /^fkey/.test(n) ? [[l.x - 10, 219, 62, 19], on && +n[4] < 2, on] : null; } },
 };
+/* a compact cassette in 3D. The window is in front of everything here, so the reels, the shell and the door come first, as one
+   picture; then the two hubs, the tape in the openings, the heads. The pictures were rendered in Vectonic's deck: s is how large
+   this cassette is beside that one, at how far off it lies; frame: the picture of its door or window; floor: where the holder ends */
+function cassette3d(l, by, at, s, frame, floor, st, out, pic, door) {
+  const c = by.cassette, d = casOf(st), id = st.cas || CAS_ID, prog = Math.round((st.prog || 0) * 100) / 100, [ox, oy] = at, k = CAS_K * s, X = (x, z) => D3_TO((x - ox) / s, 280, z) * s + ox, Y = (y, z) => D3_TO((y - oy) / s, 125, z) * s + oy;
+  const hub = (nm, i, h, rot) => { const r = 20 * s; pic(nm, 'part', [c.x + h[0] * k - r, c.y + h[1] * k - r, 2 * r, 2 * r], '', { kind: 'hub', i }, { origin: [r, r], rotate: rot }); };
+  pic(door ? 'door' : 'casPic', 'still', frame, `${c.svg}<!--${id} ${prog}-->`, { kind: 'door', id, d, prog, radii: packRadii(prog), runs: d.clear ? tapeRuns([CAS.hubL, CAS.hubR], packRadii(prog), CAS_ROLL) : null, art: c.svg, k: s }, door ? { door: true } : null);
+  hub('reelLHub', 0, CAS.hubL, 0); hub('reelRHub', 1, CAS.hubR, 40);
+  // what is seen of the tape through each opening: it lies deep inside, so the opening's front edge and its back edge both cut it off
+  const nx = r2(X(l.x, -14)), ny = r2(Y(l.y, -14)), eg = (F, v, n) => [-4, -12].map((z) => F(v, z) - n), open = CAS_HOLES.map(([a, w]) => {
+    const x0 = Math.max(...eg(X, l.x + a * k, nx)) + .15, x1 = Math.min(...eg(X, l.x + (a + w) * k, nx)) - .15, y0 = Math.max(...eg(Y, l.y + (CAS.H - NOTCH) * k, ny)) + .15, y1 = Math.min(...eg(Y, l.y + CAS.H * k, ny));
+    return `M${r2(x0)} ${r2(y0)}H${r2(x1)}V${r2(y1)}H${r2(x0)}Z`; }).join('');
+  const bare = (g) => (d.clear && !d.frame ? g.replace(/<g class="rp-pad"[\s\S]*?<\/g>/, '') : `<clipPath id="d3nip"><path d="${open}"/></clipPath><g clip-path="url(#d3nip)">${g}</g>`);
+  out.push(Object.assign({}, l, { x: nx, y: ny, svg: bare(l.svg), svgStill: bare(l.svgStill) }));
+  const hy = c.y + (CAS.H - 6) * k; pic('heads', 'part', [c.x + 38 * s, hy, 96 * s, 24 * s], '', { kind: 'heads' }, { shiftY: by.heads.shiftY, clip: [0, 0, 96 * s, r2(floor - hy)] });
+}
 function studio(md, layers, st) {
   if (!FLAT) { for (const l of layers) delete l.d3; return layers; }
   FLAT = false;
@@ -1752,22 +1769,11 @@ function studio(md, layers, st) {
   const on = { key_play: !!st.playing, key_pause: paused, key_heart: !!st.liked, fkey0: !!st.shuffle, fkey1: !!st.repeat, fkey2: md === 'dat' ? !!st.counterLeft : !!st.liked, fkey3: md === 'dat' ? false : !!st.counterLeft };
   const hub = (nm, i, x, y, rot) => pic(nm, 'part', [x - 20, y - 20, 40, 40], '', { kind: 'hub', i }, { origin: [20, 20], rotate: rot });
   const prog = Math.round((st.prog || 0) * 100) / 100;
+  const cas3 = (l) => cassette3d(l, by, D.cas, 1, D.door, D.floor, st, out, pic, true);
   for (const l of layers) {
     const n = l.name;
     if (/^(casBack|reel[LR]Pack|tapeRun|casLight|led_\w+|fled\d|reel[LR]Hub|heads|knobFace|knobSkirt|discLight|drumGloss|glassTop|datLid)$/.test(n)) continue;
-    if (n === 'nip') {      // the window is in front of everything here, so the reels, the shell and the door come first, as one picture
-      const d = casOf(st), id = st.cas || CAS_ID, c = by.cassette, [ox, oy] = D.cas;
-      pic('door', 'still', D.door, `${c.svg}<!--${id} ${prog}-->`, { kind: 'door', id, d, prog, radii: packRadii(prog), runs: d.clear ? tapeRuns([CAS.hubL, CAS.hubR], packRadii(prog), CAS_ROLL) : null, art: c.svg }, { door: true });
-      hub('reelLHub', 0, c.x + CAS.hubL[0] * CAS_K, c.y + CAS.hubL[1] * CAS_K, 0); hub('reelRHub', 1, c.x + CAS.hubR[0] * CAS_K, c.y + CAS.hubR[1] * CAS_K, 40);
-      // what is seen of the tape through each opening: it lies deep inside, so the opening's front edge and its back edge both cut it off
-      const nx = r2(D3_TO(l.x - ox, 280, -14) + ox), ny = r2(D3_TO(l.y - oy, 125, -14) + oy), eg = (v, mid, o, n) => [-4, -12].map((z) => D3_TO(v - o, mid, z) + o - n), open = CAS_HOLES.map(([a, w]) => {
-        const x0 = Math.max(...eg(l.x + a * CAS_K, 280, ox, nx)) + .15, x1 = Math.min(...eg(l.x + (a + w) * CAS_K, 280, ox, nx)) - .15, y0 = Math.max(...eg(l.y + (CAS.H - NOTCH) * CAS_K, 125, oy, ny)) + .15, y1 = Math.min(...eg(l.y + CAS.H * CAS_K, 125, oy, ny));
-        return `M${r2(x0)} ${r2(y0)}H${r2(x1)}V${r2(y1)}H${r2(x0)}Z`; }).join('');
-      const bare = (g) => (d.clear && !d.frame ? g.replace(/<g class="rp-pad"[\s\S]*?<\/g>/, '') : `<clipPath id="d3nip"><path d="${open}"/></clipPath><g clip-path="url(#d3nip)">${g}</g>`);
-      out.push(Object.assign({}, l, { x: nx, y: ny, svg: bare(l.svg), svgStill: bare(l.svgStill) }));
-      const hy = c.y + (CAS.H - 6) * CAS_K; pic('heads', 'part', [c.x + 38, hy, 96, 24], '', { kind: 'heads' }, { shiftY: by.heads.shiftY, clip: [0, 0, 96, r2(D.floor - hy)] });
-      continue;
-    }
+    if (n === 'nip') { cas3(l); continue; }
     if (n === 'cassette') {
       if (md !== 'dat') continue;
       const d = datOf(st), id = st.cas || DAT_ID, r = [70.2, 17, 93.6, 70.8], runs = d.clear ? tapeRuns([DAT.hubL, DAT.hubR], packRadii(prog).map((v) => v * DAT.DK), DAT_ROLL) : null, dd = { kind: 'dcas', id, d, radii: packRadii(prog).map((v) => v * DAT.DK * DG.casK), runs, art: l.svg };
@@ -1791,7 +1797,7 @@ function studio(md, layers, st) {
   }
   return out;
 }
-/* the pocket, the tuner and the strip in 3D (player/3d/forms.py): their keys, lamps and knobs by the same rules on every
+/* the small, the large and the strip in 3D (player/3d/forms.py): their keys, lamps and knobs by the same rules on every
    player; what a key's place holds differs with the kind of key (a lamp above it, a bed round it) */
 const D3_KEY = { piano: [-1.5, -3.5, 3, 8], soft: [-2.5, -9.4, 5, 11], flush: [-1.5, -1.5, 3, 3], bare: [-2, -2, 4, 4] };
 function studioForm(md, form, layers, st) {
@@ -1799,19 +1805,30 @@ function studioForm(md, form, layers, st) {
   FLAT = false;
   const out = [], sk = SKIN[md], pic = (name, kind, r, svg, d3, extra) => out.push(Object.assign({ name, kind, x: r[0], y: r[1], w: r[2], h: r[3], svg, d3 }, extra));
   const cell = (n, r, down, lit, L) => pic('cell_' + n, 'part', r, `<!--${down ? 1 : 0}${lit ? 1 : 0}-->`, { kind: 'cell', down: !!down, lit: !!lit, L: L || null });
-  const playing = !!st.playing, paused = !playing && st.posS > 0, green = md === 'bauhaus' ? BGREEN : null, G = { play: [96, 255, 150], pause: [255, 176, 84], heart: [255, 128, 64] };
+  const playing = !!st.playing, paused = !playing && st.posS > 0, G = { play: [96, 255, 150], pause: [255, 176, 84], heart: [255, 128, 64] };
+  const by = {}, X = FORMDEF[md + form] || {}, W = X.win, up = st.heads != null ? !st.heads : !st.playing; layers.forEach((l) => { by[l.name] = l; });
   for (const l of layers) {
     const n = l.name;
+    if (W) {      // the cassette in its window, as in the deck but smaller
+      const c = by.cassette, k = X.cas;
+      if (/^(casBack|reel[LR]Pack|tapeRun|casLight|reel[LR]Hub|heads|datLid)$/.test(n) || n === 'cassette' && md !== 'dat') continue;
+      if (n === 'nip') { const s = k / CAS_K; cassette3d(l, by, [c.x - CAS3[0] * s, c.y - CAS3[1] * s], s, [W[0] - 2, W[1] - 2, W[2] + 4, W[3] + 4], W[1] + W[3] - WIN_DOOR[md].frame - .5, st, out, pic); continue; }
+      if (n === 'cassette') {
+        const d = datOf(st), id = st.cas || DAT_ID, s = k / DG.casK, prog = Math.round((st.prog || 0) * 100) / 100, rad = packRadii(prog).map((v) => v * DAT.DK);
+        pic('cassette', 'still', [c.x - 3 * s, c.y - 3 * s, 93.6 * s, 70.8 * s], `${l.svg}<!--${id} ${prog}-->`, { kind: 'dcas', id, d, radii: rad.map((v) => v * DG.casK), runs: d.clear ? tapeRuns([DAT.hubL, DAT.hubR], rad, DAT_ROLL) : null, art: l.svg, at: [c.x, c.y] });
+        [DAT.hubL, DAT.hubR].forEach((h, i) => { const r = 20 * s; pic(i ? 'reelRHub' : 'reelLHub', 'part', [c.x + h[0] * k - r, c.y + h[1] * k - r, 2 * r, 2 * r], '', { kind: 'hub', i }, { origin: [r, r], rotate: i ? 40 : 0 }); });
+        pic('casGlass', 'still', W, '', { kind: 'glass', r: 4 }); continue;
+      }
+    }
+    if (n === 'arm') { const r = by.record; pic('recLight', 'still', [r.x, r.y, r.w, r.h], '', { kind: 'shade' }); pic('arm', 'part', [l.x, l.y, l.w, l.h], `<!--${up ? 1 : 0}-->`, { kind: 'sprite', n: 'arm', tint: 'key', high: up ? 6 : 3.4 }, { origin: l.origin, rotate: l.rotate }); continue; }
     if (/^led_|(Face|Light)$/.test(n) && n !== 'barFace' || !l.d3 && l.kind !== 'hit' && !l.svg.trim() && !/^seekCap$/.test(n) && !/^key_|^btn/.test(n)) continue;
     const kn = /^(knob|vol|fly)(Skirt|Pointer)$/.exec(n);
     if (kn && md !== 'dat') { const R = l.w / 2, k = Math.round(R + 6), cx = l.x + R, cy = l.y + R; pic(kn[1] + 'Pic', 'part', [cx - k, cy - k, 2 * k, 2 * k], '', { kind: 'knob', n: `n${kn[1] === 'fly' ? 1 : 0}_`, rad: R + (sk.knob === 'disc' ? .3 : 1) }, { deg: l.rotate }); }
     if (n === 'seekCap') { pic('cap_seekCap', 'part', [l.x - 2.5, l.y - 2.5, 19, 17], '', { kind: 'sprite', n: 'c', tint: 'key' }, { shiftX: l.shiftX }); continue; }
-    if (n === 'srcLegend' && FORMDEF[md + form].src) { const [x, y] = md === 'bauhaus' ? [4, 10] : [1, 9.5]; for (let i = 0; i < 4; i++) cell('src' + i, [l.x + x - 6, l.y + y + 14 * i - 6, 12, 12], false, (st.source || 0) === i, green); }
-    if (n === 'lampPlay') cell(n, md === 'bauhaus' ? [l.x - 2, l.y, 12, 12] : [l.x + 1, l.y, 12, 12], false, playing, green);
     const key = /^key_(\w+)$/.exec(n);
     if (key) {
-      const k = key[1], [a, b, c, d] = D3_KEY[(FORMDEF[md + form] || {}).noled ? 'bare' : sk.keys], latched = k === 'play' ? playing : k === 'pause' ? paused : false, lit = latched || k === 'playpause' && playing || k === 'heart' && md === 'dat' && !!st.liked;
-      cell(n, [l.x + a, l.y + b, l.w + c, l.h + d], latched, sk.keys === 'soft' && !(FORMDEF[md + form] || {}).noled && lit, md === 'dat' ? G[k === 'playpause' ? 'play' : k] : null);
+      const k = key[1], [a, b, c, d] = D3_KEY[X.noled ? 'bare' : sk.keys], latched = k === 'play' ? playing : k === 'pause' ? paused : false, lit = latched || k === 'playpause' && playing || k === 'heart' && md === 'dat' && !!st.liked;
+      cell(n, [l.x + a, l.y + b, l.w + c, l.h + d], latched, sk.keys === 'soft' && !X.noled && lit, md === 'dat' ? G[k === 'playpause' ? 'play' : k] : null);
     } else if (/^pad_/.test(n)) { const [a, b, c, d] = D3_KEY.soft, nr = /^pad_p/.test(n) ? 0 : 6.9; cell(n, [l.x + a, l.y + b + nr, l.w + c, l.h + d - nr], false, l.on); }
     else if (/^vol\d$/.test(n)) cell(n, [l.x - 2, l.y - 2, l.w + 4, l.h + 4], false, false);
     else if (/^btn/.test(n)) { const here = n === 'btn' + form, on = here || n === 'btnNow' && st.nowLit || n === 'btnRadio' && st.radioLit; cell(n, [l.x - 1, l.y - 1.6, l.w + 2, 17.2], on || n === 'btnSet' && st.drawer, on, md === 'bauhaus' ? [52, 168, 96] : null); }
@@ -2530,7 +2547,7 @@ const DATM = mergeMat(MATS.glass, { name: 'Black glass', face: { glass: true, to
 const DATK = { skirt: 'smooth', skirtC: ['#0c0d0e', '#3a3c40'], face: 'cap', capC: ['#4a4c50', '#141517'], pointer: '#e8e2d4' };
 const DAT_STRIP = {
   titanium: { metal: true, face: { tex: 'alu_ti' }, key: { tex: 'alu_ti', icon: '#eceae6', iconHi: 'rgba(0,0,0,.45)' }, ink: '#eceae6', hi: null, engraved: false, edge: .5, lip: 'rgba(255,255,255,.3)', lipDark: 'rgba(0,0,0,.45)', knob: DATK },
-  champagne: { metal: true, face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#2b241a', iconHi: 'rgba(255,248,230,.6)' }, ink: '#2e2619', hi: null, engraved: false, edge: .8, lip: 'rgba(255,248,232,.8)', lipDark: 'rgba(40,24,8,.3)', knob: DATK },
+  champagne: { metal: true, face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#2b241a', iconHi: 'rgba(255,248,230,.6)' }, ink: '#231c11', hi: null, engraved: false, edge: .8, lip: 'rgba(255,248,232,.8)', lipDark: 'rgba(40,24,8,.3)', knob: DATK },
   onyx: { metal: true, face: { tex: 'alu_onyx' }, key: { tex: 'alu_onyxKey', icon: '#eceae6', iconHi: 'rgba(0,0,0,.6)' }, ink: '#dedbd4', hi: null, engraved: false, edge: .35, lip: 'rgba(255,255,255,.22)', lipDark: 'rgba(0,0,0,.6)', knob: DATK },
   bronze: { metal: true, face: { tex: 'alu_bronze' }, key: { tex: 'alu_bronze', icon: '#f3e9da', iconHi: 'rgba(0,0,0,.45)' }, ink: '#f3e9da', hi: null, engraved: false, edge: .5, lip: 'rgba(255,240,220,.3)', lipDark: 'rgba(0,0,0,.45)', knob: DATK },
 };
@@ -2538,7 +2555,7 @@ const CW = {
   silver: [
     { id: 'silver', name: 'Silver', bg: '#c4c8cc' },
     { id: 'champagne', name: 'Champagne', bg: '#ceb48a', L: [255, 186, 104],
-      m: { face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#3d3426', iconHi: 'rgba(255,248,230,.7)' }, slider: { tex: 'alu_champ' }, ink: '#3d3426', hi: 'rgba(255,248,230,.65)', knob: { skirtC: ['#3a2e1c', '#a8915e'], face: 'spun_brass', pointer: '#2e2414' } },
+      m: { face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#3d3426', iconHi: 'rgba(255,248,230,.7)' }, slider: { tex: 'alu_champ' }, ink: '#2f271b', hi: 'rgba(255,248,230,.65)', knob: { skirtC: ['#3a2e1c', '#a8915e'], face: 'spun_brass', pointer: '#2e2414' } },
       map: { '#e6e8ea': '#efe2c6', '#bfc3c7': '#cdb58a', '#9ea3a8': '#a68e62', '#6c7075': '#7a6644' } },
     { id: 'gunmetal', name: 'Gunmetal', bg: '#3d4045', L: [176, 214, 255],
       m: { face: { tex: 'alu_gun' }, key: { tex: 'alu_gunKey', icon: '#e2e6ea', iconHi: 'rgba(0,0,0,.5)' }, slider: { tex: 'alu_gun' }, ink: '#e9ecef', hi: 'rgba(0,0,0,.55)', edge: .4, lip: 'rgba(255,255,255,.3)', knob: { skirtC: ['#0e0f11', '#4b5058'], face: 'spun_dark', pointer: '#eef1f4' } },
@@ -2850,7 +2867,7 @@ function platterOf(P, [x, y, r]) {
 }
 function recLabel(P, r, st) {
   const g = U(P), q = r * .115;
-  return `<clipPath id="${g}l"><circle cx="${r}" cy="${r}" r="${r2(r - .3)}"/></clipPath><circle cx="${r}" cy="${r}" r="${r}" fill="#d9552b"/>` + (st.art ? `<image href="${esc(st.art)}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${g}l)"/>`
+  return `<clipPath id="${g}l"><circle cx="${r}" cy="${r}" r="${r2(r - .3)}"/></clipPath><circle cx="${r}" cy="${r}" r="${r}" fill="${st.art ? '#1c1b1a' : '#d9552b'}"/>` + (st.art ? `<image href="${esc(st.art)}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${g}l)"/>`
     : `<g data-deco="1"><rect x="${r2(r * .3)}" y="${r2(r - .5)}" width="${r2(r * .42)}" height="1" fill="#fff" opacity=".7"/><text data-deco="1" x="${r}" y="${r2(r * .5)}" font-family="${F_HANK}" font-size="${r2(r * .24)}" font-weight="700" text-anchor="middle" fill="#fff">45</text><text data-deco="1" x="${r}" y="${r2(r * 1.62)}" font-family="${F_HANK}" font-size="${r2(r * .15)}" font-weight="600" text-anchor="middle" fill="#fff">nordton</text></g>`) +
     `<circle cx="${r}" cy="${r}" r="${r2(r - .3)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".7"/><circle cx="${r}" cy="${r}" r="${r2(q * 1.9)}" fill="#000" opacity=".16"/><circle cx="${r}" cy="${r}" r="${r2(q * 1.55)}" fill="#e9e7e1"/><circle cx="${r}" cy="${r}" r="${r2(q * 1.55)}" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".5"/>${[0, 120, 240].map((a) => `<rect x="${r2(r - .5)}" y="${r2(r - q * 1.35)}" width="1" height="${r2(q * .7)}" rx=".5" fill="#8b8982" transform="rotate(${a} ${r} ${r})"/>`).join('')}`;
 }
@@ -2916,12 +2933,13 @@ function formOf(md, form) {
       add('record', 'part', x - q, y - q, 2 * q, 2 * q, recLabel(P, q, st), { origin: [q, q], rotate: st.rotL || 0, label: true });
       add('arm', 'part', ax - 22, ay - 18, 44, len + 34, tonearm(P, len, st.heads != null ? !st.heads : !st.playing), { origin: [22, 18], rotate: st.playing || (st.posS > 0) ? armAngle(F, st.prog) : 0 });
     }
+    let inWell = null;
     (F.labels || []).forEach(([x, y, t, a, on]) => { if (on !== 2) s += skinLabel(on ? Object.assign({}, sk, { m: SM }) : sk, P, x, y, t, { anchor: a }); });
     /* ---- knobs, the volume first */
     F.knobs.forEach(([x, y, d], i) => { const nm = i ? 'fly' : form === 'S' ? 'knob' : 'vol'; s += skinKnob(sk, add, P, nm, x, y, d, i ? st.flyAng || 20 : -135 + 270 * (st.vol == null ? .6 : st.vol), i ? 'knob:tune' : 'knob:vol', !i && !lohr && !F.noticks && (SM ? 'strip' : true)); });
     /* ---- the keys in their wells */
     F.beds.forEach((b) => { s += well(P, m, ...b, vf ? '#0b0c0d' : '#0e0e0f'); });
-    { const lb = (F.labels || []).filter((l) => l[4] === 2); if (lb.length) { const t = lb.map(([x, y, tx, a]) => skinLabel(sk, P, x, y, tx, { anchor: a, fill: '#b4b8bd' })).join(''); s += t; } }
+    { const lb = (F.labels || []).filter((l) => l[4] === 2); if (lb.length) { const [x0, y0] = [lb[0][0] - 40, lb[0][1] - 8], t = (dx, dy) => lb.map(([x, y, tx, a]) => skinLabel(sk, P, x - dx, y - dy, tx, { anchor: a, fill: '#b4b8bd' })).join(''); if (FLAT) inWell = ['wellText', 'still', x0, y0, W - x0, 12, t(x0, y0)]; else s += t(0, 0); } }
     const isOn = (n) => (n === 'play' && st.playing) || (n === 'playpause' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0), led = (n, x, y, w, on, c) => (SM ? add('led_' + n, 'part', x + w / 2 - 2.6, y - 7.6, 5.2, 5.2, glassLed(P, c || L, on)) : add('led_' + n, 'part', x + w / 2 - 3.5, y - 6, 7, 2.4, softLed(P, L, on)));
     F.keys.forEach(([n, x, y, w, h]) => { if (sk.keys === 'soft' && !F.noled) led(n, x, y, w, isOn(n), SM && n === 'play' ? [96, 255, 150] : null); add('key_' + n, 'part', x, y, w, h, skinKey(sk, P, n, w, h, st), { act: 'key:' + n }); });
     const nSt = (st.stations || []).length;
@@ -2932,6 +2950,7 @@ function formOf(md, form) {
     (F.vol || []).forEach(([n, x, y, w, h]) => { const ic = n === 'vol1' ? 'plus' : 'minus'; add(n, 'part', x, y, w, h, SM ? stripKey(P, SM, L, w, h, ic, 'up', false) : softKey(P, m, L, w, h, ic, 'up', false), { act: 'vol:' + (n === 'vol1' ? '+' : '-') }); });
     add('base', 'still', 0, 0, W, H, s, { d3: { kind: 'body', cards: lohr ? [...wins, edge, dial].filter(Boolean) : met.length ? met : null } });
     if (COND === 'lived') { const l = { name: 'wear', kind: 'still', x: 0, y: 0, w: W, h: H, svg: dithDef(P) + formWear(md, F, P) }; layers.splice(layers.findIndex((q) => q.name === 'base') + 1, 0, l); }
+    if (inWell) add(...inWell);      // in 3D the well's floor is in deep shadow: its lettering catches the light of the front, so it lies above the picture
     if (cw) {
       (md === 'dat' ? addDat : addCassette).pending();
       const d = WIN_DOOR[md];
@@ -3136,18 +3155,24 @@ const DECK = {
     { face: [.116, .092, .073], key: [.160, .128, .103], btn: [.18, .144, .116], grain: .055, open: 1, amb: .84, top: 1.3 },
     { face: [.0235, .0240, .0255], key: [.052, .053, .057], btn: [.066, .067, .072], grain: .11, open: 1.05, amb: 1.05 } ] },
 };
-/* the three smaller sizes: the same finishes on the forms of player/3d/forms.py. Each is an entry of its own (silverS ...),
+/* the three other sizes: the same finishes on the forms of player/3d/forms.py. Each is an entry of its own (silverS ...),
    with its own pictures and its own places of what takes a tint */
 const FORM_Z = { W: 410, H: 44, keys: [['playpause', 264, 13, 32, 18], ['ff', 299, 13, 22, 18]], beds: [[258, 4, 70, 38]], knobs: [] };
 for (const md of Object.keys(DECK)) for (const f of 'SLZ') {
-  const D = DECK[md], lohr = md === 'bauhaus', soft = md === 'black84', vf = soft || md === 'dat', X = G.RPE.FORMDEF[md + f] || FORM_Z, btn = [];
-  if (X.tools) { const [x, y] = X.tools; btn.push([x - 1, y - 1, 90.4, 16.4], [x + 98, y - 1, 42.6, 16.4]); } else btn.push([335, 14, 60, 16.4]);
-  if (X.tune) { const [x, y] = X.tune; btn.push(X.nowOnly ? [x + 43, y - 1, 102, 16.4] : [x - 1, y - 1, 146, 16.4]); }
-  const keys = soft ? [] : [...X.keys, ...(X.vol || [])].map(([n, x, y, w, h]) => [lohr && /^play/.test(n) ? 'play' : 'key', [f === 'Z' && md !== 'silver' && n === 'ff' ? x + 2 : x, f === 'Z' && vf ? y + 3 : y, w, h, 2]]);
-  DECK[md + f] = Object.assign({}, D, { W: X.W, H: X.H, door: null, out: null, hue: null, smoke: null, bed: 1, bay: 1, logo: soft && X.logo ? [X.logo[0] - 2, X.logo[1] - 13, 66, 17] : null, lowIn: X.beds.length ? ((B) => { const x = Math.min(...B.map((b) => b[0])), y = Math.min(...B.map((b) => b[1])); return [x, y, Math.max(...B.map((b) => b[0] + b[2])) - x, Math.max(...B.map((b) => b[1] + b[3])) - y]; })(X.beds) : null, sheetH: X.strip || X.H,
-    zones: [...btn.map((r) => ['btn', r]), ...keys, ...(md === 'dat' ? [] : X.knobs.map(([x, y, d]) => ['knob', [x, y, d / 2 + (lohr ? .3 : 1)]]))],
+  const D = DECK[md], lohr = md === 'bauhaus', soft = md === 'black84', dat = md === 'dat', vf = soft || dat, X = G.RPE.FORMDEF[md + f] || FORM_Z, btn = [], W = X.win;
+  if (X.tools) { const [x, y] = X.tools; btn.push([x - 1, y - 1, 125, 16.4]); } else btn.push([335, 14, 60, 16.4]);
+  if (X.tune) { const [x, y] = X.tune; btn.push([x - 1, y - 1, 100, 16.4]); }
+  const keys = soft ? [] : [...X.keys, ...(X.vol || []), ...(X.pads || [])].map(([n, x, y, w, h]) => [lohr && /^play/.test(n) ? 'play' : 'key', [f === 'Z' && md !== 'silver' && n === 'ff' ? x + 2 : x, f === 'Z' && vf ? y + 3 : y, w, h, 2]]);
+  DECK[md + f] = Object.assign({}, D, { W: X.W, H: X.H, door: null, out: null, hue: null, smoke: null, bed: 1, bay: 1, logo: soft && X.logo ? [X.logo[0] - 2, X.logo[1] - 13, 66, 17] : null, lowIn: X.beds.map((b) => b.slice(0, 4)), sheetH: X.strip || X.H,
+    zones: [...btn.map((r) => ['btn', r]), ...keys, ...(dat ? [] : X.knobs.map(([x, y, d]) => ['knob', [x, y, d / 2 + (lohr ? .3 : 1)]]))],
     finish: D.finish.map((F) => Object.assign({}, F, soft ? { key: F.btn, knob: F.btn.map((v) => v * 1.7) } : null)) });
+  if (W) {      // a small player with a cassette: cs is where that lies in its window (x, y, units to a millimetre); the window never opens
+    const k = X.cas, cw = dat ? 73 : CW_, ch = dat ? 54 : CH_; Object.assign(DECK[md + f], { cs: [W[0] + (W[2] - cw * k) / 2, W[1] + (W[3] - ch * k) / 2, k] }, dat ? null : { door: [W[0] - 2, W[1] - 2, W[2] + 4, W[3] + 4], out: [W[0] + .35, W[1] + .35, W[2] - .7, W[3] - .7, 4.7] });
+    if (dat) Object.assign(DECK[md + f], { smoke: [...W, 4, [.52, .54, .57]], bay: 1.5 });
+  }
 }
+// where this player's cassette lies on the screen, for pictures rendered in the deck's place: pixels to a unit there, and how far off (x, y)
+const seat = (dk, q, dat) => { const c = dk.cs; if (!c) return [q, dat ? 0 : dk.cas[0] * q, dat ? 0 : dk.cas[1] * q]; const z = q * c[2] / (dat ? DK : K); return [z, c[0] * q - (dat ? DX : CX) * z, c[1] * q - (dat ? DY : CY) * z]; };
 /* the cassettes: which moulding, the plastic's colour, how much light it lets through */
 const SHELL = {
   maruno: { cls: 'O1' }, umi: { cls: 'O1' }, nordIvory: { cls: 'O1' }, vecSAX: { cls: 'O2' }, nordBlack: { cls: 'O3' }, nordOrange: { cls: 'O3' }, nordGrey: { cls: 'O4' },
@@ -3168,7 +3193,7 @@ const DN = 128, DITH = new Float32Array(DN * DN);
 
 /* the picture packs: one for each deck, one for the compact cassettes, one for the DAT cassettes. A pack is read when it is
    first needed; only the deck on show and its cassettes are kept */
-const PACKS = {}, idOf = (o) => o.model + (o.form && o.form !== 'M' ? o.form : ''), need = (md) => (/[SLZ]$/.test(md) ? [md, md.slice(0, -1) + 'U'] : [md, md === 'dat' ? 'dtapes' : 'tapes', md + 'U']), has = (md) => need(md).every((n) => PACKS[n] && PACKS[n].img);
+const PACKS = {}, idOf = (o) => o.model + (o.form && o.form !== 'M' ? o.form : ''), need = (md) => (/[SLZ]$/.test(md) ? [md, ...(DECK[md].cs ? [md === 'datS' ? 'dtapes' : 'tapes'] : []), md.slice(0, -1) + 'U'] : [md, md === 'dat' ? 'dtapes' : 'tapes', md + 'U']), has = (md) => need(md).every((n) => PACKS[n] && PACKS[n].img);
 function read(n, base, doc) {
   if (PACKS[n]) return PACKS[n].wait;
   const p = PACKS[n] = {};
@@ -3258,11 +3283,11 @@ function area(V, o, q, LA, x0, y0, w, h, { src = 'b_', at = () => null, ink = nu
   const { F, dk } = LA, im = new ImageData(w, h), d = im.data, get = (n) => bytes(V, src + n, x0, y0, w, h, q, at(src + n)), two = dk.two, ga = F.grain * Math.min(1.15, .55 + q * .14), lg = dk.logo;
   const A = get('amb'), S = get(LA.ang), DA = two ? get('damb') : null, DS = two ? get('d' + LA.ang) : null, V_ = V.img.b_vfd && V.img[src + 'vfd'] ? get('vfd') : null, M = two ? null : bytes(V, 'b_mask', x0, y0, w, h, q), br = V.img.b_bay && V.img.b_bay.r, B = br && src === 'b_' && y0 + h > br[1] * q && y0 < (br[1] + br[3]) * q && x0 + w > br[0] * q && x0 < (br[0] + br[2]) * q ? bytes(V, 'b_bay', x0, y0, w, h, q) : src === 't_' || src === 'm_' ? get('bay') : null;
   const e = ink ? E(V, x0, y0, w, h, q, LA) : null, own = PLANE.V === V && PLANE.q === q ? PLANE.br : null, id = new Uint8Array(w), Z = zoning(dk, F), tmp = [0, 0, 0], N = lit && bytes(V, lit[0], x0, y0, w, h, q, lit[1]), LC = lit && lit[2], U = up && ['amb', LA.ang, ...(two ? ['damb', 'd' + LA.ang] : [])].map((n) => bytes(V, 'b_' + n, x0, y0, w, h, q));
-  const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [fr, fg, fb] = LA.flat, [gr, gg, gb] = LA.glow.map((v) => v * 70), [b0, b1, b2] = LA.bay.map((v) => v * (dk.bed || 1)), [r0, r1, r2] = LA.room, lc = LA.bulb, hue = dk.hue && [...dk.hue, ...(more || (dk.smoke ? rotor(0) : []))], ring = turned && ga ? turnedLines(q) : null, sm = dk.smoke, st = sm && sm[5], sheet = dk.pane2 && (V.md === 'dat' ? 168 : dk.sheetH || V.H), low = dk.low && (dk.lowIn || [0, 150, 1e3, 1e3]), inLow = (x, u) => u > low[1] && u < low[1] + low[3] && x > low[0] && x < low[0] + low[2], fx = 3.5 * q, fy = 2 * q, mel = 1.8 * q, old = o.aged && two && !F.dark ? (F.tinted ? .4 : 1) : 0, dirt = o.aged ? (e ? e.a : bytes(V, 'i_amb', x0, y0, w, h, q)) : null;
+  const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [fr, fg, fb] = LA.flat, [gr, gg, gb] = LA.glow.map((v) => v * 70), [b0, b1, b2] = LA.bay.map((v) => v * (dk.bed || 1)), [r0, r1, r2] = LA.room, lc = LA.bulb, hue = dk.hue && [...dk.hue, ...(more || (dk.smoke ? rotor(0) : []))], ring = turned && ga ? turnedLines(q) : null, sm = dk.smoke, st = sm && sm[5], sheet = dk.pane2 && (V.md === 'dat' ? 168 : dk.sheetH || V.H), low = dk.low && (dk.lowIn || [[0, 150, 1e3, 1e3]]), fx = 3.5 * q, fy = 2 * q, mel = 1.8 * q, old = o.aged && two && !F.dark ? (F.tinted ? .4 : 1) : 0, dirt = o.aged ? (e ? e.a : bytes(V, 'i_amb', x0, y0, w, h, q)) : null;
   for (let y = 0; y < h; y++) {
-    const Y = y0 + y, u = Y / q, ey = Math.min(1, (Math.min(y, h - 1 - y) + 1) / fy), inL = lg && u > lg[1] && u < lg[1] + lg[3], hues = hue && hue.filter((c) => Math.abs(u - c[1]) < c[2]), row = cards && cards.filter((c) => u >= c[1] && u < c[1] + c[3]), ye = old * (.26 - .16 * Math.min(1, u / 200)); let line = own ? own[Y] : LN0; if (ga && (!own || !line)) { const n = own ? Math.round(V.W * q) : x0 + w; line = new Float32Array(n); brushLine(line, 0, Y, n, q); if (own) own[Y] = line; } if (!line) line = LN0; Z.line(id, u, x0, w, q);
+    const Y = y0 + y, u = Y / q, ey = Math.min(1, (Math.min(y, h - 1 - y) + 1) / fy), inL = lg && u > lg[1] && u < lg[1] + lg[3], hues = hue && hue.filter((c) => Math.abs(u - c[1]) < c[2]), lows = low && low.filter((c) => u > c[1] && u < c[1] + c[3]), inLow = (x) => { for (const c of lows) if (x > c[0] && x < c[0] + c[2]) return true; return false; }, row = cards && cards.filter((c) => u >= c[1] && u < c[1] + c[3]), ye = old * (.26 - .16 * Math.min(1, u / 200)); let line = own ? own[Y] : LN0; if (ga && (!own || !line)) { const n = own ? Math.round(V.W * q) : x0 + w; line = new Float32Array(n); brushLine(line, 0, Y, n, q); if (own) own[Y] = line; } if (!line) line = LN0; Z.line(id, u, x0, w, q);
     for (let x = 0, i = y * w, k = i * 4; x < w; x++, i++, k += 4) {
-      const X = (x0 + x) / q; let a = A.l[A.d[i]], s = S.l[S.d[i]], da = 0, ds = 0, r, g, b, t = Z.T[id[x]]; const v = V_ ? V_.l[V_.d[i]] * (low && inLow(X, u) ? dk.low : 1) : 0, bv = B ? B.l[B.d[i]] : 0;
+      const X = (x0 + x) / q; let a = A.l[A.d[i]], s = S.l[S.d[i]], da = 0, ds = 0, r, g, b, t = Z.T[id[x]]; const v = V_ ? V_.l[V_.d[i]] * (low && inLow(X) ? dk.low : 1) : 0, bv = B ? B.l[B.d[i]] : 0;
       if (two) { da = DA.l[DA.d[i]]; ds = DS.l[DS.d[i]]; }
       if (U) { const f = Math.min(1, (Math.min(x, w - 1 - x) + .5) / mel) * Math.min(1, (Math.min(y, h - 1 - y) + .5) / mel); if (f < 1) { a += (U[0].l[U[0].d[i]] - a) * (1 - f); s += (U[1].l[U[1].d[i]] - s) * (1 - f); if (two) { da += (U[2].l[U[2].d[i]] - da) * (1 - f); ds += (U[3].l[U[3].d[i]] - ds) * (1 - f); } } }      // beside the key the well melts into the still picture
       if (two) {
@@ -3272,7 +3297,7 @@ function area(V, o, q, LA, x0, y0, w, h, { src = 'b_', at = () => null, ink = nu
       } else {
         let m = M.d[i] / 255, lf = 1; const il = inL && X < lg[0] + lg[2] && X > lg[0]; if (il) { lf = Math.max(0, 2 * m - 1); t = mixT(F.logo, F.face, lf, LT); m = Math.min(1, m * 2); }
         if (sheet && u < sheet && m < .5) s *= dk.pane2; s *= 1 - m * (1 - LA.sheen); r = a * ar + s * sr + v * gr + bv * b0; g = a * ag + s * sg + v * gg + bv * b1; b = a * ab + s * sb + v * gb + bv * b2;
-        if (low && m < .5 && inLow(X, u)) { const l = .2126 * r + .7152 * g + .0722 * b, e = l - .09; if (e > 0) { const f = (.09 + e / (1 + e / .17)) / l; r *= f; g *= f; b *= f; } }      // so do the rubber keys
+        if (low && m < .5 && inLow(X)) { const l = .2126 * r + .7152 * g + .0722 * b, e = l - .09; if (e > 0) { const f = (.09 + e / (1 + e / .17)) / l; r *= f; g *= f; b *= f; } }      // so do the rubber keys
         if (m > 0) { const z = 1 - m; r += m * r0; g += m * r1; b += m * r2; const n = (1 + (dirt && id[x] ? ga * .55 : ga) * (ring ? .8 * ring[Math.min(ring.length - 1, Math.sqrt((X - turned[0]) ** 2 + (u - turned[1]) ** 2) * q * 2 | 0)] : line[x0 + x])) * (il ? 1 + (level(F, F.face, r, g, b) - 1) * lf : level(F, t, r, g, b)); r *= z + m * t[0] * 5 * n; g *= z + m * t[1] * 5 * n; b *= z + m * t[2] * 5 * n;
           if (dirt) { const face = id[x] === 0, c = face ? Math.min(1, Math.max(0, .86 - dirt.l[dirt.d[i]] / .62) * 1.35) : 0, f = m * (.05 + c * .55 * (1.12 - .24 * line[x0 + x] * (ga ? .5 : 0))); r *= 1 - f * .62; g *= 1 - f * .74; b *= 1 - f; } }
       }
@@ -3325,15 +3350,23 @@ function gears(o, q, rect, i, of = 'gears') {
   const V = view(o), LA = lamps(o), [x0, y0, w, h] = pxOf(rect, q), n = V[of], mot = of === 'motor', out = cvs(w, h), k = ((i % n) + n) % n;
   out.getContext('2d').putImageData(area(V, o, q, LA, x0, y0, w, h, { src: mot ? 'm_' : 't_', hues: mot ? rotor(k * 2) : null, at: (m) => { const r = V.img[m].r; return [r[0], r[1] - k * r[3] / n, r[2], r[3]]; } }), 0, 0); return out;
 }
-/* a small part that slides: a picture of its own with its shadow. name: c (a cap), post, roller */
-function sprite(o, q, name, tint, flat) {
+/* a small part that slides: a picture of its own with its shadow. name: c (a cap), post, roller, arm; high: how far above
+   the front it stands (the shadow falls that much further off, and softer) */
+function sprite(o, q, name, tint, flat, high) {
   const V = view(o), LA = behind(lamps(o)), I = V.img, r = I[name + '_a'].r, w = Math.ceil(r[2] * q), h = Math.ceil(r[3] * q), x0 = r[0] * q, y0 = r[1] * q, get = (n) => (I[name + '_' + n] ? bytes(V, name + '_' + n, x0, y0, w, h, q) : null), A = get('amb'), S = get(LA.ang), B = get('bay'), DA = get('damb'), DS = get('d' + LA.ang), M = get('a'), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data, t = tint && LA.F[tint], v = (p, i) => (p ? p.l[p.d[i]] : 0), C = [0, 0, 0];
   for (let i = 0, k = 0; i < w * h; i++, k += 4) {
     const al = M.d[i]; if (!al) continue; const z = 255 / al, a = v(A, i) * z, s = v(S, i) * z, b = v(B, i) * z, da = v(DA, i) * z, ds = v(DS, i) * z;
     for (let j = 0; j < 3; j++) C[j] = DA ? a * LA.amb[j] + s * LA.strip[j] + (da * LA.amb[j] + ds * LA.flat[j]) * t[j] : t ? (a * LA.amb[j] + s * LA.strip[j] * LA.sheen + LA.room[j]) * t[j] * 5 : a * LA.amb[j] + s * LA.strip[j] + b * LA.bay[j];
     d[k] = film(C[0]) + .5; d[k + 1] = film(C[1]) + .5; d[k + 2] = film(C[2]) + .5; d[k + 3] = al;
   }
-  cx.putImageData(im, 0, 0); const at = { pic: c, x: r[0], y: r[1], w: w / q, h: h / q }; if (flat) return at; const out = cvs(w, h), g = out.getContext('2d'); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 1.8 * q; g.shadowOffsetY = 1.1 * q; g.shadowOffsetX = ({ L: .8, C: 0, R: -.8 })[LA.ang] * q; g.drawImage(c, 0, 0); at.pic = out; return at;
+  cx.putImageData(im, 0, 0); const at = { pic: c, x: r[0], y: r[1], w: w / q, h: h / q }; if (flat) return at; const out = cvs(w, h), g = out.getContext('2d'), u = high || 1; g.shadowColor = `rgba(0,0,0,${high ? (.62 - .05 * u).toFixed(2) : .55})`; g.shadowBlur = 1.8 * q * (high ? .6 + u * .4 : 1); g.shadowOffsetY = 1.1 * q * u; g.shadowOffsetX = ({ L: .8, C: 0, R: -.8 })[LA.ang] * q * u; g.drawImage(c, 0, 0); at.pic = out; return at;
+}
+/* the light on a round label that turns: it lies over the label and stands still, dark where little falls, a breath of white
+   where there is more than its print was drawn for */
+function shade(o, q, rect) {
+  const V = view(o), LA = lamps(o), [x0, y0, w, h] = pxOf(rect, q), e = E(V, x0, y0, w, h, q, LA), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data, C = .30, own = film(C);
+  for (let y = 0, i = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, i++, k += 4) { const f = film(C * (e.a.l[e.a.d[i]] * LA.amb[1] + e.s.l[e.s.d[i]] * LA.flat[1])) / own, n = DITH[(y & 127) * DN + (x & 127)] + .5; if (f < 1) d[k + 3] = (1 - f) * 255 + n; else { d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = Math.min(.3, (f - 1) * .45) * 255 + n; } }
+  cx.putImageData(im, 0, 0); cx.globalCompositeOperation = 'destination-in'; cx.beginPath(); cx.arc(w / 2, h / 2, w / 2 - .3 * q, 0, 7); cx.fill(); return c;
 }
 /* what a sheet of glass mirrors, to lie over things that move behind it: white, as dense as the light is strong */
 function glass(o, q, rad) {
@@ -3344,7 +3377,7 @@ function glass(o, q, rad) {
 /* the closed door with the cassette behind its pane. art: a canvas of the cassette's own print (100.4 x 63.8 mm);
    t: {id, d (the tape's data), radii (mm), runs (the tape's path)}. Returns the picture and what the turning hubs need */
 async function door(o, q, art, t, alive) {
-  const V = view(o), LA = lamps(o), { F, dk } = LA, two = dk.two, room = dk.room, ox = dk.cas[0] * q, oy = dk.cas[1] * q, [x0, y0, w, h] = pxOf(dk.door, q), out = cvs(w, h), cx = out.getContext('2d');      // the cassette is worked out where Vectonic has it; ox, oy: how far away this deck's lies
+  const V = view(o), LA = lamps(o), { F, dk } = LA, two = dk.two, room = dk.room, [z, ox, oy] = seat(dk, q), [x0, y0, w, h] = pxOf(dk.door, q), out = cvs(w, h), cx = out.getContext('2d');      // the cassette is worked out where Vectonic has it; z, ox, oy: how large and how far away this player's lies
   const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [br_, bg_, bb_] = LA.bay, ga = F.grain * .9 * Math.min(1.15, .55 + q * .14), N3 = w * h * 3, acc = new Float32Array(N3);
   { // the door itself: its frame, its pane with what is mirrored in it, the dark holder behind
     const get = (n) => bytes(V, 'd_' + n, x0, y0, w, h, q), A = get('amb'), S = get(LA.ang), B = two ? null : get('bay'), M = two ? null : get('mask'), DA = two && get('damb'), DS = two && get('d' + LA.ang), full = new Float32Array(x0 + w), t = F.door.slice(); if (two && o.aged && !F.dark) { const e = F.tinted ? .07 : .17; t[0] *= 1 - e * .12; t[1] *= 1 - e * .35; t[2] *= 1 - e * 1.15; }
@@ -3352,17 +3385,17 @@ async function door(o, q, art, t, alive) {
     else for (let y = 0, i = 0, k = 0; y < h; y++) { brushLine(full, 0, 7000 + y, x0 + w, q); for (let x = 0; x < w; x++, i++, k += 3) { const m = M.d[i] / 255, a = A.l[A.d[i]], s = S.l[S.d[i]] * (1 - m * (1 - LA.sheen)), b = B.l[B.d[i]] * .8; let R = a * ar + s * sr + b * br_, V = a * ag + s * sg + b * bg_, Z = a * ab + s * sb + b * bb_; if (m > 0) { const z = 1 - m; R += m * LA.room[0]; V += m * LA.room[1]; Z += m * LA.room[2]; const n = (1 + ga * full[x0 + x]) * level(F, F.door, R, V, Z); R *= z + m * F.door[0] * 5 * n; V *= z + m * F.door[1] * 5 * n; Z *= z + m * F.door[2] * 5 * n; } acc[k] = R; acc[k + 1] = V; acc[k + 2] = Z; } }
   }
   if (alive) { await breathe(); if (!alive()) return null; }
-  const C = SHELL[t.id] || SHELL.vecClear, d = t.d, cl = C.cls[0] === 'C', c1 = Math.round(CASR[0] * q + ox), r1 = Math.round(CASR[1] * q + oy), cw = Math.round((CASR[0] + CASR[2]) * q + ox) - c1, ch = Math.round((CASR[1] + CASR[3]) * q + oy) - r1, c0 = c1 - ox, r0 = r1 - oy, get = (n) => bytes(V, n, c0, r0, cw, ch, q), at = (n, r) => bytes(V, n, c0, r0, cw, ch, q, r);
+  const C = SHELL[t.id] || SHELL.vecClear, d = t.d, cl = C.cls[0] === 'C', c1 = Math.round(CASR[0] * z + ox), r1 = Math.round(CASR[1] * z + oy), cw = Math.round((CASR[0] + CASR[2]) * z + ox) - c1, ch = Math.round((CASR[1] + CASR[3]) * z + oy) - r1, c0 = c1 - ox, r0 = r1 - oy, get = (n) => bytes(V, n, c0, r0, cw, ch, z), at = (n, r) => bytes(V, n, c0, r0, cw, ch, z, r);
   const I = get(cl ? 'inC_amb' : 'inO_amb'), Ib = get(cl ? 'inC_bay' : 'inO_bay'), T = get('s_' + C.cls + '_t'), Sa = get('s_' + C.cls + '_amb'), Sc = get('s_' + C.cls + '_C'), Sb = get('s_' + C.cls + '_bay'), Da = cl ? null : get('s_' + C.cls + '_damb'), Db = cl ? null : get('s_' + C.cls + '_dbay'), Ea = get('ci_amb'), Ec = get('ci_C'), Eb = get('ci_bay');
   // the wound tape on both reels, cut to their size, and the straight runs of tape in a clear shell
-  const mk = cvs(cw, ch), mx = mk.getContext('2d', { willReadFrequently: true }), hubAt = HUBS.map(([x, y]) => [px_(CX + x * K, PZ) * q - c0, py_(CY + y * K, PZ) * q - r0]);
-  mx.fillStyle = '#f00'; HUBS.forEach((_, i) => { mx.beginPath(); mx.arc(hubAt[i][0], hubAt[i][1], t.radii[i] * K * q * deep(PZ), 0, 7); mx.fill(); });
+  const mk = cvs(cw, ch), mx = mk.getContext('2d', { willReadFrequently: true }), hubAt = HUBS.map(([x, y]) => [px_(CX + x * K, PZ) * z - c0, py_(CY + y * K, PZ) * z - r0]);
+  mx.fillStyle = '#f00'; HUBS.forEach((_, i) => { mx.beginPath(); mx.arc(hubAt[i][0], hubAt[i][1], t.radii[i] * K * z * deep(PZ), 0, 7); mx.fill(); });
   const wind = pixels(mk, 0, 0, cw, ch); let runs = null;
-  if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(K * q * deep(RZ), 0, 0, K * q * deep(RZ), px_(CX, RZ) * q - c0, py_(CY, RZ) * q - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .62; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, cw, ch); }
+  if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(K * z * deep(RZ), 0, 0, K * z * deep(RZ), px_(CX, RZ) * z - c0, py_(CY, RZ) * z - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .62; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, cw, ch); }
   const pr = V.img.pack_amb.r, packs = HUBS.map(([x]) => { const r = [pr[0] + (x - HUBS[0][0]) * K * deep(PZ), pr[1], pr[2], pr[3]]; return [at('pack_amb', r), at('pack_bay', r)]; });
   const hr = V.img.hub_a.r, tw = WOUND[d.tape] || WOUND.ferric, tr = RUN[d.tape] || RUN.ferric, sh = (d.shell || [200, 200, 200]).map((v) => SRGB[v]), tint = C.tint, met = C.cls === 'C3', ap = art ? pixels(art, 0, 0, cw, ch) : null;
   const half = (hubAt[0][0] + hubAt[1][0]) / 2, under = new Float32Array(cw * ch * 3), Tr = new Float32Array(cw * ch * 3), Ad = new Float32Array(cw * ch * 3), tmp = [0, 0, 0], paneT = dk.pane;
-  const cEdge = 2.6 * q;
+  const cEdge = 2.6 * z;
   for (let y = 0, i = 0, k = 0; y < ch; y++) { if (alive && y && !(y & 31)) { await breathe(); if (!alive()) return null; } for (let x = 0; x < cw; x++, i++, k += 3) {
     let ia = I.l[I.d[i]], ib = Ib.l[Ib.d[i]]; ia *= (cl ? .72 : .42) * room; ib *= cl ? .8 : .6;
     let r = ia * ar + ib * br_, g = ia * ag + ib * bg_, b = ia * ab + ib * bb_;
@@ -3385,8 +3418,8 @@ async function door(o, q, art, t, alive) {
   // the door's own outline, everything outside it is the front
   cx.globalCompositeOperation = 'destination-in'; cx.beginPath(); const u = dk.out; cx.roundRect(u[0] * q - x0, u[1] * q - y0, u[2] * q, u[3] * q, u[4] * q); cx.fill(); cx.globalCompositeOperation = 'source-over';
   // what each hub's own patch needs: what is under it, what the shell lets through and adds
-  const n = Math.round(hr[2] * q), hubs = HUBS.map(([hx]) => { const X = Math.round((hr[0] + (hx - HUBS[0][0]) * K * deep(HZ)) * q + ox), Y = Math.round(hr[1] * q + oy), u = new Float32Array(n * n * 3), tq = new Float32Array(n * n * 3), a = new Float32Array(n * n * 3); for (let y = 0; y < n; y++) for (let x = 0; x < n * 3; x++) { const s = ((Y - r1 + y) * cw + X - c1) * 3 + x, e = y * n * 3 + x; u[e] = under[s]; tq[e] = Tr[s]; a[e] = Ad[s]; } return { x: X / q, y: Y / q, n, u, t: tq, a }; });
-  return { pic: out, x: x0 / q, y: y0 / q, hubs, LA, V, room, fr: V.hub, pre: 'hub_', turns: true, mid: [(px_(CX + HUBS[0][0] * K, HZ) - hr[0]) * q, (py_(CY + HUBS[0][1] * K, HZ) - hr[1]) * q], hole: 3.45 * K * q, rim: 5.15 * K * q, u: K * q, col: HUBC[d.hub] || HUBC.white };
+  const n = Math.round(hr[2] * z), hubs = HUBS.map(([hx]) => { const X = Math.round((hr[0] + (hx - HUBS[0][0]) * K * deep(HZ)) * z + ox), Y = Math.round(hr[1] * z + oy), u = new Float32Array(n * n * 3), tq = new Float32Array(n * n * 3), a = new Float32Array(n * n * 3); for (let y = 0; y < n; y++) for (let x = 0; x < n * 3; x++) { const s = ((Y - r1 + y) * cw + X - c1) * 3 + x, e = y * n * 3 + x; u[e] = under[s]; tq[e] = Tr[s]; a[e] = Ad[s]; } return { x: X / q, y: Y / q, n, u, t: tq, a }; });
+  return { pic: out, x: x0 / q, y: y0 / q, hubs, LA, V, room, fr: V.hub, pre: 'hub_', turns: true, mid: [(px_(CX + HUBS[0][0] * K, HZ) - hr[0]) * z, (py_(CY + HUBS[0][1] * K, HZ) - hr[1]) * z], hole: 3.45 * K * z, rim: 5.15 * K * z, u: K * z, col: HUBC[d.hub] || HUBC.white };
 }
 /* the hubs' sixty positions, two degrees apart (three fins and six teeth look the same every 120 degrees), as bytes at
    this size */
@@ -3421,11 +3454,11 @@ function hub(canvas, dr, i, deg, out) {
    radii (units), runs (the tape's path in millimetres)}; shut: only its lid, closed as it is outside the deck */
 const DR = [70.2, 17, 93.6, 70.8], DK = 1.2, DX = 73.2, DY = 20, DH = [[21.2, 25.2], [51.8, 25.2]], LIDY = 44.2;
 function dcas(o, q, art, t, shut) {
-  const V = view(o), LA = behind(lamps(o)), d = t.d, cl = !!d.clear, [c0, r0, w, h] = pxOf(DR, q), n = 'ds_' + (cl ? 'C' : 'D') + (shut ? 'shut_' : 'open_'), get = (k) => bytes(V, k, c0, r0, w, h, q), [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [b0, b1, b2] = LA.bay, N3 = w * h * 3, tmp = [0, 0, 0];
-  const T = get(n + 't'), Al = get(cl ? n.replace('_C', '_D') + 'a' : n + 'a'), Sa = get(n + 'amb'), Sc = get(n + 'C'), Sb = get(n + 'bay'), Da = cl ? null : get(n + 'damb'), Db = cl ? null : get(n + 'dbay'), Ea = get('di_amb'), Eb = get('di_bay'), at = DH.map(([x, y]) => [(DX + x * DK) * q - c0, (DY + y * DK) * q - r0]);
-  const mk = cvs(w, h), mx = mk.getContext('2d', { willReadFrequently: true }); mx.fillStyle = '#f00'; at.forEach(([x, y], i) => { mx.beginPath(); mx.arc(x, y, t.radii[i] * q, 0, 7); mx.fill(); }); const wind = pixels(mk, 0, 0, w, h); let runs = null;
-  if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(DK * q, 0, 0, DK * q, DX * q - c0, DY * q - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .5; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, w, h); }
-  const pr = V.img.dpack_amb.r, step = (DH[1][0] - DH[0][0]) * DK, packs = [0, 1].map((i) => { const r = [pr[0] + i * step, pr[1], pr[2], pr[3]]; return [bytes(V, 'dpack_amb', c0, r0, w, h, q, r), bytes(V, 'dpack_bay', c0, r0, w, h, q, r)]; });
+  const V = view(o), LA = behind(lamps(o)), d = t.d, cl = !!d.clear, [z0, ox, oy] = seat(LA.dk, q, true), S_ = z0 / q, C_ = LA.dk.cs, [x0, y0, w, h] = pxOf(C_ ? [C_[0] - 3 * S_, C_[1] - 3 * S_, DR[2] * S_, DR[3] * S_] : DR, q), c0 = x0 - ox, r0 = y0 - oy, n = 'ds_' + (cl ? 'C' : 'D') + (shut ? 'shut_' : 'open_'), get = (k) => bytes(V, k, c0, r0, w, h, z0), [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [b0, b1, b2] = LA.bay, N3 = w * h * 3, tmp = [0, 0, 0];
+  const T = get(n + 't'), Al = get(cl ? n.replace('_C', '_D') + 'a' : n + 'a'), Sa = get(n + 'amb'), Sc = get(n + 'C'), Sb = get(n + 'bay'), Da = cl ? null : get(n + 'damb'), Db = cl ? null : get(n + 'dbay'), Ea = get('di_amb'), Eb = get('di_bay'), at = DH.map(([x, y]) => [(DX + x * DK) * z0 - c0, (DY + y * DK) * z0 - r0]);
+  const mk = cvs(w, h), mx = mk.getContext('2d', { willReadFrequently: true }); mx.fillStyle = '#f00'; at.forEach(([x, y], i) => { mx.beginPath(); mx.arc(x, y, t.radii[i] * z0, 0, 7); mx.fill(); }); const wind = pixels(mk, 0, 0, w, h); let runs = null;
+  if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(DK * z0, 0, 0, DK * z0, DX * z0 - c0, DY * z0 - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .5; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, w, h); }
+  const pr = V.img.dpack_amb.r, step = (DH[1][0] - DH[0][0]) * DK, packs = [0, 1].map((i) => { const r = [pr[0] + i * step, pr[1], pr[2], pr[3]]; return [bytes(V, 'dpack_amb', c0, r0, w, h, z0, r), bytes(V, 'dpack_bay', c0, r0, w, h, z0, r)]; });
   const tw = WOUND[d.tape] || WOUND.metal, sh = d.shell.map((v) => SRGB[v]), hi = Math.max(...sh), tint = cl ? sh.map((v) => .22 + .70 * v / hi) : null, dens = cl ? .62 : 1, ap = art ? pixels(art, 0, 0, w, h) : null, half = (at[0][0] + at[1][0]) / 2, under = new Float32Array(N3), Tr = new Float32Array(N3), Ad = new Float32Array(N3), out = cvs(w, h), cx = out.getContext('2d'), im = cx.createImageData(w, h), dd = im.data;
   for (let y = 0, i = 0, k = 0, j = 0; y < h; y++) for (let x = 0; x < w; x++, i++, k += 3, j += 4) {
     const al = Al.d[i]; if (!al) continue; const z = cl ? 1 : 255 / al, ea = Ea.l[Ea.d[i]], eb = Eb.l[Eb.d[i]], fl = cl ? .055 : .012; let r = fl * (ea * ar + eb * b0), g = fl * (ea * ag + eb * b1), b = fl * (ea * ab + eb * b2);
@@ -3439,13 +3472,13 @@ function dcas(o, q, art, t, shut) {
     Tr[k] = t0; Tr[k + 1] = t1; Tr[k + 2] = t2; Ad[k] = R; Ad[k + 1] = V1; Ad[k + 2] = Z; const dt = DITH[(y & 127) * DN + (x & 127)];
     dd[j] = film(r * t0 + R) + dt + .5; dd[j + 1] = film(g * t1 + V1) + dt + .5; dd[j + 2] = film(b * t2 + Z) + dt + .5; dd[j + 3] = al;
   }
-  cx.putImageData(im, 0, 0); if (shut) { cx.clearRect(0, 0, w, Math.round((DY + LIDY * DK) * q - r0)); return { pic: out }; }
-  const hr = V.img.dhub_a.r, m = Math.round(hr[2] * q), hubs = [0, 1].map((e) => { const X = Math.round((hr[0] + e * step) * q), Y = Math.round(hr[1] * q), u = new Float32Array(m * m * 3), tq = new Float32Array(m * m * 3), a = new Float32Array(m * m * 3); for (let y = 0; y < m; y++) for (let x = 0; x < m * 3; x++) { const s = ((Y - r0 + y) * w + X - c0) * 3 + x, f = y * m * 3 + x; u[f] = under[s]; tq[f] = Tr[s]; a[f] = Ad[s]; } return { x: X / q, y: Y / q, n: m, u, t: tq, a }; });
-  return { pic: out, hubs, LA, V, room: 1, fr: V.hub, pre: 'dhub_', turns: false, mid: [m / 2, m / 2], hole: 0, rim: 0, u: DK * .56 * q, col: d.hub === 'clear' ? [.5, .52, .54] : HUBC[d.hub] || HUBC.white };
+  cx.putImageData(im, 0, 0); if (shut) { cx.clearRect(0, 0, w, Math.round((DY + LIDY * DK) * z0 - r0)); return { pic: out }; }
+  const hr = V.img.dhub_a.r, m = Math.round(hr[2] * z0), hubs = [0, 1].map((e) => { const X = Math.round((hr[0] + e * step) * z0 + ox), Y = Math.round(hr[1] * z0 + oy), u = new Float32Array(m * m * 3), tq = new Float32Array(m * m * 3), a = new Float32Array(m * m * 3); for (let y = 0; y < m; y++) for (let x = 0; x < m * 3; x++) { const s = ((Y - y0 + y) * w + X - x0) * 3 + x, f = y * m * 3 + x; u[f] = under[s]; tq[f] = Tr[s]; a[f] = Ad[s]; } return { x: X / q, y: Y / q, n: m, u, t: tq, a }; });
+  return { pic: out, hubs, LA, V, room: 1, fr: V.hub, pre: 'dhub_', turns: false, mid: [m / 2, m / 2], hole: 0, rim: 0, u: DK * .56 * z0, col: d.hub === 'clear' ? [.5, .52, .54] : HUBC[d.hub] || HUBC.white };
 }
 /* the head block, a picture of its own that rises into the tape and drops */
 function heads(o, q, clipH) {
-  const V = view(o), LA = lamps(o), rm = LA.dk.room, r = V.img.heads_a.r, w = Math.round(r[2] * q), h = Math.round(Math.min(r[3], clipH || r[3]) * q), x0 = r[0] * q, y0 = r[1] * q, A = bytes(V, 'heads_amb', x0, y0, w, h, q), B = bytes(V, 'heads_bay', x0, y0, w, h, q), M = bytes(V, 'heads_a', x0, y0, w, h, q), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data;
+  const V = view(o), LA = lamps(o), rm = LA.dk.room, [z0] = seat(LA.dk, q), r = V.img.heads_a.r, w = Math.round(r[2] * z0), h = Math.round(Math.min(r[3], clipH || r[3]) * z0), x0 = r[0] * z0, y0 = r[1] * z0, A = bytes(V, 'heads_amb', x0, y0, w, h, z0), B = bytes(V, 'heads_bay', x0, y0, w, h, z0), M = bytes(V, 'heads_a', x0, y0, w, h, z0), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data;
   for (let i = 0, k = 0; i < w * h; i++, k += 4) { const al = M.d[i]; if (!al) continue; const z = 255 / al * .86, a = A.l[A.d[i]] * z * rm, b = B.l[B.d[i]] * z; d[k] = film(a * LA.amb[0] + b * LA.bay[0]) + .5; d[k + 1] = film(a * LA.amb[1] + b * LA.bay[1]) + .5; d[k + 2] = film(a * LA.amb[2] + b * LA.bay[2]) + .5; d[k + 3] = al; }
   cx.putImageData(im, 0, 0); return { pic: c, x: r[0], y: r[1], w: w / q, h: h / q };
 }
@@ -3492,7 +3525,7 @@ function tray(o, q, w, h, items) {
   const pick = (r) => lumOf(cx.getImageData(Math.max(0, Math.round(r[0] * q)), Math.max(0, Math.round(r[1] * q)), Math.max(1, Math.round(r[2] * q)), Math.max(1, Math.round(r[3] * q)))), first = (k) => { const l = items.filter((i) => i.kind === k).map((i) => pick([i.x + 2, i.y + 3, i.w - 4, i.h - 6])); return l.length ? [Math.min(...l), Math.max(...l)] : null; };
   return { cv: out, panel: pick([4, 6, w / q - 8, 3]), up: first('up'), down: first('down') };
 }
-G.RP3D = { load, has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)], SZ, RZ, body, cell, card, knob, knobAt, gears, sprite, glass, door, dcas, hub, heads, warm, breathe, DECK, SHELL, CASR, DR, K, CX, CY, film, PACKS, PLANE };
+G.RP3D = { load, casQ: (o, q) => seat(DECK[idOf(o)], q)[0], has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)], SZ, RZ, body, cell, card, knob, knobAt, gears, sprite, glass, shade, door, dcas, hub, heads, warm, breathe, DECK, SHELL, CASR, DR, K, CX, CY, film, PACKS, PLANE };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Retro Player: the running player. Uses the drawing engine (RPE) for every pixel.
@@ -4393,7 +4426,7 @@ G.RP3D = { load, has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)],
      Its pictures are a file of their own, read only when the mode is on */
   const D3 = typeof RP3D !== 'undefined' ? RP3D : window.RP3D;
   const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && D3.DECK[S.model]);
-  const D3_FORMS = window.__rp3dForms || 'MZ';      // the sizes that have been rendered so far
+  const D3_FORMS = 'SMLZ';      // the sizes that have been rendered
   const d3Want = () => d3Can() && S.d3 && D3_FORMS.includes(S.form);
   const LIGHT0 = { silver: 'amber', black84: 'mint', bauhaus: 'pearl', dat: 'ice' };
   // the light of a player's lamps and display: the screen colour that was picked, or its own
@@ -4425,16 +4458,17 @@ G.RP3D = { load, has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)],
       const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return;
       const pic = await D3.body(o, q, ink, alive, d.cards); if (pic && alive()) put(() => showPic(el, pic));
     } else if (d.kind === 'door') {
-      const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${D3.deep(D3.SZ).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], q, look.P); if (!alive()) return;
+      const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${(D3.deep(D3.SZ) / (d.k || 1)).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], D3.casQ(o, q), look.P); if (!alive()) return;
       const r = await D3.door(o, q, art, { id: d.id, d: d.d, radii: d.radii, runs: d.runs }, alive); if (!r || !alive()) return;
       put(() => { showPic(el, r.pic); st.d3door = r; drawHubs(st, true); });
     } else if (d.kind === 'dcas') {      // the DAT cassette, open in the deck or (shut) as it looks outside it
-      const art = await inkOf(`<g transform="translate(${(73.2 - l.x).toFixed(3)} ${(20 - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P); if (!alive()) return;
+      const art = await inkOf(`<g transform="translate(${((d.at ? d.at[0] : 73.2) - l.x).toFixed(3)} ${((d.at ? d.at[1] : 20) - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P); if (!alive()) return;
       const r = D3.dcas(o, q, art, { d: d.d, radii: d.radii, runs: d.runs }, d.shut); put(() => { showPic(el, r.pic); if (!d.shut) { st.d3door = r; drawHubs(st, true); } });
     } else if (d.kind === 'heads') sized(D3.heads(o, q));
     else if (d.kind === 'card') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (alive()) { const pic = D3.card(o, q, rect, ink); put(() => showPic(el, pic)); } }
     else if (d.kind === 'glass') { const pic = D3.glass(o, q, d.r); put(() => showPic(el, pic)); }
-    else if (d.kind === 'sprite') sized(D3.sprite(o, q, d.n, d.tint, d.flat));
+    else if (d.kind === 'shade') { const pic = D3.shade(o, q, rect); put(() => showPic(el, pic)); }
+    else if (d.kind === 'sprite') sized(D3.sprite(o, q, d.n, d.tint, d.flat, d.high));
     else if (d.kind === 'gears') { p.gt = l.turn || 0; const pic = D3.gears(o, q, rect, p.gt); put(() => showPic(el, pic)); }
     else if (d.kind === 'motor') { p.mk = null; p.at3 = p.at3 || 0; const n = p.at3, pic = D3.gears(o, q, rect, n, 'motor'); put(() => showPic(el, pic)); }
     else if (d.kind === 'knob') { p.at3 = D3.knobAt(o, l.deg || 0); const pic = D3.knob(o, q, rect, p.at3, d.rad, d.n); p.mk = null; put(() => showPic(el, pic)); }
@@ -4924,7 +4958,8 @@ G.RP3D = { load, has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)],
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
   const metered = () => S.form === 'M' || S.form === 'L' || !!(stage && (stage.parts.needle0 || stage.parts.bars));      // is there a meter to move (some of the small ones have one too)
-  function wantFrames() { return !!stage && visible && (metered() && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy()); }
+  function wantFrames() { return !!stage && visible && (metered() && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy() || hubsRun()); }
+  const hubsRun = () => { const p = stage.d3door && stage.parts.reelLHub; return !!(p && p.anim && p.anim.playState === 'running'); };      // the studio's hubs are drawn by this loop, also on a player without a meter
   /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
      it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
   let loopWin = null, loopId = 0, lastTick = 0;
