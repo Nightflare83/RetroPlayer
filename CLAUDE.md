@@ -53,6 +53,9 @@ in plain words, never assume he can read code, and never leave him a step he has
   (`l.d3`). In the runtime: `paint3d`, `drawHubs`, `relight`. Displays, song text and lettering stay the engine's own;
   a key's symbol is printed in fresh ink (`data-fresh`, after the colourway's `map`). Lived-in: grime where little light
   falls, keys rubbed smooth. Technix's transport lies behind smoked glass (`smoke`), its posts, roller and tape are live.
+  Its metal is satin and turned, never mirror-like (he disliked that): the parts named in `MECH` (dat.py) get their own small
+  lamps (light.py) that draw fans of light. Copper and brass are `hue` circles in `DECK.dat`. The loading gears turn with the
+  posts (`datGear`, job `gears`, 36 positions); the drum's screws turn with the heads (`datHeads`).
 - v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
   A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
   build further units until he says which comes next.

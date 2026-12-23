@@ -58,7 +58,10 @@ async def deck(p, md, half):
         await pg.mouse.move(2, 2); c0 = await ev(f"T.sum('{key}')"); b0 = await ev("T.sum('base').h"); w = (await ev("T.I().where('key:play')"))[:2]; await pg.mouse.move(*w); await pg.mouse.down(); await pause(200); c1 = await ev(f"T.sum('{key}')"); await pg.mouse.up(); await pause(900)
         c2 = await ev(f"T.sum('{key}')"); check('PLAY goes in under the finger', c1['h'] != c0['h']); check('and the music plays', await ev("!Spicetify.Player.data.isPaused"))
         if stays: check('it stays in with its lamp lit', c2['g'] > c1['g'] + 1, [round(c1['g'], 1), round(c2['g'], 1)])
-        if dat: await pause(3500)      # the drum runs up and the tape is threaded first
+        if dat:      # the drum runs up and the tape is threaded first: the loading gears turn meanwhile, and stand still after
+            gs = [];
+            for _ in range(24): gs.append((await ev("T.sum('gears')"))['h']); await pause(110)
+            await pause(900); e0 = await ev("T.sum('gears').h"); await pause(500); e1 = await ev("T.sum('gears').h"); check('the gears turn while the tape is threaded, then stand', len(set(gs)) >= 5 and e0 == e1, len(set(gs)))
         n = await hubs(6); check('the hubs turn', n >= 5, n)
         deg = await ev("""async()=>{const a=T.st().parts.reelLHub,g=()=>{const e=a.anim;return -360*e.effect.getComputedTiming().progress};const r=[];let l=g();for(let i=0;i<20;i++){await new Promise(q=>setTimeout(q,40));let n=g(),d=n-l;if(d>180)d-=360;if(d<-180)d+=360;r.push(d);l=n}return r}"""); check('and all one way, as the tape runs', all(d <= .01 for d in deg) and sum(deg) < -3, round(sum(deg)))
         cost = await ev("""async()=>{const D=RP3D.hub;let t=0,n=0;RP3D.hub=(...a)=>{const s=performance.now();D(...a);t+=performance.now()-s;n++};await new Promise(r=>setTimeout(r,3000));RP3D.hub=D;return [t/30,n]}"""); check('turning them costs under 6 % of one core', cost[0] < 6, [round(cost[0], 2), cost[1]])

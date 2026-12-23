@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.9.0';
+  const VERSION = '4.9.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -908,6 +908,7 @@
     else if (d.kind === 'card') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (alive()) { const pic = D3.card(o, q, rect, ink); put(() => showPic(el, pic)); } }
     else if (d.kind === 'glass') { const pic = D3.glass(o, q, d.r); put(() => showPic(el, pic)); }
     else if (d.kind === 'sprite') sized(D3.sprite(o, q, d.n, d.tint, d.flat));
+    else if (d.kind === 'gears') { p.gt = l.turn || 0; const pic = D3.gears(o, q, rect, p.gt); put(() => showPic(el, pic)); }
     else if (d.kind === 'knob') { p.at3 = D3.knobAt(o, l.deg || 0); const pic = D3.knob(o, q, rect, p.at3, d.rad); put(() => showPic(el, pic)); }
     else if (d.kind === 'cell') {
       const pic = D3.cell(o, q, rect, d.down || !!p.held, d.lit, d.L);
@@ -1492,7 +1493,8 @@
     // the tape, the posts and the roller
     const ld = easeIO(DATS.load), key = Math.round(ld * 400) * 100 + Math.round(DATS.pin * 40);
     if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin); p.datMech.el.innerHTML = svg; p.datMech.svg = svg;
-      if (p.post0) { const at = RPE.datPlaces(ld, DATS.pin); for (const n in at) { const q = p[n]; if (q) { q.l.at = at[n]; placePart(q, q.l); } } } }
+      if (p.post0) { const at = RPE.datPlaces(ld, DATS.pin); for (const n in at) { const q = p[n]; if (q) { q.l.at = at[n]; placePart(q, q.l); } }
+        const g = p.gears, n = RPE.datGear(ld); if (g && g.gt !== n && !stage.busy) { g.l.turn = n; paint3d(stage, g, g.l); } } }
     // the supply reel pays out the tape the posts pull from the cassette, and takes it back as they return
     const len = RPE.datTapeLen(ld), hub = p.reelLHub;
     if (DATS.len >= 0 && len !== DATS.len && hub && hub.anim) {

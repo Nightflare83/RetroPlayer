@@ -12,7 +12,7 @@ def slot(pts,w):
     arc=lambda c,p,s:[(c[0]+(p[0]-c[0])*cos(s*pi*i/10)-(p[1]-c[1])*sin(s*pi*i/10),c[1]+(p[0]-c[0])*sin(s*pi*i/10)+(p[1]-c[1])*cos(s*pi*i/10)) for i in range(1,10)]
     return L_+arc(pts[-1],L_[-1],-1)+R_[::-1]+arc(pts[0],R_[0],-1)
 def post(x,y,z0=zP):
-    X,Y=at(x,y,-7); lathe('cap',X,Y,[(3.0,z0+1),(3.0,-9),(3.75,-8.7),(3.8,-8.2),(3.8,-7.6),(3.45,-7.1),(2.2,-6.9),(1.9,-6.6),(.9,-6.35),(.2,-6.3)],chrome,64,30)
+    X,Y=at(x,y,-7); lathe('cap',X,Y,[(3.0,z0+1),(3.0,-9),(3.75,-8.7),(3.8,-8.2),(3.8,-7.6),(3.45,-7.1),(2.2,-6.9),(1.9,-6.6),(.9,-6.35),(.2,-6.3)],spun('ground',X,Y,0,.34,.85,.62),64,30)      # ground steel: satin, so its light is a soft fan, not a mirror
 def pinch(x,y):
     X,Y=at(x,y,-7); lathe('cap',X,Y,[(6,-19),(6,-8.2),(5.6,-7.6),(2.9,-7.4)],rubber,64,30,False); lathe('cap',X,Y,[(2.9,-7.7),(2.7,-6.9),(1.9,-6.7),(.9,-6.2),(.2,-6.15)],steel,48,30)
 if BODY:
@@ -47,23 +47,62 @@ if BODY:
         for y in (29,63): X,Y=at(x+(2.0 if s_>0 else 3.4),y,-15); lathe('gs',X,Y,[(1.35,-15.1),(1.3,-14.5),(.95,-14.25),(.5,-14.25),(.45,-14.7),(.1,-14.7)],steel,24,30)
     for i,(x,y) in enumerate(((22,22),(212,22),(22,146),(212,146))):
         X,Y=at(x,y,zP); lathe('screw',X,Y,[(2.9,zP+.02),(2.9,zP+.7),(2.5,zP+1.1),(.3,zP+1.3)],steel,40); a=(.5,1.3,2.1,.17)[i]; mesh('slot',[P(X+cos(a)*i_*2.2-sin(a)*j_*.38,Y+sin(a)*i_*2.2+cos(a)*j_*.38,zP+1.35) for i_,j_ in ((-1,-1),(1,-1),(1,1),(-1,1))],[(0,1,2,3)],black0)
-    dx,dy,dr=DAT_DRUM; X,Y=at(dx,dy,-5); drumM=spun('drumm',X,Y,0,.17,.85,.50); low=spun('low',X,Y,0,.24,.8,.26)
+    # turned metal as a lathe leaves it: satin, with fine rings that differ a little in shade; never a mirror
+    def turned(name,x,y,rough,base,aniso=.93,rings=.5,tint=(1,1,1)):
+        m=spun(name,x,y,0,rough,aniso,base); vm=next(n for n in m.t.nodes if n.type=='VECT_MATH' and n.operation=='SUBTRACT'); ln=m.n('ShaderNodeVectorMath',operation='LENGTH'); fl_=m.n('ShaderNodeVectorMath',operation='MULTIPLY'); m.l(vm.outputs[0],fl_.inputs[0]); fl_.inputs[1].default_value=(1,1,0); m.l(fl_.outputs[0],ln.inputs[0])
+        nz=m.n('ShaderNodeTexNoise',noise_dimensions='1D'); m.l(ln.outputs['Value'],nz.inputs['W']); nz.inputs['Scale'].default_value=210; nz.inputs['Detail'].default_value=3
+        mr=m.n('ShaderNodeMapRange'); m.l(nz.outputs[0],mr.inputs[0]); mr.inputs[1].default_value=.25; mr.inputs[2].default_value=.75; mr.inputs[3].default_value=base*(1-rings*.6); mr.inputs[4].default_value=base*(1+rings*.6)
+        cc=m.n('ShaderNodeCombineColor'); [m.l(m.math('MULTIPLY',mr.outputs[0],k),cc.inputs[i]) for i,k in enumerate(tint)]; m.l(cc.outputs[0],m.inp('Base Color')); return m
+    def tube(name,pts,z,r,mat):
+        c=bpy.data.curves.new(name,'CURVE'); c.dimensions='3D'; c.bevel_depth=r*U; c.bevel_resolution=3; s_=c.splines.new('POLY'); s_.points.add(len(pts)-1); s_.use_cyclic_u=True
+        for p,q_ in zip(s_.points,pts): p.co=(*P(*q_,z),1)
+        o=bpy.data.objects.new(name,c); col.objects.link(o); c.materials.append(mt(mat)); return o
+    brass=lambda n,x,y:turned(n,x,y,.27,.62,.8,.25,(1.12,.80,.40))
+    # the head drum: a satin outer ring the tape runs round, a step down to the disc the heads are screwed to, a dark hub
+    dx,dy,dr=DAT_DRUM; X,Y=at(dx,dy,-5); drumM=turned('drumm',X,Y,.33,.80,.9,.32); drumI=turned('drumi',X,Y,.40,.52,.9,.34); low=turned('dlowm',X,Y,.30,.22); hubM=satin('dhubm',(.020,.021,.023),.34,.5)
     lathe('dbase',X,Y,[(24,zP),(24,zP+1.6),(23.2,zP+2.4),(20.6,zP+2.5)],pm,128,30,False); lathe('dlow',X,Y,[(20.4,zP),(20.4,-15.6),(19.8,-15),(17.5,-15)],low,128,30,False)
-    lathe('drum',X,Y,[(dr,-14.4),(dr,-6.0),(dr-.9,-5.1),(dr-1.6,-5.0),(6.8,-5.0),(6.5,-5.5),(6.0,-5.5),(5.7,-5.0),(5.5,-3.9),(4.9,-3.4),(2.7,-3.4),(2.4,-3.8),(2.3,-6)],drumM,160,22,False); lathe('dh',X,Y,[(2.4,-5.8),(.1,-5.8)],black0,32)
-    for a in (.5,2.6,4.7): lathe('ds',X+10.6*cos(a),Y+10.6*sin(a),[(1.35,-5.0),(1.3,-4.55),(1.0,-4.3),(.5,-4.3),(.45,-4.7),(.1,-4.7)],steel,24,30)
-    X,Y=at(*DAT_CAP,-7); lathe('capb',X,Y,[(5.2,zP),(5.2,-19),(4.6,-18.4),(2.6,-18.3)],steel,64,30,False); lathe('capstan',X,Y,[(2.6,-19),(2.6,-7.2),(2.2,-6.7),(.2,-6.6)],chrome,64,30)
-    # the inclined posts and the sensor that stand beside the drum, small and fixed, and the motor's cover
-    for x,y in ((91,136),(143,137)): X,Y=at(x,y,-12); lathe('fix',X,Y,[(2.4,zP),(2.4,-13),(1.9,-12.4),(.2,-12.2)],steel,40,30)
-    # the loading motor's gears, of pale nylon: the large one drives the posts' slides, the small one drives it
-    nylon=satin('nylon',(.42,.40,.36),.42,.45)
-    def gear(x,y,r,n,z,holes):
-        X,Y=at(x,y,z); pts=[]
+    lathe('drum',X,Y,[(dr,-14.4),(dr,-6.0),(dr-.35,-5.35),(dr-1.0,-5.0),(12.7,-5.0),(12.35,-5.3),(12.3,-6.4)],drumM,192,22,False)
+    lathe('drumi',X,Y,[(12.32,-6.3),(6.7,-6.3)],drumI,160,22,False); lathe('dhubr',X,Y,[(6.9,-6.4),(6.9,-4.9),(6.5,-4.4),(4.3,-4.3),(4.0,-4.7)],hubM,96,30,False)
+    lathe('drumb',X,Y,[(4.05,-4.8),(3.9,-4.0),(3.5,-3.7),(2.0,-3.65),(1.8,-4.1),(1.8,-6)],brass('dbr',X,Y),64,30,False); lathe('dh',X,Y,[(1.9,-5.6),(.1,-5.6)],black0,32)
+    # (the three screws of that disc turn with the heads: the engine draws them, datHeads)
+    # the capstan stands in its bearing: a blackened housing, a bronze sleeve, the ground shaft
+    X,Y=at(*DAT_CAP,-7); lathe('capb',X,Y,[(5.4,zP),(5.4,-19.4),(4.9,-18.8),(3.9,-18.7),(3.8,-19)],blued,64,30,False); lathe('capr',X,Y,[(3.85,-19),(3.7,-18.3),(2.6,-18.2)],brass('capbr',X,Y),64,30,False); lathe('capstan',X,Y,[(2.6,-19),(2.6,-7.2),(2.2,-6.7),(.2,-6.6)],spun('ground',X,Y,0,.34,.85,.62),64,30)
+    # the inclined posts that stand beside the drum, small and fixed
+    for x,y in ((91,136),(143,137)): X,Y=at(x,y,-12); lathe('fix',X,Y,[(2.4,zP),(2.4,-13.6),(2.1,-12.9),(1.2,-12.35),(.2,-12.15)],steel,40,40)
+    # the loading gears: the large one, of dark moulded nylon, drives the posts' slides; the motor's brass pinion drives it
+    nylon=satin('nylon',(.105,.108,.115),.36,.5); MOD=.58
+    gearparts=[]      # they turn while the tape is threaded: job=gears renders every position over the plate behind them
+    def gear(x,y,n,z,mat,ph,web):
+        n0=set(bpy.data.objects); X,Y=at(x,y,z); r=MOD*n/2; ra,rf=r+MOD*.92,r-MOD*1.1; pts=[]
         for i in range(n):
-            for a,q_ in ((-.27,r-1.15),(-.14,r),(.14,r),(.27,r-1.15)): t=2*pi*(i+a)/n; pts.append((X+q_*cos(t),Y+q_*sin(t)))
-        plate('gear',pts,[circ(X+r*.56*cos(.4+2*pi*i/holes),Y+r*.56*sin(.4+2*pi*i/holes),r*.17,24) for i in range(holes)] if holes else [],zP+.3,z,nylon,.18,2)
-        lathe('gb',X,Y,[(r*.30,z-.1),(r*.28,z+1.1),(r*.2,z+1.3)],nylon,40,30,False); lathe('ga',X,Y,[(r*.2,z+.6),(r*.17,z+1.9),(.1,z+2.0)],steel,32,40)
-    gear(188,96,11.2,30,-19,5); gear(188,113.4,6.4,16,-17.6,0)
-    X,Y=at(43,112,-17); lathe('motor',X,Y,[(15.5,zP),(15.5,-17.6),(14.6,-16.8),(5.6,-16.6),(5.2,-16.0),(4.4,-15.8),(1.7,-15.8),(1.5,-14.6),(.2,-14.5)],spun('rotor',X,Y,0,.28,.24,.40),128,30)
+            for a,q_ in ((-.30,rf),(-.235,r-.12),(-.12,ra-.06),(-.085,ra),(.085,ra),(.12,ra-.06),(.235,r-.12),(.30,rf)): t=ph+2*pi*(i+a)/n; pts.append((X+q_*cos(t),Y+q_*sin(t)))
+        if web:
+            # a rim, five spokes and a hub, thinner between them
+            wn=[]
+            for i in range(5):
+                c0=ph+2*pi*(i+.5)/5; arc=lambda rr_,g,s_:[(X+rr_*cos(c0+s_*t_),Y+rr_*sin(c0+s_*t_)) for t_ in [(-1+2*j/8)*(pi/5-g/rr_) for j in range(9)]]
+                wn.append(arc(rf-1.75,1.0,1)+arc(4.3,1.0,-1))
+            plate('gear',pts,wn,zP+.3,z,mat,.14,3); lathe('gr',X,Y,[(rf-.35,z-.02),(rf-.45,z+.3),(rf-1.25,z+.3),(rf-1.35,z-.02)],mat,96,30,False)
+            lathe('gb',X,Y,[(3.5,z-.1),(3.4,z+1.5),(3.0,z+1.9),(1.9,z+1.9)],mat,48,30,False)
+        else: plate('gear',pts,[],zP+.3,z,mat,.12,3); lathe('gb',X,Y,[(2.9,z-.1),(2.8,z+1.3),(2.5,z+1.6),(1.4,z+1.6)],mat,48,30,False)
+        k=1.9 if web else 1.4; lathe('ga',X,Y,[(k,z+1.2),(k,z+2.3),(k-.3,z+2.6),(.1,z+2.65)],steel,32,40)
+        if web: ring_=[(X+2.55*cos(t),Y+2.55*sin(t)) for t in [2*pi*j/30 for j in range(31)]]; ribbon('clip',ring_,z+1.9,z+2.2,.5,steel)      # the ring that holds it on its shaft
+        gearparts.append((X,Y,1 if web else -2,[o for o in bpy.data.objects if o not in n0]))
+    gear(187,95,40,-19,nylon,pi/2,True); gear(187,95+MOD*30,20,-17.6,brass('pin',*at(187,95+MOD*30,-17.6)),-pi/2+pi/20,False)
+    # the direct-drive motor, seen from its stator: six coils of enamelled copper round a bronze bearing, on a dark board
+    mx_,my_=43,112; X,Y=at(mx_,my_,-19); board=satin('board',(.010,.016,.013),.30,.5); copper=M('copper',Base_Color=(.62,.27,.12),Metallic=.9,Roughness=.30,Coat_Weight=.5,Coat_Roughness=.12)
+    lathe('mring',X,Y,[(17.2,zP),(17.2,-19.6),(16.8,-19.1),(15.5,-19.0),(15.1,-19.4),(15.1,-22.4)],turned('mringm',X,Y,.30,.20),160,30,False); lathe('board',X,Y,[(15.2,-22.3),(.2,-22.3)],board,96)
+    for k in range(6):
+        c0=2*pi*(k+.5)/6
+        for t_ in range(6):
+            d=.42+t_*.46; ro=14.4-d; ri=max(5.6+d,(d+.95)/.5); hw=lambda r_:pi/6-math.asin(min(.95,(.12+d)/r_)); p_=[]
+            p_+=[(ro,-hw(ro)+2*hw(ro)*j/10) for j in range(11)]+[(ri,hw(ri)-2*hw(ri)*j/6) for j in range(7)]
+            q_=[(X+r_*cos(c0+a_),Y+r_*sin(c0+a_)) for r_,a_ in p_]
+            for _ in range(2): q_=[z_ for i,p in enumerate(q_) for z_ in ((p[0]*.78+q_[(i+1)%len(q_)][0]*.22,p[1]*.78+q_[(i+1)%len(q_)][1]*.22),(p[0]*.22+q_[(i+1)%len(q_)][0]*.78,p[1]*.22+q_[(i+1)%len(q_)][1]*.78))]
+            for lay in range(2): tube('coil',q_,-21.6+lay*.5+(.18 if t_ in(2,3) else 0),.25,copper)
+    lathe('mb',X,Y,[(5.3,-22.3),(5.3,-19.2),(4.9,-18.7),(3.4,-18.6),(3.1,-19)],blued,64,30,False); lathe('mbr',X,Y,[(3.2,-19),(3.1,-18.2),(2.8,-18),(1.7,-18)],brass('mbrm',X,Y),64,30,False); lathe('msh',X,Y,[(1.7,-18.6),(1.7,-16.8),(1.4,-16.5),(.1,-16.45)],steel,32,40)
+    for a in (-pi/2,pi/6,5*pi/6):
+        x_,y_=X+19*cos(a),Y+19*sin(a); cyl('mlug',x_,y_,2.9,zP,-20.6,blued,.3); lathe('mls',x_,y_,[(1.75,-20.7),(1.7,-20),(1.35,-19.7),(.7,-19.7),(.65,-20.2),(.1,-20.2)],steel,24,30)
 if JOB in('post','roller'):
     if JOB=='post': post(*DAT_POST[1][2]); R_=(DAT_POST[1][2][0]-6,DAT_POST[1][2][1]-6,12,12)
     else: pinch(160,110); R_=(152,102,16,16)
@@ -105,3 +144,4 @@ DEFD={'dshell':DAT_RECT,'dshellT':DAT_RECT,'dirr':DAT_RECT,'dpack':RD(hn,17),'dh
 if JOB in('post','roller'): DEFD[JOB]=R_
 def tlamp(): bulb(117,wy+2.5,-3.2,(117,95,-20),130,2.6,2.1,'bay')      # the transport's own lamp, a short tube behind the glass's upper edge
 if JOB!='G': tlamp()
+MECH=('drum','drumi','drumb','dlow','ds','mring','mb','mbr','capr','gear','gb','gr','coil','mls','msh','ga','clip','gs','screw','cap','capstan')      # turned and wound parts: small lamps beside the glass draw the light on them in fans (light.py)

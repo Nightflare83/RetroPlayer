@@ -1,5 +1,6 @@
 """The lamps, the camera and the render (run by scene.py)."""
 # ------------------------------------------------ light: soft cards, brightest in the middle, each in its own group
+F1,F2,F3=[float(v) for v in args.get('fans','3,1.6,28').split(',')]
 GR=['amb','L','C','R','vfd','led','bay']
 for g in GR: vl.lightgroups.add(name=g)
 def card(name,grp,loc,to,w,h,s,soft=.35,tilt=0):
@@ -21,12 +22,14 @@ def link(ls,name,pred,state='INCLUDE'):
     for l in ls: l.light_linking.receiver_collection=c
 C=(2.8,1.25,0); GLS=('window','vfdglass','mglass','gsheet','front','back','headend','rim','winp','weld') if CLS[0]=='C' or BODY else ('window','vfdglass','winp')
 S=lambda n:n in GLS
-k1=card('L_key','amb',(1.4,8.2,7.2),C,8,3.0,20.,.4); k2=card('L_sheen','amb',(2.8,6.2,11.5),C,9,1.8,9.,.5); k3=card('L_low','amb',(2.8,-6.2,10),C,8,2.4,4.6,.5); link([k2,k3],'nogl',lambda n:not S(n))
+k1=card('L_key','amb',(1.4,8.2,7.2),C,8,3.0,20.,.4); k2=card('L_sheen','amb',(2.8,6.2,11.5),C,9,1.8,9.,.5); k3=card('L_low','amb',(2.8,-6.2,10),C,8,2.4,4.6,.5); MT=lambda n:n in globals().get('MECH',()); link([k2,k3],'nogl',lambda n:not S(n) and not MT(n))
 # three positions of the same tall softbox, with a narrow helper on the far side: only the metal and the keys see them
 for g,x,x2 in (('L',-.9,6.6),('C',2.9,9.4),('R',6.8,-1.4)):
-    a=card('L_strip'+g,g,(x,3.0,15),(1.4+x*.5,1.25,0),2.0,11,38.,.5); b=card('L_help'+g,g,(x2,3,15),(1.4+x2*.5,1.25,0),.9,10,15.,.5); link([a,b],'metal'+g,lambda n:not S(n))
+    a=card('L_strip'+g,g,(x,3.0,15),(1.4+x*.5,1.25,0),2.0,11,38.,.5); b=card('L_help'+g,g,(x2,3,15),(1.4+x2*.5,1.25,0),.9,10,15.,.5); link([a,b],'metal'+g,lambda n:not S(n) and not MT(n))
     # the panes mirror a window across the room, a leaning bright patch, very faint
     p1=card('L_pane'+g,g,(x+.6,3.2,15),(1.7+x*.5,1.25,0),2.3,12,.62,.10,-11); p2=card('L_paneb'+g,g,(x+3.4 if g!='R' else x-6.9,3.2,15),(3.1+x*.5,1.25,0),.7,12,.42,.16,-11); p3=card('L_panec'+g,g,(x+7.6 if g!='R' else x-4.8,3.2,15),(3.1+x*.5,1.25,0),1.9,12,.5,.12,-11); link([p1,p2,p3],'panes'+g,S)
+if 'MECH' in globals() and (BODY or JOB in('post','roller')):
+    ff=[card('L_mech'+n,g,l,(1.17,1.3,-.1),w_,h_,e,.5) for n,g,l,w_,h_,e in (('a','bay',(-2.6,5.2,9.5),1.1,1.1,F1),('b','bay',(5.4,3.6,10),.9,.9,F2),('c','amb',(-1.2,5.6,12),2.2,2.2,F3))]; link(ff,'fans',MT)
 # the wound tape and the pale plastics get a small lamp each side, for the fans of light
 if JOB=='pack':
     for n,l in (('a',(-3.6,-3.2,12)),('b',(5.6,6.4,12))): card('L_fan'+n,'amb',l,(1.2,1.4,0),1.0,1.0,60.,.5)
@@ -62,7 +65,7 @@ sc.render.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SPP; cy.use
 sc.render.use_persistent_data=True; vl.cycles.denoising_store_passes=True
 sc.render.resolution_x=int(W*SC); sc.render.resolution_y=int(H*SC); sc.render.film_transparent=True
 if MODEL!='dat': CAS=(CX-3,CY-3,cw*K+6,ch*K+6); DEF={'shell':CAS,'shellT':CAS,'irrcas':CAS,'inside':CAS,'pack':(CX+28.8*K-42,CY+27.6*K-43,86,86),'hub':(CX+28.8*K-19,CY+27.6*K-20,40,40),'heads':(CX+38,CY+(ch-6)*K,96,24)}
-if BODY: DEF={'knob':LAY.get('knob'),'cap':LAY.get('cap'),'G':LAY.get('win')}
+if BODY: DEF={'knob':LAY.get('knob'),'cap':LAY.get('cap'),'G':LAY.get('win'),'gears':LAY.get('gears')}
 if MODEL=='dat' and not BODY: DEF=DEFD
 a=[float(v) for v in CROP.split(',')] if CROP else DEF.get(JOB)
 if a:
@@ -76,5 +79,10 @@ if JOB in('hub','dhub','knob'):
     for f in range(a,b):
         R=Matrix.Translation(piv)@Matrix.Rotation(-math.radians(f*stp),4,'Z')@Matrix.Translation(-piv)
         for o,mw in base: o.matrix_world=R@mw
+        sc.render.filepath=OUT.replace('#','%02d'%f); bpy.ops.render.render(write_still=True)
+elif JOB=='gears':      # one of the large gear's five spokes to the next: 72 degrees, in steps of two; the pinion goes round twice as fast, the other way
+    vl.update(); base=[(o,o.matrix_world.copy(),Vector(P(x,y,0)),k) for x,y,k,ps in gearparts for o in ps]; a,b=[int(v) for v in args.get('frames','0-36').split('-')]
+    for f in range(a,b):
+        for o,mw,piv,k in base: o.matrix_world=Matrix.Translation(piv)@Matrix.Rotation(-math.radians(f*2*k),4,'Z')@Matrix.Translation(-piv)@mw
         sc.render.filepath=OUT.replace('#','%02d'%f); bpy.ops.render.render(write_still=True)
 else: sc.render.filepath=OUT; bpy.ops.render.render(write_still=True)

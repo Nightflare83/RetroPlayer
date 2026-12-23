@@ -1770,14 +1770,16 @@ function studio(md, layers, st) {
     const b = D3_BT[n], c = b ? [[b[0] + D.bt[0], 12.4 + D.bt[1], b[1], 17.2], n === 'btnM' || n === 'btnSet' && !!st.drawer, n === 'btnM', D.lamp] : D.cell(n, l, on[n], st);
     if (c) { cellOf(n, ...c); if (/^lamp/.test(n)) continue; }
     if (l.kind !== 'hit' && !(l.svg || '').trim()) continue;
-    if (n === 'datMech') { out.push(l); for (const s of ['post0', 'post1', 'roller']) { const r = s === 'roller' ? 8 : 6; pic(s, 'part', [-r, -r, 2 * r, 2 * r], '', { kind: 'sprite', n: s.replace(/\d/, ''), flat: true }, { at: datAt(st)[s] }); } continue; }
+    if (n === 'datMech') { pic('gears', 'part', [173, 81, 28, 41], '', { kind: 'gears' }, { turn: datGear(datAt(st).t) }); out.push(l); for (const s of ['post0', 'post1', 'roller']) { const r = s === 'roller' ? 8 : 6; pic(s, 'part', [-r, -r, 2 * r, 2 * r], '', { kind: 'sprite', n: s.replace(/\d/, ''), flat: true }, { at: datAt(st)[s] }); } continue; }
     if (/^cas(Title|Artist)$/.test(n) && md !== 'dat') { const [ox, oy] = D.cas; out.push(Object.assign({}, l, { x: r2(D3_TO(l.x - ox, 280, -5.5) + ox), y: r2(D3_TO(l.y - oy, 125, -5.5) + oy) })); continue; }
     out.push(l);
   }
   return out;
 }
+// how far the loading gears have turned, in steps of two degrees: they drive the posts, so they turn only while those travel
+const datGear = (t) => Math.round(t * 118);
 // where the Technix's two guide posts and its pinch roller stand: load 0 to 1, pin 0 to 1 (3D mode; datMech draws them itself)
-function datPlaces(t, pin) { const R = datPinch(1, t >= .999 ? pin : 0).roller; return { post0: qb(DG_POST[0], t), post1: qb(DG_POST[1], t), roller: [R[0], R[1]] }; }
+function datPlaces(t, pin) { const R = datPinch(1, t >= .999 ? pin : 0).roller; return { t, post0: qb(DG_POST[0], t), post1: qb(DG_POST[1], t), roller: [R[0], R[1]] }; }
 const datAt = (st) => { const t = st.datLoad == null ? (st.playing ? 1 : 0) : st.datLoad; return datPlaces(t, st.datPin == null ? (st.playing && t >= 1 ? 1 : 0) : st.datPin); };
 
 /* ================================================================== BLACK '84: the logic-control deck */
@@ -2092,20 +2094,34 @@ function datMech(t, pin = 0) {
   const d = (t > .002 ? datTape(t, pin) : '') || `M${DG_EXIT[0].join(' ')} L${DG_EXIT[1].join(' ')}`;      // not pulled out yet: straight across the mouth
   if (d) s += `<path d="${d}" fill="none" stroke="#2a1a0e" stroke-width="2.2" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#a37a4c" stroke-width=".5" stroke-opacity=".55" stroke-linejoin="round"/>`;
   if (FLAT) return s + '</g>';
-  s += [A, B].map(([x, y]) => `<circle cx="${r2(x)}" cy="${r2(y + .8)}" r="4.2" fill="#000" opacity=".45"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3.8" fill="#4d5359"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3" fill="#c4cbd1"/><circle cx="${r2(x - .9)}" cy="${r2(y - 1)}" r="1.1" fill="#fff" opacity=".85"/>`).join('');
+  s += [A, B].map(([x, y]) => `<circle cx="${r2(x)}" cy="${r2(y + .8)}" r="4.2" fill="#000" opacity=".45"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3.8" fill="#4d5359"/><circle cx="${r2(x)}" cy="${r2(y)}" r="3" fill="#7f868d"/><circle cx="${r2(x)}" cy="${r2(y)}" r="2" fill="#a3aab1"/><circle cx="${r2(x - .7)}" cy="${r2(y - .8)}" r=".75" fill="#fff" opacity=".7"/>`).join('');
   s += `<circle cx="${r2(pr[0])}" cy="${r2(pr[1] + .8)}" r="6.4" fill="#000" opacity=".4"/><circle cx="${r2(pr[0])}" cy="${r2(pr[1])}" r="6" fill="#141414"/><circle cx="${r2(pr[0])}" cy="${r2(pr[1])}" r="5.2" fill="none" stroke="#2c2c2e" stroke-width=".8"/><circle cx="${r2(pr[0])}" cy="${r2(pr[1])}" r="2" fill="#6a6c70"/>`;
   return s + '</g>';
 }
+// the head drum's face as a lathe leaves it: satin aluminium with fine rings, the light on it drawn out in fans (they stand
+// still while it turns), a step down to the disc the heads are screwed to, a dark hub with a bronze bearing
+function turnedDrum(P, x, y, r) {
+  const id = U(P), fan = (a, w, o, c, k) => { const p = (t) => `${r2(x + r * 1.3 * Math.cos(t))} ${r2(y + r * 1.3 * Math.sin(t))}`, t = a * Math.PI / 180, h = w * Math.PI / 360; return `<path d="M${x} ${y}L${p(t - h)}L${p(t + h)}Z" fill="${c}" opacity="${r2(o * k)}"/>`; };
+  const fans = (k) => [[218, 58, .42, '#fff'], [38, 58, .34, '#fff'], [214, 24, .32, '#fff'], [34, 24, .26, '#fff'], [128, 56, .34, '#12161a'], [308, 56, .34, '#12161a']].map(([a, w, o, c]) => fan(a, w, o, c, k)).join('');
+  let rings = ''; const R = rnd(907); for (let q = 7.4; q < r - .6; q += .62) rings += `<circle cx="${x}" cy="${y}" r="${r2(q)}" fill="none" stroke="${R() < .5 ? '#fff' : '#000'}" stroke-opacity="${r2(.03 + R() * .08)}" stroke-width=".4"/>`;
+  return `<clipPath id="${id}k"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><clipPath id="${id}i"><circle cx="${x}" cy="${y}" r="12.4"/></clipPath><filter id="${id}f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.5"/></filter>
+  <circle cx="${x}" cy="${y}" r="${r}" fill="#858c93"/><g clip-path="url(#${id}k)"><g filter="url(#${id}f)">${fans(1)}</g></g>
+  <circle cx="${x}" cy="${y}" r="12.4" fill="#5f666d"/><g clip-path="url(#${id}i)"><g filter="url(#${id}f)">${fans(.72)}</g></g>${rings}
+  <circle cx="${x}" cy="${y}" r="12.4" fill="none" stroke="#000" stroke-opacity=".5" stroke-width=".7"/><circle cx="${x}" cy="${y + .5}" r="12.6" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width=".35"/>`;
+}
 // the head drum's spinning parts: two head chips and the lead's line; the runtime turns it
 function datHeads(r) {
-  return `<rect x="${r - 2.2}" y="1.4" width="4.4" height="3.6" rx=".8" fill="#17191c"/><rect x="${r - 2.2}" y="${2 * r - 5}" width="4.4" height="3.6" rx=".8" fill="#17191c"/>
+  // the screws that hold the disc go round with it
+  const K = FLAT ? ['#4a5056', '#7b828a', '#0e1012'] : ['#5d646b', '#959ca3', '#1f2327'], sc = [.5, 2.6, 4.7].map((a) => { const u = r2(r + 9.6 * Math.cos(a)), v = r2(r + 9.6 * Math.sin(a)); return `<circle cx="${u}" cy="${v}" r="1.75" fill="#000" opacity=".45"/><circle cx="${u}" cy="${v}" r="1.45" fill="${K[0]}"/><circle cx="${u}" cy="${v}" r="1.15" fill="none" stroke="${K[1]}" stroke-width=".4"/><circle cx="${u}" cy="${v}" r=".6" fill="${K[2]}"/>`; }).join('');
+  return sc + `<rect x="${r - 2.2}" y="1.4" width="4.4" height="3.6" rx=".8" fill="#17191c"/><rect x="${r - 2.2}" y="${2 * r - 5}" width="4.4" height="3.6" rx=".8" fill="#17191c"/>
   <rect x="${r - .9}" y="1.6" width="1.8" height="1" fill="#d8b46a" opacity=".8"/><rect x="${r - .9}" y="${2 * r - 2.6}" width="1.8" height="1" fill="#d8b46a" opacity=".8"/>
   ${FLAT ? `<path d="M${r} 6V${r - 7.4}M${r} ${r + 7.4}V${2 * r - 6}" stroke="#000" stroke-opacity=".22" stroke-width=".7"/>` : `<line x1="${r}" y1="6" x2="${r}" y2="${2 * r - 6}" stroke="#fff" stroke-opacity=".14" stroke-width=".8"/>`}`;
 }
 // spinning at speed, the heads are only a soft dark band where they pass
 function datBlur(r) {
-  if (FLAT) return [[5.6, .055], [4.2, .06], [3, .07], [1.8, .07]].map(([w, o]) => `<circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#14161a" stroke-width="${w}" opacity="${o}"/>`).join('') + `<circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#d8b46a" stroke-width=".5" opacity=".14"/>`;
-  return `<circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#1a1d20" stroke-width="3.6" opacity=".34"/><circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#d8b46a" stroke-width=".5" opacity=".18"/>`;
+  const sc = `<circle cx="${r}" cy="${r}" r="9.6" fill="none" stroke="#14161a" stroke-width="2.9" opacity=".07"/><circle cx="${r}" cy="${r}" r="9.6" fill="none" stroke="#14161a" stroke-width="1.6" opacity=".07"/>`;
+  if (FLAT) return sc + [[5.6, .055], [4.2, .06], [3, .07], [1.8, .07]].map(([w, o]) => `<circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#14161a" stroke-width="${w}" opacity="${o}"/>`).join('') + `<circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#d8b46a" stroke-width=".5" opacity=".14"/>`;
+  return sc + `<circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#1a1d20" stroke-width="3.6" opacity=".34"/><circle cx="${r}" cy="${r}" r="${r - 3.2}" fill="none" stroke="#d8b46a" stroke-width=".5" opacity=".18"/>`;
 }
 // a band's height in segments (0-10), for a picture drawn without the runtime (renders, the showroom)
 const SPEC_N = 20, SPEC_S = 10;
@@ -2200,11 +2216,10 @@ function dat(o) {
   <text x="${wx + 12.4}" y="${wy + 88}" font-family="${FONT}" font-size="6.4" font-weight="600" letter-spacing="1" fill="#838b93" transform="rotate(-90 ${wx + 12.4} ${wy + 88})">DIRECT DRIVE</text>
   <text x="${wx + ww - 12.4}" y="${wy + 46}" font-family="${FONT}" font-size="6.4" font-weight="600" letter-spacing="1" fill="#838b93" transform="rotate(90 ${wx + ww - 12.4} ${wy + 46})">4 MOTORS</text></g>`;
   // the capstan, a polished steel pin
-  if (!FLAT) s += `<circle cx="${DG_CAP[0]}" cy="${DG_CAP[1] + .6}" r="3.2" fill="#000" opacity=".5"/><circle cx="${DG_CAP[0]}" cy="${DG_CAP[1]}" r="2.6" fill="#d4dade"/><circle cx="${DG_CAP[0] - .7}" cy="${DG_CAP[1] - .7}" r=".8" fill="#fff"/>`;
+  if (!FLAT) s += `<circle cx="${DG_CAP[0]}" cy="${DG_CAP[1] + .6}" r="3.2" fill="#000" opacity=".5"/><circle cx="${DG_CAP[0]}" cy="${DG_CAP[1]}" r="4.6" fill="#1b1e21"/><circle cx="${DG_CAP[0]}" cy="${DG_CAP[1]}" r="3.6" fill="#8d7340"/><circle cx="${DG_CAP[0]}" cy="${DG_CAP[1]}" r="2.6" fill="#8f979e"/><circle cx="${DG_CAP[0]}" cy="${DG_CAP[1]}" r="1.8" fill="#adb4ba"/><circle cx="${DG_CAP[0] - .6}" cy="${DG_CAP[1] - .7}" r=".6" fill="#fff" opacity=".7"/>`;
   // the head drum: a dark base ring, the chrome upper drum, its centre boss
   s += FLAT ? '</g>' : `<circle cx="${dx}" cy="${dy + 3}" r="${dr + 4}" fill="#000" opacity=".55" filter="url(#${P}b4)"/><circle cx="${dx}" cy="${dy}" r="${dr + 2.2}" fill="#26292d"/>
-  <radialGradient id="${wid}c" cx=".38" cy=".32" r=".72"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#b6bec5"/><stop offset="1" stop-color="#58606a"/></radialGradient>
-  <circle cx="${dx}" cy="${dy}" r="${dr}" fill="url(#${wid}c)"/></g>`;
+  ${turnedDrum(P, dx, dy, dr)}</g>`;
   const k = DG.casK, cw = DAT.W * k, cx = r2(DG.cx - cw / 2), cy = DG.casY;
   { const back = addDat(add, P, L, st, cx, cy, k, [226, 238, 255]); s += solid(() => back); }
   /* ---- printed on the glass: the maker, the model, what it is */
@@ -2239,9 +2254,8 @@ function dat(o) {
   add('drumBlur', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, datBlur(dr), { origin: [dr, dr] });
   add('drumHeads', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, datHeads(dr), { origin: [dr, dr] });
   // the drum's rim and the light on it stay where they are while the drum turns under them
-  add('drumGloss', 'still', dx - dr - 3, dy - dr - 3, 2 * dr + 6, 2 * dr + 6, `<linearGradient id="${gid}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".3" stop-color="#9aa3ab"/><stop offset=".52" stop-color="#e8ecef"/><stop offset=".75" stop-color="#6c747c"/><stop offset="1" stop-color="#c9d0d6"/></linearGradient>
-    <circle cx="${dr + 3}" cy="${dr + 3}" r="${dr}" fill="none" stroke="url(#${gid}r)" stroke-width="1.6"/><circle cx="${dr + 3}" cy="${dr + 3}" r="5.4" fill="#7e868e"/><circle cx="${dr + 3}" cy="${dr + 3}" r="2.4" fill="#2a2e32"/>
-    <path d="M${r2(dr + 3 - dr * .68)} ${r2(dr + 3 - dr * .5)} A${r2(dr * .82)} ${r2(dr * .82)} 0 0 1 ${r2(dr + 3 + dr * .18)} ${r2(dr + 3 - dr * .82)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>`);
+  add('drumGloss', 'still', dx - dr - 3, dy - dr - 3, 2 * dr + 6, 2 * dr + 6, `<linearGradient id="${gid}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe4e8"/><stop offset=".3" stop-color="#7d858c"/><stop offset=".52" stop-color="#aab1b7"/><stop offset=".75" stop-color="#4d545b"/><stop offset="1" stop-color="#9aa2a9"/></linearGradient>
+    <circle cx="${dr + 3}" cy="${dr + 3}" r="${dr - .3}" fill="none" stroke="url(#${gid}r)" stroke-width=".7"/><circle cx="${dr + 3}" cy="${dr + 3.5}" r="7" fill="#000" opacity=".4"/><circle cx="${dr + 3}" cy="${dr + 3}" r="6.8" fill="#1d2023"/><circle cx="${dr + 3}" cy="${dr + 3}" r="6.5" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".5"/><circle cx="${dr + 3}" cy="${dr + 3}" r="3.9" fill="#8d7340"/><circle cx="${dr + 3}" cy="${dr + 3}" r="3.3" fill="none" stroke="#e8cf92" stroke-opacity=".55" stroke-width=".6"/><circle cx="${dr + 3}" cy="${dr + 3}" r="1.9" fill="#0b0c0d"/>`);
   // the transport's own lamp: LOAD lights while the tape is threaded
   add('loadLed', 'part', wx + ww - 42, wy + 6, 34, 8, `<circle cx="3" cy="4" r="2" fill="${load >= 1 ? rgba(GRN, 1) : load > 0 ? rgba([255, 176, 84], 1) : '#1a1c1e'}"/>${load > 0 ? `<circle cx="3" cy="4" r="3" fill="${rgba(load >= 1 ? GRN : [255, 176, 84], .5)}" filter="url(#${P}b1)"/>` : ''}<text data-deco="1" x="9" y="6.4" font-family="${FONT}" font-size="6.4" font-weight="600" letter-spacing="1.1" fill="#939ba3">LOAD</text>`);
   // the window's glass: the reflection the transport is seen through (the cassette comes forward behind it on Eject)
@@ -2920,5 +2934,5 @@ function legs(model, cw, w, cond) {
   return { h, svg: `<defs>${defs}</defs>${floor}${xs.map((x) => contact(x + fw / 2, fw, fh + .2)).join('')}${xs.map(foot).join('')}${lip}` };
 }
 
-G.RPE = { NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datPlaces, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { datGear, NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech, datPlaces, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, PKT, TUN, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);
