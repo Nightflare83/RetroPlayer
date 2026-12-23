@@ -33,6 +33,14 @@ in plain words, never assume he can read code, and never leave him a step he has
 - Transport order on every player: Eject while playing stops the tape first, then opens; Play pushes the door shut; a skip or
   winding lifts the heads (`.rp-up`, `casSkip`) off the tape, on the Technix the pinch roller. The deck's spindles stay behind
   when the door tilts out; heads, tape, rollers and shell move as one (`DOOR_PARTS`). Lohr's lid opens by its grip (`hitLid`).
+- Keys travel under the finger (`pressPart`/`liftPart`/`settleKey`, `TRAVEL` per player) and latched keys free each other;
+  a key's symbol is 8 to 12.5 units (`rules.py`). Ozaki's bulbs glow and die slowly, Lohr's LCD digits linger (`cooling`).
+- Meters: true VU scale, the swing follows the voltage (`vuFrac`/`vuTurn` in engine.js, used by the needles, by Lohr's
+  edgewise meter `edgeMeter` and by the runtime's ballistics `VIS.df`); 0 VU stands at 71 % of the swing.
+- Lohr's displays are real LCDs (`lcdWindow`, `lcdTime`, `lcdText`: dark crystal, shadow, faint unlit segments, no glow).
+  A dial's light stays still while the disc turns (`discLight`). Fluorescent windows take the tint of their own light.
+- Sound: recipes `R` are played in four takes, through the player's own case and room (`BODY`, `soundPath`), from where
+  the key is (`panAt`); `windSound` loops while a winding key is held; a relay clicks at power-on (Vectonic, Technix).
 - v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
   A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
   build further units until he says which comes next.

@@ -160,6 +160,20 @@ async def main():
         await click('drawer'); await pg.wait_for_timeout(900)
         door = await pg.evaluate("[__retro._internals.stage.parts.door.wrap.style.transform, __retro._internals.stage.parts.cassette.wrap.style.transform]")
         check('Closing the drawer closes the door again', door == ['', ''], door)
+        # keys travel under the finger and come back; the VU scale is a voltmeter's
+        for k in ['silver', 'black84', 'bauhaus', 'dat']:
+            await model(k); await pg.wait_for_timeout(500)
+            off = "parseFloat((getComputedStyle(__retro._internals.stage.parts.key_ff.el).translate.split(' ')[1]) || 0)"
+            pt = await where('key:ff'); await pg.mouse.move(pt[0], pt[1]); await pg.mouse.down(); await pg.wait_for_timeout(150); d1 = await pg.evaluate(off)
+            await pg.mouse.up(); await pg.wait_for_timeout(450); d2 = await pg.evaluate(off)
+            check(f'{k}: a key goes down under the finger and springs back', d1 > .5 and abs(d2) < .05, [d1, d2])
+        await model('black84'); await pg.evaluate("Spicetify.Player.play()"); await pg.wait_for_timeout(1200); await pg.evaluate("Spicetify.Player.pause()"); await pg.wait_for_timeout(5500)
+        lit = await pg.evaluate("(() => { const c = __retro._internals.stage.parts.bars.cv, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; return n; })()")
+        check('black84: the level bars go dark after a pause, held peaks too', lit == 0, lit)
+        fr = await pg.evaluate("[-20, 0, 3].map((v) => +(__retro._internals.RPE || window.RPE).vuFrac(v).toFixed(3))")
+        check('VU meters follow the voltage: 0 VU at 71 % of the swing', fr == [.071, .708, 1], fr)
+        snd = await pg.evaluate("(async () => { const o = []; for (const m of ['silver', 'black84', 'bauhaus', 'dat']) { const d = await __retro._internals.sfxChain('wind', m); o.push(Math.max(...d[0].map(Math.abs))); } return o; })()")
+        check('winding is heard on every player, never loud', all(.02 < q < .4 for q in snd), [round(q, 2) for q in snd])
         # the transport behaves like a machine: Eject stops the tape before the door opens, Play pushes the door shut, one sound for each action
         V = "[__retro._internals.view('playing'), !!__retro._internals.ui.doorOpen]"
         for k, tape in [('silver', 'umi'), ('black84', 'kestrel'), ('bauhaus', 'nordOrange'), ('dat', 'meri')]:

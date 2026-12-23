@@ -1,7 +1,7 @@
 """Design rules, checked on every player, form and colour (python3 rules.py).
    Type: each text has a role size (engine TS, times the face's optical step, applied once).
    Components: keys of a kind share a height in each form; each player keeps one key gap and one padding in its recesses;
-   an icon is 7-10 units and a fixed share of its key; every click target is at least 14 units in its smaller side;
+   an icon is 8-12.5 units and a fixed share of its key; every click target is at least 14 units in its smaller side;
    no corner inside a recess is rounder than the recess. Brand marks, counter drums, the dot-matrix line, segment digits,
    scale numerals and cassette labels follow their own rules (checked by legib.py)."""
 import subprocess, json, sys
@@ -57,13 +57,13 @@ for md in SZF:
         ks = sorted([l for l in c['layers'] if l['name'].startswith('key_')], key=lambda l: l['x'])
         gaps[c['f']] = sorted({round(ks[i + 1]['x'] - ks[i]['x'] - ks[i]['w'], 1) for i in range(len(ks) - 1)})
     if len({tuple(v) for v in gaps.values()}) > 1: probs.append(f"{md}: key gaps differ between forms: {gaps}")
-# --- icons: 7-10 units
+# --- icons: 8-12.5 units
 for c in data:
     for l in c['layers']:
         if not l['name'].startswith('key_'): continue
         for m in re.finditer(r'scale\(([\d.]+)\)"[^>]*><path d="M', l['svg']):
             ic = float(m.group(1)) * 24
-            if ic < 6.95 or ic > 10.05: P(c, f"icon {ic:.1f} units on {l['name']} ({l['h']} tall)")
+            if ic < 7.95 or ic > 12.55: P(c, f"icon {ic:.1f} units on {l['name']} ({l['h']} tall)")
 # --- click targets: at least 14 units in the smaller side
 for c in data:
     for l in c['layers']:
@@ -86,6 +86,11 @@ for c in data:
             if x <= l['x'] + .5 and y <= l['y'] + .5 and x + w >= l['x'] + l['w'] - .5 and y + h >= l['y'] + l['h'] - .5:
                 if kr > r + .05: P(c, f"{l['name']} corner {kr} rounder than its recess {r}")
                 break
+# --- one version number, in the player, in the kit the updater reads, and in the built file
+import os
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); rd = lambda q: open(os.path.join(root, q)).read()
+vs = [re.search(r"VERSION = '([^']+)'", rd('player/runtime.js')).group(1), rd('kit/VERSION').strip(), (re.search(r"VERSION = '([^']+)'", rd('dist/retroplayer.js')) or [0, '?'])[1]]
+if len(set(vs)) > 1 or not vs[1]: probs.append(f"version numbers differ (player, kit, built file): {vs}")
 seen = set(); out = [p for p in probs if not (p in seen or seen.add(p))]
 for p in out[:60]: print('  ', p)
 print(f"\n{len(out)} rule problems")
