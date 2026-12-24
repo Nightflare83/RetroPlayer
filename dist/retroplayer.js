@@ -618,7 +618,7 @@ function panelText(P, k, L, x, y, t, op = 1, anchor = 'start', d = PITCH[k]) {
 // the unlit dots of one line: n columns from x on, over the line's own rows (y: where the letters stand)
 function panelOff(P, k, L, x, y, n, d = PITCH[k]) {
   const id = U(P), rows = k === 'lcd' ? 9 : 7, q = r2(d * .88), y0 = r2(y - 7 * d);
-  return `<pattern id="${id}" x="${r2(x)}" y="${y0}" width="${d}" height="${d}" patternUnits="userSpaceOnUse">${k === 'lcd' ? `<rect width="${q}" height="${q}" fill="${rgba(LCD_INK, .045)}"/>` : `<circle cx="${d / 2}" cy="${d / 2}" r="${r2(d * .43)}" fill="${rgba(L, .085)}"/>`}</pattern><rect x="${r2(x)}" y="${y0}" width="${r2(n * d)}" height="${r2(rows * d)}" fill="url(#${id})"/>`;
+  return `<pattern id="${id}" x="${r2(x)}" y="${y0}" width="${d}" height="${d}" patternUnits="userSpaceOnUse">${k === 'lcd' ? `<rect width="${q}" height="${q}" fill="${rgba(LCD_INK, .028)}"/>` : `<circle cx="${d / 2}" cy="${d / 2}" r="${r2(d * .43)}" fill="${rgba(L, .065)}"/>`}</pattern><rect x="${r2(x)}" y="${y0}" width="${r2(n * d)}" height="${r2(rows * d)}" fill="url(#${id})"/>`;
 }
 
 /* ------------------------------------------------------------------ fluorescent bar meters (Black '84) */
