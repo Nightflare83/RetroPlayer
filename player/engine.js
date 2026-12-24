@@ -1221,13 +1221,13 @@ const CASD = {
   // Ozaki · Champagne — 1979, a chrome high-position tape: smoked amber shell, brushed gold top label, gold ink on the plastic
   akita: {
     name: 'Akita SX 90', year: 1979, tape: 'chrome', hub: 'cream', shell: [118, 78, 38], r: 2.4, op: .56, clear: true, sheet: [240, 210, 160],
-    text: { x: 9.2, y: 4.25, w: 74, font: F_ARCH, w1: 600, w2: 500, ink: '#241a0c', ink2: '#3f3016', size: 0.98, lead: 1.2, field: [3.2, 15.9] },
+    text: { x: 9.2, y: 4.15, w: 74, font: F_ARCH, w1: 600, w2: 500, ink: '#241a0c', ink2: '#3f3016', size: 0.98, lead: 1.1, field: [3.2, 16.2] },
     art(c) {
       const gold = [214, 184, 118], gid = c.id + 'g', lab = [6.4, 3.2, 87.6, 13.8];
       const acc = [150, 40, 28];
       let s = `<linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8975a"/><stop offset=".35" stop-color="#e9d39c"/><stop offset=".6" stop-color="#c9a86a"/><stop offset="1" stop-color="#efdcaa"/></linearGradient>`;
       s += `<path d="${rrect(...lab, 1)}" fill="url(#${gid})"/>` + Array.from({ length: 14 }, (_, i) => `<line x1="${lab[0]}" y1="${r2(lab[1] + .5 + i * .95)}" x2="${lab[0] + lab[2]}" y2="${r2(lab[1] + .5 + i * .95)}" stroke="#fff" stroke-opacity="${i % 2 ? .1 : .05}" stroke-width=".25"/>`).join('');
-      s += `<rect x="${lab[0]}" y="${lab[1] + lab[3] - 1.1}" width="${lab[2]}" height="1.1" fill="${rgb(acc)}"/>`;
+      s += `<rect x="${lab[0]}" y="${lab[1] + lab[3] - .8}" width="${lab[2]}" height=".8" fill="${rgb(acc)}"/>`;
       s += c.sideMark(lab[0] + lab[2] - 4, 8.4, '#241a0c');
       // the window: a clearer inset in the smoked plastic, ringed in gold ink
       s += `<path d="${c.win}" fill="#fff" opacity=".06"/><path d="${rrect(19.6, 17.4, 61.2, 20.4, 2.4)}" fill="none" stroke="rgb(${gold})" stroke-width=".35" stroke-opacity=".8"/>`;
@@ -1240,7 +1240,7 @@ const CASD = {
   // Ozaki · Gunmetal — 1980, a metal tape: a cast metal frame round a grey smoked window shell, a black anodised plate
   kaido: {
     name: 'Kaido MX Metal', year: 1980, tape: 'metal', hub: 'white', shell: [70, 76, 84], r: 2.6, op: .3, clear: true, sheet: [200, 210, 220], sheetOp: .2, frame: true,
-    text: { x: 24.2, y: 4.55, w: 52.4, font: F_ARCH, w1: 600, w2: 500, ink: '#e4e7ea', ink2: '#b4bac1', size: 0.98, lead: 1.25, field: [3.6, 17.3] },
+    text: { x: 24.2, y: 4.55, w: 52.4, font: F_ARCH, w1: 600, w2: 500, ink: '#e4e7ea', ink2: '#b4bac1', size: 0.98, lead: 1.24, field: [3.6, 17.3] },
     art(c) {
       const W = CAS.W, H = CAS.H, fid = c.id + 'f', plate = [22.6, 3.6, 55.2, 14.6];
       const acc = [196, 160, 80];
@@ -1396,7 +1396,7 @@ const CASD = {
   // Lohr · Dove blue — 1978, a chrome tape: ivory-white shell, a broad orange label, a white panel for the titles, small letters only
   nordOrange: {
     name: 'nordton chrom c 60', year: 1978, tape: 'chrome', hub: 'white', shell: [234, 232, 226], r: 2, op: 1, win: [24, 20.4, 52.4, 14.6],
-    text: { x: 9.8, y: 5.1, w: 62, font: F_HANK, w1: 600, w2: 500, ink: '#2c2b28', ink2: '#5a564e', size: 0.98, lead: 1.25, field: [4.1, 17.9] },
+    text: { x: 9.8, y: 5.1, w: 62, font: F_HANK, w1: 600, w2: 500, ink: '#2c2b28', ink2: '#5a564e', size: 0.98, lead: 1.22, field: [4.1, 17.9] },
     art(c) {
       const lab = [6.4, 3.2, 87.6, 43], or = [232, 92, 36], white = contrastOf(or, [255, 255, 255]) >= contrastOf(or, [44, 43, 40]) || lumOf(or) < 150, on = white ? '#fff' : '#2c2b28';
       let s = c.label(lab, 1, rgb(or));

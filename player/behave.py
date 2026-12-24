@@ -21,6 +21,10 @@ async def tune(p,md):
     r=await g.evaluate("(()=>{const t=trace(3200,()=>{const s=I.stage.parts.dialStrip.el,q=[...s.querySelectorAll('text')].filter(t=>t.getAttribute('font-weight')==='700').map(t=>t.textContent).concat([...s.querySelectorAll('[data-name=on] [data-text]')].map(t=>t.dataset.text));return [q.join('|'),I.ST.mode,I.ST.pending?1:0]});I.act('tune:+');return t})()")
     lit=[]; [lit.append(v[0]) for _,v in r if not lit or lit[-1]!=v[0]]
     check(f'{md}: after tuning the light goes to the new station and stays there',len(lit)<=2 and r[-1][1][1]=='rest' and not r[-1][1][2],r)
+    # the player is changed before Spotify has answered: the dial keeps the station just chosen
+    o='silver' if md!='silver' else 'black84'
+    r=await g.evaluate("(async([o,md])=>{const at=()=>Math.round(I.ST.x/118*10)/10,w=(ms)=>new Promise(r=>setTimeout(r,ms));await w(1500);I.act('tune:-');await w(750);const a=at(),p=!!I.ST.pending;I.act('model:'+o);await w(1100);const b=at();I.act('model:'+md);await w(3000);return [a,b,at(),p]})",[o,md])
+    check(f'{md}: a change of player keeps the station just chosen',r[0]==r[1]==r[2],r)
     # Spotify that does not answer: the dial goes back
     r=await g.evaluate("(()=>{const P=Spicetify.Player,q=Spicetify.Platform.PlayerAPI||{};for(const o of [P,q]){for(const k of ['playUri','play'])if(o[k]&&k==='playUri'||o===q&&o[k])o[k]=async()=>{}}const t=trace(6600,()=>[I.ST.mode,Math.round(I.ST.x/118*10)/10,I.ST.pending?1:0]);I.act('tune:+');return t})()")
     a=r[0][1][1]; check(f'{md}: not taken by Spotify, the dial goes back to what plays',abs(r[-1][1][1]-round(a))<.05 and max(v[1] for _,v in r)>=round(a)+.95 and not r[-1][1][2],[r[0],r[-3:]])

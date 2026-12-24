@@ -1947,7 +1947,7 @@
     if (S.form !== 'L') return;
     if (!sourceOk(S.source)) S.source = 0;
     await loadStations(S.source, force);
-    if (ST.mode === 'rest') { const i = tunedIndex(); ST.x = (i >= 0 ? i : nearest()) * RPE.STATION; }
+    if (ST.mode === 'rest') { const h = pendingIndex(), i = h >= 0 ? h : tunedIndex();      /* a station just tuned holds, also when the player is changed before Spotify confirms */ ST.x = (i >= 0 ? i : nearest()) * RPE.STATION; }
     sync(); updateDial();
   }
 
