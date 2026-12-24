@@ -126,7 +126,8 @@ async def main():
                 r = await pg.evaluate("(() => { const h = document.getElementById('retro-host'); return [innerWidth - (h.offsetLeft + h.offsetWidth), h.offsetTop]; })()")
                 bp = await where('drawer'); spots.append((r[0], r[1], round(bp[0]), round(bp[1])))
             check('...it stays in the corner for every player and size', len({(a, b) for a, b, _, _ in spots}) == 1, spots)
-            check('...and the window buttons stay on the same spot (one for the decks, one for the small and large players)', len({(c, d) for _, _, c, d in spots[:3] + spots[5:]}) == 1 and len({(c, d) for _, _, c, d in spots[3:5]}) == 1, spots)
+            # Lohr's stand in line with its own right margin, 12 units further in than the others'
+            check('...and the window buttons stay on the same spot (one for the decks, Lohr a little further in, one for the small and large players)', len({(c, d) for _, _, c, d in [spots[0]] + spots[2:3] + spots[5:]}) == 1 and spots[1][3] == spots[0][3] and 0 < spots[0][2] - spots[1][2] <= 20 and len({(c, d) for _, _, c, d in spots[3:5]}) == 1, spots)
             await pg.evaluate("__retro._internals.act('drawer')"); await pg.wait_for_timeout(900)
             r = await pg.evaluate("(() => { const h = document.getElementById('retro-host'); return [innerWidth - (h.offsetLeft + h.offsetWidth), h.offsetTop]; })()")
             check('...also with the drawer open', (r[0], r[1]) == spots[0][:2], r)

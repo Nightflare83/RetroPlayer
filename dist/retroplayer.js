@@ -6320,7 +6320,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   function marked(ch) {
     if (!root) return false; const a = ch.model != null && ch.cw != null ? `look:${ch.model}:${ch.cw}` : ch.cw != null ? 'cw:' + ch.cw : ch.model != null ? 'model:' + ch.model : null, el = a && root.querySelector(`.rp-btn[data-act="${a}"],.rp-chip[data-act="${a}"],.rp-sw[data-act="${a}"]`); if (!el) return false;
     for (const o of (el.classList.contains('rp-sw') ? root : el.parentElement).querySelectorAll('.on')) if (o.dataset.act && o.dataset.act.split(':')[0] === a.split(':')[0]) o.classList.remove('on');
-    el.classList.add('on'); if (stage && S.drawer && !el.classList.contains('rp-sw')) safe('drawer', () => paintTray(stage)); return true;
+    el.classList.add('on'); if (stage && S.drawer && !el.classList.contains('rp-sw')) safe('drawer', () => paintTray(stage)); return !!(S.drawer || el.classList.contains('rp-sw'));      // (out of sight nobody waits for an answer)
   }
   async function setLook(ch, fromUser) {
     if (looking) { lookQueued = Object.assign(lookQueued || {}, ch); marked(ch); return; }
