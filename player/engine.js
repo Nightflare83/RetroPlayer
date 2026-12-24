@@ -566,7 +566,9 @@ function fitCut(t, size, wt, w, f = TFONT) { if (textW(t, size, wt, f) <= w) ret
 
 /* the same line as it stands while it does not scroll: shortened, never cut through a letter. draw(t) draws it, wOf(t)
    says how wide it is, w how much room there is. null: it fits as it is */
-function standing(t, wOf, w, draw) { if (!t || wOf(t) <= w) return null; let u = t; while (u.length > 3 && wOf(u + '…') > w) u = u.slice(0, -1); const id = UID; UID = 9000; const s = draw(u.replace(/[\s·—–(,-]+$/, '') + '…'); UID = id; return s; }      // (its own numbers, so that a long title does not rename everything drawn after it)
+function standing(t, wOf, w, draw) { if (!t || wOf(t) <= w) return null; let u = t; while (u.length > 3 && wOf(u + '…') > w) u = u.slice(0, -1); let v = u.replace(/[\s·—–(,-]+$/, '') + '…';
+  const j = Math.max(...[...t.matchAll(/\s+[·—–-]\s+/g)].map((m) => m.index), 0), e = j && j + t.slice(j).match(/^\s+[·—–-]\s+/)[0].length; if (j && wOf(t.slice(0, j)) <= w && u.length < e + 4) v = t.slice(0, j);      // 'title · artist' with room for a scrap of the artist only: the whole title by itself
+  const id = UID; UID = 9000; const s = draw(v); UID = id; return s; }      // (its own numbers, so that a long title does not rename everything drawn after it)
 
 /* ------------------------------------------------------------------ a true 5x7 dot-matrix line (Black '84's display)
    Latin capitals, digits and common punctuation are drawn dot by dot; anything else (Arabic, symbols) keeps the
