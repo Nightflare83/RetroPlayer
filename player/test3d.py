@@ -4,6 +4,7 @@ from playwright.async_api import async_playwright
 H = os.path.dirname(os.path.abspath(__file__)); URL = "file://" + H + "/harness.html"
 PACK = "file://" + os.path.abspath(os.environ.get("PACK", H + "/../dist/3d")) + "/"; res = []; MD = ''
 FORMS = re.search(r"D3_FORMS = '(\w+)'", open(H + '/runtime.js').read()).group(1)      # the sizes that have pictures
+AT = json.loads(open(H + '/engine.js').read().split('/*FORMDEF*/')[1].split('/*END*/')[0])      # where everything lies on them
 # what differs from deck to deck: how many tapes it takes, where its lettering stands, what its colours measure
 SPEC = {
     'black84': dict(tapes=12, ink={'TC-K84': [95, 17, 31, 9], 'LOGIC CONTROL': [140, 18, 59, 8], 'OPEN / CLOSE': [92, 219, 48, 8], 'VOLUME': [496, 144, 27, 8]}, cw=lambda c: c[1]['g'] > 1.7 * c[0]['g'] and c[2]['r'] > 1.12 * c[2]['b'] and c[3]['b'] > 1.12 * c[3]['r']),
@@ -33,7 +34,9 @@ async def forms(pg, md, boot, quiet, upto, base, only=''):
         n = {'S': 'small', 'L': 'large', 'Z': 'slim'}[f]
         await boot(PACK, dict(base, d3=True, form=f, size={f: 1.2})); check(f'{n}: opens in 3D', await upto("T.st().look.d3")); await quiet()
         check(f'{n}: the front is whole', (await ev("T.sum('base')"))['clear'] < .02)
-        words = await ev(WORDS); check(f'{n}: its lettering is found', len(words) >= 1, list(words)); sums = []
+        words = await ev(WORDS)
+        if md == 'black84': x, y = AT[md + f]['logo']; words['VECTONIC'] = [x + .5, y - 9.5, 56, 9]      # its name is no print but cut from metal and pinned on: part of the picture (on the slim one the only word there is)
+        check(f'{n}: its lettering is found', len(words) >= 1, list(words)); sums = []
         for i in range(4):
             await act(f'cw:{i}'); await upto(f"T.st().look.cw==={i}"); await quiet(); sums.append((await ev("T.sum('base')"))['h']); lows = []; nm = await ev(f"RPE.CW['{md}'][{i}].name")
             for kv in ('', 'light:bright', 'light:dim', 'refl:strong', 'from:C', 'from:R', 'warm:warm'):

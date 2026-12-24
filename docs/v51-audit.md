@@ -25,3 +25,6 @@ Done on the finished 5.1 (every player, size and colour, new and lived-in, 2D an
 
 Taste: "TAPE POSITION" on Ozaki's receiver, which has no tape, now reads POSITION. Left for the owner: in Vectonic's and Technix's settings the
 chosen word lights up beside its lamp; Technix's metal strip is darker in 3D than in 2D.
+
+Found by the last checks: in 3D, Vectonic's metal name stood out too little on Slate and Mocha (3.9 and 4.3). Its metal is lighter there now, and
+`test3d.py` measures it on every size.
