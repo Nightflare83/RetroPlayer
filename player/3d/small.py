@@ -103,8 +103,9 @@ if te:
     keyT=anod('tkey',1.,.31,.80); glassM=M('gsheet',Base_Color=(.0032,.0034,.0038),Roughness=.03,IOR=1.5); fr=3.0
     khol=[rr(x-.55,y-.55,w+1.1,h+1.1-1.0,2.8) for n,x,y,w,h in [*keys_,*pads,*vol]]+[circ(x+w/2,y-5,2.35,32) for x,y,w in leds]+([rr(*slot)] if slot else []); gb=strip-.5 if strip else H-fr
     plate('frame',rr(0,0,W,H,2.4,8),[rr(fr,fr,W-2*fr,gb-fr,1.6,8),*(khol if strip else [])],-8,.9,face,.6,4); ring('ch',fr+.05,fr+.05,W-2*fr-.1,gb-fr-.1,1.5,.35,.45,.95,edge)
-    plate('gsheet',rr(fr-.3,fr-.3,W-2*fr+.6,gb-fr+.6,1.5,8),[rr(*w) for w in wells]+([rr(*cwin,4)] if cwin and JOB!='G' else [])+([] if strip else khol),-3,-.1,glassM,.22,4); box('chassis',1.5,1.5,W-3,H-3,-64,-34,wellM,.5,1.5)
+    plate('gsheet',rr(fr-.3,fr-.3,W-2*fr+.6,gb-fr+.6,1.5,8),[rr(*w) for w in wells]+([rr(*cwin,4)] if cwin and JOB!='G' else [])+([] if strip else khol)+([rr(*LAY['slot'],2)] if LAY.get('slot') else []),-3,-.1,glassM,.22,4); box('chassis',1.5,1.5,W-3,H-3,-64,-34,wellM,.5,1.5)
     for w in wells: recess('well',*w,-9,-.5,wellM); ring('ch',w[0]+.1,w[1]+.1,w[2]-.2,w[3]-.2,2.9,.45,-.45,-.06,edge)
+    if LAY.get('slot'): recess('sw',*LAY['slot'],2,-6,-.5,wellM); q_=LAY['slot']; ring('ch',q_[0]+.1,q_[1]+.1,q_[2]-.2,q_[3]-.2,1.9,.45,-.45,-.06,edge)      # the slot the tape goes in through (its flap and the tape are the player's)
     lensM=lens('lensm',(.022,.022,.024),9.)
     for n,x,y,w,h in [*keys_,*pads,*vol]:
         recess('well',x-.55,y-.55,w+1.1,h+.1,2.8,-9,-.5,wellM); cap('tkey',x,y,w,h-1.0,2.3,-9,(1.5 if DOWN else 3.9),keyT,1.0,.4)
@@ -129,7 +130,7 @@ if lo:
     for b,t_ in boxes: lips('lipb',[b],t_*.8,3.0,enam,n=7)
     for d_ in dl: lips('lipb',[d_],.4,2,enam,n=5)
     if sr: lips('lipb',[(x-r,y-r,2*r,2*r,r-.001) for x,y,r in sr],.7*.8,3,enam,n=7)
-    box('chassis',4,4,W-8,H-8,-60,-34,wellM,.5,max(2,R0-6)); [well(w,9) for w in wells]; [well(k,9) for k in ks]; smalls(pl)
+    box('chassis',4,4,W-8,H-8,-60,-34,wellM,.5,max(2,R0-6)); [well(w,3.4,enam) for w in wells]; [well(k,9) for k in ks]; smalls(pl)
     if slot: well(slot,4.2)
     for i,((n,x,y,w,h),k) in enumerate(zip(keys_,ks)): cap('pkey' if n[:4]=='play' else 'key',x+.45,y+.45,w-.9,h-.9,1.6,-8,1.9+t,ply if n[:4]=='play' else pl,1.0,.75)
     for c_ in cards:
@@ -164,6 +165,12 @@ if JOB=='arm':
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     ax,ay,l=LAY['arm']; z=12; tubeM=satin('tubem',(.60,.61,.62),.44,.5); tubeM.inp('Metallic').default_value=1.; yb=ay+l
     ylathe('arm',ax,z,[(ay-15,5.2),(ay-14.6,6.1),(ay-13.6,6.5),(ay-3.4,6.5),(ay-2.4,6.1),(ay-2,5.2)],satin('cw',(.045,.045,.044),.38,.5)); ylathe('arm',ax,z,[(ay-9.4,6.62),(ay-8.6,6.62)],tubeM)
-    ylathe('arm',ax,z,[(ay-3,1.7),(yb-10,1.7)],tubeM); lathe('arm',ax,ay,[(5.6,6),(5.6,13.4),(5.1,14.3),(4.1,14.7),(.2,14.7)],pl,64,40); lathe('arm',ax,ay,[(1.5,14.6),(1.4,15.2),(.1,15.3)],steel,32)
+    ylathe('arm',ax,z,[(ay-3,1.7),(yb-10.5,1.7)],tubeM); lathe('arm',ax,ay,[(5.6,6),(5.6,13.4),(5.1,14.3),(4.1,14.7),(.2,14.7)],pl,64,40); lathe('arm',ax,ay,[(1.5,14.6),(1.4,15.2),(.1,15.3)],steel,32)
+    keep=set(col.objects)
     plate('arm',[(ax-2.6,yb-12),(ax+2.6,yb-12),(ax+4.3,yb-7),(ax+4.3,yb+6.4),(ax+2.8,yb+8),(ax-2.8,yb+8),(ax-4.3,yb+6.4),(ax-4.3,yb-7)],[],8.4,14,pl,.8,4); box('arm',ax-2.6,yb-4.6,5.2,1.2,13.9,14.15,darkP,.05,.4)
     ribbon('arm',[(ax+4,yb-6),(ax+7,yb-7.6),(ax+10,yb-8.4)],11.4,12.4,1.3,tubeM)
+    # the head stands along the groove: turned 20 degrees round its needle, and moved in, so that the tube ends in the middle of its back (ARM_HEAD in engine.js)
+    from mathutils import Matrix,Vector
+    bpy.context.view_layer.update(); p_=Vector(P(ax,yb-4)); m_=Matrix.Translation(Vector((-2.74*U,0,0)))@Matrix.Translation(p_)@Matrix.Rotation(math.radians(-20),4,'Z')@Matrix.Translation(-p_)
+    for o in list(col.objects):
+        if o not in keep: o.matrix_world=m_@o.matrix_world

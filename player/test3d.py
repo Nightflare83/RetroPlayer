@@ -1,4 +1,4 @@
-"""The 3D mode, tested in the stand-in Spotify: python3 test3d.py [black84|silver|bauhaus|dat ...]  (a deck's two halves: silver:1 silver:2, its small and large player: silver:3, its settings while things change: silver:4; pictures: tools/play3d.py)"""
+"""The 3D mode, tested in the stand-in Spotify: python3 test3d.py [black84|silver|bauhaus|dat ...]  (a deck's two halves: silver:1 silver:2, its small and large player: silver:3, its slim one: silver:5, its settings while things change: silver:4; pictures: tools/play3d.py)"""
 import asyncio, json, os, re, sys
 from playwright.async_api import async_playwright
 H = os.path.dirname(os.path.abspath(__file__)); URL = "file://" + H + "/harness.html"
@@ -21,16 +21,16 @@ CON = """(R)=>{const s=T.st(),q=s.sc*s.dpr,L=(v)=>{v/=255;return v<=.04045?v/12.
           for(const [n,r] of Object.entries(R))o[n]=con(s.parts.base.el,r,.03);
           for(const [n,p] of Object.entries(s.parts))if(/^cell_key_/.test(n)){const k=s.parts[n.slice(5)];const h=9,w=11,x=k.l.x+k.l.w/2-p.l.x-w/2,y=k.l.y+k.l.h/2-p.l.y-h/2,e=[...k.el.querySelectorAll('[fill],[stroke]')].map(e=>{const c=getComputedStyle(e);return c.fill!=='none'?c.fill:c.stroke}).find(c=>/^rgb\\(/.test(c)),v=e&&e.match(/[\\d.]+/g).map(Number);if(!v){o[n.slice(9)]=0;continue}
         const i=.2126*L(v[0])+.7152*L(v[1])+.0722*L(v[2]),d=p.el.getContext('2d').getImageData(...[x,y,w,h].map(v=>Math.round(v*q))).data,l=[];for(let j=0;j<d.length;j+=4){const b=.2126*L(d[j])+.7152*L(d[j+1])+.0722*L(d[j+2]);l.push((Math.max(b,i)+.05)/(Math.min(b,i)+.05))}l.sort((a,b)=>a-b);o[n.slice(9)]=+l[l.length*.05|0].toFixed(1)}return o}"""
-# the small and the large player: whole, legible in every colour and light, keys that move, a tape or a record that turns
+# the small, the large and the slim player: whole, legible in every colour and light, keys that move, a tape or a record that turns
 WORDS = """()=>{const s=T.st(),b=s.parts.base.l,e=document.createElementNS('http://www.w3.org/2000/svg','svg'),o={};e.setAttribute('width',b.w);e.setAttribute('height',b.h);e.setAttribute('viewBox',`0 0 ${b.w} ${b.h}`);e.style.cssText='position:fixed;left:0;top:0;visibility:hidden';e.innerHTML=b.svg;document.body.appendChild(e);
   for(const t of e.querySelectorAll('text')){if(t.dataset.scale)continue;const r=t.getBoundingClientRect(),n=t.textContent.trim();if(n&&r.width>3)o[n]=[r.x,r.y+r.height*.2,r.width,r.height*.62]}e.remove();return o}"""
 # the names in the dial at rest: the tuned one and its neighbours. gap: the least room between two, out: how far one reaches into the faded end
 DIAL = """()=>{const p=T.st().parts.dialStrip,b=p.wrap.getBoundingClientRect(),r=[...p.el.querySelectorAll(p.l.digital?'[data-name]':'text:not([data-scale])')].map(e=>e.getBoundingClientRect()).filter(r=>r.x+r.width/2>b.x&&r.x+r.width/2<b.right).sort((a,c)=>a.x-c.x),f=b.width*(p.l.fade||0)/100*.55;
   return {n:r.length,line:r.every(k=>Math.abs(k.y-r[0].y)<1),gap:+Math.min(...r.slice(1).map((k,i)=>k.x-r[i].right)).toFixed(1),out:+Math.max(...r.map(k=>Math.max(b.x+f-k.x,k.right-b.right+f))).toFixed(1)}}"""
-async def forms(pg, md, boot, quiet, upto, base):
+async def forms(pg, md, boot, quiet, upto, base, only=''):
     ev = pg.evaluate; act = lambda a: ev("a=>T.I().act(a)", a); pause = pg.wait_for_timeout; dat = md == 'dat'
-    for f in [f for f in 'SL' if f in FORMS]:
-        n = 'small' if f == 'S' else 'large'
+    for f in [f for f in (only or 'SL') if f in FORMS]:
+        n = {'S': 'small', 'L': 'large', 'Z': 'slim'}[f]
         await boot(PACK, dict(base, d3=True, form=f, size={f: 1.2})); check(f'{n}: opens in 3D', await upto("T.st().look.d3")); await quiet()
         check(f'{n}: the front is whole', (await ev("T.sum('base')"))['clear'] < .02)
         words = await ev(WORDS); check(f'{n}: its lettering is found', len(words) >= 1, list(words)); sums = []
@@ -170,6 +170,7 @@ async def deck(p, md, half):
         await pg.add_init_script("{let v;window.__drawn=0;Object.defineProperty(window,'RP3D',{configurable:true,get:()=>v,set:(x)=>{const b=x.body;x.body=(o,...a)=>{if(o.model==='%s'&&o.form==='M')window.__drawn++;return b(o,...a)};v=x}})}" % md); await boot(PACK, dict(base, d3=True)); await upto("T.st().look.d3"); await quiet()
         check('a new start takes its pictures from the disk', await ev("window.__drawn") == 0 and await ev("[T.sum('base').h,T.sum('%s').h]" % pic) == s0)
     if half in ('', '3'): await forms(pg, md, boot, quiet, upto, base)
+    if half in ('', '5'): await forms(pg, md, boot, quiet, upto, base, 'Z')
     if half in ('', '2'):
         await boot(PACK, dict(base, d3=True)); await upto("T.st().look.d3"); await quiet()
         # the lettering on the front against what is beside it, and the symbols on the keys, under every lamp, in every colour

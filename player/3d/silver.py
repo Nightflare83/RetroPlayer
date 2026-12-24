@@ -2,12 +2,12 @@
 meters in polished frames, piano keys that stand out of their bed, interlocking push buttons, a knurled knob."""
 TH=3.2; bezM=anod('bez',1.,.15,.3); keyO=anod('okey',1.,.30,.72); latM=anod('lat',1.,.30,.72)
 skM=anod('skirt',1.,.30,.0); capM=anod('capm',1.,.26,.6)
-door=(20,40,222,152,5); met=[(256,42,94,58,3),(360,42,94,58,3)]; cnt=(481,44,60,22,2.5); info=(256,108,198,18,4); lat=[(257,149,90,26,2.5),(361,149,90,26,2.5)]
-kbed=(20,203,316,34,2.5); wells=[(399,12,92,18,3),(498,12,44,18,3)]; lamps_=[(487,94),(487,110)]; hl=(317,197.5); kn=(500,164)
+door=(20,40,222,152,5); met=[(256,42,94,58,3),(360,42,94,58,3)]; cnt=(470.5,44,71.5,22,2.5); info=(256,108,198,18,4); lat=[(257,149,90,26,2.5),(361,149,90,26,2.5)]
+kbed=(20,203,316,34,2.5); wells=[(399,12,92,18,3),(498,12,44,18,3)]; lamps_=[(476.5,94),(476.5,110)]; hl=(317,197.5); kn=(500,164)
 G=.30; edgeB=.9
 # the panel in two pieces, so that a real groove runs under the maker's name
 plate('top',rr(0,0,W,31.4-G,2.4,8),[rr(*w) for w in wells],-TH,0,face,.45,4)
-sl=(361.6,215.1,116.8,4.8,2.3)
+sl=(360.6,215.1,90.8,4.8,2.3)
 plate('mid',rr(0,31.4+G,W,H-31.4-G,2.4,8),[rr(*w) for w in [grow(door,.9),*met,cnt,info,*lat,kbed,sl]]+[circ(x,y,4.0,48) for x,y in lamps_]+[circ(*hl,2.35,32)],-TH,0,face,.45,4)
 box('chassis',1.5,1.5,W-3,H-3,-60,-TH-26,wellM,.5,1.5); box('rib',2,29.5,W-4,4,-TH-2,-TH-.3,wellM,.1,.2)
 ring('ch',.0,.0,W,H,2.4,-1.0,-.55,.03,edge) if False else None
@@ -16,7 +16,7 @@ for w in (*wells,cnt,info,*lat,kbed): rim(w)
 rim(grow(door,.9),.8,.7); rim(sl,.4,.4)
 def well(w,d,m=None): recess('well',*w,-d,-.6,m or wellM)
 [well(w,9) for w in wells]; [well(w,12) for w in lat]; well(kbed,14); well(sl,5)
-well(cnt,9); box('drumbed',484,46,54,18,-8,-3,wellM,.5,1)
+well(cnt,9); box('drumbed',473.5,46,65.5,18,-8,-3,wellM,.5,1)
 for i,(x,y) in enumerate(((9,9),(W-9,9),(9,H-9),(W-9,H-9))): pscrew(x,y,(.35,1.1,1.9,.6)[i],mat=spun('scrm%d'%i,x,y,0,.46,.72,.30))      # satin, turned: a polished head would only mirror the lamp
 # the meters: a card behind glass, two small lamps under it, a polished frame round it
 for x,y,w,h,r in met:

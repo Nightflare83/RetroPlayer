@@ -97,7 +97,7 @@ else:
         # (the small players' cassette window never opens: it is closed in every picture)
         if not TWO: m=load(R+('mask.exr' if FORM else 'maskB.exr'))['Combined.G']; a,r=(m,box(DOOR)) if m.shape[1]<full[2] else cut(m,DOOR); enc('d_mask',a,r,1.,g=1)
     # what light falls on a flat print: the face, a meter's card (smooth, so small)
-    c=load(R+'irr.exr'); [enc('i_'+g,blur(gray(grp(c,g))/.8,1.),full,mx,q=95) for g,mx in (('amb',1.6),('L',1.6),('C',1.6),('R',1.6))+((('vfd',None),) if vf and MODEL[:6]=='silver' and MODEL!='silverZ' else ())+((('bay',None),) if MODEL=='dat' else ())]
+    c=load(R+'irr.exr'); [enc('i_'+g,blur(gray(grp(c,g))/.8,1.),full,mx,q=95) for g,mx in (('amb',1.6),('L',1.6),('C',1.6),('R',1.6))+((('vfd',None),) if vf and MODEL[:6]=='silver' else ())+((('bay',None),) if MODEL=='dat' else ())]
     if 'knob' in LAY:
         n=LAY['knobN'][1]; fr=[lamps_of(['knob%s%02d'%(s,i) for s in sfx],('amb','L','C','R'))[0] for i in range(n)]; r=box(LAY['knob']); pack['knob']=[n,LAY['knobN'][0]]
         for g in fr[0]: enc('n_'+g,np.vstack([f[g] for f in fr]),(r[0],r[1],r[2],r[3]*n),pack['img']['b_'+g][1],q=93)

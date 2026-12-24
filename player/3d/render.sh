@@ -6,7 +6,7 @@ V=$1; R=$2/$5; S=$3; N=$4; MD=$5; pat=${6:-.}; B=$((N*5/2)); mkdir -p $R; cd "$(
 go(){ n=$1; shift; [[ $n =~ $pat ]] || return 0; $V -W ignore scene.py out=$R/$n.exr scale=$S spp=$N "$@" >$R/$n.log 2>&1 || { echo "FAILED $n"; tail -3 $R/$n.log; }; }
 deck(){ go irr job=irr scale=.5 spp=$((N*2)) model=$MD; }
 case $MD in
-*[SLZ]) F=${MD: -1}; M="model=${MD%?} form=$F"; go irr $M job=irr scale=.5 spp=$((N*2)); ks=0; cp=; case $MD in silverS|bauhausS) ks=1;; silverL|bauhausL) ks=2;; esac; case $MD in silverL) cp=cap;; bauhausL) cp=arm;; esac; [ $MD = datS ] && go G $M job=G spp=$N
+*[SLZ]) F=${MD: -1}; M="model=${MD%?} form=$F"; go irr $M job=irr scale=.5 spp=$((N*2)); ks=0; cp=; case $MD in silverS|bauhausS|silverZ|bauhausZ) ks=1;; silverL|bauhausL) ks=2;; esac; case $MD in silverL) cp=cap;; bauhausL) cp=arm;; esac; [ $MD = datS ] && go G $M job=G spp=$N
   if [ ${MD%?} = bauhaus ]; then ps="w k"; else ps="-"; go mask $M job=mask spp=300; fi
   for p in $ps; do e=; [ $p = - ] || { e=_$p; }; X="$M"; [ $p = - ] || X="$M paint=$p"; go A$e $X job=A spp=$B; go B$e $X job=B spp=$B; [ -n "$cp" ] && go $cp$e $X job=$cp spp=$B
     for ((i=0;i<ks;i++)); do go knob$i$e $X job=knob which=$i frames=0-$([ -n "$e" ] && echo 5 || echo 4) out=$R/knob${i}_${e#_}#.exr spp=$B; done; done;;

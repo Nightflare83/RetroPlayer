@@ -23,7 +23,7 @@ lips('lipb',[(lampP[0]-3.4,lampP[1]-3.4,6.8,6.8,3.399),(disc[0]-33.2,disc[1]-33.
 lathe('cone',*gc,[(76,-3.6),(70,-4.2),(56,-7),(24,-12),(18,-12.4),(12,-10.4),(.4,-8.6)],satin('cone',(.030,.029,.027),.9,.2),96,60)
 box('chassis',4,4,W-8,H-8,-60,-34,wellM,.5,8)
 def well(w,d,m=None,t=0): recess('well',*grow(w,t),-d,-1.2,m or wellM)
-[well(w,9) for w in wells]; [well(k,9) for k in keys_]; [well(s_,4.2,greyM) for s_ in slots]
+[well(w,3.4,enam) for w in wells]; [well(k,9) for k in keys_]; [well(s_,4.2,greyM) for s_ in slots]
 btns(385,12,pl)
 dz=-2.0 if DOWN else 0
 for i,k in enumerate(keys_): cap('pkey' if i==1 else 'key',k[0]+.45,k[1]+.45,k[2]-.9,k[3]-.9,1.6,-8,1.9+dz,ply if i==1 else pl,1.0,.75)

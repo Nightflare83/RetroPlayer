@@ -6,7 +6,7 @@ import asyncio,sys,json,os
 H=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from playwright.async_api import async_playwright
 md,f,acts,name,N,STEP=sys.argv[1:7]; N=int(N); STEP=int(STEP); O=os.environ.get('OUT','/tmp/motion')+'/'; os.makedirs(O,exist_ok=True); K=12
-NM={'silver':'ozaki','black84':'vectonic','bauhaus':'lohr','dat':'technix'}[md]; FN={'S':'small','M':'medium','L':'large'}
+NM={'silver':'ozaki','black84':'vectonic','bauhaus':'lohr','dat':'technix'}[md]; FN={'S':'small','M':'medium','L':'large','Z':'slim'}
 SLOW="""{const pn=performance.now.bind(performance),dn=Date.now.bind(Date),D0=dn()-pn(),st=setTimeout.bind(window),si=setInterval.bind(window),ra=requestAnimationFrame.bind(window);let k=1,r0=0,v0=0;
 const now=()=>v0+(pn()-r0)/k;performance.now=now;Date.now=()=>D0+now();window.setTimeout=(f,t=0,...a)=>st(f,t*k,...a);window.requestAnimationFrame=(f)=>ra(()=>f(now()));window.setInterval=(f,t,...a)=>{let on=true;const go=()=>st(()=>{if(on){f(...a);go()}},t*k);go();return {off(){on=false}}};const ci=clearInterval.bind(window);window.clearInterval=(i)=>i&&i.off?i.off():ci(i);
 window.__slow=(n)=>{v0=now();r0=pn();k=n}}"""

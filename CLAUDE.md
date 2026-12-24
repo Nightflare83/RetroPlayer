@@ -21,10 +21,12 @@ in plain words, never assume he can read code, and never leave him a step he has
     stands in the deck 1.17 times as large (`BAY`, `bayLayers`; `to_bay` in dat.py): 1.4 per mm, one scale with its keys and clock.
     The other decks' cassettes are 1.72 per mm.
     The name is his choice. Engine: `datMech`, `DG`, `DAT_STRIP`; runtime: `DATS`, `frameDat`, `drawSpec`
-- Four forms: `S` small, `M` deck (the main, most detailed one), `L` large, `Z` slim strip (one shared shape).
-  S and L are eight machines of their own, after what each maker would have built (his idea): Ozaki field recorder and receiver,
+- Four forms: `S` small, `M` deck (the main, most detailed one), `L` large, `Z` slim.
+  S, L and Z are twelve machines of their own, after what each maker would have built (his idea): Ozaki field recorder and receiver,
   Vectonic upright personal stereo and synthesizer tuner, Lohr pocket radio and "phonosuper" (record player and radio, the album's
   cover as the record's label, the tonearm follows the song), Technix portable DAT and a tuner with cover and jog wheel under one glass.
+  The slim ones (462 x 56): Ozaki a small tuner with one needle meter, Vectonic a car stereo with one wide window, Lohr a flat pocket radio whose
+  printed scale 0 to 100 is the song (`song`), Technix a car DAT player with the tape behind a smoked flap (`slot`). They have three small keys (`mini`).
   Where everything lies stands once, in `FORMDEF` (engine.js, strict JSON between markers: `3d/layout.py` and `studio.js` read it too);
   `formOf` draws it, `formWear` ages it. The three with a cassette use the deck's part names (`reelLHub`...), so the runtime turns them;
   `spinRecord` turns the record. A change of shape is shown to him in 2D before its 3D pictures are rendered again (`small.py` builds them from `FORMDEF`)
@@ -92,6 +94,8 @@ in plain words, never assume he can read code, and never leave him a step he has
   - The print on a tape has its maker's fixed colours. Only handwriting follows the album: the nearest of five pens (`PENS`, `penOf`).
   - The pinch roller is a part of its own (`pinch`, `PINCH`, job `pinch`): it goes up further than the heads and presses the tape on the
     capstan. A clear shell shows it through (`veil`). The tuned station stays lit until Spotify confirms (4 s at most, `ST.pending`).
+  - The line of the song on a dot display is made of its dots and moves from column to column. Ozaki's counter has five wheels, always.
+  - Lohr's small keys lie in a shallow tray of the case's own paint (`keyTray`, `TRAY_FLOOR`; `enam` in 3D), never in a black well.
   - Lettering that stands still is shortened with an ellipsis (`standing`, `cut`), and whole while it moves.
   - 3D keys sink when pressed or latched, and the ink goes with them (`sinkKeys`, `sinkInk`). The light falls off evenly on every size (`fall`
     in studio.js); a panel's colour in 2D and 3D differs by at most 8 L* (`match.py`).
@@ -101,6 +105,14 @@ in plain words, never assume he can read code, and never leave him a step he has
     shut and the heads are up, and music started in Spotify itself shuts an open door. The large players' two keys are PLAYING (dial to what is
     heard) and MIX (starts a radio mix; not called RADIO, as a band of the dial is). Recordings of 100 minutes or more get a fifth digit (`segN`).
   - The extension does for the app only what `LINK_CALLS` lists (the calls `app/shim.js` knows): a new call in the shim needs its name there too.
+- An outside audit of 5.1 (`docs/v51-audit.md`, 17 faults, all mended; `behave.py audit` holds them down). What it settled:
+  - Stopped is not paused: `viewState` gives the engine position 0 when nothing plays and the song stands before 0.8 s, so no key, lamp, word or tonearm says PAUSE.
+  - In 3D a tint's zone has a soft edge (`zoning`, `cv`). Lohr's small keys are a zone each (`caps`): their trays keep the case's paint. A lit lamp keeps its own
+    colour, never washed out (`lens` for round ones, `bar` for long ones).
+  - Lohr's enamel yellows by the same amount on every size, 2D and 3D: Stone 3.5 b*, tinted ones 1.5, Anthracite none (`yellowed`, `ye`).
+  - The tonearm's head stands 20 degrees to its tube, along the groove (`ARM_HEAD`, `armGeo`, small.py). The small Technix shows the tape across its
+    cassette's open mouth, drawn out by the posts when it plays (`datMouth`, `mouthGo`).
+  - Vectonic's trays end where the column below them ends; a line of the song begins where the text above it begins (`dotLine`).
 - The Technix stack (units that snap together, an amplifier, a tuner) was planned as v2 and dropped by him in December 2026. Do not build it.
 
 ## Code
@@ -142,9 +154,9 @@ Run from `player/`. The audit is long: run it in two halves.
 - `python3 audit.py feat fix3 fix4 cap tape read wear`
 - `python3 collection_test.py [1 2 3 4 5]` (five parts that can run side by side), `python3 rules.py` (type/size/spacing rules), `python3 fuzz.py [1 2 3]`
 - `STATE=long|arabic|empty CW=0|1|2 [COND=lived] python3 legib.py` (text contrast ≥ 4.5) and `layout.py`
-- `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves, `silver:3`... its small and large one, `silver:4`... its settings while everything is switched: lamps, keys, hubs, door, tapes;
+- `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves, `silver:3`... its small and large one, `silver:5`... its slim one, `silver:4`... its settings while everything is switched: lamps, keys, hubs, door, tapes;
   contrast in every colour, sizes); look at it with `tools/play3d.py`.
-- `python3 behave.py [tune meters titles arm keys colour faults]` (what the parts do and when: dial, door and meters, titles, tonearm, sinking keys, colour change; faults: what the code review of version 5 mended)
+- `python3 behave.py [tune meters titles arm keys colour faults slim audit]` (what the parts do and when: dial, door and meters, titles, tonearm, sinking keys, colour change; faults: what the code review of version 5 mended)
   and `python3 match.py [silver black84 bauhaus dat]` (the panel's colour in 2D against 3D)
 - Look at in-between sizes with a real pixel density (Chromium's `--force-device-scale-factor`, `no_viewport`): Playwright's emulated one lays
   pictures up to a pixel off and shows faults that are not there.

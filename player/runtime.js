@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '5.0.0';
+  const VERSION = '5.1.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -749,6 +749,8 @@
       locked: live.locked, pressed: ui.pressed, counterLeft: S.counterLeft, form: S.form, drawer: S.drawer, art: t.img,
       source: S.source, noRadio: caps.radio === false, noSmart: caps.smart === false, lyrics: S.lyrics, nowLit: ui.nowLit, radioLit: ui.radioLit,
     };
+    // Stop leaves the song at its very beginning: that is stopped, not paused, so no key and no word may say PAUSE
+    if (!st.playing && st.posS < .8 && !ui.wind && !ui.seek) st.posS = 0;
     const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
     const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
     // the tape in the deck: the one made for this player and colour, or any of the twelve, a new one for each song
@@ -756,7 +758,7 @@
     if (S.tape === 'pick') { const k = S.tapePick[S.model]; if ((S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST).includes(k)) st.cas = k; }
     if (S.tape === 'random') { const L = S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
     st.heads = !!st.playing && !ui.wind && !ui.cue && !ui.doorOpen && !((ST.pending || ui.seek) && S.form === 'L');      // the heads touch the tape only while it plays: they drop for winding and for the door (and Lohr's needle stays up while the song's position is dragged)
-    if (S.model === 'dat') { st.datLoad = easeIO(DATS.load); st.datPin = DATS.pin; }
+    if (S.model === 'dat') { st.mouth = easeIO(MOUTH.v); st.datLoad = easeIO(DATS.load); st.datPin = DATS.pin; }
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
@@ -1390,7 +1392,10 @@
     const bulb = S.model === 'silver' && /^lamp(Play|Left)$/.test(l.name), lcd = S.model === 'bauhaus' && l.name === 'time', dial = l.digital && l.digital !== p.l.digital;      // (on a fluorescent dial the old names go dark for a moment before the new ones are there)
     if (!bulb && !lcd && !dial || p.el.tagName.toLowerCase() !== 'svg') return;
     for (const g of p.wrap.querySelectorAll('.rp-ghost')) g.remove();
-    const g = p.el.cloneNode(true); g.classList.add('rp-ghost'); g.style.pointerEvents = 'none'; p.wrap.appendChild(g);
+    const g = p.el.cloneNode(true);
+    // the ghost keeps its own drawing: under the names of old, its letters would be the new ones as soon as those are there
+    { const own = new Set([...g.querySelectorAll('[id]')].map((e) => e.id)); if (own.size) g.innerHTML = g.innerHTML.replace(/( id="|#)([\w-]+)/g, (m, a, b) => (own.has(b) ? `${a}${b}_g` : m)); }
+    g.classList.add('rp-ghost'); g.style.pointerEvents = 'none'; p.wrap.appendChild(g);
     const ms = bulb ? 190 : dial ? 100 : 130;
     g.animate([{ opacity: lcd ? .75 : 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
     if (dial) { p.el.animate([{ opacity: 0 }, { opacity: 0, offset: .99 }, { opacity: 1 }], { duration: 60 }); return; }
@@ -1596,7 +1601,7 @@
   function updateDrums() {
     if (!stage || S.form !== 'M' || stage.D.form !== 'M') return;
     const D = stage.D;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const p = stage.parts['drum' + i]; if (!p) continue;
       const l = D.layers.find((x) => x.name === 'drum' + i);
       const dh = l.h, d = Math.round(-l.shiftY / dh) - 1, prev = stage.drums[i];
@@ -1612,7 +1617,7 @@
   }
   // while music plays the drums move on the one clock, so that they never ask the screen for pictures of their own
   function rollDrums(now) {
-    for (let i = 0; i < 4; i++) { const p = stage.parts['drum' + i], m = p && p.roll; if (!m) continue; const u = Math.min(1, (now - m.t) / 300), k = 1 - (1 - u) ** 3 * (1 + .6 * u); if (u >= 1) p.roll = null; p.el.style.transform = `translateY(${(-(m.a + (m.b - m.a) * k) * m.dh * stage.sc).toFixed(2)}px)`; }
+    for (let i = 0; i < 5; i++) { const p = stage.parts['drum' + i], m = p && p.roll; if (!m) continue; const u = Math.min(1, (now - m.t) / 300), k = 1 - (1 - u) ** 3 * (1 + .6 * u); if (u >= 1) p.roll = null; p.el.style.transform = `translateY(${(-(m.a + (m.b - m.a) * k) * m.dh * stage.sc).toFixed(2)}px)`; }
   }
   /* long titles scroll: pause, glide to the end, pause, glide back (the browser runs it) */
   function updateMarquee() {
@@ -1788,6 +1793,17 @@
      PLAY sets off the sequence a real DAT deck runs: the loading motor pulls the tape out of the cassette and wraps it round
      the head drum (1.4 s), the drum runs up to speed (1.2 s), then the reels turn and the music shows. On pause the drum
      keeps spinning for a while, as real decks did, then runs down and the tape is wound back; Stop and Eject do that at once */
+  // the small Technix shows only its cassette's mouth: there the posts draw the tape out of sight when it plays, in half a second, and let it back.
+  // A few steps of its own, so nothing has to run beside the clock
+  const MOUTH = { v: 0, t: null };
+  function mouthGo() {
+    const p = stage && S.model === 'dat' && stage.parts.mouthTape, goal = view('playing') ? 1 : 0; if (MOUTH.t || !p || MOUTH.v === goal) return;
+    const step = () => {
+      MOUTH.t = null; const q = stage && stage.parts.mouthTape; if (!q) return; const to = view('playing') ? 1 : 0, d = calm() ? 1 : .07;
+      MOUTH.v = to > MOUTH.v ? Math.min(1, MOUTH.v + d) : Math.max(0, MOUTH.v - d); const [y, k, d3] = q.l.mouth, s = `<g transform="translate(0 ${y}) scale(${k})">${RPE.datMouth(easeIO(MOUTH.v), d3)}</g>`; q.el.innerHTML = s; q.svg = s;
+      if (MOUTH.v !== to) MOUTH.t = setTimeout(() => safe('mouth', step), 34);
+    }; step();
+  }
   const datOn = () => !!stage && S.model === 'dat' && S.form === 'M' && stage.D.form === 'M' && !!stage.parts.datMech;
   function datGoal() {
     const playing = view('playing') && !ui.doorOpen, stopped = !view('playing') && posNow() < 800;
@@ -2785,7 +2801,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     const st = viewState();
     const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas, S.condition]);
     if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
-    safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee);
+    safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee); safe('mouth', mouthGo);
     if (ui.diag) safe('diag', drawDiag);
     kick();
   }

@@ -1,8 +1,9 @@
-"""How the players behave: what must happen in which order. python3 behave.py [tune meters titles arm keys colour faults]
+"""How the players behave: what must happen in which order. python3 behave.py [tune meters titles arm keys colour faults slim audit]
    tune: after tuning the dial shows the new station, never the old one again; meters: silent until the door is shut and the heads
    are up; titles: a long line that stands still is shortened, whole while it moves; arm: Lohr's needle lifts before the record
    stops and comes down after it runs; keys: in 3D a key that is down stands lower, and so does its symbol;
-   faults: what the code review of version 5 found and mended"""
+   faults: what the code review of version 5 found and mended; slim: the four slim players, each its own, and the counter's five wheels;
+   audit: what the outside audit of 5.1 found (stopped is not paused, the DAT's tape in its open mouth, one set of names on the dial, the needle along the groove)"""
 import asyncio,json,sys,os
 from playwright.async_api import async_playwright
 H=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); bad=0; n=0
@@ -117,8 +118,51 @@ async def faults(p,md):
         rt=open(H+'/player/runtime.js').read(); sh=open(H+'/app/shim.js').read(); have=set(' '.join(re.findall(r"'([^']*)'",rt.split('LINK_CALLS = new Set(')[1].split(".split(' ')")[0])).split()); want=set(re.findall(r"(?:fire|asy)\('([\w.]+)'\)",sh))
         check('the app may ask of Spotify what its stand-in knows, no more and no less',have==want and len(want)>20,have^want); return
     check(f'{md}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
+SLIM={'silver':('needle0','hit_knob'),'black84':('bars','vol1'),'bauhaus':('songPointer','hit_knob'),'dat':('slotTape','stateWord')}
+async def slim(p,md,d3):
+    g=await page(p,md,'Z',d3); nm=md+(' 3D' if d3 else '')
+    r=await g.evaluate("[I.stage.D.w,I.stage.D.h,I.stage.D.layers.filter(l=>l.act).map(l=>l.act),Object.keys(I.stage.parts)]")
+    check(f'{nm}: slim, with its keys and its own parts',r[1]<=60 and all(a in r[2] for a in ('key:rew','key:playpause','key:ff','drawer','unshade','close')) and all(x in r[3] or x in ('hit_knob',) and 'knob:vol' in r[2] for x in SLIM[md]),r)
+    if md in('silver','black84'):
+        m=await g.evaluate("trace(900,()=>I.VIS.df.map(v=>+v.toFixed(2)))"); check(f'{nm}: its meter moves',len(m)>8,m[:4])
+    if md!='silver':
+        w=await g.evaluate("I.where('seek')"); await g.mouse.click(w[0],w[1]); await g.wait_for_timeout(700); q=await g.evaluate("Spicetify.Player.data.positionAsOfTimestamp/tracks[ti].dur"); check(f'{nm}: a click in the middle of the line goes to the middle of the song',abs(q-.5)<.03,q)
+    if md in('black84','dat'):      # the line is made of the display's dots, and moves from dot to dot
+        s=await g.evaluate("(()=>{const e=I.stage.parts.seekLine.el;return [e.querySelectorAll('pattern').length,[...e.querySelectorAll('svg > rect')].map(q=>+q.getAttribute('width'))]})()"); check(f'{nm}: the line is made of dots',s[0]==3 and all(abs(v/1.1-round(v/1.1))<.02 for v in s[1]),s)
+    if md=='bauhaus':
+        v=await g.evaluate("(()=>{const l=I.stage.D.layers,p=l.find(q=>q.name==='songPointer'),h=l.find(q=>q.act==='seek');return [p.shiftX/h.seek.w,Spicetify.Player.data.positionAsOfTimestamp/tracks[ti].dur]})()"); check(f'{nm}: the pointer stands where the song is',abs(v[0]-v[1])<.03,v)
+    await g.act('key:playpause'); await g.wait_for_timeout(500); check(f'{nm}: it pauses',not await g.evaluate('playing'))
+    if md=='dat': check(f'{nm}: and says so',await g.evaluate("I.stage.parts.stateWord.el.textContent.includes('PAUSE')"))
+    await g.act('unshade'); await g.wait_for_timeout(900); check(f'{nm}: and back to the deck',await g.evaluate("document.querySelector('.rp-root').dataset.form")=='M'); check(f'{nm}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
+async def wheels(p):
+    g=await page(p,'silver','M',False); await g.evaluate("(()=>{for(const t of tracks)t.dur=7530000;Player.seek(6100500)})()"); await g.evaluate("Player.pause()"); await g.wait_for_timeout(1500)
+    d=await g.evaluate("[0,1,2,3,4].map(i=>Math.round(-I.stage.D.layers.find(l=>l.name==='drum'+i).shiftY/17)-1)"); check('Ozaki: 101 minutes and 40 seconds on five wheels',d[:4]==[1,0,1,4],d); await g.done()
+async def stopped(p,md,f):
+    # Stop leaves the tape at its start: no key, lamp, word or tonearm may take that for a pause, not even seconds later. A real pause holds
+    g=await page(p,md,f,False); say="(()=>{const s=I.stage,q=s.parts.key_pause,w=s.parts.stateWord,v=s.parts.vfdLegends;return [q?q.svg:'',w?w.el.textContent:'',v?v.svg:'',s.parts.arm?s.parts.arm.l.rotate:0]})()"
+    p0=await g.evaluate(say); await g.act('key:stop'); await g.wait_for_timeout(2600); a=await g.evaluate(say); await g.act('key:heart'); await g.wait_for_timeout(500); b=await g.evaluate(say)
+    check(f'{md} {f}: after Stop nothing says PAUSE',a[0]==p0[0]==b[0] and 'PAUSE' not in b[1] and b[2]==a[2] and b[3]==0,[x[:60] if isinstance(x,str) else x for x in a+b])
+    await g.act('key:play' if f!='S' else 'key:playpause'); await g.wait_for_timeout(2600); await g.act('key:pause' if f!='S' else 'key:playpause'); await g.wait_for_timeout(1200); c=await g.evaluate(say)
+    check(f'{md} {f}: after Pause it does',(c[0]!=a[0] if a[0] else True) and (not c[1] or 'PAUSE' in c[1]) and (f!='L' or md!='bauhaus' or c[3]>5),[str(x)[:60] for x in c])
+    if f=='S' and md=='dat':
+        q="(()=>I.stage.parts.mouthTape.el.querySelector('path').getAttribute('d').split('L').length)()"; still=await g.evaluate(q); await g.act('key:playpause'); await g.wait_for_timeout(1200); run=await g.evaluate(q)
+        check('Technix small: the tape lies across the cassette\'s mouth, and is drawn out when it plays',still==8 and run==10,[still,run])
+    check(f'{md} {f}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
+async def names(p,md):
+    g=await page(p,md,'L',False)
+    r=await g.evaluate("(()=>{const t=trace(1500,()=>{const w=I.stage.parts.dialStrip.wrap,h=w.querySelector('.rp-ghost');if(!h)return null;const u=[...h.querySelectorAll('use')].map(e=>e.getAttribute('href').slice(1)),own=new Set([...h.querySelectorAll('[id]')].map(e=>e.id));return [u.length,u.filter(x=>!own.has(x)).length]});I.act('tune:+');return t})()"); s=[v for _,v in r if v]
+    check(f'{md}: the names that go dark on the dial are the old ones',s and all(v[0]>0 and v[1]==0 for v in s),r[:6]); await g.done()
+async def small(p):
+    g=await page(p,'black84','Z',False); r=await g.evaluate("(()=>{const b=I.stage.D.layers.find(l=>l.name==='bars'),s=I.stage.D.layers.find(l=>l.name==='base').svg,x=[...s.matchAll(/<rect x=\"([\\d.]+)\" y=\"([\\d.]+)\" width=\"([\\d.]+)\" height=\"6\"/g)].map(m=>[+m[1],+m[2]]).filter(v=>v[1]===b.y);return [b.w/b.segs,x.map(v=>+(v[0]-b.x).toFixed(1))]})()")
+    check('Vectonic slim: the unlit bars lie where the lit ones shine',len(r[1])==8 and all(abs(v-i*r[0])<.06 for i,v in enumerate(r[1])),r); await g.done()
+    # the needle's head along the groove: the angle between the tube and the head makes it so from the first groove to the last (the arm's geometry, worked out as the engine does)
+    import math
+    F=json.loads('{'+open(H+'/player/engine.js').read().split('/*FORMDEF*/')[1].split('/*END*/')[0].strip().strip('{}').rstrip(',')+'}')['bauhausL']; (cx,cy,R),(px,py,l)=F['rec'],F['arm']; L=math.hypot(l-3.5,2.74); D=math.hypot(cx-px,cy-py); e=[]
+    for q in (.955,.8,.657):
+        d=R*q; e.append(90-math.degrees(math.acos((L*L+d*d-D*D)/(2*L*d)))-20-math.degrees(math.atan2(2.74,l-3.5)))
+    check('Lohr: the needle\'s head stands within 5 degrees of the groove, all along the record',max(abs(v) for v in e)<5,[round(v,1) for v in e])
 async def main():
-    W=sys.argv[1:] or ['tune','meters','titles','arm','keys','colour','faults']; J=[]
+    W=sys.argv[1:] or ['tune','meters','titles','arm','keys','colour','faults','slim','audit']; J=[]
     async with async_playwright() as p:
         if 'tune' in W: J+=[tune(p,m) for m in ('silver','black84','bauhaus','dat')]
         if 'meters' in W: J+=[meters(p,m,m=='silver') for m in ('silver','black84','bauhaus')]
@@ -127,6 +171,8 @@ async def main():
         if 'keys' in W: J+=[keys(p,m,f) for m in ('silver','black84','bauhaus','dat') for f in 'MSL']
         if 'colour' in W: J+=[colour(p,m,d) for m,d in (('black84',False),('black84',True),('silver',True),('bauhaus',False))]
         if 'faults' in W: J+=[faults(p,m) for m in ('bauhausL','door','text','dat','link')]
+        if 'slim' in W: J+=[slim(p,m,d) for m in ('silver','black84','bauhaus','dat') for d in (False,True)]+[wheels(p)]
+        if 'audit' in W: J+=[stopped(p,m,f) for m in ('silver','black84','bauhaus','dat') for f in 'MLS']+[names(p,m) for m in ('black84','dat')]+[small(p)]
         for i in range(0,len(J),3): await asyncio.gather(*J[i:i+3])
     print(f'{n-bad} of {n} pass'); sys.exit(1 if bad else 0)
 if __name__=='__main__': asyncio.run(main())
