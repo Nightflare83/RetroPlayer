@@ -31,7 +31,7 @@ in plain words, never assume he can read code, and never leave him a step he has
 - Settings drawer, three tabs (`DR_TABS`, rows in `drawerRows`; opens on LOOK; height = the longest tab):
   LOOK: player, colour, screen (not Lohr), Lived-in, feet (only in the Mac app), size (80 to 200 %).
   TAPE & DISPLAY: tape (Matched/Random), choose tape (‹ ›, kept per player in `S.tapePick`), display, counter, scroll.
-  SOUND: key sounds, motion, speakers.
+  SOUND: key sounds, motion, speakers. The rows stand in two columns (`colRows`, `twoCols`), only on the two upright pocket players one under another.
 - Feet (`legs()`/`LEG_H` in engine.js; `S.legs`, `legsOn`, `fullH` in runtime.js): under M and L only, and only in the
   Mac app (the floating Chrome window can't be see-through). Drawn in a clear band below the body (and below the
   drawer when it is out). Ozaki turned aluminium feet, Vectonic round satin plastic feet with rubber pads, Lohr no feet but a
@@ -55,8 +55,8 @@ in plain words, never assume he can read code, and never leave him a step he has
   finishes, tinted zones, lamp strength) adds the lamps up as the settings say, tints and brushes the metal, lights the
   lettering and the cassette's print, and puts a film curve and dither on top. Lohr's enamel is two sets of pictures (the
   paint's own colour, and what it mirrors). It works only when something changes; `paintAll` paints every part, then shows
-  them all at once (`st.busy` while it does). Finished pictures are kept (`PICS`, 120 MB), the packs stay loaded until 3D is switched off
-  (`D3.drop`), and `prewarm` draws the other players and sizes ahead in quiet moments: that is what makes switching quick. The settings
+  them all at once (`st.busy` while it does). Finished pictures are kept (`PICS`, 120 MB) and also on disk (`DISK`, the app's IndexedDB, 240 MB, thrown away at each new
+  `VERSION`: while working on the drawing itself, start with a fresh profile), the packs stay loaded until 3D is switched off (`D3.drop`), and `prewarm` draws the other players and sizes ahead in quiet moments: that is what makes switching quick. The settings
   get the class `d3` only once their metal is painted (`paintTray`): never show the words without it. While the tape runs
   only the two hubs are redrawn (60 positions). In the engine `o.d3` sets `FLAT`: helpers that draw light or thickness
   return nothing, and `studio()` with the table `D3D` swaps objects for pictures with the same names and hit areas
@@ -74,13 +74,14 @@ in plain words, never assume he can read code, and never leave him a step he has
   studio.js); its window never opens. The record's label is the engine's and turns; the light on it lies above and stands still
   (`shade`). The tonearm is a picture of its own (`arm`), its shadow falls further off when it is up. Players wider than the deck
   get a wider studio (`LX` in light.py), or the far corner falls into the dark. On a player without a meter `turning` keeps the clock going.
-  Beside Lohr's turning record the meter moves on every second frame only (they lie a whole player's width apart).
+  Beside Lohr's turning record the meter moves on every second frame only, and one refresh of the screen after the record (they lie a
+  whole player's width apart, and what changes in one frame is redrawn together with everything between).
+- The cover on the large players lies behind the glass: `artPane` (its dark edge) and, in 3D, `artGlass` (what the glass mirrors there).
+  Station names stand on one line, whole or shortened to their room (`dialCut`); a narrower dial has its own `step` in `FORMDEF`.
 - Nothing on the tilted (open) door may have a CSS filter or `overflow: hidden`: Chromium then draws it coarsely and lettering
   turns jagged. The shade is an element of its own (`st.shade`); a long title stands still at its start while the door is open.
 - Bronze is a metal, never wood: little red, a wide sheen, and its drawer multiplies the light aluminium texture (`tan`).
-- v2 plan, the Technix stack: the DTR-90 is unit one; next are the stack window (units snapping together), the
-  A-90 amplifier and the ST-90 tuner. Plan and preview: claude.ai artifact "Retro Player: Technix stack". Do not
-  build further units until he says which comes next.
+- The Technix stack (units that snap together, an amplifier, a tuner) was planned as v2 and dropped by him in December 2026. Do not build it.
 
 ## Code
 - `player/engine.js`: everything drawn. SVG layer builders per player (M) and skins (S/L/Z). Layers: `still`
@@ -95,7 +96,6 @@ in plain words, never assume he can read code, and never leave him a step he has
   The extension's side of the link is `LINK` in runtime.js (state pushes, remote calls, the icon toggles the app).
 - `kit/app.sh`: builds `~/Applications/Retro Player.app` on his Mac from Electron's official zip (pinned version and
   SHA-256, cached in `~/.config/retroplayer/cache`), ad-hoc signed, plus a login item that starts it hidden.
-  Version 2 of the plan: stackable decks (several windows that snap together). Not built yet.
 - `player/3d/`: `scene.py model=... job=...` (Blender, run with a python that has `bpy`) runs `base.py` (materials, shapes),
   one deck (`black84.py`, `silver.py`, `bauhaus.py`, `dat.py`), `cassette.py`, `light.py`; `layout.py` holds the places.
   `render.sh PYTHON OUTDIR 4 56 MODEL` (tapes black84 silver bauhaus dat dtapes; 10 to 25 minutes each on 4 cores; `forms.py` and `small.py` draw the

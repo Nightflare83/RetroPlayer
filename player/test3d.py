@@ -24,6 +24,9 @@ CON = """(R)=>{const s=T.st(),q=s.sc*s.dpr,L=(v)=>{v/=255;return v<=.04045?v/12.
 # the small and the large player: whole, legible in every colour and light, keys that move, a tape or a record that turns
 WORDS = """()=>{const s=T.st(),b=s.parts.base.l,e=document.createElementNS('http://www.w3.org/2000/svg','svg'),o={};e.setAttribute('width',b.w);e.setAttribute('height',b.h);e.setAttribute('viewBox',`0 0 ${b.w} ${b.h}`);e.style.cssText='position:fixed;left:0;top:0;visibility:hidden';e.innerHTML=b.svg;document.body.appendChild(e);
   for(const t of e.querySelectorAll('text')){if(t.dataset.scale)continue;const r=t.getBoundingClientRect(),n=t.textContent.trim();if(n&&r.width>3)o[n]=[r.x,r.y+r.height*.2,r.width,r.height*.62]}e.remove();return o}"""
+# the names in the dial at rest: the tuned one and its neighbours. gap: the least room between two, out: how far one reaches into the faded end
+DIAL = """()=>{const p=T.st().parts.dialStrip,b=p.wrap.getBoundingClientRect(),r=[...p.el.querySelectorAll('text:not([data-scale])')].map(e=>e.getBoundingClientRect()).filter(r=>r.x+r.width/2>b.x&&r.x+r.width/2<b.right).sort((a,c)=>a.x-c.x),f=b.width*p.l.fade/100*.55;
+  return {n:r.length,line:r.every(k=>Math.abs(k.y-r[0].y)<1),gap:+Math.min(...r.slice(1).map((k,i)=>k.x-r[i].right)).toFixed(1),out:+Math.max(...r.map(k=>Math.max(b.x+f-k.x,k.right-b.right+f))).toFixed(1)}}"""
 async def forms(pg, md, boot, quiet, upto, base):
     ev = pg.evaluate; act = lambda a: ev("a=>T.I().act(a)", a); pause = pg.wait_for_timeout; dat = md == 'dat'
     for f in [f for f in 'SL' if f in FORMS]:
@@ -47,6 +50,8 @@ async def forms(pg, md, boot, quiet, upto, base):
             seen = set(); pic = 'cassette' if dat else 'casPic'
             for _ in range(SPEC[md]['tapes']): await act('opt:tapepick:1'); await quiet(); seen.add(await ev(f"T.sum('{pic}').h"))
             check(f"small: all {SPEC[md]['tapes']} tapes have their own picture", len(seen) == SPEC[md]['tapes'], len(seen)); await act('opt:tape:matched'); await quiet()
+        if f == 'L': d = await ev(DIAL); check('large: the stations stand whole, apart and on one line', d['n'] >= 3 and d['line'] and d['gap'] > 6 and d['out'] <= 0, d)
+        if f == 'L' and not md == 'bauhaus': check('large: the glass lies over the cover', await ev("(()=>{const c=T.st().parts.artGlass.el,d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let a=0,b=255;for(let i=3;i<d.length;i+=4){a=Math.max(a,d[i]);b=Math.min(b,d[i])}return a-b>8&&a<150})()"))
         if f == 'L' and md == 'bauhaus': check('large: the arm is over the record', await upto("Math.abs(parseFloat((T.st().parts.arm.el.style.transform.match(/rotate\\(([-.\\d]+)/)||[0,0])[1]))>10") and await ev("T.sum('recLight').z!==0"))
         for z in (.8, 2):
             await ev("z=>__retro.setLook({size:z})", z); await quiet(); r = await ev("""()=>{const s=T.st(),q=s.sc*s.dpr,b=s.parts.base,h=s.parts.reelLHub,d=h?(parseFloat(h.wrap.style.left)*s.dpr)%1:0;return [b.el.width===Math.round(b.l.w*q)&&b.el.height===Math.round(b.l.h*q),Math.abs(d-Math.round(d))<.01]}"""); check(f'{n}, size {z}: drawn at the exact size', all(r), r)
@@ -76,6 +81,15 @@ async def drawer(pg, md, boot, quiet, upto, base):
                 await act('tab:' + t); await pg.wait_for_timeout(260); k = await ev(READ)
                 if k['low'] or k['n'] < 4: low.append([a, t, k])
             await act('tab:look')
+    # in every size every setting lies whole inside the drawer, and none over another
+    off = []
+    for f in 'SMLZ':
+        await act('form:' + f); await upto(f"T.st().look.form==='{f}'"); await quiet()
+        if not await ev("document.querySelector('.rp-root').classList.contains('drawer-in')"): await act('drawer'); await quiet()
+        for t in ('look', 'tape', '3d', 'sound'):
+            await act('tab:' + t); await pg.wait_for_timeout(200); off += [[f, t] + k for k in await ev("""()=>{const d=document.querySelector('.rp-dr'),T=d.closest('.rp-tray').getBoundingClientRect(),g=[...d.querySelectorAll('.rp-g')].map(e=>{const k=[...e.children].map(c=>c.getBoundingClientRect()).filter(r=>r.width);return {n:e.textContent.slice(0,12),l:Math.min(...k.map(r=>r.x)),r:Math.max(...k.map(r=>r.right)),t:Math.min(...k.map(r=>r.y)),b:Math.max(...k.map(r=>r.bottom))}}),o=[];
+              for(const a of g){if(a.l<T.x||a.r>T.right-2||a.b>T.bottom+1)o.push([a.n,'out']);for(const c of g)if(a!==c&&a.l<c.r-1&&c.l<a.r-1&&a.t<c.b-1&&c.t<a.b-1)o.push([a.n,c.n])}return o}""")]
+    check('settings: whole and apart in every size', not off, off[:4])
     w = await ev("(W.on=false,W)"); check('settings: every switch is made', not late, late); check('settings: solid behind the words in every frame', w['n'] > 100 and w['bad'] == 0, w); check('settings: every word can be read on every player and colour', not low, low[:3])
 async def deck(p, md, half):
     global MD
@@ -151,6 +165,10 @@ async def deck(p, md, half):
         for i in range(X['tapes']): await act('opt:tapepick:1'); await quiet(); seen.add(await ev(f"T.sum('{pic}').h"))
         check(f"all {X['tapes']} tapes have their own picture", len(seen) == X['tapes'], len(seen)); await act('opt:tape:matched')
     if half in ('', '4'): await drawer(pg, md, boot, quiet, upto, base)
+    if half in ('', '4'):      # started anew, the deck's pictures come from the disk: exactly the same ones, and none is worked out again
+        await boot(PACK, dict(base, d3=True)); await upto("T.st().look.d3"); await quiet(); s0 = await ev("[T.sum('base').h,T.sum('%s').h]" % pic); await pause(6500)
+        await pg.add_init_script("{let v;window.__drawn=0;Object.defineProperty(window,'RP3D',{configurable:true,get:()=>v,set:(x)=>{const b=x.body;x.body=(o,...a)=>{if(o.model==='%s'&&o.form==='M')window.__drawn++;return b(o,...a)};v=x}})}" % md); await boot(PACK, dict(base, d3=True)); await upto("T.st().look.d3"); await quiet()
+        check('a new start takes its pictures from the disk', await ev("window.__drawn") == 0 and await ev("[T.sum('base').h,T.sum('%s').h]" % pic) == s0)
     if half in ('', '3'): await forms(pg, md, boot, quiet, upto, base)
     if half in ('', '2'):
         await boot(PACK, dict(base, d3=True)); await upto("T.st().look.d3"); await quiet()

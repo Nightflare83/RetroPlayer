@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.11.0';
+  const VERSION = '4.12.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -719,6 +719,8 @@
   }
   const stations = () => ST.lists[S.source] || [];
   const tunedIndex = () => { const L = stations(); const c = live.ctx; if (S.source === 3) return ST.radioCtx && ST.radioCtx === c ? L.findIndex((s) => s.uri === ST.radioSeed) : -1; let i = L.findIndex((s) => s.uri === c); if (i < 0 && S.source === 2) i = L.findIndex((s) => s.uri === live.track.uri); return i; };
+  // the stations lie RPE.STATION apart in ST.x; a narrower dial draws them closer together
+  const dialK = () => (stage && stage.D.dial && stage.D.dial.step || RPE.STATION) / RPE.STATION;
   const nearest = () => clamp(Math.round(ST.x / RPE.STATION), 0, Math.max(0, stations().length - 1));
 
   /* ------------------------------------------------------------------ UI state */
@@ -802,6 +804,19 @@
   .rp-g b{flex:0 0 9.4em;white-space:nowrap;font-weight:600;font-size:.7em;letter-spacing:.12em;color:var(--dr-label)}
   .rp-dr.narrow .rp-g{row-gap:.3em}
   .rp-root .rp-dr.narrow .rp-g b{flex-basis:100%}
+  .rp-cols{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--n),minmax(1.75em,auto));grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.62em 1.6em}
+  .rp-cols[data-tab="look"]{grid-template-columns:minmax(0,1.62fr) minmax(0,1fr)}
+  .rp-root[data-form="L"] .rp-cols{grid-template-columns:minmax(0,1.24fr) minmax(0,1fr)}
+  .rp-cols[data-tab="sound"]{grid-auto-flow:row}
+  .rp-cols .rp-g.wide{grid-column:1/-1}
+  .rp-cols .rp-g{flex-wrap:nowrap}
+  .rp-dr.narrow .rp-cols{gap:.5em 1.2em;grid-template-rows:repeat(var(--n),minmax(2.8em,auto))}
+  .rp-dr.narrow .rp-cols .rp-g{flex-wrap:wrap;align-content:flex-start}
+  .rp-dr.slim .rp-btn{padding:0 .44em}
+  .rp-dr.slim .rp-tabs{gap:.8em}
+  .rp-tabs,.rp-dr.slim .rp-g{flex-shrink:0}
+  .rp-dr.narrow .rp-g{min-height:2.8em;align-content:flex-start}
+  .rp-chip.rp-lamp{width:1.2em;height:1.2em}
   .rp-name{min-width:9em}
   .rp-seg{display:flex;border-radius:.26em;box-shadow:0 0 0 .07em var(--dr-edge),0 .16em .26em rgba(0,0,0,.5);overflow:hidden}
   .rp-seg .rp-btn{border-radius:0;box-shadow:inset 0 .09em 0 rgba(255,255,255,.22),inset -.07em 0 0 rgba(0,0,0,.6);letter-spacing:.06em}
@@ -818,6 +833,8 @@
   .rp-root.d3 .rp-tray{background:none!important}
   .rp-root.d3 .rp-seg{padding:.125em;gap:.06em;box-shadow:none;overflow:visible;border-radius:0}
   .rp-root.d3 .rp-g{gap:.5em}
+  .rp-root.d3 .rp-dr.narrow .rp-g{gap:.3em .5em}
+  .rp-root.d3 .rp-dr.slim .rp-g{gap:.3em}
   .rp-root.d3 .rp-g b,.rp-root.d3 .rp-val,.rp-root.d3 .rp-tab.on{color:var(--d3-text)}
   .rp-root.d3 .rp-tab{color:color-mix(in srgb,var(--d3-text) 98%,transparent)}
   .rp-root.d3 .rp-btn,.rp-root.d3 .rp-btn:active{background:none;box-shadow:none;color:var(--d3-key);text-shadow:none}
@@ -866,18 +883,21 @@
   }
   const scale = () => S.size[S.form];
   /* the drawer is as tall as its rows: fixed rows of 1.45 em, gaps of .42 em, .7 em above and below (1 em = 12 units).
-     One setting per row on the narrow forms, two on the wide ones (player, colour and speakers take a whole row) */
+     In two columns (the speakers take a whole row), only on the two upright pocket players one setting under another. On the
+     small forms the label stands over its row */
+  const twoCols = (form, model = S.model) => form !== 'S' || model === 'silver' || model === 'dat';
+  const colRows = (tab) => { const n = drawerRows(tab).length; return tab === 'sound' ? n - 1 : Math.ceil(n / 2); };
   // the feet: only where the window can be cut to the player's shape (the Mac app), and only under the deck and the
   // tuner (the pocket player and the slim strip have none)
   const legsOn = () => !!(S.legs && (APP || window.__rpLegsAnywhere) && (S.form === 'M' || S.form === 'L'));
   const legsH = () => (legsOn() ? RPE.LEG_H[S.model] || 0 : 0);
   const fullH = (D) => D.h + (S.drawer ? drawerH() : 0) + legsH();      // the body, the drawer when out, the feet
-  function drawerH(form = S.form) {
+  function drawerH(form = S.form, model = S.model) {
     const narrow = form === 'Z' || form === 'S';
     if (ui.library) { const rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4)); return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42)); }
     // the tabs, then the longest tab's rows: on a narrow player each label sits over its row, and the speakers may wrap
-    const n = Math.max(...drTabs().map(([k]) => drawerRows(k).length));
-    const row = narrow ? 2.5 : 1.75, gap = narrow ? .5 : .62;
+    const n = Math.max(...drTabs().map(([k]) => (twoCols(form, model) ? colRows(k) : drawerRows(k).length)));
+    const row = narrow ? 2.8 : 1.75, gap = narrow ? .5 : .62;
     return Math.round(12 * (1.55 + 1.75 + .5 + n * row + (n - 1) * gap + (narrow ? 1.6 : .9)));
   }
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
@@ -928,9 +948,55 @@
      shown before, or drawn ahead (prewarm), is there at once */
   const PICS = new Map(); let picsB = 0;
   const picKey = (look, l, down) => { const { art, ...d } = l.d3; return hashStr(JSON.stringify([lampsOf(look), look.sc * look.dpr, l.x, l.y, l.w, l.h, d, down ? 1 : 0, l.deg]) + ((art || '') + l.svg).split(look.P).join('§')); };
-  const PIC_KINDS = /^(body|door|dcas|heads|card|glass|shade|sprite|cell|knob)$/;
+  const PIC_KINDS = /^(body|door|dcas|heads|card|glass|pane|shade|sprite|cell|knob)$/;
+  const keepPic = (key, r) => {
+    const c = r.pic || r, b = c.width * c.height * 4; PICS.set(key, { r, b }); picsB += b;
+    for (const [k, v] of PICS) { if (picsB <= 120e6) break; if (k === key) continue; PICS.delete(k); picsB -= v.b; }
+  };
+  /* ...and on the disk (the app's own store), up to 240 MB, so that the first switch after a start is as quick as the next.
+     What another version drew is thrown away. A picture is written in a quiet moment, and only at a size that was kept */
+  const DISK = { db: null, q: new Map(), t: null };
+  const diskOpen = () => DISK.db || (DISK.db = new Promise((ok) => {
+    let rq; try { rq = window.indexedDB.open('retroplayer-3d', 1); } catch (e) { ok(null); return; }
+    rq.onupgradeneeded = () => { rq.result.createObjectStore('pics'); rq.result.createObjectStore('list'); };
+    rq.onsuccess = () => { ok(rq.result); later(() => diskTidy().catch(() => {}), 20000); }; rq.onerror = rq.onblocked = () => ok(null);
+  }));
+  const asked = (rq) => new Promise((ok, no) => { rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); });
+  async function diskTidy() {
+    const db = await diskOpen(); if (!db) return; const T = db.transaction(['list', 'pics'], 'readwrite'), L = T.objectStore('list'), P = T.objectStore('pics'), [ks, vs] = await Promise.all([asked(L.getAllKeys()), asked(L.getAll())]); let sum = 0;
+    for (const [k, v] of ks.map((k, i) => [k, vs[i]]).sort((a, b) => b[1].t - a[1].t)) { sum += v.b; if (!k.startsWith(VERSION + ' ') || sum > 240e6) { L.delete(k); P.delete(k); } }
+  }
+  async function fromDisk(look, layers) {      // everything of a look that was kept, fetched in one go
+    const want = []; for (const l of layers) if (l.d3 && PIC_KINDS.test(l.d3.kind)) { const k = picKey(look, l, l.d3.kind === 'cell' && !!l.d3.down); if (!PICS.has(k)) want.push([k, l.d3.kind]); }
+    if (!want.length) return; const db = await diskOpen(); if (!db) return;
+    try {
+      const T = db.transaction('pics'), S_ = T.objectStore('pics'), got = await Promise.all(want.map(([k]) => asked(S_.get(VERSION + ' ' + k)))), used = [];
+      want.forEach(([k, kind], i) => {
+        const g = got[i]; if (!g || PICS.has(k)) return; const c = document.createElement('canvas'); c.width = g.w; c.height = g.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(g.d), g.w, g.h), 0, 0);
+        const r = g.more ? Object.assign(g.more, { pic: c }) : c; if (r.hubs) D3.revive(lampsOf(look), r, kind === 'dcas'); keepPic(k, r); used.push([VERSION + ' ' + k, g.d.byteLength]);
+      });
+      if (used.length) { const L = db.transaction('list', 'readwrite').objectStore('list'), t = Date.now(); for (const [k, b] of used) L.put({ t, b }, k); }
+    } catch (e) { /* the store is gone or full: everything is simply drawn */ }
+  }
+  function toDisk(key, r, look) {
+    DISK.q.set(key, { r, look }); if (DISK.t) return;
+    DISK.t = later(async () => {
+      const db = await diskOpen(); if (!db) { DISK.q.clear(); return; }      // (DISK.t stays set: there is no store)
+      for (const [k, { r, look }] of [...DISK.q]) {
+        DISK.q.delete(k); if (S.size[look.form] !== look.sc) continue;
+        try {
+          const c = r.pic || r, im = c.getContext('2d').getImageData(0, 0, c.width, c.height), { pic, V, LA, fr, ...more } = r.pic ? r : {}, T = db.transaction(['pics', 'list'], 'readwrite'), id = VERSION + ' ' + k;
+          T.objectStore('pics').put({ w: c.width, h: c.height, d: im.data.buffer, more: r.pic ? more : null }, id); T.objectStore('list').put({ t: Date.now(), b: im.data.byteLength }, id);
+          await new Promise((ok) => { T.oncomplete = T.onerror = T.onabort = ok; });
+        } catch (e) { DISK.q.clear(); }
+        await new Promise((ok) => later(ok, 30));
+      }
+      DISK.t = null;
+    }, 4000);
+  }
   async function pictureOf(look, l, down, alive) {
     const key = picKey(look, l, down), hit = PICS.get(key); if (hit) { PICS.delete(key); PICS.set(key, hit); return hit.r; }
+    await D3.all(d3Id(look)); if (!alive()) return null;
     const q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, rect = [l.x, l.y, l.w, l.h]; let r = null;
     if (d.kind === 'body') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return null; r = await D3.body(o, q, ink, alive, d.cards); }
     else if (d.kind === 'door') {
@@ -943,13 +1009,12 @@
     else if (d.kind === 'card') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return null; r = D3.card(o, q, rect, ink); }
     else if (d.kind === 'glass') r = D3.glass(o, q, d.r);
     else if (d.kind === 'shade') r = D3.shade(o, q, rect);
+    else if (d.kind === 'pane') r = D3.pane(o, q, rect);
     else if (d.kind === 'sprite') r = D3.sprite(o, q, d.n, d.tint, d.flat, d.high);
     else if (d.kind === 'knob') r = D3.knob(o, q, rect, D3.knobAt(o, l.deg || 0), d.rad, d.n);
     else if (d.kind === 'cell') r = D3.cell(o, q, rect, down, d.lit, d.L);
     if (!r) return null;
-    const c = r.pic || r, b = c.width * c.height * 4; PICS.set(key, { r, b }); picsB += b;
-    for (const [k, v] of PICS) { if (picsB <= 120e6) break; if (k === key) continue; PICS.delete(k); picsB -= v.b; }
-    return r;
+    keepPic(key, r); toDisk(key, r, look); return r;
   }
   /* paints one of the studio's layers. Slow ones (the front, the door) are worked out beside the old picture and swapped
      in when done; a newer request makes an older one give up */
@@ -984,8 +1049,8 @@
 /* every picture of a stage, one after another with room for a frame between them, then all shown at once */
   async function paintAll(st, still) {
     const L = st.look, id = st.lit = (st.lit || 0) + 1, on = () => st.lit === id && still() && D3.has(d3Id(L)), hold = [];
-    if (!on()) return; st.busy = id;
-    if (Object.values(st.parts).some((p) => p.l.d3 && PIC_KINDS.test(p.l.d3.kind) && !PICS.has(picKey(L, p.l, p.l.d3.kind === 'cell' && (p.l.d3.down || !!p.held))))) await D3.warm(lampsOf(L), L.sc * L.dpr, on);
+    if (!on()) return; st.busy = id; await fromDisk(L, Object.values(st.parts).map((p) => p.l)); if (!on()) { if (st.busy === id) st.busy = 0; return; }
+    if (Object.values(st.parts).some((p) => p.l.d3 && PIC_KINDS.test(p.l.d3.kind) && !PICS.has(picKey(L, p.l, p.l.d3.kind === 'cell' && (p.l.d3.down || !!p.held))))) { try { await D3.all(d3Id(L)); await D3.warm(lampsOf(L), L.sc * L.dpr, on); } catch (e) { errors.push('3D: ' + e.message); } }
     for (const p of Object.values(st.parts)) {
       if (!p.l.d3 || p.l.d3.kind === 'hub') continue; if (!on()) { if (st.busy === id) st.busy = 0; return; }
       try { await paint3d(st, p, p.l, 0, hold); } catch (e) { errors.push('3D ' + p.l.name + ': ' + e.message); }
@@ -1013,7 +1078,8 @@
         const { P, ...known } = look, key = JSON.stringify([known, S.condition, S.screen, d3 && S.lamp]); if (AHEAD.has(key)) continue;
         if (d3) await D3.load(d3Id(look), window.__rp3dSrc || '3d/', document); if (!on()) return; await rest();
         const D = describe(look), D3L = D.layers.filter((l) => l.d3 && PIC_KINDS.test(l.d3.kind));
-        if (D3L.length) { await D3.warm(lampsOf(look), look.sc * look.dpr, on); await rest(); }
+        if (D3L.length) await fromDisk(look, D3L);
+        if (D3L.some((l) => !PICS.has(picKey(look, l, !!l.d3.down)))) { await D3.all(d3Id(look)); await D3.warm(lampsOf(look), look.sc * look.dpr, on); await rest(); }
         for (const l of D.layers) {
           if (!on()) return;
           if (l.d3) { if (!PIC_KINDS.test(l.d3.kind)) continue; await pictureOf(look, l, !!l.d3.down, on); }
@@ -1026,7 +1092,7 @@
       }
     }), d3 ? 1500 : 10000);
   }
-  function trayAhead(look, W, on) { const s = look.sc, w = Math.round(W * s * look.dpr), h = Math.round(drawerH(look.form) * s * look.dpr); return D3.trayAhead(lampsOf(look), w / W, w, h, on); }
+  function trayAhead(look, W, on) { const s = look.sc, w = Math.round(W * s * look.dpr), h = Math.round(drawerH(look.form, look.model) * s * look.dpr); return D3.trayAhead(lampsOf(look), w / W, w, h, on); }
   /* build a whole new stage off-screen, then swap it in at once */
   async function buildStage() {
     await ensureAssets();
@@ -1062,10 +1128,10 @@
         h.title = tip(l.act); r.appendChild(h); continue;
       }
       const box = l.clip ? { x: l.x + l.clip[0], y: l.y + l.clip[1], w: l.clip[2], h: l.clip[3] } : { x: l.x, y: l.y, w: l.w, h: l.h };
-      const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || GLASS.test(l.name) && !l.d3 ? ' clip' : '');
+      const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || l.name === 'record' || GLASS.test(l.name) && !l.d3 ? ' clip' : '');
       Object.assign(wrap.style, { left: box.x * sc + 'px', top: box.y * sc + 'px', width: box.w * sc + 'px', height: box.h * sc + 'px' });
       if (rad && box.x <= 0 && box.y <= 0 && box.w >= D.w && box.h >= D.h) { wrap.style.borderRadius = rad + 'px'; wrap.style.overflow = 'hidden'; }      // a layer over the whole body keeps to its corners
-      if (l.fade) wrap.style.maskImage = wrap.style.webkitMaskImage = 'linear-gradient(90deg,transparent 1%,rgba(0,0,0,.7) 7%,#000 13%,#000 87%,rgba(0,0,0,.7) 93%,transparent 99%)';      // the dial's scale goes out of the light at both ends
+      if (l.fade) wrap.style.maskImage = wrap.style.webkitMaskImage = ((f) => `linear-gradient(90deg,transparent ${f * .1}%,rgba(0,0,0,.7) ${f * .55}%,#000 ${f}%,#000 ${100 - f}%,rgba(0,0,0,.7) ${100 - f * .55}%,transparent ${100 - f * .1}%)`)(l.fade);      // the dial's scale goes out of the light at both ends
       if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
       let el;
       if (l.d3) {      // a picture of the 3D mode
@@ -1136,12 +1202,12 @@
   const legsRow = () => !!((APP || window.__rpLegsAnywhere) && (S.form === 'M' || S.form === 'L'));      // the feet need the Mac app's see-through window; the pocket and the strip have none
   function drawerRows(tab, h = null) {
     // without helpers it only counts: the drawer's height is that of its longest tab, so it never jumps between tabs
-    const k = h || { seg: () => '', esc: (t) => t, chips: '', devs: '', narrow: false };
+    const k = h || { seg: () => '', esc: (t) => t, chips: '', screens: '', devs: '', narrow: false };
     const { seg, esc } = k;
     if (tab === 'look') return [
       ['PLAYER', k.narrow ? `${k.chips}<span class="rp-val" style="min-width:0;text-align:left">${MODELS[S.model].name}</span>` : seg(MODEL_ORDER.map((m) => [m, MODELS[m].name, 'model:' + m]), S.model, 'Player')],
       ['COLOUR', seg(RPE.CW[S.model].map((c, i) => [i, c.name, 'cw:' + i]), S.cw[S.model] || 0, 'Colour')],
-      ...(S.model === 'bauhaus' ? [] : [['SCREEN', seg(Object.entries(RPE.SCREENS).map(([v, o]) => [v, o.name, 'opt:screen:' + v]), S.screen, 'Display and lamp colour (Original: the player\'s own)')]]),
+      ...(S.model === 'bauhaus' ? [] : [['SCREEN', !twoCols(S.form) ? k.screens : seg(Object.entries(RPE.SCREENS).map(([v, o]) => [v, o.name, 'opt:screen:' + v]), S.screen, 'Display and lamp colour (Original: the player\'s own)')]]),
       ['LIVED-IN', seg([['mint', 'Off', 'opt:condition:mint'], ['lived', 'On', 'opt:condition:lived']], S.condition, 'Off: as new. On: the marks of years of use')],
       ...(legsRow() ? [['FEET', seg([[false, 'Off', 'opt:legs:off'], [true, 'On', 'opt:legs:on']], !!S.legs, 'The feet it stands on (the deck and the tuner)')]] : []),
       ['SIZE', `<div class="rp-btn" data-act="size:-" title="Smaller">−</div><div class="rp-val">${Math.round(scale() * 100)} %</div><div class="rp-btn" data-act="size:+" title="Larger">+</div>`],
@@ -1184,10 +1250,13 @@
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
     const seg = (opts, cur, tip) => `<div class="rp-seg">${opts.map(([v, t, act]) => `<div class="rp-btn${v === cur ? ' on' : ''}" data-act="${act}" title="${esc(tip + ': ' + t)}">${esc(t)}</div>`).join('')}</div>`;
     const narrow = S.form === 'S' || S.form === 'Z', tab = drTabs().some(([k]) => k === ui.drTab) ? ui.drTab : 'look';
-    const rows = drawerRows(tab, { seg, esc, chips, devs, narrow });
-    return `<div class="rp-dr${narrow ? ' narrow' : ''}">
+    // six colours in words are too wide for an upright pocket player: there they are the lamps themselves, with the chosen one's name
+    const own = LIGHT0[S.model], screens = Object.entries(RPE.SCREENS).map(([v, o]) => `<div class="rp-chip rp-lamp${v === S.screen ? ' on' : ''}" data-act="opt:screen:${v}" title="Display and lamp colour: ${o.name}" style="background:radial-gradient(circle at 50% 50%,rgb(${(o.L || (RPE.CW[S.model][S.cw[S.model] || 0].L) || RPE.LIGHTS[own].c).map(Math.round)}) 0 ${v === 'own' ? 26 : 40}%,#101113 ${v === 'own' ? 32 : 46}%)"></div>`).join('') + `<span class="rp-val" style="min-width:0;text-align:left">${(RPE.SCREENS[S.screen] || RPE.SCREENS.own).name}</span>`;
+    const rows = drawerRows(tab, { seg, esc, chips, screens, devs, narrow });
+    const row = ([label, html]) => `<div class="rp-g${label === 'SPEAKERS' ? ' wide' : ''}"><b>${label}</b>${html}</div>`;
+    return `<div class="rp-dr${narrow ? ' narrow' : ''}${twoCols(S.form) ? '' : ' slim'}">
       <div class="rp-tabs">${drTabs().map(([k, t]) => `<div class="rp-tab${k === tab ? ' on' : ''}" data-act="tab:${k}" title="${t}">${t}</div>`).join('')}</div>
-      ${rows.map(([label, html]) => `<div class="rp-g"><b>${label}</b>${html}</div>`).join('')}
+      ${!twoCols(S.form) ? rows.map(row).join('') : `<div class="rp-cols" data-tab="${tab}" style="--n:${colRows(tab)}">${rows.map(row).join('')}</div>`}
 </div>`;
   }
 
@@ -1533,7 +1602,7 @@
   function updateDial() {
     if (!stage) return;
     const p = stage.parts.dialStrip; if (!p) return;
-    p.el.style.transform = `translateX(${(-ST.x * stage.sc).toFixed(2)}px)`;
+    p.el.style.transform = `translateX(${(-ST.x * dialK() * stage.sc).toFixed(2)}px)`;
     const fly = ['flySkirt', 'flyPointer'].map((n) => stage.parts[n]);
     const ang = 20 + ST.x / RPE.STATION * 120;
     fly.forEach((f) => { if (f) { f.el.style.transition = 'none'; f.el.style.transformOrigin = `${f.l.origin[0] * stage.sc}px ${f.l.origin[1] * stage.sc}px`; f.el.style.transform = `rotate(${ang.toFixed(2)}deg)`; } });
@@ -1604,10 +1673,11 @@
     }
     if (bars) drawBars(bars, dt);
     const sp = stage.parts.spec; if (sp) { sp.dt = (sp.dt || 0) + dt; if (frames % 2 === 0 || sp.dt > .09) { drawSpec(sp, now, sp.dt); sp.dt = 0; } }      // an analyser's display is renewed 15 times a second, between the reels' own turns
-    // (beside Lohr's turning record, a whole player's width away, on every second frame: or everything between them is drawn anew each time)
+    // (beside Lohr's turning record, a whole player's width away, on every second frame, and then one refresh of the screen after the record:
+    // whatever changes in the same frame has everything between it drawn anew too)
     if (ptr && ptr.l.pointer && !(stage.parts.record && frames % 2 && view('playing'))) {      // from the meter's own stop at the left to +3
       const f = clamp(Math.max(VIS.df[0], VIS.df[1]), 0, 1.02), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
-      if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
+      if (ptr.x !== x) { ptr.x = x; const put = () => { ptr.el.style.transform = `translateX(${x}px)`; }; if (stage.parts.record && view('playing')) (doc.defaultView || window).requestAnimationFrame(put); else put(); }
     }
     for (let i = 0; i < 2; i++) {
       const p = stage.parts['needle' + i]; if (!p) continue;
@@ -2057,7 +2127,7 @@
   }
   function dialClick(ev) {
     const D = stage.D; if (!D.dial) return;
-    const x = localX(ev) - D.dial.x - D.dial.w / 2 + ST.x;
+    const x = (localX(ev) - D.dial.x - D.dial.w / 2) / dialK() + ST.x;
     glideTo(Math.round(x / RPE.STATION));
   }
   function localX(ev) { const r = root.getBoundingClientRect(); return (ev.clientX - r.left) / stage.sc; }
@@ -2118,7 +2188,7 @@
         // the tuning wheel turns like the volume knob: drag up or right to go forward, 60 px per station
         const d = (ev.clientX - drag.lastX) - (ev.clientY - drag.lastY);
         x = ST.x + d / 60 * RPE.STATION;
-      } else x = ST.x - (ev.clientX - drag.lastX) / stage.sc;
+      } else x = ST.x - (ev.clientX - drag.lastX) / stage.sc / dialK();
       const nx = x < 0 ? x * 0.35 : x > max ? max + (x - max) * 0.35 : x;
       const dtm = Math.max(1, now - drag.lastT);
       drag.vel = drag.vel * 0.6 + ((nx - ST.x) / dtm * 1000) * 0.4;

@@ -1820,6 +1820,7 @@ function studioForm(md, form, layers, st) {
         pic('casGlass', 'still', W, '', { kind: 'glass', r: 4 }); continue;
       }
     }
+    if (n === 'artPane') { out.push(l); pic('artGlass', 'still', [l.x, l.y, l.w, l.h], '', { kind: 'pane' }); continue; }
     if (n === 'arm') { const r = by.record; pic('recLight', 'still', [r.x, r.y, r.w, r.h], '', { kind: 'shade' }); pic('arm', 'part', [l.x, l.y, l.w, l.h], `<!--${up ? 1 : 0}-->`, { kind: 'sprite', n: 'arm', tint: 'key', high: up ? 6 : 3.4 }, { origin: l.origin, rotate: l.rotate }); continue; }
     if (/^led_|(Face|Light)$/.test(n) && n !== 'barFace' || !l.d3 && l.kind !== 'hit' && !l.svg.trim() && !/^seekCap$/.test(n) && !/^key_|^btn/.test(n)) continue;
     const kn = /^(knob|vol|fly)(Skirt|Pointer)$/.exec(n);
@@ -2789,7 +2790,7 @@ const FORMDEF = /*FORMDEF*/{
 "silverS": {"W":420,"H":136,"logo":[16,27],"tools":[283,14],"win":[14,36,130,88],"cas":1.1,"wins":[[154,36,152,50]],"text":[163,40,134],"time":[247,58,50],"line":[163,79,134],"met":[[314,36,92,50]],"keys":[["rew",157,97,36,24],["stop",196,97,34,24],["playpause",233,97,46,24],["ff",282,97,36,24],["heart",321,97,28,24]],"beds":[[154,94,198,30,2.5]],"knobs":[[380,107,34]],"noticks":1},
 "silverL": {"W":664,"H":194,"logo":[16,27],"tools":[527,14],"tune":[418,14],"met":[[14,40,106,60],[128,40,106,60]],"dial":[242,40,408,60],"srcRow":[254,43],"wins":[[14,112,220,66]],"art":[21,119,52],"text":[82,115,144],"time":[82,149,100],"keys":[["rew",245,115,32,26],["stop",280,115,32,26],["play",315,115,44,26],["pause",362,115,32,26],["ff",397,115,32,26],["heart",432,115,30,26]],"beds":[[242,112,223,32,2.5]],"seek":[244,160,219],"knobs":[[512,138,36],[602,137,64]],"labels":[[512,182,"VOLUME","middle"],[602,182,"TUNING","middle"]]},
 "black84S": {"W":190,"H":282,"logo":[14,165],"tools":[53,14],"win":[14,38,162,108],"cas":1.38,"wins":[[14,176,162,48]],"text":[23,180,144],"time":[117,198,50],"line":[23,217,144],"keys":[["rew",18,241,33,24],["playpause",55,241,50,24],["ff",109,241,33,24],["heart",146,241,26,24]],"vol":[["vol0",112,154,28,14],["vol1",144,154,28,14]],"beds":[[14,232,162,36,3],[109,151,66,20,3]],"knobs":[],"labels":[[14,27,"PX-84","start"]]},
-"black84L": {"W":664,"H":171,"logo":[14,27],"tools":[527,14],"tune":[418,14],"wins":[[14,38,636,76]],"art":[22,46,60],"text":[91,43,150],"line":[91,103,150],"dial":[254,38,290,76],"srcRow":[264,42],"bars":[563,51,78.4,17,12],"clock":[556,82,85,18],"rules":[250,547],"keys":[["rew",18,132,34,24],["stop",56,132,34,24],["play",94,132,46,24],["pause",144,132,34,24],["ff",182,132,34,24],["heart",220,132,30,24]],"pads":[["dn",270,132,34,24,"down"],["up",308,132,34,24,"up"],["p1",362,132,26,24,"1"],["p2",392,132,26,24,"2"],["p3",422,132,26,24,"3"],["p4",452,132,26,24,"4"],["p5",482,132,26,24,"5"],["p6",512,132,26,24,"6"]],"vol":[["vol0",558,132,42,24],["vol1",604,132,42,24]],"beds":[[14,121,240,39,3],[266,121,80,39,3],[358,121,184,39,3],[554,121,96,39,3]],"knobs":[],"labels":[[306,127.8,"TUNING","middle",2],[602,127.8,"VOLUME","middle",2]],"noscale":1},
+"black84L": {"W":664,"H":179,"logo":[14,27],"tools":[527,14],"tune":[418,14],"wins":[[14,38,636,76]],"art":[22,46,60],"text":[91,43,150],"line":[91,103,150],"dial":[254,38,290,76],"step":96,"srcRow":[264,42],"bars":[563,51,78.4,17,12],"clock":[556,82,85,18],"rules":[250,547],"keys":[["rew",18,140,34,24],["stop",56,140,34,24],["play",94,140,46,24],["pause",144,140,34,24],["ff",182,140,34,24],["heart",220,140,30,24]],"pads":[["dn",270,140,34,24,"down"],["up",308,140,34,24,"up"],["p1",362,140,26,24,"1"],["p2",392,140,26,24,"2"],["p3",422,140,26,24,"3"],["p4",452,140,26,24,"4"],["p5",482,140,26,24,"5"],["p6",512,140,26,24,"6"]],"vol":[["vol0",558,140,42,24],["vol1",604,140,42,24]],"beds":[[14,123,240,45,3],[266,123,80,45,3],[358,123,184,45,3],[554,123,96,45,3]],"knobs":[],"labels":[[306,134.2,"TUNING","middle",2],[602,134.2,"VOLUME","middle",2]],"noscale":1},
 "bauhausS": {"W":198,"H":292,"logo":[14,28],"tools":[61,15],"grille":{"kind":"dots","x":19,"y":46,"nx":21,"ny":12,"step":8,"r":2.1},"wins":[[14,146,170,48]],"text":[23,150,152],"time":[125,168,50],"line":[23,187,152],"keys":[["playpause",108,208,76,32],["rew",108,246,36,32],["ff",148,246,36,32]],"beds":[],"knobs":[[54,243,70]]},
 "bauhausL": {"W":664,"H":272,"logo":[16,26],"tools":[527,15],"tune":[418,15],"rec":[132,147,105],"arm":[277,64,180],"dial":[308,42,342,76],"srcRow":[318,46],"wins":[[308,132,214,62]],"text":[318,137,194],"time":[318,172,90],"line":[408,180,104],"keys":[["rew",308,216,32,42],["stop",343,216,32,42],["play",378,216,43,42],["pause",424,216,32,42],["ff",459,216,32,42],["heart",494,216,28,42]],"beds":[],"edge":[534,229,116,18],"knobs":[[556,164,38],[617,164,62]],"labels":[[556,206,"volume","middle"],[617,206,"tuning","middle"]]},
 "datS": {"W":440,"H":106,"logo":[134,27],"tools":[303,14],"bare":1,"noled":1,"win":[12,12,108,80],"cas":1.36,"wins":[[134,36,178,56]],"text":[134,37,96],"clock":[234,40,78,22],"line":[136,84,174],"keys":[["rew",322,53,31,24],["playpause",356,53,38,24],["ff",397,53,31,24]],"vol":[["vol1",356,35,38,15],["vol0",356,80,38,15]],"beds":[],"knobs":[]},
@@ -2833,8 +2834,11 @@ function barsFace(P, L, [x, y, , , n], scale, bare) {
   if (scale && !bare) (n > 18 ? [-30, -20, -10, -3, 0, 3] : [-20, -10, 0]).forEach((d) => { s += `<text data-scale="1" x="${r2(x + (d + 33) / 39 * n * B84SW - .65)}" y="${r2(y + 32.4)}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(d > 0 ? B84HOT2 : L, .78)}">${d > 0 ? '+' + d : d}</text>`; });
   return s;
 }
+// a station's name whole if it fits between its neighbours, else shortened: all names stand on one line
+const dialW = (t, vfd) => textW(t, TS.read1, 700) + (vfd ? .6 * t.length : 0);
+const dialCut = (t, w, vfd) => { if (dialW(t, vfd) <= w) return t; let u = t; while (u.length > 3 && dialW(u + '…', vfd) > w) u = u.slice(0, -1); return u.trimEnd() + '…'; };
 // the station scale behind the dial window, in the player's own light; x=0 is the first station, the player slides it
-function dialStripOf(sk, P, stations, vw, vh, tuned) {
+function dialStripOf(sk, P, stations, vw, vh, tuned, STATION) {
   const L = sk.L, n = Math.max(1, stations.length), lcd = sk.disp === 'lcd', vfd = sk.disp === 'vfd';
   const glow = lcd ? [46, 46, 45] : mix(L, [255, 244, 220], .35);
   if (!stations.length) {
@@ -2849,8 +2853,8 @@ function dialStripOf(sk, P, stations, vw, vh, tuned) {
       : `<line x1="${r2(x)}" y1="${i % 10 ? tickY + 4 : tickY}" x2="${r2(x)}" y2="${tickY + 10}" stroke="${rgba(glow, i % 10 ? .45 : .8)}" stroke-width="${i % 10 ? .55 : 1}"/>`;
   }
   stations.forEach((name, i) => {
-    const x = i * STATION, on = i === tuned, nm0 = name.length > 18 ? name.slice(0, 17) + '…' : name, nm = vfd ? nm0.toUpperCase() : lcd ? nm0.toLowerCase() : nm0;
-    const y = low ? 28 : (i % 2 ? 40 : 27) + (vfd ? 2 : 0), col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
+    const x = i * STATION, on = i === tuned, nm0 = vfd ? name.toUpperCase() : lcd ? name.toLowerCase() : name, nm = dialCut(nm0, STATION - 14, vfd);
+    const y = low ? 28 : vfd ? 39 : 36, col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
     if (!vfd) s += `<line x1="${x}" y1="${y + 4}" x2="${x}" y2="${tickY - 2}" stroke="${rgba(glow, .3)}" stroke-width=".5"/>`;
     s += `<text x="${x}" y="${y}" font-family="${TFONT}" font-size="${fz(TS.read1)}" font-weight="${on ? 700 : 500}" letter-spacing="${vfd ? .6 : 0}" text-anchor="middle" fill="${col}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
     s += `<text data-scale="1" x="${x}" y="${numY}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" text-anchor="middle" fill="${rgba(glow, lcd ? .8 : .7)}">${i + 1}</text>`;
@@ -2895,6 +2899,14 @@ function tonearm(P, len, up) {
 function armBase(P, x, y) {
   const g = U(P);
   return `<circle cx="${x}" cy="${y + 1.6}" r="17" fill="#000" opacity=".28" filter="url(#${P}b2)"/><linearGradient id="${g}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f3ee"/><stop offset="1" stop-color="#c3c1ba"/></linearGradient><circle cx="${x}" cy="${y}" r="16" fill="url(#${g}b)"/><circle cx="${x}" cy="${y}" r="15.4" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="16" fill="none" stroke="#000" stroke-opacity=".22" stroke-width=".6"/>`;
+}
+/* the cover lies behind the player's glass: a mask's dark edge stands in front of it and throws its shadow on the print,
+   and the sheet takes a little of its light. bare: no other glass is drawn over it (in 3D the studio lays its own on top) */
+function artPane(P, a, bare) {
+  const g = U(P), e = r2(Math.max(1.6, a * .022));
+  return `<linearGradient id="${g}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset=".35" stop-color="#000" stop-opacity=".24"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><linearGradient id="${g}l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".4" stop-color="#000" stop-opacity=".17"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <rect width="${a}" height="${a}" fill="#05060a" opacity=".13"/><rect width="${a}" height="${r2(e * 3.4)}" fill="url(#${g}t)"/><rect width="${r2(e * 2.6)}" height="${a}" fill="url(#${g}l)"/>` + (bare && !FLAT ? glassOver(P, a, a, 0, .8) : '') +
+    `<rect x=".5" y=".5" width="${a - 1}" height="${a - 1}" fill="none" stroke="#000" stroke-opacity=".85" stroke-width="1"/>`;
 }
 function formOf(md, form) {
   return function (o) {
@@ -2975,10 +2987,10 @@ function formOf(md, form) {
 
     /* ---- the dial */
     if (dial) {
-      const [dx, dy, dw, dh] = dial, mid = dw / 2, low = dh < 70, y0 = low ? 32 : 47;
-      add('dialStrip', 'part', dx, dy, dw, dh, dialStripOf(sk, P, st.stations || [], dw, dh, st.tuned), { clip: [0, 0, dw, dh], shiftX: -(st.dialX || 0), wide: true, act: 'dial', fade: true });      // the scale goes out of the light at both ends (the runtime's mask)
+      const [dx, dy, dw, dh] = dial, mid = dw / 2, low = dh < 70, y0 = low ? 32 : 43, step = F.step || STATION, br_ = r2(step / 2 - 1);
+      add('dialStrip', 'part', dx, dy, dw, dh, dialStripOf(sk, P, st.stations || [], dw, dh, st.tuned, step), { clip: [0, 0, dw, dh], shiftX: -(st.dialX || 0) * step / STATION, wide: true, act: 'dial', fade: r2(Math.max(2, 100 * (dw / 2 - step * 1.5 + 11) / dw)) });      // the scale goes out of the light at both ends (the runtime's mask)
       const red = lohr ? `rgb(${ORANGE})` : '#e33a24', needle = vf
-        ? `<path d="M${mid - 58} 18 h-4 V${dh - (low ? 16 : 22)} h4 M${mid + 58} 18 h4 V${dh - (low ? 16 : 22)} h-4" fill="none" stroke="${rgba(tintW(L, .2), .9)}" stroke-width="1.2"/>`
+        ? `<path d="M${r2(mid - br_)} 18 h-4 V${dh - (low ? 16 : 22)} h4 M${r2(mid + br_)} 18 h4 V${dh - (low ? 16 : 22)} h-4" fill="none" stroke="${rgba(tintW(L, .2), .9)}" stroke-width="1.2"/>`
         : `<rect x="${mid - 1}" y="${y0}" width="2" height="${dh - y0 - (low ? 13 : 16)}" fill="${red}"/><path d="M${mid - 4} ${y0 - 1} h8 l-4 5z" fill="${red}"/>` + (lohr ? '' : `<rect x="${mid - 3}" y="${y0}" width="6" height="${dh - y0 - 13}" fill="#ff4a2a" opacity=".35" filter="url(#${P}b2)"/>`);
       add('dialNeedle', 'still', ...dial, needle + (FLAT || lohr || vf ? '' : glassOver(P, dw, dh, 4)));
     }
@@ -2999,6 +3011,7 @@ function formOf(md, form) {
     if (F.art) {
       const [ax, ay, as] = F.art, ic = lcd ? [90, 88, 84] : L;
       add('art', 'part', ax, ay, as, as, st.art ? `<image href="${esc(st.art)}" width="${as}" height="${as}" preserveAspectRatio="xMidYMid slice"/>` : `<rect width="${as}" height="${as}" rx="2" fill="${rgba(lcd ? [120, 118, 112] : L, .14)}"/><circle cx="${as / 2}" cy="${as / 2}" r="${r2(as * .3)}" fill="none" stroke="${rgba(ic, .45)}" stroke-width=".8"/><circle cx="${as / 2}" cy="${as / 2}" r="2" fill="${rgba(ic, .45)}"/>`, { label: true });
+      add('artPane', 'still', ax, ay, as, as, artPane(P, as, md === 'dat'));
     }
     {
       const [tx, ty, tw] = F.text, tm = F.time, beside = tm && tm[1] < ty + 24, [title, artist0] = form === 'S' || st.lyrics ? lines(st) : [st.title || 'Nothing playing', st.title ? (st.artist || '') : 'Play something in Spotify'], artist = form === 'S' && !st.lyrics && st.title ? st.artist || '' : artist0;
@@ -3036,7 +3049,7 @@ function formOf(md, form) {
     if (seek) addSeek(add, P, m, ...seek, st);
     formButtons(add, P, bk, L, tb, Object.assign({}, st, { form, model: md }), FORM_BTN);
     if (dial) add('hitDial', 'hit', dial[0], dial[1] + 18, dial[2], dial[3] - 18, '', { act: 'dial' });
-    return recolor(Object.assign({ form, model: md, w: W, h: H, layers: studioForm(md, form, layers, st), mat: m, light: L, prefix: P, px, radius: br(radiusOf(md, form)) }, dial ? { dial: { x: dial[0], w: dial[2], step: STATION } } : null, rec ? { arm: armGeo(F) } : null), sk.cw.map);
+    return recolor(Object.assign({ form, model: md, w: W, h: H, layers: studioForm(md, form, layers, st), mat: m, light: L, prefix: P, px, radius: br(radiusOf(md, form)) }, dial ? { dial: { x: dial[0], w: dial[2], step: F.step || STATION } } : null, rec ? { arm: armGeo(F) } : null), sk.cw.map);
   };
 }
 const silverS = formOf('silver', 'S'), black84S = formOf('black84', 'S'), bauhausS = formOf('bauhaus', 'S'), datS = formOf('dat', 'S');

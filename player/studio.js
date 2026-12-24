@@ -28,14 +28,14 @@ const DECK = {
   silver: { led: .3, card: 4.6, cas: [11, 0], door: [18, 38, 226, 156], out: [19.65, 39.65, 222.7, 152.7, 5.2], zones: [...BTNS.map((r) => ['btn', r]), ['key', [21, 204, 314, 32]], ['key', [258, 150, 88, 24]], ['key', [362, 150, 88, 24]], ['knob', [500, 164, 32.4]]], pane: .88, room: 1, finish: [
     Object.assign({ face: [.50, .51, .525], door: [.60, .61, .625], btn: [.66, .67, .685], key: [.66, .67, .685], knob: [.60, .61, .625], grain: .085, bay: .8 }, BARE),
     Object.assign({ face: [.53, .445, .315], door: [.545, .452, .315], btn: [.66, .575, .43], key: [.66, .575, .43], knob: [.60, .48, .30], grain: .075, bay: .8 }, BARE),
-    { face: [.060, .064, .071], door: [.088, .093, .102], btn: [.125, .130, .140], key: [.125, .130, .140], knob: [.115, .120, .130], grain: .10, open: 1, amb: 1 },
+    { face: [.060, .064, .071], door: [.088, .093, .102], btn: [.125, .130, .140], key: [.125, .130, .140], knob: [.215, .222, .238], grain: .10, open: 1, amb: 1 },
     { face: [.026, .056, .125], door: [.040, .080, .165], btn: [.40, .41, .425], key: [.40, .41, .425], knob: [.36, .37, .385], grain: .09, open: .92, amb: 1, soft: true } ] },
   bauhaus: { cas: [198, -15], door: [218, 34, 200, 138], out: [220.65, 36.65, 194.7, 132.7, 5.2], two: true, led: .26, zones: [...BTNS.map((r) => ['btn', r]), ...[0, 2, 3, 4, 5].map((i) => ['key', [222.35 + 33.4 * i, 206.35, 24.3, 24.3, 2.1]]), ['play', [255.75, 206.35, 24.3, 24.3, 2.1]], ['knob', [486, 92, 31.6]]], pane: .90, room: 2.1, finish: [
     enamel('#d9d5cb', '#e6e1d6', '#e6e3db', '#e0dcd2'), enamel('#363433', '#514f4e', '#545251', '#403e3d', { open: 1, dark: true, gloss: .04 }), enamel('#aebaa0', '#d8dfcd', '#cfd7c3', '#b9c4ab', { tinted: true, gloss: .6 }), enamel('#9fb2c0', '#d2dbe1', '#c8d2da', '#abbdca', { tinted: true, gloss: .6 }) ] },
   dat: { cs: [BX(73.2), BY(20), 1.2 * BS], cas: [0, 0], zones: [...DT.keys.map(([, x, w]) => ['key', [x - .4, DT.keyY - .6, w + .8, DT.keyH + .6]]), ...[0, 1, 2, 3].map((i) => ['key', [24.6 + 62 * i, DT.rowY - .5, 49.8, DT.rowH + 1]]), ...BTNS.map((r) => ['btn', [r[0] - 102, r[1] + DT.rowY - 14, r[2], r[3]]])], room: 1, lamp: [.84, .93, 1.05], led: .30, bay: 2.1, bed: 7, smoke: [BX(14), BY(14), 206 * BS, 140 * BS, 5 * BS, [.20, .213, .232]], pane2: .62, hue: [[...DT.jack, 7.4, [1.55, 1.10, .52]], ...[[43, 112, 15.3, COPPER, 11.75], [43, 112, 3.25, BRASS], [187, 112.4, 6.9, BRASS], [117, 118, 4.05, BRASS, 1.8]].map(([x, y, a, c, b]) => [BX(x), BY(y), a * BS, c, b && b * BS])], finish: [
     { face: [.112, .115, .122], key: [.170, .175, .184], btn: [.185, .190, .200], grain: .10, open: 1, amb: 1 },
     { face: [.50, .425, .30], key: [.57, .49, .355], btn: [.57, .49, .355], grain: .075, bare: true, open: .80, amb: .92 },
-    { face: [.116, .092, .073], key: [.160, .128, .103], btn: [.18, .144, .116], grain: .055, open: 1, amb: .84, top: 1.3 },
+    { face: [.121, .098, .076], key: [.185, .152, .120], btn: [.185, .152, .120], grain: .075, open: 1, amb: .95, top: 1.7, tray: [.110, .090, .071] },
     { face: [.0235, .0240, .0255], key: [.052, .053, .057], btn: [.066, .067, .072], grain: .11, open: 1.05, amb: 1.05 } ] },
 };
 /* the three other sizes: the same finishes on the forms of player/3d/forms.py. Each is an entry of its own (silverS ...),
@@ -77,21 +77,26 @@ const DN = 128, DITH = new Float32Array(DN * DN);
 /* the picture packs: one for each deck, one for the compact cassettes, one for the DAT cassettes. A pack is read when it is
    first needed and kept (they are packed small) until the 3D mode is switched off (drop) */
 const PACKS = {}, idOf = (o) => o.model + (o.form && o.form !== 'M' ? o.form : ''), need = (md) => (/[SLZ]$/.test(md) ? [md, ...(DECK[md].cs ? [md === 'datS' ? 'dtapes' : 'tapes'] : []), md.slice(0, -1) + 'U'] : [md, md === 'dat' ? 'dtapes' : 'tapes', md + 'U']), has = (md) => need(md).every((n) => PACKS[n] && PACKS[n].img);
+const LIVE = /^(d?hub_|[tm]_|[up]_|b_mask$|i_amb$)/;
 function read(n, base, doc) {
   if (PACKS[n]) return PACKS[n].wait;
-  const p = PACKS[n] = {};
+  const p = PACKS[n] = {}; let whole, broke; p.all = new Promise((ok, no) => { whole = ok; broke = no; }); p.all.catch(() => {});
   return p.wait = new Promise((ok, no) => {
     const s = doc.createElement('script'); s.src = base + n + '.js'; s.onload = () => { s.remove(); G.__RETRO_3D && G.__RETRO_3D[n] ? ok() : no(new Error('3D pictures: empty')); }; s.onerror = () => { s.remove(); no(new Error('3D pictures: not found')); }; (doc.head || doc.documentElement).appendChild(s);
   }).then(async () => {
     const P = G.__RETRO_3D[n], img = {}; delete G.__RETRO_3D[n];      // once unpacked, the text is not needed
-    await Promise.all(Object.entries(P.img).map(async ([k, [r, max, url]]) => {
-      const i = new Image(); i.src = url; await i.decode();
+    // what turns or lies in the drawer must be there at once; the rest is unpacked beside it (all): a picture that was kept from last time does not need it
+    const now = [], rest = [];
+    for (const [k, [r, max, url]] of Object.entries(P.img)) {
+      const i = new Image(); i.src = url; (LIVE.test(k) ? now : rest).push(i.decode());
       const g = /_(mask|t|a)$/.test(k) ? 1 : 2.4, lut = new Float32Array(256); for (let v = 0; v < 256; v++) lut[v] = Math.pow(v / 255, g) * max;
       img[k] = { i, r, lut };
-    }));
+    }
+    Promise.all([...now, ...rest]).then(whole, broke); await Promise.all(now);
     Object.assign(p, { keys: P.keys, hub: P.hub, knob: P.knob, gears: P.gears, motor: P.motor, ui: P.ui, img });
-  }).catch((e) => { delete PACKS[n]; throw e; });
+  }).catch((e) => { delete PACKS[n]; broke(e); throw e; });
 }
+const all = (md) => Promise.all(need(md).map((n) => (PACKS[n] ? PACKS[n].all : Promise.reject(new Error('3D pictures: gone')))));
 const load = (md, base, doc) => Promise.all(need(md).map((n) => read(n, base, doc))).then(() => true);
 const drop = () => { for (const n in PACKS) delete PACKS[n]; VIEW.md = null; VIEW.x = null; TRAY.clear(); dropPlanes(); HAIR = null; };
 // one deck with its cassettes, for a whole job: a job that is still running when the player changes keeps its own pictures
@@ -254,6 +259,12 @@ function shade(o, q, rect) {
   for (let y = 0, i = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, i++, k += 4) { const f = film(C * (e.a.l[e.a.d[i]] * LA.amb[1] + e.s.l[e.s.d[i]] * LA.flat[1])) / own, n = DITH[(y & 127) * DN + (x & 127)] + .5; if (f < 1) d[k + 3] = (1 - f) * 255 + n; else { d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = Math.min(.3, (f - 1) * .45) * 255 + n; } }
   cx.putImageData(im, 0, 0); cx.globalCompositeOperation = 'destination-in'; cx.beginPath(); cx.arc(w / 2, h / 2, w / 2 - .3 * q, 0, 7); cx.fill(); return c;
 }
+// what the player's own glass mirrors in one place of it, to lie over a picture that stands behind it (the cover)
+function pane(o, q, rect) {
+  const V = view(o), LA = lamps(o), [x0, y0, w, h] = pxOf(rect, q), A = bytes(V, 'b_amb', x0, y0, w, h, q), S = bytes(V, 'b_' + LA.ang, x0, y0, w, h, q), k = LA.strip[1] * (LA.dk.pane2 || 1), c = cvs(w, h), im = new ImageData(w, h), d = im.data;
+  for (let y = 0, i = 0, j = 0; y < h; y++) for (let x = 0; x < w; x++, i++, j += 4) { d[j] = d[j + 1] = d[j + 2] = 255; d[j + 3] = Math.max(0, film(A.l[A.d[i]] * LA.amb[1] + S.l[S.d[i]] * k) + DITH[((y0 + y) & 127) * DN + ((x0 + x) & 127)] + .5); }
+  c.getContext('2d').putImageData(im, 0, 0); return c;
+}
 /* what a sheet of glass mirrors, to lie over things that move behind it: white, as dense as the light is strong */
 function glass(o, q, rad) {
   const V = view(o), LA = lamps(o), r = V.img.g_amb.r, [x0, y0, w, h] = pxOf(r, q), A = bytes(V, 'g_amb', x0, y0, w, h, q), S = bytes(V, 'g_' + LA.ang, x0, y0, w, h, q), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data;
@@ -307,6 +318,8 @@ async function door(o, q, art, t, alive) {
   const n = Math.round(hr[2] * z), hubs = HUBS.map(([hx]) => { const X = Math.round((hr[0] + (hx - HUBS[0][0]) * K * deep(HZ)) * z + ox), Y = Math.round(hr[1] * z + oy), u = new Float32Array(n * n * 3), tq = new Float32Array(n * n * 3), a = new Float32Array(n * n * 3); for (let y = 0; y < n; y++) for (let x = 0; x < n * 3; x++) { const s = ((Y - r1 + y) * cw + X - c1) * 3 + x, e = y * n * 3 + x; u[e] = under[s]; tq[e] = Tr[s]; a[e] = Ad[s]; } return { x: X / q, y: Y / q, n, u, t: tq, a }; });
   return { pic: out, x: x0 / q, y: y0 / q, hubs, LA, V, room, fr: V.hub, pre: 'hub_', turns: true, mid: [(px_(CX + HUBS[0][0] * K, HZ) - hr[0]) * z, (py_(CY + HUBS[0][1] * K, HZ) - hr[1]) * z], hole: 3.45 * K * z, rim: 5.15 * K * z, u: K * z, col: HUBC[d.hub] || HUBC.white };
 }
+// a door's (or DAT cassette's) picture that was kept from last time, given back what its turning hubs need
+function revive(o, r, dat) { const V = view(o), LA = lamps(o); return Object.assign(r, { V, LA: dat ? behind(LA) : LA, fr: V.hub }); }
 /* the hubs' sixty positions, two degrees apart (three fins and six teeth look the same every 120 degrees), as bytes at
    this size */
 let HF = {};
@@ -382,7 +395,8 @@ function hair(y, w, h, q) { const k = w + 'x' + h + '@' + q; if (!HAIR || HAIR.k
 const trayKey = (o, q, w, h) => [o.model, w, h, q, o.cw, o.light, o.refl, o.from, o.warm, o.aged].join(), trayReady = (o, q, w, h) => TRAY.has(trayKey(o, q, w, h));
 async function trayAhead(o, q, w, h, alive) { return tray(o, q, w, h, null, alive); }
 function tray(o, q, w, h, items, alive) {
-  const dk = DECK[o.model], U = PACKS[o.model + 'U'], LA = lamps(Object.assign({}, o, { form: 'M', V: null })), { F, ang } = LA, two = dk.two, old = o.aged && two && !F.dark ? (F.tinted ? .4 : 1) * .12 : 0, V = { md: 'U', img: U.img };
+  const dk = DECK[o.model], U = PACKS[o.model + 'U'], LA = lamps(Object.assign({}, o, { form: 'M', V: null })), { ang } = LA, F = LA.F.tray ? Object.assign({}, LA.F, { face: LA.F.tray, btn: LA.F.tray.map((v) => v * 1.25), top: 1.2 }) : LA.F,      // (a middling metal is darker under the words: neither light nor dark ink would read on it)
+    two = dk.two, old = o.aged && two && !F.dark ? (F.tinted ? .4 : 1) * .12 : 0, V = { md: 'U', img: U.img };
   const [ar, ag, ab] = LA.amb, [sr, sg, sb] = LA.strip, [fr, fg, fb] = LA.flat, [r0, r1, r2] = LA.room, ga = F.grain * Math.min(1.15, .55 + q * .14), names = ['amb', ang, ...(two ? ['damb', 'd' + ang] : [])], n = names.length, px = [0, 0, 0]; let line = new Float32Array(w);
   const shade = (m, t, v, x, y, d, k) => {      // the same sums as for the deck itself
     let r, g, b; const a = v[0], s = v[1];
@@ -428,5 +442,5 @@ function tray(o, q, w, h, items, alive) {
   const first = (k) => { const l = items.filter((i) => i.kind === k).map((i) => i.lum); return l.length ? [Math.min(...l), Math.max(...l)] : null; };
   return { cv: out, panel: T.top, up: first('up'), down: first('down') };
 }
-G.RP3D = { load, drop, trayAhead, trayReady, casQ: (o, q) => seat(DECK[idOf(o)], q)[0], has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)], SZ, RZ, body, cell, card, knob, knobAt, gears, sprite, glass, shade, door, dcas, hub, heads, warm, breathe, DECK, SHELL, CASR, DR, K, CX, CY, film, PACKS, PLANE };
+G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(DECK[idOf(o)], q)[0], has, idOf, tray, deep, at: (x, y, z) => [px_(x, z), py_(y, z)], SZ, RZ, body, cell, card, knob, knobAt, gears, sprite, glass, pane, shade, door, dcas, hub, heads, warm, breathe, DECK, SHELL, CASR, DR, K, CX, CY, film, PACKS, PLANE };
 })(typeof window !== 'undefined' ? window : globalThis);
