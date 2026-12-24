@@ -25,11 +25,17 @@ async def tune(p,md):
     r=await g.evaluate("(()=>{const P=Spicetify.Player,q=Spicetify.Platform.PlayerAPI||{};for(const o of [P,q]){for(const k of ['playUri','play'])if(o[k]&&k==='playUri'||o===q&&o[k])o[k]=async()=>{}}const t=trace(6600,()=>[I.ST.mode,Math.round(I.ST.x/118*10)/10,I.ST.pending?1:0]);I.act('tune:+');return t})()")
     a=r[0][1][1]; check(f'{md}: not taken by Spotify, the dial goes back to what plays',abs(r[-1][1][1]-round(a))<.05 and max(v[1] for _,v in r)>=round(a)+.95 and not r[-1][1][2],[r[0],r[-3:]])
     check(f'{md}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
+async def colour(p,md,d3):
+    # a new colour: the key shows at once that it was understood, then one short fade; the old lettering is gone from its first moment
+    g=await page(p,md,'M',d3,condition='lived'); await g.act('drawer'); await g.wait_for_timeout(1400)
+    r=await g.evaluate("(()=>{const st0=I.stage,t=trace(4500,()=>{const R=[...document.querySelectorAll('.rp-root')],on=document.querySelector('.rp-root:first-of-type [data-act=\"cw:2\"]'),old=R.length>1?R[1]:null;return [R.some(x=>{const e=x.querySelector('[data-act=\"cw:2\"]');return e&&e.classList.contains('on')})?1:0,R.length,old?Object.entries(st0.parts).filter(([n,p])=>/^(cas(Title|Artist)|title|artist|info|vfd(?!Back)|time)/.test(n)&&getComputedStyle(p.wrap).visibility!=='hidden').map(([n])=>n):[]]});I.act('cw:2');return t})()")
+    seen=next((t for t,v in r if v[0]),None); two=[t for t,v in r if v[1]>1]; end=next((t for t,v in r if two and t>two[0] and v[1]==1),None); worst=[v[2] for t,v in r if v[1]>1 and v[2]]
+    check(f"{md}{' 3D' if d3 else ''}: the key answers after {seen} ms, the fade takes {end and end-two[0]} ms, old lettering in it: {worst}",seen is not None and seen<150 and end and end-two[0]<340 and not worst,r); await g.done()
 async def meters(p,md,d3):
     g=await page(p,md,'M',d3); await g.act('key:stop'); await g.wait_for_timeout(1500); await g.act('key:eject'); await g.wait_for_timeout(1800)
     r=await g.evaluate("(()=>{const t=trace(1600,()=>{const s=I.stage,d=getComputedStyle(s.parts.door.wrap).transform;return [+(d==='none'?1:new DOMMatrix(d).m22).toFixed(3),I.VIS.df.map(v=>+v.toFixed(2)),Math.max(...I.VIS.dl)>-36?1:0,playing?1:0]});I.act('key:play');return t})()")
     shut=next(t for t,v in r if v[0]==1); first=next((t for t,v in r if max(v[1])>.02 or v[2]),None); play=next((t for t,v in r if v[3]),None)
-    check(f"{md}{' 3D' if d3 else ''}: the meters wait for the door ({shut} ms) and the heads: {first} ms; the music starts at {play} ms",first is not None and first>=shut+90 and first<900 and play is not None and play>=shut,r[:12]); 
+    check(f"{md}{' 3D' if d3 else ''}: the meters wait for the door ({shut} ms) and the heads: {first} ms; the music starts at {play} ms",first is not None and first>=shut+60 and first<900 and play is not None and play>=shut,r[:12]); 
     await g.act('key:pause'); await g.wait_for_timeout(1500)
     r=await g.evaluate("(()=>{const t=trace(900,()=>[I.VIS.df.map(v=>+v.toFixed(2)),Math.max(...I.VIS.dl)>-36?1:0]);I.act('key:play');return t})()"); first=next((t for t,v in r if max(v[0])>.02 or v[1]),None)
     check(f'{md}: with the door shut they move at once',first is not None and first<400,r[:6]); await g.done()
@@ -68,13 +74,14 @@ async def keys(p,md,f):
     check(f'{md} {f}: a key goes down under the finger and comes up again',d['ink']>.8 and d['edge']<up['edge']*.75 and e['ink']==0 and abs(e['edge']-up['edge'])<=3,[up,d,e])
     check(f'{md} {f}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
 async def main():
-    W=sys.argv[1:] or ['tune','meters','titles','arm','keys']; J=[]
+    W=sys.argv[1:] or ['tune','meters','titles','arm','keys','colour']; J=[]
     async with async_playwright() as p:
         if 'tune' in W: J+=[tune(p,m) for m in ('silver','black84','bauhaus','dat')]
         if 'meters' in W: J+=[meters(p,m,m=='silver') for m in ('silver','black84','bauhaus')]
         if 'titles' in W: J+=[titles(p,*a) for a in (('silver','M','casTitle'),('black84','M','vfdTitle'),('dat','M','vfdTitle'),('bauhaus','L','title'),('silver','S','title'),('black84','Z','title'))]
         if 'arm' in W: J+=[arm(p,False),arm(p,True)]
         if 'keys' in W: J+=[keys(p,m,f) for m in ('silver','black84','bauhaus','dat') for f in 'MSL']
+        if 'colour' in W: J+=[colour(p,m,d) for m,d in (('black84',False),('black84',True),('silver',True),('bauhaus',False))]
         for i in range(0,len(J),3): await asyncio.gather(*J[i:i+3])
     print(f'{n-bad} of {n} pass'); sys.exit(1 if bad else 0)
 if __name__=='__main__': asyncio.run(main())

@@ -6309,13 +6309,13 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   let looking = false, lookQueued = null;
   // a chosen colour or player takes a moment to be drawn: its swatch or key shows at once that it was understood
   function marked(ch) {
-    if (!root) return; const a = ch.model != null && ch.cw != null ? `look:${ch.model}:${ch.cw}` : ch.cw != null ? 'cw:' + ch.cw : ch.model != null ? 'model:' + ch.model : null, el = a && root.querySelector(`.rp-btn[data-act="${a}"],.rp-chip[data-act="${a}"],.rp-sw[data-act="${a}"]`); if (!el) return;
+    if (!root) return false; const a = ch.model != null && ch.cw != null ? `look:${ch.model}:${ch.cw}` : ch.cw != null ? 'cw:' + ch.cw : ch.model != null ? 'model:' + ch.model : null, el = a && root.querySelector(`.rp-btn[data-act="${a}"],.rp-chip[data-act="${a}"],.rp-sw[data-act="${a}"]`); if (!el) return false;
     for (const o of (el.classList.contains('rp-sw') ? root : el.parentElement).querySelectorAll('.on')) if (o.dataset.act && o.dataset.act.split(':')[0] === a.split(':')[0]) o.classList.remove('on');
-    el.classList.add('on'); if (stage && S.drawer && !el.classList.contains('rp-sw')) safe('drawer', () => paintTray(stage));
+    el.classList.add('on'); if (stage && S.drawer && !el.classList.contains('rp-sw')) safe('drawer', () => paintTray(stage)); return true;
   }
   async function setLook(ch, fromUser) {
     if (looking) { lookQueued = Object.assign(lookQueued || {}, ch); marked(ch); return; }
-    marked(ch);
+    const seen = marked(ch);
     looking = true; aheadId++;      // (what is being drawn ahead stops)
     try {
       if (ch.form) { S.form = ch.form; }
@@ -6327,6 +6327,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       if (ch.size) S.size[S.form] = ch.size;
       save();
       if (S.form === 'L') ensureStations();
+      if (seen) await new Promise((r) => { const w = doc.defaultView || window; w.requestAnimationFrame(() => w.setTimeout(r)); later(r, 60); });      // the answer is on the screen before the work begins
       await buildAndSwap(fromUser ? 'user' : true);
       // a second try only if the window isn't the right size yet: each resize uses up the click that allowed it
       if (fromUser && pip) { root.style.transform = ''; const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 1 || Math.abs(pip.innerHeight - h) > 1) tryResize(w, h); else pendingFit = false; }

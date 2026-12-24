@@ -77,11 +77,26 @@ in plain words, never assume he can read code, and never leave him a step he has
   Beside Lohr's turning record the meter moves on every second frame only, and one refresh of the screen after the record (they lie a
   whole player's width apart, and what changes in one frame is redrawn together with everything between).
 - The cover on the large players lies behind the glass: `artPane` (its dark edge) and, in 3D, `artGlass` (what the glass mirrors there).
-  Station names stand on one line, whole or shortened to their room (`dialCut`); a narrower dial has its own `step` in `FORMDEF`.
+  Station names stand on one line, whole or shortened to their room; a narrower dial has its own `step` in `FORMDEF`.
 - Nothing on the tilted (open) door may have a CSS filter or `overflow: hidden`: Chromium then draws it coarsely and lettering
   turns jagged. The shade is an element of its own (`st.shade`); a long title stands still at its start while the door is open.
 - Bronze is a metal, never wood: little red, a wide sheen, and its drawer multiplies the light aluminium texture (`tan`).
-- Version 5 is planned, not built: `docs/v5-plan.md` (an outside audit of 4.12, 45 findings, eight steps). Build it only on his word.
+- Version 5 (`docs/v5-plan.md`: an outside audit of 4.12, 45 findings, eight steps) is built. What it settled:
+  - Print never changes, a lamp may, a segment display switches, a glass dial slides. No key's symbol lights up or changes: beside or
+    above it is a small lamp (`dotLamp`, `lamps` in `FORMDEF`: the lamp's centre). On the small Technix the display says PLAY or PAUSE (`stateWord`).
+  - Vectonic's and Technix's large dials are fluorescent: three fixed places for names (`dialFields`), one bright dot that goes from dot to
+    dot, at most 12 a second (`dialDot`), the old names dark for 60 ms before the new ones. Ozaki's and Lohr's slide (`dialStripOf`).
+  - Dot panels (`panelText`, `panelOff`, `PITCH`): Ozaki has round plasma dots, capitals; Lohr square LCD dots with small letters (`G5S`).
+    The unlit dots stand in the layer `matrix`. Lines on dots move from column to column (`marquee.step`). Arabic stays smooth type.
+  - The cover is a printed card in a slot of its own, lit from above (`cardSlot`, `card` in `FORMDEF`, `artInk`, `artPane`), never a glowing picture.
+  - The print on a tape has its maker's fixed colours. Only handwriting follows the album: the nearest of five pens (`PENS`, `penOf`).
+  - The pinch roller is a part of its own (`pinch`, `PINCH`, job `pinch`): it goes up further than the heads and presses the tape on the
+    capstan. A clear shell shows it through (`veil`). The tuned station stays lit until Spotify confirms (4 s at most, `ST.pending`).
+  - Lettering that stands still is shortened with an ellipsis (`standing`, `cut`), and whole while it moves.
+  - 3D keys sink when pressed or latched, and the ink goes with them (`sinkKeys`, `sinkInk`). The light falls off evenly on every size (`fall`
+    in studio.js); a panel's colour in 2D and 3D differs by at most 8 L* (`match.py`).
+  - Settings: one column grid on all tabs, tabs with fewer rows spread them; narrow players show colours as swatches. A chosen colour marks
+    its key at once (`marked`), then one fade of 120 ms in which the old lettering is already gone.
 - The Technix stack (units that snap together, an amplifier, a tuner) was planned as v2 and dropped by him in December 2026. Do not build it.
 
 ## Code
@@ -125,6 +140,10 @@ Run from `player/`. The audit is long: run it in two halves.
 - `STATE=long|arabic|empty CW=0|1|2 [COND=lived] python3 legib.py` (text contrast ≥ 4.5) and `layout.py`
 - `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves, `silver:3`... its small and large one, `silver:4`... its settings while everything is switched: lamps, keys, hubs, door, tapes;
   contrast in every colour, sizes); look at it with `tools/play3d.py`.
+- `python3 behave.py [tune meters titles arm keys colour]` (what the parts do and when: dial, door and meters, titles, tonearm, sinking keys, colour change)
+  and `python3 match.py [silver black84 bauhaus dat]` (the panel's colour in 2D against 3D)
+- Look at in-between sizes with a real pixel density (Chromium's `--force-device-scale-factor`, `no_viewport`): Playwright's emulated one lays
+  pictures up to a pixel off and shows faults that are not there.
 - App: `xvfb-run -a -s "-screen 0 1920x1080x24" node tools/app_test.js` (real Electron against the harness; needs
   `npm i --prefix /tmp/rp-electron electron@<version in kit/app.sh>` once). The Mac packaging itself can only be
   tried on a Mac.
