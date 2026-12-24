@@ -2589,7 +2589,7 @@ const DATM = mergeMat(MATS.glass, { name: 'Black glass', face: { glass: true, to
   key: { acrylic: true, icon: '#d8dde2' }, knob: { skirt: 'smooth', skirtC: ['#0c0d0e', '#3a3c40'], face: 'cap', capC: ['#4a4c50', '#141517'], pointer: '#e8e2d4' } });
 const DATK = { skirt: 'smooth', skirtC: ['#0c0d0e', '#3a3c40'], face: 'cap', capC: ['#4a4c50', '#141517'], pointer: '#e8e2d4' };
 const DAT_STRIP = {
-  titanium: { metal: true, face: { tex: 'alu_ti' }, key: { tex: 'alu_ti', icon: '#eceae6', iconHi: 'rgba(0,0,0,.45)' }, ink: '#eceae6', hi: null, engraved: false, edge: .5, lip: 'rgba(255,255,255,.3)', lipDark: 'rgba(0,0,0,.45)', knob: DATK },
+  titanium: { metal: true, face: { tex: 'alu_ti' }, key: { tex: 'alu_ti', icon: '#eceae6', iconHi: 'rgba(0,0,0,.45)' }, ink: '#f1efec', hi: null, engraved: false, edge: .5, lip: 'rgba(255,255,255,.3)', lipDark: 'rgba(0,0,0,.45)', knob: DATK },
   champagne: { metal: true, face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#2b241a', iconHi: 'rgba(255,248,230,.6)' }, ink: '#231c11', hi: null, engraved: false, edge: .8, lip: 'rgba(255,248,232,.8)', lipDark: 'rgba(40,24,8,.3)', knob: DATK },
   onyx: { metal: true, face: { tex: 'alu_onyx' }, key: { tex: 'alu_onyxKey', icon: '#eceae6', iconHi: 'rgba(0,0,0,.6)' }, ink: '#dedbd4', hi: null, engraved: false, edge: .35, lip: 'rgba(255,255,255,.22)', lipDark: 'rgba(0,0,0,.6)', knob: DATK },
   bronze: { metal: true, face: { tex: 'alu_bronze' }, key: { tex: 'alu_bronze', icon: '#f3e9da', iconHi: 'rgba(0,0,0,.45)' }, ink: '#f3e9da', hi: null, engraved: false, edge: .5, lip: 'rgba(255,240,220,.3)', lipDark: 'rgba(0,0,0,.45)', knob: DATK },
