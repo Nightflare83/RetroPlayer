@@ -944,7 +944,7 @@ function stripOf(md) {
       if (md === 'silver') s += `<rect data-edge="1" x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect data-edge="1" width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
       else s += sk.metal ? datFrame(P, bk, W, H, R) : `<rect width="${W}" height="1" fill="#fff" opacity=".22"/><rect y="${H - .8}" width="${W}" height=".8" fill="#000" opacity=".5"/>`;
     }
-    { const k = Z_NAME[md], w = makerW(md) * k, x = r2((zx + 3 - w) / 2), y = H / 2 + 3.5; s += `<g transform="translate(${x} ${y}) scale(${k})">${makerLogo(md, P, bk === m || md === 'bauhaus' ? m : bk, 0, 0)}</g>`; add('hitMaker', 'hit', 6, 6, zx - 9, H - 12, '', { act: 'showroom' }); }
+    { const k = Z_NAME[md], w = makerW(md) * k, x = r2((zx + 3 - w) / 2), y = H / 2 + 3.5; s += `<g transform="translate(${x} ${y}) scale(${k})">${makerLogo(md, P, m, 0, 0)}</g>`; add('hitMaker', 'hit', 6, 6, zx - 9, H - 12, '', { act: 'showroom' }); }
     s += skinWindow(sk, P, ...disp);
     if (VF(md) && !sk.metal) s += well(P, m, kx - 4, ky - 8, 66, 27, 2.5, '#0b0c0d');
     else if (md === 'silver') s += well(P, m, kx - 3, ky - 3, 62, 24, 2.5, '#0e0e0f');
@@ -1221,7 +1221,7 @@ const CASD = {
   // Ozaki · Champagne — 1979, a chrome high-position tape: smoked amber shell, brushed gold top label, gold ink on the plastic
   akita: {
     name: 'Akita SX 90', year: 1979, tape: 'chrome', hub: 'cream', shell: [118, 78, 38], r: 2.4, op: .56, clear: true, sheet: [240, 210, 160],
-    text: { x: 9.2, y: 4.25, w: 74, font: F_ARCH, w1: 600, w2: 500, ink: '#241a0c', ink2: '#3f3016', size: 0.88, lead: 1.2, field: [3.2, 15.9] },
+    text: { x: 9.2, y: 4.25, w: 74, font: F_ARCH, w1: 600, w2: 500, ink: '#241a0c', ink2: '#3f3016', size: 0.98, lead: 1.2, field: [3.2, 15.9] },
     art(c) {
       const gold = [214, 184, 118], gid = c.id + 'g', lab = [6.4, 3.2, 87.6, 13.8];
       const acc = [150, 40, 28];
@@ -1240,7 +1240,7 @@ const CASD = {
   // Ozaki · Gunmetal — 1980, a metal tape: a cast metal frame round a grey smoked window shell, a black anodised plate
   kaido: {
     name: 'Kaido MX Metal', year: 1980, tape: 'metal', hub: 'white', shell: [70, 76, 84], r: 2.6, op: .3, clear: true, sheet: [200, 210, 220], sheetOp: .2, frame: true,
-    text: { x: 24.2, y: 4.55, w: 52.4, font: F_ARCH, w1: 600, w2: 500, ink: '#e4e7ea', ink2: '#b4bac1', size: 0.96, lead: 1.25, field: [3.6, 17.3] },
+    text: { x: 24.2, y: 4.55, w: 52.4, font: F_ARCH, w1: 600, w2: 500, ink: '#e4e7ea', ink2: '#b4bac1', size: 0.98, lead: 1.25, field: [3.6, 17.3] },
     art(c) {
       const W = CAS.W, H = CAS.H, fid = c.id + 'f', plate = [22.6, 3.6, 55.2, 14.6];
       const acc = [196, 160, 80];
@@ -1396,7 +1396,7 @@ const CASD = {
   // Lohr · Dove blue — 1978, a chrome tape: ivory-white shell, a broad orange label, a white panel for the titles, small letters only
   nordOrange: {
     name: 'nordton chrom c 60', year: 1978, tape: 'chrome', hub: 'white', shell: [234, 232, 226], r: 2, op: 1, win: [24, 20.4, 52.4, 14.6],
-    text: { x: 9.8, y: 5.1, w: 62, font: F_HANK, w1: 600, w2: 500, ink: '#2c2b28', ink2: '#5a564e', size: 0.95, lead: 1.25, field: [4.1, 17.9] },
+    text: { x: 9.8, y: 5.1, w: 62, font: F_HANK, w1: 600, w2: 500, ink: '#2c2b28', ink2: '#5a564e', size: 0.98, lead: 1.25, field: [4.1, 17.9] },
     art(c) {
       const lab = [6.4, 3.2, 87.6, 43], or = [232, 92, 36], white = contrastOf(or, [255, 255, 255]) >= contrastOf(or, [44, 43, 40]) || lumOf(or) < 150, on = white ? '#fff' : '#2c2b28';
       let s = c.label(lab, 1, rgb(or));
@@ -2822,7 +2822,7 @@ function formWear(md, F, P) {
    playing; keys: the transport, pads: the other keys of the same kind (stations), vol: volume keys, beds: the wells they lie in,
    lamps: [the key it belongs to, x, y], card: the cover's own slot, knobs: [x, y, across] (the volume first), srcRow: the source names in the dial, labels: the print (last: 1 on the strip, 2 in a well). zx: where the strip's display begins, after the maker's name. */
 const FORMDEF = /*FORMDEF*/{
-"silverS": {"W":420,"H":136,"logo":[16,27],"tools":[283,14],"win":[14,36,130,88],"cas":1.1,"wins":[[154,36,152,50]],"text":[163,40,134],"time":[247,58,50],"line":[163,79,134],"met":[[314,36,92,50]],"keys":[["rew",157,98.5,36,24],["stop",196,98.5,34,24],["playpause",233,98.5,46,24],["ff",282,98.5,36,24],["heart",321,98.5,28,24]],"beds":[[154,95.5,198,29.9,2.5]],"lamps":[["playpause",256,91.5],["heart",335,91.5]],"knobs":[[380,110.5,27]]},
+"silverS": {"W":420,"H":136,"logo":[16,27],"tools":[283,14],"win":[14,36,130,88],"cas":1.1,"wins":[[154,36,152,50]],"text":[163,40,134],"time":[247,58,50],"line":[163,79,134],"met":[[314,36,92,50]],"keys":[["rew",157,98,36,24],["stop",196,98,34,24],["playpause",233,98,46,24],["ff",282,98,36,24],["heart",321,98,28,24]],"beds":[[154,95,198,30,2.5]],"lamps":[["playpause",256,91.5],["heart",335,91.5]],"knobs":[[380,110.5,27]]},
 "silverL": {"W":664,"H":194,"logo":[16,27],"tools":[527,14],"tune":[414,14],"met":[[14,40,106,60],[128,40,106,60]],"dial":[242,40,408,60],"srcRow":[254,43],"wins":[[88,112,146,66]],"card":[14,112,66,66],"art":[17,115,60],"text":[95,115,133],"time":[95,149,100],"keys":[["rew",245,115,32,26],["stop",280,115,32,26],["play",315,115,44,26],["pause",362,115,32,26],["ff",397,115,32,26],["heart",432,115,30,26]],"beds":[[242,112,223,32,2.5]],"lamps":[["heart",447,107.4]],"seek":[244,156,219],"knobs":[[512,142,36],[602,142,60]],"labels":[[353.5,181.8,"TAPE POSITION","middle"],[512,181.8,"VOLUME","middle"],[602,181.8,"TUNING","middle"]]},
 "black84S": {"W":190,"H":282,"logo":[14,165],"tools":[53,14],"win":[14,38,162,108],"cas":1.38,"wins":[[14,176,162,48]],"text":[23,180,144],"time":[117,198,50],"line":[23,217,144],"keys":[["rew",18,241,33,24],["playpause",55,241,50,24],["ff",109,241,33,24],["heart",146,241,26,24]],"vol":[["vol0",112,154,28,14],["vol1",144,154,28,14]],"beds":[[14,232,162,36,3],[109,151,66,20,3]],"knobs":[],"labels":[[14,27,"PX-84","start"]]},
 "black84L": {"W":664,"H":179,"logo":[14,27],"tools":[527,14],"tune":[414,14],"wins":[[97,38,553,76]],"card":[14,38,76,76],"art":[17,41,70],"text":[105,43,136],"line":[105,103,136],"dial":[254,38,290,76],"step":96,"srcRow":[264,42],"bars":[563,51,78.4,17,12],"clock":[556,82,85,18],"rules":[250,547],"keys":[["rew",18,140,34,24],["stop",56,140,34,24],["play",94,140,46,24],["pause",144,140,34,24],["ff",182,140,34,24],["heart",220,140,30,24]],"pads":[["dn",270,140,34,24,"down"],["up",308,140,34,24,"up"],["p1",362,140,26,24,"1"],["p2",392,140,26,24,"2"],["p3",422,140,26,24,"3"],["p4",452,140,26,24,"4"],["p5",482,140,26,24,"5"],["p6",512,140,26,24,"6"]],"vol":[["vol0",558,140,42,24],["vol1",604,140,42,24]],"beds":[[14,123,240,45,3],[266,123,80,45,3],[358,123,184,45,3],[554,123,96,45,3]],"knobs":[],"labels":[[306,134.2,"TUNING","middle",2],[602,134.2,"VOLUME","middle",2]],"noscale":1},
