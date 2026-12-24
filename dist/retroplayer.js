@@ -3692,12 +3692,13 @@ function tray(o, q, w, h, items, alive) {
     const P = names.map((k) => floats(U.img['p_' + k])), pw = P[0].fw, ph = P[0].fh, im = new ImageData(w, h), v = [0, 0, 0, 0], c = cvs(w, h);
     const X0 = new Int32Array(w), TX = new Float32Array(w), row = new Float32Array(n * w), lum = new Float32Array(n * w), D_ = im.data; for (let x = 0; x < w; x++) { const fx = (x + .5) / w * (pw - 1.001); X0[x] = fx | 0; TX[x] = fx - X0[x]; }
     // the light across the panel, evened out as on the deck; enamel has no streaks at all
-    const mr = (ph >> 1) * pw, pf = Array.from({ length: pw }, (_, i) => (two ? P[2].f[mr + i] * ag + P[3].f[mr + i] * fg : P[0].f[mr + i] * ag + P[1].f[mr + i] * LA.sheen * sg)), pe = evenly(pf, two ? .05 : OFF, two ? .02 : .05), ev = pe && Float32Array.from({ length: w }, (_, x) => pe[X0[x]] * (1 - TX[x]) + pe[X0[x] + 1] * TX[x]);
+    const mr = (ph >> 1) * pw, pf = Array.from({ length: pw }, (_, i) => (two ? P[2].f[mr + i] * ag + P[3].f[mr + i] * fg : P[0].f[mr + i] * ag + P[1].f[mr + i] * LA.sheen * sg)), across = (e) => e && Float32Array.from({ length: w }, (_, x) => e[X0[x]] * (1 - TX[x]) + e[X0[x] + 1] * TX[x]), ev = across(evenly(pf, two ? .05 : OFF, two ? .02 : .05)),
+      evm = two ? across(evenly(Array.from({ length: pw }, (_, i) => P[0].f[mr + i] * ag + P[1].f[mr + i] * sg), .12, .02)) : ev;      // (what the enamel mirrors, by itself: evened out together, the band would keep its paler colour)
     // (the panel is lit from above, so only x matters to what stands in it)
     const band = (y, y9) => { for (; y < y9; y++) {
       const fy = Math.min(ph - 1.001, (y + .5) / q / 170 * ph), y0 = fy | 0, ty = fy - y0; if (ga) line = hair(y, w, h, q);
       for (let j = 0; j < n; j++) { const f = P[j].f, r = j * w, a = y0 * pw; for (let x = 0; x < w; x++) { const tx = TX[x], i = a + X0[x], t = f[i] * (1 - tx) + f[i + 1] * tx; row[r + x] = t + (f[i + pw] * (1 - tx) + f[i + pw + 1] * tx - t) * ty; } }
-      for (let x = 0; ev && x < w; x++) for (let j = 0; j < n; j++) row[j * w + x] *= ev[x];
+      for (let j = 0; j < n; j++) { const e = j < 2 ? evm : ev; for (let x = 0; e && x < w; x++) row[j * w + x] *= e[x]; }
       if (y === h >> 1) lum.set(row);
       for (let x = 0, k = y * w * 4; x < w; x++, k += 4) { v[0] = row[x]; v[1] = row[w + x]; if (two) { v[2] = row[2 * w + x]; v[3] = row[3 * w + x]; } shade(1, F.face, v, x, y, D_, k); }
     } };
