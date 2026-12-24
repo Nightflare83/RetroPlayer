@@ -37,9 +37,10 @@ app_install() {
 	local R="$A/Contents/Resources"
 	rm -f "$R/default_app.asar"
 	mkdir -p "$R/app"
-	cp "$src/app/main.js" "$src/app/preload.js" "$src/app/shim.js" "$src/app/index.html" "$R/app/"
-	cp "$src/dist/retroplayer.js" "$R/app/"
-	[[ -d "$src/dist/3d" ]] && cp -R "$src/dist/3d" "$R/app/3d"		# the pictures of the 3D mode
+	cp "$src/app/main.js" "$src/app/preload.js" "$src/app/shim.js" "$src/app/index.html" "$R/app/" &&
+		cp "$src/dist/retroplayer.js" "$R/app/" &&
+		{ [[ ! -d "$src/dist/3d" ]] || cp -R "$src/dist/3d" "$R/app/3d"; } ||		# (the pictures of the 3D mode)
+		{ rm -rf "$tmp"; say "The app's files could not be copied (is the disk full?)"; return 1; }
 	sed "s/\"version\": \"0.0.0\"/\"version\": \"$version\"/" "$src/app/package.json" > "$R/app/package.json"
 	# its name, its icon, and retroplayer:// (Spotify's cassette icon uses it to open the app)
 	local P="$A/Contents/Info.plist" PB="${RETROPLAYER_PLISTBUDDY:-/usr/libexec/PlistBuddy}"

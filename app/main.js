@@ -88,6 +88,7 @@ function sendBounds() { if (win && !win.isDestroyed()) win.webContents.send('rp'
 function showPlayer() { wantShow = true; if (ready) win.webContents.send('rp', { t: 'show' }); }
 function togglePlayer() { if (ready) win.webContents.send('rp', { t: 'toggle' }); else wantShow = true; }
 function hideWindow() {
+  wantShow = false;      // (a page that has to start again while hidden stays hidden)
   if (!win || !win.isVisible()) return;
   win.hide(); if (app.dock) app.dock.hide(); awake(false);
   win.webContents.send('rp', { t: 'hidden' });
@@ -123,7 +124,7 @@ ipcMain.on('rp', (e, m) => {
     win.__placed = true;
     setPlayer(x, y, w, h);
     if (app.dock) app.dock.show();
-    win.show(); win.focus(); awake(true);
+    wantShow = true; win.show(); win.focus(); awake(true);
     spotifySend({ t: 'want', on: true });
   }
   else if (m.t === 'shape') reshadow();

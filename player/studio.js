@@ -45,7 +45,7 @@ for (const md of Object.keys(DECK)) for (const f of 'SLZ') {
   const D = DECK[md], lohr = md === 'bauhaus', soft = md === 'black84', dat = md === 'dat', vf = soft || dat, X = G.RPE.FORMDEF[md + f] || FORM_Z, btn = [], W = X.win;
   if (X.tools) { const [x, y] = X.tools; btn.push([x - 1, y - 1, 125, 16.4]); } else btn.push([335, 14, 60, 16.4]);
   if (X.tune) { const [x, y] = X.tune; btn.push([x - 1, y - 1, 104, 16.4]); }
-  const keys = soft ? [] : [...X.keys, ...(X.vol || []), ...(X.pads || [])].map(([n, x, y, w, h]) => [lohr && /^play/.test(n) ? 'play' : 'key', [f === 'Z' && md !== 'silver' && n === 'ff' ? x + 2 : x, f === 'Z' && vf ? y + 3 : y, w, h, 2]]);
+  const keys = soft ? [] : [...X.keys, ...(X.vol || []), ...(X.pads || [])].map(([n, x, y, w, h]) => [lohr && /^play/.test(n) ? 'play' : 'key', [f === 'Z' && md !== 'silver' && n === 'ff' ? x + 2 : x, f === 'Z' ? y + (vf ? 3 : md === 'silver' ? 2 : 0) : y, w, h, 2]]);
   DECK[md + f] = Object.assign({}, D, { W: X.W, H: X.H, cs: null, door: null, out: null, hue: null, smoke: null, bed: 1, bay: 1, logo: soft && X.logo ? [X.logo[0] - 2, X.logo[1] - 13, 66, 17] : null, lowIn: X.beds.map((b) => b.slice(0, 4)), sheetH: X.strip || X.H,
     zones: [...btn.map((r) => ['btn', r]), ...keys, ...(dat ? [] : X.knobs.map(([x, y, d]) => ['knob', [x, y, d / 2 + (lohr ? .3 : 1)]]))],
     finish: D.finish.map((F) => Object.assign({}, F, soft ? { key: F.btn, knob: F.btn.map((v) => v * 1.7) } : null)) });

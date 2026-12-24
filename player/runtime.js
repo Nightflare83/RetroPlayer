@@ -755,7 +755,7 @@
     // a tape chosen by hand, if it fits this player (a DAT in the DAT deck, a compact cassette in the others)
     if (S.tape === 'pick') { const k = S.tapePick[S.model]; if ((S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST).includes(k)) st.cas = k; }
     if (S.tape === 'random') { const L = S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
-    st.heads = !!st.playing && !ui.wind && !ui.cue && !ui.doorOpen && !(ST.pending && S.form === 'L');      // the heads touch the tape only while it plays: they drop for winding and for the door
+    st.heads = !!st.playing && !ui.wind && !ui.cue && !ui.doorOpen && !((ST.pending || ui.seek) && S.form === 'L');      // the heads touch the tape only while it plays: they drop for winding and for the door (and Lohr's needle stays up while the song's position is dragged)
     if (S.model === 'dat') { st.datLoad = easeIO(DATS.load); st.datPin = DATS.pin; }
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
@@ -1209,7 +1209,7 @@
   function tip(act) {
     if (/^preset:/.test(act)) return 'Tune to station ' + (+act.slice(7) + 1);
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
-      'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a radio from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
+      'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a mix from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
       'cw:next': 'Next colour (key C)',
       showroom: `Choose a player and its colour (keys 1 to ${MODEL_ORDER.length}, T, C)`,
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
@@ -1413,9 +1413,9 @@
     if (!was || was[3] !== stage.sc) { p.go[3] = stage.sc; armSet(at[0] && !at[1], true); return; }
     p.go[3] = was[3];
     const jump = Math.abs(at[2] - was[2]) > 1, still = at[0] === was[0] && at[1] === was[1] && !jump; if (still) return;
-    cancel(p.armT); if (!(was[0] && !was[1])) say('needleUp'); armSet(true);
+    cancel(p.armT); if (!p.raised && !(was[0] && !was[1])) say('needleUp'); p.raised = true; armSet(true);
     if (at[0] && !at[1]) return;      // lifted, and it stays so
-    p.armT = later(() => { if (stage !== st) return; armSet(false); later(() => { if (stage === st && (at[1] ? p.go[1] : !p.go[0])) say(at[1] ? 'armRest' : 'needleDown'); }, at[1] ? 260 : 380); }, jump ? 1050 : 380);
+    p.armT = later(() => { if (stage !== st) return; p.raised = false; armSet(false); later(() => { if (stage === st && (at[1] ? p.go[1] : !p.go[0])) say(at[1] ? 'armRest' : 'needleDown'); }, at[1] ? 260 : 380); }, jump ? 1050 : 380);
   }
   function placePart(p, l) {
     const sc = stage.sc; let t = '';
@@ -1714,7 +1714,7 @@
     const tg = meterTargets(now);
     const bars = stage.parts.bars, ptr = stage.parts.levelPointer;
     // the tape is read only while the door is shut and the heads are on it (Lohr's record: while the needle is down)
-    const live0 = view('playing') && !ui.cue && !(S.form === 'M' && ui.doorOpen) && now > (VIS.hold || 0) || now - VIS.powerOn < 520;
+    const live0 = view('playing') && !ui.cue && !(ui.seek && stage.parts.arm) && !(S.form === 'M' && ui.doorOpen) && now > (VIS.hold || 0) || now - VIS.powerOn < 520;
     VIS.v = VIS.v || [0, 0]; VIS.df = VIS.df || [0, 0]; VIS.pk = VIS.pk || [-40, -40]; VIS.pkT = VIS.pkT || [0, 0]; VIS.dl = VIS.dl || [-40, -40];
     for (let i = 0; i < 2; i++) {
       // the needle: integrate in small steps so a slow frame does not make it jump
@@ -1993,7 +1993,7 @@
       case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % RPE.CW[S.model].length : +v; if (n === (S.cw[S.model] || 0)) return; sound('small'); return setLook({ cw: n }, true); }
       case 'player': { const n = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]; sound('small'); return setLook({ model: n }, true); }
       case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
-      case 'tape': { const st = stations()[+v]; if (!st) return; sound('door', 'close'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); sp.playUri(st.uri); return; }
+      case 'tape': { const st = stations()[+v]; if (!st) return; sound('door', 'close'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); startMusic(() => sp.playUri(st.uri)); return; }
       case 'light': return setLook({ light: v });
       case 'size': {
         const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1);
@@ -2028,22 +2028,29 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     ui.cue = { dir, until: performance.now() + 620 }; sync(); updateReels();
     later(() => { if (ui.cue && performance.now() >= ui.cue.until - 20) { ui.cue = null; sync(); updateReels(); } }, 640);
   }
+  // whatever starts the music with the door still closing: it is heard as the heads reach the tape, not before
+  let startT = null;
+  function startMusic(fn) {
+    cancel(startT); startT = null; setOpt('playing', true, 2000);
+    const w = S.form === 'M' && S.model !== 'dat' ? (VIS.hold || 0) - performance.now() : 0;
+    if (w > 0) startT = later(() => { startT = null; if (view('playing')) fn(); }, w); else fn();
+  }
+  const stopMusic = () => { cancel(startT); startT = null; setOpt('playing', false); sp.pause(); };
   function keyAct(n) {
     const t0 = performance.now();
     if (live.locked.includes(n)) return;
     if (ui.doorOpen && S.drawer && ui.library && /^(play|pause|playpause)$/.test(n)) { toggleDrawer(); refresh(true); }      // Play pushes the door shut
     switch (n) {
-      case 'play': if (!view('playing')) { setOpt('playing', true, 2000); const w = S.model !== 'dat' && (VIS.hold || 0) - performance.now(); if (w > 0) later(() => { if (view('playing')) sp.play(); }, w); else sp.play(); } break;      // the music starts as the heads reach the tape
-      case 'pause': if (view('playing')) { setOpt('playing', false); sp.pause(); } else { setOpt('playing', true); sp.play(); } break;
-      case 'playpause': setOpt('playing', !view('playing')); view('playing') ? sp.play() : sp.pause(); break;
-      case 'stop': opt.posMs = { v: 0, t0, until: t0 + 1500 }; setOpt('playing', false); sp.pause(); sp.seek(1); opt.posMs = { v: 0, t0, until: t0 + 1500 }; break;
+      case 'play': if (!view('playing')) startMusic(() => sp.play()); break;
+      case 'pause': case 'playpause': view('playing') ? stopMusic() : startMusic(() => sp.play()); break;
+      case 'stop': opt.posMs = { v: 0, t0, until: t0 + 1500 }; stopMusic(); sp.seek(1); opt.posMs = { v: 0, t0, until: t0 + 1500 }; break;
       case 'rew': datSkip(-1); casSkip(-1); sp.back(); break;
       case 'ff': datSkip(1); casSkip(1); sp.next(); break;
       case 'eject': {      // Eject: the tapes you can load (your playlists) come up in the drawer
         if (S.drawer && ui.library) { toggleDrawer(); return; }      // pressed again: the door is pushed shut
         // a deck never opens on a moving tape: it stops first (the brake holds the reels, the heads drop), then the door goes
         const was = view('playing') && S.form === 'M';
-        if (was) { setOpt('playing', false); sp.pause(); refresh(true); }
+        if (was) { stopMusic(); refresh(true); }
         ui.library = true; ensureStations(); loadStations(0).then(() => { if (ui.library && S.drawer && stage) fillDrawer(); });
         const go = () => { if (!ui.library) return; doorAnim(true); sound('door', 'open'); if (S.drawer) fillDrawer(); else toggleDrawer(); };
         if (was && !calm() && S.model !== 'dat') later(go, 340); else go();      // (Technix runs its own order: unwind, then the tray)
@@ -2164,7 +2171,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     if (!L.length || L[0].uri !== c) { if (L.length && L[0].temp) L.shift(); L.unshift({ name, uri: c, temp: true }); ST.x += RPE.STATION; }
     sync(); glideTo(0);
   }
-  /* RADIO: a radio mix from what is playing (the playlist if you're in one, otherwise the song) */
+  /* MIX: a radio mix from what is playing (the playlist if you're in one, otherwise the song) */
   async function radioAct() {
     const seed = /^spotify:(playlist|album|artist):/.test(live.ctx) ? live.ctx : live.track.uri;
     if (!seed || ui.radioLit) return;
@@ -2319,12 +2326,13 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   function flushVolume() { if (volPending != null) { sp.setVolume(volPending); volPending = null; } }
   function onKey(e) {
     if (e.key === 'D' && e.shiftKey) { ui.diag = !ui.diag; if (stage) stage.diagEl.style.display = ui.diag ? 'block' : 'none'; return; }
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !/^Arrow(Up|Down)$/.test(e.key)) return;      // (Cmd+C is not the player's C, and a key held down counts once)
     if (e.key === 'Escape' && ui.showroom) { closeShowroom(); return; }
     if (e.key === 'Escape' && S.drawer) { toggleDrawer(); return; }
     if (e.key === ' ') { e.preventDefault(); keyAct('playpause'); }
     else if (e.key === 't' || e.key === 'T') act('player:next');
     else if (e.key === 'c' || e.key === 'C') act('cw:next');
-    else if (/^[1-9]$/.test(e.key) && MODEL_ORDER[+e.key - 1] && !e.metaKey && !e.ctrlKey) act('model:' + MODEL_ORDER[+e.key - 1]);
+    else if (/^[1-9]$/.test(e.key) && MODEL_ORDER[+e.key - 1]) act('model:' + MODEL_ORDER[+e.key - 1]);
     else if (e.key === 'ArrowRight') keyAct('ff');
     else if (e.key === 'ArrowLeft') keyAct('rew');
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const v = clamp(view('vol') + (e.key === 'ArrowUp' ? 0.05 : -0.05), 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; sp.setVolume(v); refresh(true); }
@@ -2772,7 +2780,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   let pollOn = false, lastSig = '';
   function refresh(force) {
     if (!stage) return;
-    safe('state', readLive);
+    const was = live.playing; safe('state', readLive);
+    if (live.playing && !was && ui.doorOpen && ui.library && S.drawer && S.form === 'M' && view('playing')) safe('door', toggleDrawer);      // music started elsewhere (in Spotify, by a skip) shuts an open door: no deck plays with it open
     const st = viewState();
     const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas, S.condition]);
     if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
@@ -2873,9 +2882,17 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
     LINK.last = j;
     try { LINK.ws.send('{"t":"state","s":' + j + '}'); } catch (e) {}
   }
+  // what the app may ask of Spotify: the calls its stand-in (app/shim.js) knows, and nothing else. Whatever answers at the
+  // app's address could ask, and Spotify's page holds the listener's whole account
+  const LINK_CALLS = new Set(('Player.setVolume Player.play Player.pause Player.next Player.back Player.seek Player.setShuffle Player.setSmartShuffle Player.setRepeat Player.toggleHeart Player.playUri '
+    + 'Platform.PlayerAPI.resume Platform.PlayerAPI.pause Platform.PlayerAPI.skipToNext Platform.PlayerAPI.skipToPrevious Platform.PlayerAPI.seekTo Platform.PlayerAPI.setShuffle Platform.PlayerAPI.setSmartShuffle Platform.PlayerAPI.setRepeat Platform.PlayerAPI.play '
+    + 'Platform.PlaybackAPI.setVolume Platform.LibraryAPI.contains Platform.LibraryAPI.add Platform.LibraryAPI.remove Platform.LibraryAPI.getContents Platform.LibraryAPI.getTracks Platform.ConnectAPI.getState Platform.ConnectAPI.transferPlayback Platform.RootlistAPI.getContents '
+    + 'CosmosAsync.get CosmosAsync.put getAudioData showNotification').split(' '));
   async function linkCall(m) {
     let ok = true, v;
     try {
+      if (!LINK_CALLS.has(m.p)) throw new Error('not allowed: ' + String(m.p).slice(0, 60));
+      if (/^Cosmos/.test(m.p) && !/^(sp:\/\/|https:\/\/(api|spclient\.wg)\.spotify\.com\/)/.test(String(m.a && m.a[0]))) throw new Error('not allowed: that address');
       const s = SP(), path = String(m.p || '').split('.');
       if (m.p === 'Platform.ConnectAPI.getState') { const C = s.Platform.ConnectAPI; v = C.state || await C.getState(); }
       else {

@@ -1,7 +1,8 @@
-"""How the players behave: what must happen in which order. python3 behave.py [tune meters titles arm keys]
+"""How the players behave: what must happen in which order. python3 behave.py [tune meters titles arm keys colour faults]
    tune: after tuning the dial shows the new station, never the old one again; meters: silent until the door is shut and the heads
    are up; titles: a long line that stands still is shortened, whole while it moves; arm: Lohr's needle lifts before the record
-   stops and comes down after it runs; keys: in 3D a key that is down stands lower, and so does its symbol"""
+   stops and comes down after it runs; keys: in 3D a key that is down stands lower, and so does its symbol;
+   faults: what the code review of version 5 found and mended"""
 import asyncio,json,sys,os
 from playwright.async_api import async_playwright
 H=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); bad=0; n=0
@@ -77,8 +78,47 @@ async def keys(p,md,f):
     w=await g.evaluate("a=>I.where(a)",o.replace('_',':')); await g.mouse.move(w[0],w[1]); await g.mouse.down(); await g.wait_for_timeout(260); d=await g.evaluate("n=>I.depth(n)",o); await g.mouse.up(); await g.wait_for_timeout(600); e=await g.evaluate("n=>I.depth(n)",o)
     check(f'{md} {f}: a key goes down under the finger and comes up again',d['ink']>.8 and d['edge']<up['edge']*.75 and e['ink']==0 and abs(e['edge']-up['edge'])<=3,[up,d,e])
     check(f'{md} {f}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
+async def faults(p,md):
+    # what the code review of version 5 found, so that it stays mended
+    if md=='bauhausL':
+        g=await page(p,'bauhaus','L',False,soundVol=1)
+        r=await g.evaluate("""(async()=>{const w=(ms)=>new Promise(r=>setTimeout(r,ms)),el=document.querySelector('[data-act=seek]'),b=el.getBoundingClientRect(),y=b.top+b.height/2,ev=(t,x)=>el.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:1,clientX:x,clientY:y,button:0,buttons:1}));
+          const a=I.stage.parts.arm;let n=0,up=!!a.raised,min=9;Object.defineProperty(a,'raised',{get:()=>up,set:(v)=>{if(v&&!up)n++;up=v}});
+          ev('pointerdown',b.left+20);for(let i=0;i<40;i++){ev('pointermove',b.left+20+i*(b.width-40)/40);await w(25);if(i>14){const c=getComputedStyle(a.el).scale;min=Math.min(min,c==='none'?1:+c)}}
+          ev('pointerup',b.left+b.width-20);await w(2600);const c=getComputedStyle(a.el).scale;return [n,min,c==='none'?1:+c,up]})()""")
+        check('Lohr: while the position is dragged the needle lifts once, stays up, and comes down after it',r[0]==1 and r[1]>1.015 and r[2]<1.002 and not r[3],r)
+    elif md=='door':
+        for m in ('silver','black84','bauhaus'):
+            g=await page(p,m,'M',False)
+            for how in ("I.act('key:pause')","I.act('key:playpause')","I.act('tape:1')"):
+                await g.evaluate("I.act('key:eject')"); await g.wait_for_timeout(1900)
+                r=await g.evaluate("(async()=>{const t0=performance.now(),o=await new Promise((ok)=>{const h=Player.addEventListener;const q=setInterval(()=>{if(playing){clearInterval(q);ok(performance.now()-t0)}},8);setTimeout(()=>{clearInterval(q);ok(null)},3000);"+how+"});return [o,document.querySelector('.rp-root').classList.contains('door-open')]})()")
+                check(f'{m}: {how} with the door open: the music starts after it is shut',r[0] is not None and 300<r[0]<900 and not r[1],r); await g.wait_for_timeout(900)
+            await g.evaluate("I.act('key:eject')"); await g.wait_for_timeout(1900); await g.evaluate("Player.play()"); await g.wait_for_timeout(900)
+            check(f'{m}: music started in Spotify shuts the door',not await g.evaluate("document.querySelector('.rp-root').classList.contains('door-open')")); await g.done()
+        return
+    elif md=='text':
+        g=await page(p,'silver','M',False); q="(I.stage.parts.matrix?I.stage.parts.matrix.svg.length:-1)"
+        await g.evaluate("(()=>{Spicetify.CosmosAsync.get=async()=>{throw new Error('none')};tracks.forEach((t,i)=>{t.uri='spotify:track:x'+i});Player.next()})()"); await g.wait_for_timeout(1500); a=await g.evaluate(q); await g.evaluate("Player.next()"); await g.wait_for_timeout(1500); b=await g.evaluate(q); await g.evaluate("Player.next()"); await g.wait_for_timeout(1500); c=await g.evaluate(q)
+        check('Ozaki: the grid of unlit dots is there behind dots and gone behind Arabic type',a>100 and b==0 and c>100,[a,b,c])
+        # names that hold code are shown as they are written, never run
+        await g.evaluate("""(()=>{const x='<img src=x onerror="window.__bad=1"><b id=bad>&amp;</b>';for(const t of tracks){t.title=x;t.artist=x}for(const l of playlists)l.name=x;Player.next()})()""")
+        for a in ('drawer','drtab:tape','drawer','key:eject','model:black84','form:L','source:1','source:0','model:bauhaus','model:dat','form:S','model:silver','form:Z','form:M'): await g.evaluate("a=>I.act(a)",a); await g.wait_for_timeout(700)
+        check('names with code in them are only shown',not await g.evaluate("!!window.__bad||!!document.querySelector('.rp-root img,.rp-root #bad')"))
+        await g.evaluate("(()=>{for(const t of tracks){t.title='Long';t.artist='A';t.dur=7530000}Player.seek(6100000)})()"); await g.evaluate("I.act('model:dat')"); await g.wait_for_timeout(2500)
+        d=await g.evaluate("[I.stage.parts.vfdTime.el.querySelectorAll('g:last-of-type > *').length]"); check('a recording of over 100 minutes has its fifth digit',d[0]>15,d)
+        r=await g.evaluate("""(async()=>{const e=document.querySelector('.rp-root'),k=(o)=>document.dispatchEvent(new KeyboardEvent('keydown',Object.assign({bubbles:true},o))),q=()=>JSON.parse(localStorage.getItem('retroplayer')).cw.dat;for(let h=e;h;h=h.parentElement)if(h.tabIndex>=0||h.parentElement===document.body){h.tabIndex=0;h.focus();break}const a=q();k({key:'c',metaKey:true});const b=q();k({key:'c'});await new Promise(r=>setTimeout(r,300));return [a,b,q()]})()"""); check("the C key changes the colour, Cmd+C does not",r[0]==r[1]!=r[2],r)
+    elif md=='dat':
+        g=await page(p,'dat','M',False); await g.evaluate("I.act('key:stop')"); await g.wait_for_timeout(3000)
+        r=await g.evaluate("(()=>{const t=trace(2600,()=>{const s=I.stage.parts.vfdLegends.el.textContent;return [/LOADING/.test(s),/START ID/.test(s)]});I.act('key:play');return t})()")
+        check('Technix: LOADING first, then START ID, never both',any(v[0] for _,v in r) and r[-1][1][1] and not any(v[0] and v[1] for _,v in r),r)
+    elif md=='link':
+        import re
+        rt=open(H+'/player/runtime.js').read(); sh=open(H+'/app/shim.js').read(); have=set(' '.join(re.findall(r"'([^']*)'",rt.split('LINK_CALLS = new Set(')[1].split(".split(' ')")[0])).split()); want=set(re.findall(r"(?:fire|asy)\('([\w.]+)'\)",sh))
+        check('the app may ask of Spotify what its stand-in knows, no more and no less',have==want and len(want)>20,have^want); return
+    check(f'{md}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
 async def main():
-    W=sys.argv[1:] or ['tune','meters','titles','arm','keys','colour']; J=[]
+    W=sys.argv[1:] or ['tune','meters','titles','arm','keys','colour','faults']; J=[]
     async with async_playwright() as p:
         if 'tune' in W: J+=[tune(p,m) for m in ('silver','black84','bauhaus','dat')]
         if 'meters' in W: J+=[meters(p,m,m=='silver') for m in ('silver','black84','bauhaus')]
@@ -86,6 +126,7 @@ async def main():
         if 'arm' in W: J+=[arm(p,False),arm(p,True)]
         if 'keys' in W: J+=[keys(p,m,f) for m in ('silver','black84','bauhaus','dat') for f in 'MSL']
         if 'colour' in W: J+=[colour(p,m,d) for m,d in (('black84',False),('black84',True),('silver',True),('bauhaus',False))]
+        if 'faults' in W: J+=[faults(p,m) for m in ('bauhausL','door','text','dat','link')]
         for i in range(0,len(J),3): await asyncio.gather(*J[i:i+3])
     print(f'{n-bad} of {n} pass'); sys.exit(1 if bad else 0)
 if __name__=='__main__': asyncio.run(main())

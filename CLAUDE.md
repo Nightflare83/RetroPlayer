@@ -97,6 +97,10 @@ in plain words, never assume he can read code, and never leave him a step he has
     in studio.js); a panel's colour in 2D and 3D differs by at most 8 L* (`match.py`).
   - Settings: one column grid on all tabs, tabs with fewer rows spread them; narrow players show colours as swatches. A chosen colour marks
     its key at once (`marked`), then one fade of 120 ms in which the old lettering is already gone.
+  - Every start of the music goes through `startMusic` (runtime.js), every stop through `stopMusic`: with the door open the music waits until it is
+    shut and the heads are up, and music started in Spotify itself shuts an open door. The large players' two keys are PLAYING (dial to what is
+    heard) and MIX (starts a radio mix; not called RADIO, as a band of the dial is). Recordings of 100 minutes or more get a fifth digit (`segN`).
+  - The extension does for the app only what `LINK_CALLS` lists (the calls `app/shim.js` knows): a new call in the shim needs its name there too.
 - The Technix stack (units that snap together, an amplifier, a tuner) was planned as v2 and dropped by him in December 2026. Do not build it.
 
 ## Code
@@ -140,7 +144,7 @@ Run from `player/`. The audit is long: run it in two halves.
 - `STATE=long|arabic|empty CW=0|1|2 [COND=lived] python3 legib.py` (text contrast ≥ 4.5) and `layout.py`
 - `python3 test3d.py [black84:1 black84:2 silver:1 ...]` (3D mode, each player in two halves, `silver:3`... its small and large one, `silver:4`... its settings while everything is switched: lamps, keys, hubs, door, tapes;
   contrast in every colour, sizes); look at it with `tools/play3d.py`.
-- `python3 behave.py [tune meters titles arm keys colour]` (what the parts do and when: dial, door and meters, titles, tonearm, sinking keys, colour change)
+- `python3 behave.py [tune meters titles arm keys colour faults]` (what the parts do and when: dial, door and meters, titles, tonearm, sinking keys, colour change; faults: what the code review of version 5 mended)
   and `python3 match.py [silver black84 bauhaus dat]` (the panel's colour in 2D against 3D)
 - Look at in-between sizes with a real pixel density (Chromium's `--force-device-scale-factor`, `no_viewport`): Playwright's emulated one lays
   pictures up to a pixel off and shows faults that are not there.

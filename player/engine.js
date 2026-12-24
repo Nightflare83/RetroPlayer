@@ -644,14 +644,16 @@ function segDigit(L, x, y, d, sz, on = 1, part = 'all') {
   if (part === 'dim') return dim ? `<g ${tf}>${dim}</g>` : '';
   return `<g ${tf}><g fill="${rgba(L, .08)}">${dim}</g><g fill="${rgba(mix(L, [255, 255, 255], .25), 1)}">${lit}</g></g>`;
 }
-const SEGT_W = (sz) => sz * (.68 * 3 + .55 + .22);      // four digits and the colon's own space
-function segTime(P, L, x, y, sec, sz) {
+const SEGT_W = (sz, n = 4) => sz * (.68 * (n - 1) + .55 + .22);      // four digits and the colon's own space
+const segN = (st) => ((st.durS || 0) >= 6000 ? 5 : 4);      // a recording of a hundred minutes or more needs a fifth digit, from its start to its end
+const segD = (sec, n) => [...(n > 4 ? [Math.floor(sec / 6000) % 10] : []), Math.floor(sec / 600) % 10, Math.floor(sec / 60) % 10, Math.floor(sec % 60 / 10), sec % 10];
+function segTime(P, L, x, y, sec, sz, n = 4) {
   sec = Math.max(0, Math.floor(sec || 0));
-  const dg = [Math.floor(sec / 600) % 10, Math.floor(sec / 60) % 10, Math.floor(sec % 60 / 10), sec % 10];
+  const dg = segD(sec, n);
   let lit = '', dim = '';
-  dg.forEach((d, i) => { const cx = x + i * sz * .68 + (i >= 2 ? sz * .22 : 0); lit += segDigit(L, cx, y, d, sz, 1, 'lit'); dim += segDigit(L, cx, y, d, sz, 1, 'dim'); });
+  dg.forEach((d, i) => { const cx = x + i * sz * .68 + (i >= n - 2 ? sz * .22 : 0); lit += segDigit(L, cx, y, d, sz, 1, 'lit'); dim += segDigit(L, cx, y, d, sz, 1, 'dim'); });
   // the colon: two dots in a space of their own between minutes and seconds (leaning with the digits)
-  const c = x + sz * 1.35, dt = sz * .11;
+  const c = x + sz * (1.35 + .68 * (n - 4)), dt = sz * .11;
   lit += `<rect x="${r2(c + sz * .03)}" y="${r2(y + sz * .27)}" width="${r2(dt)}" height="${r2(dt)}" rx="${r2(sz * .03)}"/><rect x="${r2(c - sz * .03)}" y="${r2(y + sz * .63)}" width="${r2(dt)}" height="${r2(dt)}" rx="${r2(sz * .03)}"/>`;
   // the unlit segments, then the lit ones with the glow they throw on the glass
   // an old display: the leading 0, lit for years, has burnt a ghost of itself into the phosphor
@@ -678,11 +680,11 @@ function lcdGlass(P, w, h, r = 2.5) {
   return `<clipPath id="${g}c"><rect width="${w}" height="${h}" rx="${r}"/></clipPath><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".4" stop-color="#fff" stop-opacity=".16"/><stop offset=".6" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><g clip-path="url(#${g}c)"><path d="M${r2(bx)} 0 H${r2(bx + bw)} L${r2(bx + bw - sk)} ${h} H${r2(bx - sk)}Z" fill="url(#${g})"/></g><rect x="${r}" y=".5" width="${w - 2 * r}" height=".5" rx=".25" fill="#fff" opacity=".4"/>`;
 }
 // segment digits in crystal: m:ss with the first digit blank below ten minutes, and a minus while it counts down
-function lcdTime(P, x, y, sec, sz, neg) {
+function lcdTime(P, x, y, sec, sz, neg, n = 4) {
   sec = Math.max(0, Math.floor(sec || 0));
-  const dg = [Math.floor(sec / 600) % 10 || null, Math.floor(sec / 60) % 10, Math.floor(sec % 60 / 10), sec % 10], c = x + sz * 1.35, dt = r2(sz * .11), L = LCD_INK;
+  const dg = segD(sec, n).map((d, i, a) => (i < n - 3 && !a.slice(0, i + 1).some(Boolean) ? null : d)), c = x + sz * (1.35 + .68 * (n - 4)), dt = r2(sz * .11), L = LCD_INK;
   let lit = '', dim = '';
-  dg.forEach((d, i) => { const cx = x + i * sz * .68 + (i >= 2 ? sz * .22 : 0); lit += segDigit(L, cx, y, d, sz, 1, 'lit'); dim += segDigit(L, cx, y, d, sz, 1, 'dim'); });
+  dg.forEach((d, i) => { const cx = x + i * sz * .68 + (i >= n - 2 ? sz * .22 : 0); lit += segDigit(L, cx, y, d, sz, 1, 'lit'); dim += segDigit(L, cx, y, d, sz, 1, 'dim'); });
   lit += `<rect x="${r2(c + sz * .03)}" y="${r2(y + sz * .27)}" width="${dt}" height="${dt}"/><rect x="${r2(c - sz * .03)}" y="${r2(y + sz * .63)}" width="${dt}" height="${dt}"/>`;
   const bar = `<rect x="${r2(x - sz * .42)}" y="${r2(y + sz * .44)}" width="${r2(sz * .3)}" height="${dt}"/>`;
   if (neg) lit += bar; else dim += bar;
@@ -959,7 +961,7 @@ function stripOf(md) {
     const line = (t) => skinText(sk, P, ARABIC.test(T) ? tw - 1.2 : 1.2, 13, t, big, 600, 1, 'start', tw, 18);
     add('title', 'part', disp[0] + 7, disp[1] + 3, tw, 18, line(T), { cut: standing(T, (t) => skinW(sk, t, big, 600), tw - 6, line), clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, T, big, 600), viewW: tw, rtl: ARABIC.test(T), step: dotStep(sk, T, big) }, label: true });
     const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0;
-    add('time', 'part', disp[0] + disp[2] - 52, disp[1] + (sk.disp === 'vfd' ? 4.4 : 4.7), 46, 19, skinTime(sk, P, sk.disp === 'amber' ? r2(xe - (disp[0] + disp[2] - 52)) : 46, sec, st.counterLeft, sk.disp === 'vfd' ? 11 : 9.5), { act: 'counter', label: true });
+    add('time', 'part', disp[0] + disp[2] - 52, disp[1] + (sk.disp === 'vfd' ? 4.4 : 4.7), 46, 19, skinTime(sk, P, sk.disp === 'amber' ? r2(xe - (disp[0] + disp[2] - 52)) : 46, sec, st.counterLeft, sk.disp === 'vfd' ? 11 : 9.5, segN(st)), { act: 'counter', label: true });
     add('dispGlass', 'still', ...disp, skinWindowOver(sk, P, disp[2], disp[3]));
     add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 56, disp[3], '', { act: 'info' });
     layers.find((l) => l.name === 'base').svg += skinKeys(sk, add, P, kx, ky, [['playpause', 32], ['ff', 22]], st, 18);
@@ -1681,7 +1683,7 @@ function silver(o) {
     const [ix, iy, iw, ih] = info, t = displayLine(st, st.facts || (st.title ? `${st.title}  ·  ${st.artist || ''}` : 'Nothing playing'));
     // 24 characters of six columns, as the plasma panels of the time had them; what they cannot write (Arabic) stays smooth type
     const d = r2((iw - 12) / 143), ok = panelOK('amber', t), by = r2((ih - 2) / 2 + 3.5 * d), line = (v) => (ok ? panelText(P, 'amber', L, 0, by, v, 1, 'start', d) : litText(P, L, 0, 12, v, 9, 600, 1)), wide = (v) => (ok ? panelW('amber', v, d) : textW(v, 9, 600, TFONT));
-    if (ok) add('matrix', 'still', ix + 6, iy + 1, iw - 12, ih - 2, panelOff(P, 'amber', L, 0, by, 143, d));
+    add('matrix', 'still', ix + 6, iy + 1, iw - 12, ih - 2, ok ? panelOff(P, 'amber', L, 0, by, 143, d) : '');      // (always there, empty when not wanted: sync() adds and removes no layer)
     add('info', 'part', ix + 6, iy + 1, iw - 12, ih - 2, line(t), { cut: standing(t, wide, iw - (ok ? 12 : 17), line), clip: [0, 0, iw - 12, ih - 2], label: true, marquee: { textW: wide(t), viewW: iw - 12, step: ok ? d : 0 } });
     add('hitInfo', 'hit', ix, iy, iw, ih, '', { act: 'info' });
     add('infoGlass', 'still', ix, iy, iw, ih, displayGlassOver(P, iw, ih, 4));
@@ -1944,7 +1946,7 @@ function black84(o) {
   add('vfdLegends', 'part', vx, vy + 5, vw, 12, `<g filter="url(#${P}b2)" opacity=".5">${glow}</g><g filter="url(#${P}b1)" opacity=".6">${glow}</g>${ls}`, { label: true });
   const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3];
   add('bars', 'part', bx0, vy + 52.6, bw, 17, b84Bars(P, lv, pk, L), { bars: L });
-  add('vfdTime', 'part', vx + 230, vy + 50, 70, 30, segTime(P, L, 2, 3, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 22), { label: true });
+  add('vfdTime', 'part', vx + 230, vy + 50, 70, 30, segTime(P, L, 2, 3, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, segN(st) > 4 ? 19 : 22, segN(st)), { label: true });
   const pw = vw - 20, pf = r2(pw * (st.prog || 0));
   add('vfdSeek', 'part', vx + 10, vy + vh - 8, pw, 4, `<rect width="${pw}" height="2" y="1" fill="${rgba(L, .1)}"/><rect width="${pf}" height="2" y="1" fill="${rgba(tintW(L, .15), 1)}"/><rect x="${pf - 1.2}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .4), 1)}"/>`);
   add('hitSeek', 'hit', vx + 6, vy + vh - 14, pw + 8, 14, '', { act: 'seek', seek: { x0: vx + 10, w: pw } });
@@ -2397,13 +2399,13 @@ function dat(o) {
   let leg = '', glow = '';
   lg.forEach(([t, on, x]) => { const tt = !on ? '' : `<text x="${x}" y="8" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" fill="${lit(on)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
   // (under black glass an unlit word is not there at all: the display is dead until it lights)
-  // the transport's state, and what the tape carries: 44.1 kHz is what Spotify plays; START ID is written for the first nine seconds of a song
-  const scR = vw - 8, sc = [['PLAY', playing, scR, 8], ['PAUSE', paused, r2(scR - textW('PLAY', 7.6 * SZF[FACEK], 700) - 3.2 - 9), 8], ['LOADING', loading, scR, 46]], rc = [['44.1K', true, 0], ['SP  16 BIT', true, 1], ['START ID', playing && (st.posS || 0) < 9, 2]];
+  // the transport's state, and what the tape carries: 44.1 kHz is what Spotify plays; START ID (read from the tape, so not before it is threaded: LOADING stands in its place) for the first nine seconds of a song
+  const scR = vw - 8, sc = [['PLAY', playing, scR, 8], ['PAUSE', paused, r2(scR - textW('PLAY', 7.6 * SZF[FACEK], 700) - 3.2 - 9), 8], ['LOADING', loading, scR, 46]], rc = [['44.1K', true, 0], ['SP  16 BIT', true, 1], ['START ID', playing && !loading && (st.posS || 0) < 9, 2]];
   sc.forEach(([t, on, x, y]) => { const tt = !on ? '' : `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${lit(on)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
   rc.forEach(([t, on, i]) => { const c = i < 2 ? AMB : L, tt = !on ? '' : `<text x="${vw - 8}" y="${24 + i * 11}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="end" fill="${lit(on, c)}"${on ? '' : ' data-unlit="1"'}>${t}</text>`; leg += tt; if (on) glow += tt; });
   const bedAt = layers.length; let bed;
   add('vfdLegends', 'part', vx + 4, vy + 2, vw - 8, 52, `<g filter="url(#${P}b1)" opacity=".5">${glow}</g>${leg}`, { label: true });
-  add('vfdTime', 'part', vx + 4, vy + 14, 100, 29, segTime(P, L, 2, 2, left ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 24.5), { label: true, act: 'counter' });
+  add('vfdTime', 'part', vx + 4, vy + 14, 100, 29, segTime(P, L, 2, 2, left ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 24.5, segN(st)), { label: true, act: 'counter' });
   // the tape's position, a thin line under the time
   const pw = vw - 8, pf = r2(pw * (st.prog || 0));
   add('vfdSeek', 'part', vx + 4, vy + 50, pw, 4, `<rect width="${pw}" height="1.4" y="1.3" fill="${rgba(L, .08)}"/><rect width="${pf}" height="1.4" y="1.3" fill="${rgba(tintW(L, .2), 1)}"/><rect x="${r2(pf - 1.2)}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .45), 1)}"/>`);
@@ -2521,7 +2523,7 @@ function bauhaus(o) {
   const lv = Math.max(...(st.levels || [-8, -9])), span = lvl[2] - 14;
   add('levelPointer', 'part', lvl[0] + 7 - 1, lvl[1] + .5, 3, lvl[3] - 1, edgePointer(lvl[3] - 1), { shiftX: r2(vuFrac(lv) * span), pointer: { span } });
   add('levelGlass', 'still', ...lvl, edgeGlass(P, lvl[2], lvl[3]));
-  add('time', 'part', tm[0], tm[1], tm[2], tm[3], lcdTime(P, 12.5, 1.9, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 11.4, !!st.counterLeft), { act: 'counter', label: true });
+  add('time', 'part', tm[0], tm[1], tm[2], tm[3], lcdTime(P, segN(st) > 4 ? 7 : 12.5, 1.9, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, segN(st) > 4 ? 10.6 : 11.4, !!st.counterLeft, segN(st)), { act: 'counter', label: true });
   add('timeGlass', 'still', ...tm, lcdGlass(P, tm[2], tm[3]));
   // the lid is lifted by its grip, by hand: there is no eject key
   add('hitLid', 'hit', win[0] + win[2] / 2 - 46, win[1] - 6, 92, 18, '', { act: 'key:eject' });
@@ -2729,10 +2731,10 @@ function skinText(sk, P, x, y, t, size, weight, op = 1, anchor = 'start', w = 20
   const dm = dotMask(P, w, h, 1.1, .47), T = esc(t.toUpperCase()), b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(size)}" font-weight="700" letter-spacing="${ARABIC.test(t) ? 0 : .5}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
   return `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text ${b} fill="${rgba(tintW(L, .35), Math.min(1, op + .15))}">${T}</text></g><g filter="url(#${P}b1)" opacity=".45" mask="url(#${dm.id})"><text ${b} fill="${rgba(L, 1)}">${T}</text></g>`;
 }
-function skinTime(sk, P, w, sec, neg, size) {
+function skinTime(sk, P, w, sec, neg, size, n = 4) {
   const t = fmtT(sec, neg);
-  if (sk.disp === 'vfd' || sk.disp === 'glow') return segTime(P, sk.L, w - SEGT_W(size) - 2, 2, sec, size);
-  if (sk.disp === 'lcd') return lcdTime(P, r2(w - SEGT_W(size)), 1.5, sec, size, neg);
+  if (sk.disp === 'vfd' || sk.disp === 'glow') return segTime(P, sk.L, Math.max(1, w - SEGT_W(size, n) - 2), 2, sec, size, n);
+  if (sk.disp === 'lcd') return lcdTime(P, r2(w - SEGT_W(size, n)), 1.5, sec, size, neg, n);
   return skinText(sk, P, w, size + 1.8, t, size, 500, 1, 'end');
 }
 // where a dot panel's last whole column ends, when its first begins at x0 and there is room up to x1
@@ -3096,17 +3098,17 @@ function formOf(md, form) {
     {
       const [tx, ty, tw] = F.text, tm = F.time, beside = tm && tm[1] < ty + 24, [title, artist0] = form === 'S' || st.lyrics ? lines(st) : [st.title || 'Nothing playing', st.title ? (st.artist || '') : 'Play something in Spotify'], artist = form === 'S' && !st.lyrics && st.title ? st.artist || '' : artist0;
       const tt = st.volShow && vf ? `VOL ${Math.round((st.vol || 0) * 100)}` : title, t = sk.disp === 'vfd' ? tt.toUpperCase() : tt;
-      const line = (v) => skinText(sk, P, ARABIC.test(t) ? tw - 1.2 : 1.2, 13.5, v, big, 600, 1, 'start', tw, 18), pan = PITCH[sk.disp], n = pan && Math.floor((tw - 1.2) / pan), ts = 8.6;
-      if (pan) add('matrix', 'still', tx, ty, tw, tm && !beside ? 52 : 36, (panelOK(sk.disp, t) ? panelOff(P, sk.disp, L, 1.2, 13.5, n) : '') + (!panelOK(sk.disp, artist) ? '' : panelOff(P, sk.disp, L, 1.2, 29.5, beside && lcd ? Math.floor((tm[0] - tx + tm[2] - SEGT_W(ts) - 10) / pan) : n)) + (tm && !beside && !lcd ? panelOff(P, sk.disp, L, 1.2, tm[1] - ty + 11.5, n) : ''));
+      const line = (v) => skinText(sk, P, ARABIC.test(t) ? tw - 1.2 : 1.2, 13.5, v, big, 600, 1, 'start', tw, 18), pan = PITCH[sk.disp], n = pan && Math.floor((tw - 1.2) / pan), ts = 8.6, dn = segN(st), tsw = SEGT_W(ts, dn);
+      if (pan) add('matrix', 'still', tx, ty, tw, tm && !beside ? 52 : 36, (panelOK(sk.disp, t) ? panelOff(P, sk.disp, L, 1.2, 13.5, n) : '') + (!panelOK(sk.disp, artist) ? '' : panelOff(P, sk.disp, L, 1.2, 29.5, beside && lcd ? Math.floor((tm[0] - tx + tm[2] - tsw - 10) / pan) : n)) + (tm && !beside && !lcd ? panelOff(P, sk.disp, L, 1.2, tm[1] - ty + 11.5, n) : ''));
       add('title', 'part', tx, ty, tw, 18, line(t), { cut: standing(t, (v) => skinW(sk, v, big, 600), tw - 6, line), clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, t, big, 600), viewW: tw, rtl: ARABIC.test(t), step: dotStep(sk, t, big) }, label: true });
-      const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, small = form === 'S' ? fmtT(sec, st.counterLeft) : fmtT(st.posS || 0) + ' / ' + fmtT(st.durS || 0), aw = beside ? tm[0] - tx + tm[2] - Math.ceil(lcd ? SEGT_W(ts) + 4 : skinW(sk, small, 9, 500)) - 8 : tw;      // the artist's line shares its row with the time on the small ones
+      const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, small = form === 'S' ? fmtT(sec, st.counterLeft) : fmtT(st.posS || 0) + ' / ' + fmtT(st.durS || 0), aw = beside ? tm[0] - tx + tm[2] - Math.ceil(lcd ? tsw + 4 : skinW(sk, small, 9, 500)) - 8 : tw;      // the artist's line shares its row with the time on the small ones
       const ar = skinCut(sk, artist, 9, 500, aw - 2);
       add('artist', 'part', tx, ty + 18, aw, 15, skinText(sk, P, ARABIC.test(ar) ? aw - 1.2 : 1.2, 11.5, ar, 9, 500, .8, 'start', aw, 15), { clip: [0, 0, aw, 15], label: true });
       add('hitInfo', 'hit', tx - 3, ty, aw, 33, '', { act: 'info' });
-      if (tm && lcd) add('time', 'part', tm[0], tm[1], tm[2], 15, beside ? lcdTime(P, r2(tm[2] - SEGT_W(ts)), 2.6, sec, ts, st.counterLeft) : lcdTime(P, 1.2, 2.6, st.posS, ts) + `<path d="M${r2(1.2 + SEGT_W(ts) + 2.6)} ${2.6 + ts} l3.4 ${-ts}" stroke="rgb(${LCD_INK})" stroke-width=".95"/>` + lcdTime(P, r2(SEGT_W(ts) + 5.2), 2.6, st.durS, ts), { act: 'counter', label: true });
+      if (tm && lcd) add('time', 'part', tm[0], tm[1], tm[2], 15, beside ? lcdTime(P, r2(tm[2] - tsw), 2.6, sec, ts, st.counterLeft, dn) : lcdTime(P, 1.2, 2.6, st.posS, ts, false, dn) + `<path d="M${r2(1.2 + tsw + 2.6)} ${2.6 + ts} l3.4 ${-ts}" stroke="rgb(${LCD_INK})" stroke-width=".95"/>` + lcdTime(P, r2(tsw + 8.2), 2.6, st.durS, ts, false, dn), { act: 'counter', label: true });
       else if (tm) add('time', 'part', tm[0], tm[1], tm[2], 15, skinText(sk, P, beside ? r2(panelEnd(sk, tx + 1.2, tm[0] + tm[2] - .6) - tm[0]) : 1.2, 11.5, small, 9, 500, .95, beside ? 'end' : 'start', tm[2], 15), { act: 'counter', label: true });
       if (F.noled) add('stateWord', 'part', 262, 65, 50, 12, glowText(P, L, 48.6, 9, st.playing ? 'PLAY' : st.posS > 0 ? 'PAUSE' : 'STOP', 7.6, 700, .95, 'end', 1));      // (its keys have no lamps: the display says what it does)
-      if (F.clock) { const [cx, cy, cwd, sz] = F.clock; add('time', 'part', cx, cy, cwd, Math.max(20, sz + 6), skinTime(sk, P, cwd, sec, st.counterLeft, sz), { act: 'counter', label: true }); }
+      if (F.clock) { const [cx, cy, cwd, sz] = F.clock; add('time', 'part', cx, cy, cwd, Math.max(20, sz + 6), skinTime(sk, P, cwd, sec, st.counterLeft, sz, segN(st)), { act: 'counter', label: true }); }
     }
     if (F.line) {      // the song's position as a line of the display, which you can take hold of
       const [x, y, w] = F.line, pf = r2(w * (st.prog || 0));
@@ -3125,10 +3127,10 @@ function formOf(md, form) {
       add('srcLegend', 'part', srcRow[0], srcRow[1], Math.ceil(x), 14, leg);
       at.forEach(([i, x0, w]) => add('hitSrc' + i, 'hit', srcRow[0] + x0 - 5, srcRow[1] - 3, w + 10, 19, '', { act: 'source:' + i }));
     }
-    /* ---- the small keys on top: PLAYING (what you are hearing) and TUNER (the dial) */
+    /* ---- the small keys on top: PLAYING (the dial goes to what you are hearing) and MIX (a radio mix from what is playing; not called RADIO, as one of the dial's bands is) */
     if (tune) {
       add('btnNow', 'part', tune[0], tune[1], TUNE_W[0], 14, pushBtn(P, bk, L, lohr ? 'playing' : 'PLAYING', TUNE_W[0], st.nowLit), { act: 'now' });
-      add('btnRadio', 'part', tune[0] + TUNE_W[0] + 2, tune[1], TUNE_W[1], 14, pushBtn(P, bk, L, lohr ? 'tuner' : 'TUNER', TUNE_W[1], st.radioLit), { act: 'radio' });
+      add('btnRadio', 'part', tune[0] + TUNE_W[0] + 2, tune[1], TUNE_W[1], 14, pushBtn(P, bk, L, lohr ? 'mix' : 'MIX', TUNE_W[1], st.radioLit), { act: 'radio' });
     }
     if (seek) addSeek(add, P, m, ...seek, st);
     formButtons(add, P, bk, L, tb, Object.assign({}, st, { form, model: md }), FORM_BTN);
