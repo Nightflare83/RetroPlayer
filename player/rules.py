@@ -29,6 +29,15 @@ EXEMPT_LAYERS = re.compile(r'^(drum\d|cassette|casTitle|casArtist|hitMaker|time|
 BRAND = {'OZAKI', 'VECTONIC', 'LOHR', 'TECHNIX'}
 probs = []
 def P(c, msg): probs.append(f"{c['md']}-{c['f']} cw{c['cw']}: {msg}")
+# --- cassette labels: air above the first line (.45 of a capital) and 1.2 units free under the second line's tails, on every tape
+#     (capital height and tail of each face, as measured in the browser; ruled labels have no lower limit: a writer writes on the line)
+CAPS = {'F_TYPE': (.58, .21), 'F_ARCH': (.69, .19), 'F_BARC': (.70, .21), 'F_HAND': (.72, .24), 'F_HANK': (.70, .22)}
+for m in re.finditer(r'text: \{ x: [\d.]+, y: ([\d.]+), w: [\d.]+, font: (\w+),([^}]*)\}', eng):
+    y, face, more = float(m.group(1)), m.group(2), m.group(3); f = re.search(r'field: \[([\d.]+), ([\d.]+)\]', more); z = re.search(r'size: ([\d.]+)', more); ld = re.search(r'lead: ([\d.]+)', more)
+    if not f: continue
+    T = 5.23 * float(z.group(1)); cap, tail = CAPS[face]; b1 = y + .82 * T; top = b1 - cap * T - float(f.group(1)); low = float(f.group(2)) - b1 - T * float(ld.group(1) if ld else 1.3) - (0 if 'upper' in more else tail * T)
+    if top < .45 * cap * T - .02: probs.append(f"label at {eng[:m.start()].count(chr(10)) + 1}: {top:.2f} units above the title, {.45 * cap * T:.2f} wanted")
+    if float(f.group(2)) and low < 1.18: probs.append(f"label at {eng[:m.start()].count(chr(10)) + 1}: {low:.2f} units under the artist, 1.2 wanted")
 # --- type roles
 for c in data:
     allowed = {round(v * SZF[c['md']], 2) for v in TS.values()} | {round(v, 2) for v in TS.values()}
@@ -59,6 +68,7 @@ for c in data:
         if not l['name'].startswith('key_'): continue
         for m in re.finditer(r'scale\(([\d.]+)\)"[^>]*><path d="M', l['svg']):
             ic = float(m.group(1)) * 24
+            if l['w'] > 60 and ic <= 16.6: continue      # (the one wide key of the pocket radio)
             if ic < 7.95 or ic > 12.55: P(c, f"icon {ic:.1f} units on {l['name']} ({l['h']} tall)")
 # --- click targets: at least 14 units in the smaller side
 for c in data:
