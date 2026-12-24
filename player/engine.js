@@ -270,6 +270,7 @@ function knobFace(p, m, R, L) {
     <circle cx="${R}" cy="${R}" r="${fr}" fill="url(#${p}bak)"/><ellipse cx="${R - fr * .32}" cy="${R - fr * .42}" rx="${fr * .38}" ry="${fr * .2}" fill="#fff" opacity=".28" transform="rotate(-35 ${R - fr * .32} ${R - fr * .42})" filter="url(#${p}b1)"/>`;
   } else {
     s += `<image href="${TEX[k.face]}" x="${R - fr}" y="${R - fr}" width="${2 * fr}" height="${2 * fr}"/>`;
+    if (k.wash) s += `<circle cx="${R}" cy="${R}" r="${fr}" fill="${k.wash}" style="mix-blend-mode:multiply"/>`;
     if (k.chamfer) s += `<circle cx="${R}" cy="${R}" r="${fr - .4}" fill="none" stroke="#e9ecef" stroke-width=".8" opacity=".75"/>`;
   }
   s += `<circle cx="${R}" cy="${R}" r="${fr}" fill="none" stroke="#000" stroke-width=".6" opacity=".45"/>`;
@@ -421,13 +422,14 @@ function swirls(p, w, h, seed) {
 }
 /* lived-in: dust that has settled into the grain along the lower edge and around the key wells */
 function dust(p, rects, seed, col = '#fff', k = 1) {
-  // not specks: settled dust is a faint, patchy film, thickest where it rests on the lower edge and fading upwards,
-  // its patches long and soft (a cloth wiped across it once). Noise in its opacity also keeps the fade from banding
+  // neither specks nor clouds: an even film that rests on the lower edge and fades upwards, thickest in the corners where no
+  // cloth reaches. A fine noise in its opacity keeps the fade from banding
   return rects.map(([x, y, w, h, n], i) => {
-    const f = U(p), g = U(p), a = r2(Math.min(.1, .03 + n / 2500) * k);
-    return `<filter id="${f}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".05 .22" numOctaves="3" seed="${(seed + i * 13) % 997}" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.6 0 0 0 -.95" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/><feGaussianBlur stdDeviation=".35"/></filter>` +
-      `<linearGradient id="${g}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${col}" stop-opacity="${a}"/><stop offset=".6" stop-color="${col}" stop-opacity="${r2(a * .35)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient>` +
-      `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" fill="url(#${g})" filter="url(#${f})"/>`;
+    const f = U(p), g = U(p), a = r2(Math.min(.1, .03 + n / 2500) * k), end = x > 8;      // (inside an opening it fades out towards its ends)
+    return `<filter id="${f}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="${(seed + i * 13) % 997}" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .5 0 0 0 .5" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>` +
+      `<linearGradient id="${g}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${col}" stop-opacity="${a}"/><stop offset=".3" stop-color="${col}" stop-opacity="${r2(a * .6)}"/><stop offset=".6" stop-color="${col}" stop-opacity="${r2(a * .22)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient>` +
+      (end ? `<linearGradient id="${g}h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".25" stop-color="#fff"/><stop offset=".75" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${g}m"><rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" fill="url(#${g}h)"/></mask>` : '') +
+      `<g${end ? ` mask="url(#${g}m)"` : ''}><rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" fill="url(#${g})" filter="url(#${f})"/></g>` + (end ? '' : [[x, 1], [x + w, -1]].map(([X, k2], j) => `<radialGradient id="${g}c${j}" gradientUnits="userSpaceOnUse" cx="${r2(X)}" cy="${r2(y + h)}" r="${r2(h * 2.2)}"><stop offset="0" stop-color="${col}" stop-opacity="${r2(a * .8)}"/><stop offset=".5" stop-color="${col}" stop-opacity="${r2(a * .22)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient><rect x="${r2(k2 > 0 ? X : X - h * 2.2)}" y="${r2(y)}" width="${r2(h * 2.2)}" height="${r2(h)}" fill="url(#${g}c${j})" filter="url(#${f})"/>`).join(''));
   }).join('');
 }
 /* lived-in: dirt packed into the seams round every opening, darkest in the corners */
@@ -461,14 +463,6 @@ function scratches(p, [x, y, w, h], n, seed, ang = 0, spread = 30, k = 1) {
     s += `<path d="M${r2(x0)} ${r2(y0)} q${r2(dx / 2 - dy / L * bow)} ${r2(dy / 2 + dx / L * bow)} ${dx} ${dy}" fill="none" stroke="#fff" stroke-opacity="${r2(o * .45)}" stroke-width=".16" stroke-linecap="round"/>`;
   }
   return s;
-}
-/* lived-in: a fingerprint left on glass or acrylic, ridges in broken arcs, visible only as a faint oily sheen */
-function fingerprint(p, cx, cy, sz, seed, rot = 0, k = 1) {
-  // seen at arm's length a print is no pattern of rings, only a soft greasy smear, patchy, a shade duller than the clean acrylic round it
-  const f = U(p), g = U(p);
-  return `<filter id="${f}" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".35" numOctaves="2" seed="${seed % 997}" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -.8" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/><feGaussianBlur stdDeviation=".5"/></filter>` +
-    `<radialGradient id="${g}"><stop offset="0" stop-color="#fff" stop-opacity="${r2(.09 * k)}"/><stop offset=".7" stop-color="#fff" stop-opacity="${r2(.05 * k)}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
-    `<ellipse transform="translate(${r2(cx)} ${r2(cy)}) rotate(${rot})" rx="${r2(sz * 1.1)}" ry="${r2(sz * 1.45)}" fill="url(#${g})" filter="url(#${f})"/>`;
 }
 /* lived-in: a screwdriver that slipped once: two bright nicks beside the slot */
 const screwScuff = (x, y, a) => { const r = a * Math.PI / 180, c = Math.cos(r), s0 = Math.sin(r); return `<path d="M${r2(x + c * 2.4)} ${r2(y + s0 * 2.4)} l${r2(c * 1.4)} ${r2(s0 * 1.4)} M${r2(x - c * 2.6)} ${r2(y - s0 * 2.6)} l${r2(-c * .9)} ${r2(-s0 * .9)}" stroke="#fff" stroke-opacity=".28" stroke-width=".3" stroke-linecap="round"/>`; };
@@ -540,19 +534,20 @@ function doorPanel(P, w, h, o) {
   <path d="${outer}${win}" fill="url(#${id}f)" fill-rule="evenodd"/>`;
   if (o.frameTex) s += `<path d="${outer}${win}" fill="${o.frameTex}" fill-rule="evenodd" opacity="${o.frameTexOp || .5}"/>`;
   // light on the frame's top and outer edges, shadow cast onto the tape below the frame's inner top edge
-  s += `<path d="${outer}" fill="none" stroke="#fff" stroke-opacity="${o.edgeHi == null ? .55 : o.edgeHi}" stroke-width=".8"/>
+  s += `<path d="${rrect(.5, .5, w - 1, h - 1, r - .5)}" fill="none" stroke="#ffffff" stroke-opacity="${o.edgeHi == null ? .55 : o.edgeHi}" stroke-width="1"/>
   <path d="${win}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1"/>
   <rect x="${f}" y="${f}" width="${w - 2 * f}" height="3" fill="#000" opacity=".28" filter="url(#${P}b1)"/>`;
   // the cassette holder behind the window: two moulded clips over the tape's top corners and a spring at its back
-  const cw = Math.min(18, (w - 2 * f) * .13), clip = o.clip || '#18181a';
-  s += [f + 3, w - f - 3 - cw].map((x) => `<path d="M${r2(x)} ${f} h${r2(cw)} v3.2 q0 1.6 -1.6 1.6 h${r2(-cw + 3.2)} q-1.6 0 -1.6 -1.6Z" fill="${clip}"/><path d="M${r2(x + 1.2)} ${f + 3.9} h${r2(cw - 2.4)}" stroke="#fff" stroke-opacity=".16" stroke-width=".5"/>`).join('');
+  // (over: where the shell begins, from the door's upper edge: a clip reaches one unit over it, no further)
+  const cw = Math.min(18, (w - 2 * f) * .13), clip = o.clip || '#18181a', hc = r2(o.over == null ? 4.8 : Math.max(1.6, Math.min(4.8, o.over - f + 1))), q = Math.min(1.6, hc / 2);
+  s += [f + 3, w - f - 3 - cw].map((x) => `<path d="M${r2(x)} ${f} h${r2(cw)} v${r2(hc - q)} q0 ${q} -${q} ${q} h${r2(-cw + 2 * q)} q-${q} 0 -${q} -${q}Z" fill="${clip}"/><path d="M${r2(x + 1.2)} ${r2(f + hc - .9)} h${r2(cw - 2.4)}" stroke="#fff" stroke-opacity=".16" stroke-width=".5"/>`).join('');
   s += `<rect x="${r2(w / 2 - 9)}" y="${f}" width="18" height="2.4" rx=".8" fill="${clip}"/><path d="M${r2(w / 2 - 7)} ${f + 1.2} h14" stroke="#9a9ea4" stroke-width=".5" stroke-dasharray="1.2 .8" opacity=".6"/>`;
   // the window: tinted acrylic set into the frame, its cut edge catching light along the bottom
   s += `<path d="${win}" fill="${o.tint || '#1a1410'}" opacity="${o.tintOp == null ? .14 : o.tintOp}"/><g transform="translate(${f} ${f})">${glassOver(P, w - 2 * f, h - 2 * f, ri, 1.15)}</g>
   <path d="M${f + ri} ${h - f - .5} H${w - f - ri}" stroke="#fff" stroke-opacity="${o.edgeHi == null ? .22 : r2(o.edgeHi * .35)}" stroke-width=".7"/>`;
   if (o.swirl) s += `<g transform="translate(${f} ${f})">${swirls(P, w - 2 * f, h - 2 * f, o.swirl)}</g>`;
-  // lived-in: a thumb print where the door is pushed shut, and scratches along the frame where fingers open it
-  if (COND === 'lived') s += fingerprint(P, w * .78, h * .72, Math.min(9, h * .07), 41 + w, -24, o.printK || 1) + scratches(P, [f, 1, w - 2 * f, Math.max(2, f - 2)], o.frameScratch || 0, 77 + w, 0, 20, o.scratchK || 1);
+  // lived-in: scratches along the frame where fingers open it
+  if (COND === 'lived') s += scratches(P, [f, 1, w - 2 * f, Math.max(2, f - 2)], o.frameScratch || 0, 77 + w, 0, 20, o.scratchK || 1);
   // acrylic shows its thickness at the cut edge: a faint blue-green line all round the window
   if (o.acrylic) s += `<path d="${win}" fill="none" stroke="rgb(120,186,182)" stroke-opacity=".35" stroke-width=".9"/>`;
   // finger notch, centred at the top of the frame
@@ -695,12 +690,12 @@ function softKey(p, m, L, w, h, icon, state, lit) {
   return `<rect x=".4" y="1.6" width="${w - .8}" height="${h}" rx="2.4" fill="#000" opacity=".65" filter="url(#${p}b1)"/>
   <rect x="0" y="${1 + t}" width="${w}" height="${h - 1 - t}" rx="2.4" fill="#0c0d0e"/>
   <g transform="translate(0 ${t})">
-  <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34363a"/><stop offset=".45" stop-color="#232427"/><stop offset="1" stop-color="#17181a"/></linearGradient>
+  <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">${m.metal ? '<stop offset="0" stop-color="#26272a"/><stop offset="1" stop-color="#1a1b1d"/>' : '<stop offset="0" stop-color="#34363a"/><stop offset=".45" stop-color="#232427"/><stop offset="1" stop-color="#17181a"/>'}</linearGradient>
   <radialGradient id="${g}d" cx=".5" cy=".05" r=".85"><stop offset="0" stop-color="#fff" stop-opacity="${down ? .04 : .11}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
   <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${g})"/>
   <rect x="0" y="0" width="${w}" height="${capH}" rx="2.2" fill="url(#${g}d)"/>
   ${grain(p, 0, 0, w, capH, COND === 'lived' && /^(play|stop)$/.test(icon) ? .12 : .35)}${COND === 'lived' && /^(play|stop)$/.test(icon) ? `<radialGradient id="${g}w" cx=".5" cy=".42" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset=".6" stop-color="#fff" stop-opacity=".025"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><rect x="0" y="0" width="${w}" height="${capH}" rx="1.6" fill="url(#${g}w)"/>` : ''}
-  <rect x=".5" y=".35" width="${w - 1}" height=".6" rx=".3" fill="#fff" opacity="${down ? .08 : .2}"/>
+  <rect x=".5" y=".35" width="${w - 1}" height="${m.metal ? .5 : .6}" rx=".25" fill="#fff" opacity="${down ? .08 : m.metal ? .25 : .2}"/>
   <rect x=".2" y="${capH - .9}" width="${w - .4}" height=".9" rx=".45" fill="#000" opacity=".55"/>
   <g transform="translate(${r2(w / 2 - softIc(capH) / 2)} ${r2(capH / 2 - softIc(capH) / 2)}) scale(${Math.round(softIc(capH) / 24 * 1e4) / 1e4})" opacity="${locked ? .3 : 1}"><path d="${ICON[icon]}" fill="#000" opacity=".7" transform="translate(0 1.2)"/><path d="${ICON[icon]}" fill="${lit ? rgba(L, 1) : '#cfd2d6'}"/></g></g>`;
 }
@@ -778,6 +773,7 @@ function smlBtn(p, m, L, f, on) {
 /* S M L, the player button and the settings button, in one recess; then minimise and close. Shared by every form */
 const FB_W = 140;           // the whole row, both recesses
 function formButtons(add, P, m, L, at, st, X = [0, 22, 44, 68, 99, 119]) {
+  if (FACEK === 'bauhaus') L = ORANGE;      // Lohr's lamps are orange, all of them
   ['S', 'M', 'L'].forEach((f, i) => {
     add('btn' + f, 'part', at[0] + X[i], at[1], 20, 14, smlBtn(P, m, L, f, (st.form || 'M') === f), { act: 'form:' + f });
   });
@@ -797,6 +793,7 @@ const WIN_ICON = {
   right: '<path d="M6.4 3 12.2 6.6 6.4 10.2Z" stroke="none"/>',
 };
 function pushBtn(p, m, L, label, w, lit) {
+  if (FACEK === 'bauhaus') L = ORANGE;
   if (FLAT) return `<text x="${w / 2 - 3.5}" y="9.8" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" letter-spacing=".8" text-anchor="middle" fill="${m.key.icon || m.ink}">${label}</text>`;
   const k = m.key, fill = k.tex ? `url(#${p}t_${k.tex})` : k.acrylic ? '#1a1a1e' : (k.fill ? k.fill[0] : '#ccc'), ink = k.icon || m.ink, t = lit ? 1.2 : 0;
   return `<g transform="translate(0 ${t})"><rect x="0" y="0" width="${w}" height="${13 - t}" rx="2" fill="${fill}"/>
@@ -956,7 +953,7 @@ const radiusOf = (md, form) => (typeof RADIUS[md] === 'object' ? RADIUS[md][form
 function stripOf(md) {
   return function (o) {
     UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint'; AGE_Y = false; FLAT = !!o.d3;      // (the yellowed body is drawn on the deck only)
-    const sk = skinOf(md, o.cw, o.screen), m = sk.m = flatMat(sk.m), bk = FLAT && md === 'dat' ? sk.metal = flatMat(sk.cw.strip) : md === 'bauhaus' ? Object.assign({}, MATS.enamel, { key: m.key }) : m, d3 = FLAT, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'zs', W = SHADE.w, H = SHADE.h;
+    const sk = skinOf(md, o.cw, o.screen), m = sk.m = flatMat(sk.m), bk = md === 'dat' ? sk.metal = flatMat(sk.cw.strip) : md === 'bauhaus' ? enamelOf(m, sk.cw) : m, d3 = FLAT, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'zs', W = SHADE.w, H = SHADE.h;
     const layers = [], pend = [];
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
     well.n = 0;
@@ -966,14 +963,14 @@ function stripOf(md) {
     else if (md === 'bauhaus') {
       const bg = U(P);
       s = `<rect width="${W}" height="${H}" rx="${R}" fill="#ecebe6"/><linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffe" stop-opacity=".55"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient><rect width="${W}" height="${H}" rx="${R}" fill="url(#${bg})"/>`
-        + `<rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
+        + `<rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#ffffff" stroke-width="1.2"/><rect data-edge="1" width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
     } else {
       s = face(P, m, L, 0, 0, W, H, px);
       if (md === 'silver') s += `<rect data-edge="1" x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="${Math.max(0, R - .6)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><rect data-edge="1" width="${W}" height="${H}" rx="${R}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
-      else s += `<rect width="${W}" height="1" fill="#fff" opacity=".22"/><rect y="${H - .8}" width="${W}" height=".8" fill="#000" opacity=".5"/>`;
+      else s += sk.metal ? datFrame(P, bk, W, H, R) : `<rect width="${W}" height="1" fill="#fff" opacity=".22"/><rect y="${H - .8}" width="${W}" height=".8" fill="#000" opacity=".5"/>`;
     }
     s += skinWindow(sk, P, ...disp);
-    if (VF(md)) s += well(P, m, kx - 4, ky - 8, 66, 27, 2.5, '#0b0c0d');
+    if (VF(md) && !sk.metal) s += well(P, m, kx - 4, ky - 8, 66, 27, 2.5, '#0b0c0d');
     else if (md === 'silver') s += well(P, m, kx - 3, ky - 3, 62, 24, 2.5, '#0e0e0f');
     s += well(P, bk, at[0] - 3, at[1] - 2, 64, 18, 3, '#111');
     add('base', 'still', 0, 0, W, H, s, { d3: { kind: 'body', cards: md === 'bauhaus' ? [disp] : null } });
@@ -1464,16 +1461,29 @@ const CAS_AGE = {
   kestrel: { scratch: 28, dust: true },
   nordOrange: { paper: [6.4, 3.2, 87.6, 43], yellow: .06, warm: .06 },
 };
-/* plastic scuffed in a pocket and a case: short curved marks, most along the edges and round the window */
-function scuffs(d, n, k) {
-  // hairlines from years of sliding in and out of its case and the deck: long and nearly straight, along the edge they are near, a few across
-  const R = rnd(d.year + 3), W = CAS.W, H = CAS.H; let s = '';
+/* what is lost along a printed edge: three to five thin losses that start at the edge itself, with ragged ends, down to
+   the shell or the paper under it. edge: [x, y, length, inwards (1 down, -1 up)] */
+function losses(R, edge, n, col, op = .8) {
+  const [x, y, L, up] = edge; let s = '';
   for (let i = 0; i < n; i++) {
-    const e = Math.floor(R() * 4), t = R(), dd = .8 + Math.pow(R(), 1.6) * 7, [x, y] = e === 0 ? [3 + t * (W - 12), dd] : e === 1 ? [3 + t * (W - 12), H - 3 - dd] : e === 2 ? [dd, 3 + t * (H - 14)] : [W - dd, 3 + t * (H - 14)];
-    const L = 1.6 + Math.pow(R(), 2) * 8, a = (e > 1 ? 1.571 : 0) + (R() - .5) * (R() < .2 ? 1.6 : .34), dx = Math.cos(a) * L, dy = Math.sin(a) * L, bend = (R() - .5) * L * .06, o = r2((.05 + R() * .11) * k);
-    s += `<path d="M${r2(x)} ${r2(y)} q${r2(dx / 2 - dy / L * bend)} ${r2(dy / 2 + dx / L * bend)} ${r2(dx)} ${r2(dy)}" fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width=".17" stroke-linecap="round"/>`;
+    const l = 2 + R() * 4, x0 = x + (i + .1 + R() * .55) * L / n, d = (.3 + R() * .3) * up, m = 4 + Math.floor(R() * 3); let p = `M${r2(x0)} ${r2(y)}`;
+    for (let j = 1; j < m; j++) p += `L${r2(x0 + l * (j + (R() - .5) * .5) / m)} ${r2(y + d * (.45 + R() * .55) * Math.sin(Math.PI * Math.min(1, (j + .3) / m)))}`;
+    s += `<path d="${p}L${r2(x0 + l)} ${r2(y)}Z" fill="${col}" opacity="${op}"/>`;
   }
   return s;
+}
+/* scratches in clear plastic: at most eight, along the way the tape slides into the deck, thin and fading at both ends */
+function slides(R, W, H, n, k) {
+  let s = '';
+  for (let i = 0; i < Math.min(8, n); i++) {
+    const L = Math.min(H * .6, 3 + Math.pow(R(), 1.7) * 22), a = (90 + (R() - .5) * 30) * Math.PI / 180, x = 4 + R() * (W - 8), y = 2 + R() * Math.max(1, H - 4 - L), dx = Math.cos(a) * L, dy = Math.sin(a) * L, b = (R() - .5) * L * .04, w = .05 + R() * .05;
+    s += `<path d="M${r2(x)} ${r2(y)}Q${r2(x + dx / 2 + b + w)} ${r2(y + dy / 2)} ${r2(x + dx)} ${r2(y + dy)}Q${r2(x + dx / 2 + b - w)} ${r2(y + dy / 2)} ${r2(x)} ${r2(y)}Z" fill="#fff" opacity="${r2((.10 + R() * .16) * k)}"/>`;
+  }
+  return s;
+}
+/* corners rubbed matt where it was dropped and carried: along the edge itself, fading out both ways */
+function rubs(R, W, H, r, light, f) {
+  return [[0, 0, 1, 1], [W, 0, -1, 1], [0, H, 1, -1], [W, H, -1, -1]].map(([x, y, sx, sy]) => { const a = r2(r + 1 + R() * 3), b = r2(r + 1 + R() * 3), e = .3; return `<path d="M${r2(x + sx * a)} ${r2(y + sy * e)}H${r2(x + sx * r)}Q${r2(x + sx * e)} ${r2(y + sy * e)} ${r2(x + sx * e)} ${r2(y + sy * r)}V${r2(y + sy * b)}" fill="none" stroke="${light ? '#000' : '#fff'}" stroke-opacity="${light ? .13 : .2}" stroke-width=".55" stroke-linecap="round" filter="url(#${f})"/>`; }).join('');
 }
 function casWear(d, c) {
   const A = CAS_AGE[d.key] || {}, R = rnd(d.year * 7 + d.name.length), W = CAS.W, H = CAS.H, light = lumOf(d.shell) > 150;
@@ -1482,18 +1492,17 @@ function casWear(d, c) {
     // the label yellows most where the light reached it: a deeper tone along its top edge
     `<rect x="${A.paper[0]}" y="${A.paper[1]}" width="${A.paper[2]}" height="3" fill="#a07820" opacity="${r2(A.yellow * .8)}" style="mix-blend-mode:multiply"/></g>` +
     [[A.paper[0], A.paper[1]], [A.paper[0] + A.paper[2], A.paper[1]]].map(([x, y], i) => `<path d="M${r2(x + (i ? -3.4 : 0))} ${y} l3.4 0 l${i ? 0 : -3.4} 2.6Z" fill="#fff" opacity=".22"/>`).join('');      // a corner lifting
-  if (A.foil) { const [x, y, w, h] = A.foil; for (let i = 0; i < 9; i++) { const ex = R() < .5, px = ex ? x + R() * w : (R() < .5 ? x + .4 : x + w - 2.6), py = ex ? (R() < .5 ? y + .3 : y + h - 1.4) : y + R() * h; s += `<ellipse cx="${r2(px + 1)}" cy="${r2(py + .5)}" rx="${r2(.6 + R() * 1.6)}" ry="${r2(.3 + R() * .5)}" fill="#d9cdb4" opacity="${r2(.35 + R() * .3)}"/>`; } }      // foil rubbed off down to the paper
+  if (A.foil) { const [x, y, w, h] = A.foil, sh = rgb(darken(d.shell, .25)); s += losses(R, [x + 3, y, w - 6, 1], 4, sh) + losses(R, [x + 8, y + h, w - 16, -1], 3, sh, .7); }      // foil rubbed off along its edges, down to the shell
   if (A.frayed) { const [x, y, w, h] = A.frayed; s += [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].map(([cx, cy, sx, sy], i) => { const a = r2(1.2 + R() * 1.6), b = r2(1.2 + R() * 1.6); return `<path d="M${r2(cx + sx * a)} ${r2(cy)} Q${r2(cx)} ${r2(cy)} ${r2(cx)} ${r2(cy + sy * b)}" fill="none" stroke="#fff" stroke-opacity="${r2(.1 + R() * .08)}" stroke-width=".55" stroke-linecap="round"/>`; }).join(''); }      // the black paper rubbed pale only at its corners, where it catches
   if (A.warm) s += `<path d="${c.shellPath}${c.win}" fill="#c8a060" opacity="${A.warm}" fill-rule="evenodd" style="mix-blend-mode:multiply"/>`;
-  if (A.scratch) s += scuffs(d, A.scratch, light ? .8 : 1.3);
+  if (A.scratch) s += slides(R, W, H, Math.round(A.scratch / 4) + 1, light ? .7 : 1);
   if (A.dust) { const [wx, wy, ww, wh] = d.win || CAS.win; s += dust('cw', [[wx + 2, wy + wh - 4, ww - 4, 3.6, 40]], d.year + 5, '#fff', .8); }
-  if (A.dings) s += [[2.2, 30], [W - 2, 18], [40, 1.6], [W - 30, H - 1.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r2(.4 + R() * .5)}" fill="#fff" opacity=".55"/><circle cx="${x + .2}" cy="${y + .25}" r="${r2(.35 + R() * .3)}" fill="#000" opacity=".3"/>`).join('');
-  // corners scuffed where it was dropped and carried
-  s += [[1.2, 1.2], [W - 1.2, 1.2], [1.2, H - 1.2], [W - 1.2, H - 1.2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r2(1 + R() * 1.4)}" fill="${light ? '#000' : '#fff'}" opacity="${r2(light ? .1 : .14)}" filter="url(#cwblur)"/>`).join('');
+  if (A.dings) s += losses(R, [4, 0, W - 8, 1], 4, '#fff', .3) + losses(R, [6, H, W - 12, -1], 3, '#fff', .22);      // a cast frame: bright nicks along its edges
+  s += rubs(R, W, H, d.r, light, 'cwblur');
   if (A.tabsOut) s += [9.5, W - 13.5].map((x) => `<rect x="${x}" y="0" width="4" height="2.4" fill="#070708"/>`).join('');
   // ...and taped over again, so the tape could be recorded on: a strip of old, yellowed adhesive tape across each hole
   if (A.taped) s += [9.5, W - 13.5].map((x, i) => `<g transform="rotate(${i ? 3 : -4} ${x + 2} 1.6)"><rect x="${x - 1.4}" y="-.2" width="6.8" height="3.6" fill="#e6d6a6" opacity=".62"/><rect x="${x - 1.4}" y="-.2" width="6.8" height="3.6" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".2"/></g>`).join('');
-  return `<filter id="cwblur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation=".7"/></filter><clipPath id="${c.id}cw"><path d="${c.shellPath}${HOLES_P}" clip-rule="evenodd"/></clipPath><g clip-path="url(#${c.id}cw)">${s}</g>`;      // nothing past the rounded corners or over the holes
+  return `<filter id="cwblur" x="-.3" y="-.3" width="1.6" height="1.6"><feGaussianBlur stdDeviation=".28"/></filter><clipPath id="${c.id}cw"><path d="${c.shellPath}${HOLES_P}" clip-rule="evenodd"/></clipPath><g clip-path="url(#${c.id}cw)">${s}</g>`;      // nothing past the rounded corners or over the holes
 }
 /* behind the shell: an opaque tape shows its dark inside through the window; a clear one shows its works */
 function cas2Under(p, d) {
@@ -1675,7 +1684,7 @@ function silver(o) {
       solid(() => `<circle cx="${kx0}" cy="${ky0}" r="${r2(kr / 2 - .9)}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="1.6" stroke-dasharray="${r2(kr * 1.1)} ${r2(kr * .45)}" transform="rotate(20 ${kx0} ${ky0})" filter="url(#${P}b1)"/>`) +
       grime(P, [[...door, 5], [keys[0], keys[1], kw, 34, 2.5], [cnt[0], cnt[1], C.w, C.h, 2.5], ...tg.map(([x, y]) => [x - 3, y - 3, LW * 3 + LG * 2 + 6, LH + 6, 2.5])], 1.1) + scratches(P, [keys[0], keys[1] - 5, kw, 4], 26, SEED.silver + 11, 0, 16) + screwScuff(q, q, 20) + screwScuff(W - q, H - q, 35)); }
   addCassette.pending();
-  add('door', 'still', ...door, doorPanel(P, door[2], door[3], { frameScratch: 30, scratchK: 1.8, frame: 11, r: 5, frameStops: '<stop offset="0" stop-color="#e6e8ea"/><stop offset=".5" stop-color="#bfc3c7"/><stop offset="1" stop-color="#9ea3a8"/>', frameTex: `url(#${P}t_alu)`, frameTexOp: .55, tint: '#2a2018', tintOp: .12, pin: '#6c7075' }), { door: true });
+  add('door', 'still', ...door, doorPanel(P, door[2], door[3], { over: cy - door[1], frameScratch: 30, scratchK: 1.8, frame: 11, r: 5, frameStops: '<stop offset="0" stop-color="#e6e8ea"/><stop offset=".5" stop-color="#bfc3c7"/><stop offset="1" stop-color="#9ea3a8"/>', frameTex: `url(#${P}t_${m.face.tex})`, frameTexOp: m.edge > .5 ? .55 : .72, tint: '#2a2018', edgeHi: m.edge > .5 ? .55 : .4, tintOp: .12, pin: '#6c7075' }), { door: true });
   met.forEach(([x, y, w, h], i) => {
     if (FLAT) add('lampVu' + i, 'still', x, y, w, h, vuStatic(P, m, L, 0, 0, w, h, i ? 'R' : 'L', .2, true), { d3: { kind: 'card' } });      // in 3D: the whole card, lit
     else add('lampVu' + i, 'still', x, y, w, h, vuLamps(P, L, 0, 0, w, h, i ? 'R' : 'L', .2, COND === 'lived' && i === 1));      // its own layer, so the lamps warm up when the deck is switched on
@@ -1924,10 +1933,10 @@ function black84(o) {
   s += txt(P, m, 92, fnY + 10.2, 'OPEN / CLOSE', { size: 7.6, ls: 1, op: .85 });
   add('base', 'still', 0, 0, W, H, s, { d3: { kind: 'body' } });
   // lived-in: dust settled along the lower edge and under each opening, dirt packed into the seams of the wells
-  if (COND === 'lived') add('wear', 'still', 0, 0, W, H, grime(P, [[...door, 4], [vx - 4, keysY - 10, kx - vx + 3, 34, 3], [vk[0] - 4, keysY - 10, 60, 34, 3]], 1.1) + dust(P, [[6, H - 12, W - 12, 10, 160], [door[0] + 9, door[1] + door[3] - 14, 26, 5, 45], [door[0] + door[2] - 35, door[1] + door[3] - 14, 26, 5, 45], [vx - 4, keysY + 26, kx - vx + 1, 4, 40]], SEED.black84 + 7));
+  if (COND === 'lived') add('wear', 'still', 0, 0, W, H, grime(P, [[...door, 4], [vx - 4, keysY - 10, kx - vx + 3, 34, 3], [vk[0] - 4, keysY - 10, 60, 34, 3]], 1.1) + dust(P, [[0, H - 12, W, 12, 160], [door[0] + 9, door[1] + door[3] - 14, 26, 5, 45], [door[0] + door[2] - 35, door[1] + door[3] - 14, 26, 5, 45], [vx - 4, keysY + 26, kx - vx + 1, 4, 40]], SEED.black84 + 7));
   addCassette.pending();
 
-  add('door', 'still', ...door, doorPanel(P, door[2], door[3], { swirl: SEED.black84 + 3, frameScratch: 8, printK: 1.25, frame: 9, r: 4, frameStops: '<stop offset="0" stop-color="#34363a"/><stop offset="1" stop-color="#1c1d20"/>', frameTex: `url(#${P}t_anod)`, frameTexOp: .5, edgeHi: .3, tint: '#0c1110', tintOp: .2, pin: '#55585d' }), { door: true });
+  add('door', 'still', ...door, doorPanel(P, door[2], door[3], { over: cy - door[1], swirl: SEED.black84 + 3, frameScratch: 8, frame: 9, r: 4, frameStops: '<stop offset="0" stop-color="#34363a"/><stop offset="1" stop-color="#1c1d20"/>', frameTex: `url(#${P}t_anod)`, frameTexOp: .5, edgeHi: .3, tint: '#0c1110', tintOp: .2, pin: '#55585d' }), { door: true });
   if (d3) add('vfdBack', 'still', vx, vy, vw, vh, `<g transform="translate(${-vx} ${-vy})">${face2}</g>`);
   // display contents
   const dm = dotMask(P, vw, 22);
@@ -2066,16 +2075,15 @@ function datOver(P, L, st, k) {
    shell takes fine scratches and dust in the window; every shell's corners scuff where it was dropped and carried */
 function datWear(d, id) {
   const R = rnd(d.year * 5 + d.name.length), W = DAT.W, H = DAT.H, [lx, ly, lw, lh] = DAT.lab, light = lumOf(d.shell) > 150;
-  let s = `<filter id="${id}wb" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation=".6"/></filter>`;
+  let s = `<filter id="${id}wb" x="-.3" y="-.3" width="1.6" height="1.6"><feGaussianBlur stdDeviation=".26"/></filter>`;
   if (d.paper) s += `<rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" rx="1" fill="#b8902e" opacity=".12" style="mix-blend-mode:multiply"/><rect x="${lx}" y="${ly}" width="${lw}" height="2.4" rx="1" fill="#a07820" opacity=".09" style="mix-blend-mode:multiply"/>`;
-  if (d.label === '#c9a961') for (let i = 0; i < 7; i++) { const top = R() < .5, px = lx + 1 + R() * (lw - 18), py = top ? ly + .3 : ly + lh - 1.2; s += `<ellipse cx="${r2(px)}" cy="${r2(py + .4)}" rx="${r2(.5 + R() * 1.3)}" ry="${r2(.25 + R() * .35)}" fill="#e8dcc0" opacity="${r2(.3 + R() * .25)}"/>`; }
+  if (d.label === '#c9a961') { const sh = rgb(darken(d.shell, .2)); s += losses(R, [lx + 2, ly, lw - 4, 1], 3, sh) + losses(R, [lx + 6, ly + lh, lw - 12, -1], 3, sh, .7); }
   if (FLAT) return s;
   if (d.clear || d.op < 1) {
-    for (let i = 0; i < 16; i++) { const e = Math.floor(R() * 4), t = R(), dd = .8 + R() * 5, x = e < 2 ? 3 + t * (W - 6) : e === 2 ? dd : W - dd, y = e === 0 ? dd : e === 1 ? DAT.lid - 1 - dd : 3 + t * (DAT.lid - 6), a = R() * 6.28, L = .8 + R() * 2.4;
-      s += `<path d="M${r2(x)} ${r2(y)} l${r2(Math.cos(a) * L)} ${r2(Math.sin(a) * L)}" stroke="#fff" stroke-opacity="${r2(.08 + R() * .12)}" stroke-width=".2" stroke-linecap="round"/>`; }
+    s += slides(R, W, DAT.lid, 6, .8);
     const [wx, wy, ww, wh] = DAT.win; s += dust('dw', [[wx + 2, wy + wh - 3.4, ww - 4, 3, 36]], d.year + 5, '#fff', .8);
   }
-  s += [[1.2, 1.2], [W - 1.2, 1.2], [1.2, H - 1.2], [W - 1.2, H - 1.2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r2(.9 + R() * 1.1)}" fill="${light ? '#000' : '#fff'}" opacity="${light ? .1 : .13}" filter="url(#${id}wb)"/>`).join('');
+  s += rubs(R, W, H, 2, light, id + 'wb');
   return s;
 }
 /* the DAT cassette's layers: the same names as the compact cassette's, so the deck turns its reels and tilts it out */
@@ -2365,7 +2373,7 @@ function dat(o) {
   /* ---- lived-in: dust on the strip's lower edge and where the glass meets it, dirt in the keys' seams, the metal
      rubbed bright under the transport keys, a cloth's faint marks in the glass where the light catches them */
   if (COND === 'lived') {
-    let w = dithDef(P) + dust(P, [[6, H - 14, W - 12, 12, 150], [bw[0] + 8, bw[1] + bw[3] - 16, bw[2] - 16, 12, 40], [0, GH - 8, W, 7, 90]], SEED.dat + 7) +
+    let w = dithDef(P) + dust(P, [[0, H - 14, W, 14, 150], [bw[0] + 8, bw[1] + bw[3] - 16, bw[2] - 16, 12, 40], [0, GH - 8, W, 7, 90]], SEED.dat + 7) +
       grime(P, TK.map(([, w], i) => [kxs[i], keyY, w, keyH, 2.4]), .9) + rubbed(P, kxs[2], keyY - 2, kx - kxs[2], keyH + 6, .09) + rubbed(P, knob[0] - 19, knob[1] - 19, 38, 38, .05);
     w += `<g opacity=".8">${swirls(P, W, GH, SEED.dat + 3)}</g>`;
     add('wear', 'still', 0, 0, W, H, w);
@@ -2458,7 +2466,7 @@ function dat(o) {
 const BAU = { w: 560, h: 250 };
 function bauhaus(o) {
   UID = 0; useFace('bauhaus'); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; FLAT = !!o.d3; COND = o.condition === 'lived' ? 'lived' : 'mint';      // the same ids every time it is drawn, so unchanged parts are never redrawn
-  const m = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
+  const m = { ink: '#3b3b3a', hi: null, engraved: false, lip: cwOf('bauhaus', o.cw).dark ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
   CAS_ID = CAS_FOR.bauhaus[CW.bauhaus.indexOf(cwOf('bauhaus', o.cw))] || CAS_FOR.bauhaus[0];
   const CWY = cwOf('bauhaus', o.cw); AGE_Y = COND === 'lived' && !CWY.dark && (CWY.tint ? .4 : 1);      // a tinted enamel yellows far less than a white one, and its keys keep their colour
   const L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = ORANGE, st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
@@ -2470,8 +2478,8 @@ function bauhaus(o) {
   let s = solid(() => `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="#ecebe6"/>
   <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1">${softFall}</linearGradient>
   <rect x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="url(#${bg})"/>` + `<g clip-path="url(#${P}bodyc)">${grain(P, 0, 0, W, H, .22)}${orangePeel(P, W, H)}</g><clipPath id="${P}bodyc"><rect width="${W}" height="${H}" rx="${br(16)}"/></clipPath>
-  <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(16) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>
-  <rect data-edge="1" x="1.8" y="1.8" width="${W - 3.6}" height="${H - 3.6}" rx="${Math.max(0, br(16) - 1.8)}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2.4" filter="url(#${P}b1)"/>`);
+  <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(16) - .6}" fill="none" stroke="#ffffff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(16)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>
+  <rect data-edge="1" x="1.8" y="1.8" width="${W - 3.6}" height="${H - 3.6}" rx="${Math.max(0, br(16) - 1.8)}" fill="none" stroke="#ffffff" stroke-opacity=".3" stroke-width="2.4" filter="url(#${P}b1)"/>`);
   // lived-in: the white enamel yellowed by years of daylight, under the printing: most on top where the light fell, unevenly across, none of it banded
   if (AGE_Y && !FLAT) { const yl = U(P), yh = U(P), o = (v) => r2(v * AGE_Y);
     s += dithDef(P) + `<linearGradient id="${yl}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8963a" stop-opacity="${o(.2)}"/><stop offset=".55" stop-color="#c8963a" stop-opacity="${o(.1)}"/><stop offset="1" stop-color="#c8963a" stop-opacity="${o(.06)}"/></linearGradient><linearGradient id="${yh}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b98a30" stop-opacity="${o(.05)}"/><stop offset=".4" stop-color="#b98a30" stop-opacity="0"/><stop offset="1" stop-color="#b98a30" stop-opacity="${o(.06)}"/></linearGradient>` +
@@ -2508,7 +2516,7 @@ function bauhaus(o) {
     add('wear', 'still', 0, 0, W, H, w + grime(P, [[win[0] - 3, win[1] - 3, win[2] + 6, win[3] + 6, 6], [win[0] - 1, keysY - 1, win[2] + 2, 27, 2], [SX - 1, 146, 52, 14, 3], [SX - 1, 192, 52, 14, 3]], .8, '#4a3a26') +
 ''); }
   addCassette.pending();
-  add('door', 'still', ...win, doorPanel(P, win[2], win[3], { acrylic: true, printK: .9, frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#f6f5f1"/><stop offset="1" stop-color="#dddbd5"/>', edgeHi: .9, tint: '#e9eef2', tintOp: .05, pin: '#b5b3ad' }), { door: true });
+  add('door', 'still', ...win, doorPanel(P, win[2], win[3], { over: cy - win[1], acrylic: true, frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#f6f5f1"/><stop offset="1" stop-color="#dddbd5"/>', edgeHi: .9, tint: '#e9eef2', tintOp: .05, pin: '#b5b3ad' }), { door: true });
   const lv = Math.max(...(st.levels || [-8, -9])), span = lvl[2] - 14;
   add('levelPointer', 'part', lvl[0] + 7 - 1, lvl[1] + .5, 3, lvl[3] - 1, edgePointer(lvl[3] - 1), { shiftX: r2(vuFrac(lv) * span), pointer: { span } });
   add('levelGlass', 'still', ...lvl, edgeGlass(P, lvl[2], lvl[3]));
@@ -2531,11 +2539,11 @@ function bauhaus(o) {
   add('disc', 'part', dx - dr, dy - dr, 2 * dr, 2 * dr, ribs, { origin: [dr, dr], rotate: ang, act: 'knob:vol' });
   add('discLight', 'still', dx - dr, dy - dr, 2 * dr, 2 * dr, discLight(P, dr));
   [[st.shuffle || 0, 150], [st.repeat || 0, 196]].forEach(([v, y], i) => {
-    add('slider' + i, 'part', SX + 1, y - 2, 18, 12, solid(() => `<rect x="0" y="0" width="18" height="12" rx="3" fill="#f4f3ef" stroke="#a9a7a1" stroke-width=".6"/>`) + `<rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : '#b9b7b1'}"/>`, { shiftX: v * 16 });
+    add('slider' + i, 'part', SX + 1, y - 2, 18, 12, solid(() => `<rect x="0" y="0" width="18" height="12" rx="3" fill="${CWY.dark ? '#6a6766' : '#f4f3ef'}" stroke="${CWY.dark ? '#1f1d1c' : '#a9a7a1'}" stroke-width=".6"/>`) + `<rect x="7.5" y="3" width="3" height="6" rx="1" fill="${v ? `rgb(${GREEN})` : CWY.dark ? '#d2cfc8' : '#b9b7b1'}"/>`, { shiftX: v * 16 });
     add('swName' + i, 'part', SX + 24, y + 13.2, 30, 12, `<text x="30" y="9" font-family="${FONT}" font-size="${fz(8.8)}" font-weight="600" text-anchor="end" fill="${v ? `rgb(${CWY.dark ? tintW(GREEN, .45) : darken(GREEN, .58)})` : '#5f5d58'}">${(i ? ['off', 'all', 'one'] : ['off', 'on', 'smart'])[v]}</text>`, { label: true });
     add('hitSw' + i, 'hit', SX - 3, y - 5, 58, 30, '', { act: i ? 'switch:repeat' : 'switch:shuffle', sw: [SX + 1, 50] });
   });
-  formButtons(add, P, Object.assign({}, MATS.enamel, { key: m.key }), L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
+  formButtons(add, P, enamelOf(m, cwOf('bauhaus', o.cw)), L, [W - 32 - FB_W, 14], Object.assign({}, st, { form: 'M', model: 'bauhaus' }));
   return recolor({ form: 'M', model: 'bauhaus', w: W, h: H, layers: studio('bauhaus', layers, st), mat: m, light: L, prefix: P, px, radius: br(16) }, CWY.map);
 }
 
@@ -2592,8 +2600,8 @@ const CW = {
   silver: [
     { id: 'silver', name: 'Silver', bg: '#c4c8cc' },
     { id: 'champagne', name: 'Champagne', bg: '#ceb48a', L: [255, 186, 104],
-      m: { face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#3d3426', iconHi: 'rgba(255,248,230,.7)' }, slider: { tex: 'alu_champ' }, ink: '#2f271b', hi: 'rgba(255,248,230,.65)', knob: { skirtC: ['#3a2e1c', '#a8915e'], face: 'spun_brass', pointer: '#2e2414' } },
-      map: { '#e6e8ea': '#efe2c6', '#bfc3c7': '#cdb58a', '#9ea3a8': '#a68e62', '#6c7075': '#7a6644' } },
+      m: { face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#3d3426', iconHi: 'rgba(255,248,230,.7)' }, slider: { tex: 'alu_champ' }, ink: '#2f271b', hi: 'rgba(255,248,230,.65)', knob: { skirtC: ['#38301f', '#a69a7c'], face: 'spun', wash: '#e6d8b8', pointer: '#2e2414' } },
+      map: { '#e6e8ea': '#e4dbc5', '#bfc3c7': '#c2b495', '#9ea3a8': '#a09172', '#6c7075': '#756748' } },
     { id: 'gunmetal', name: 'Gunmetal', bg: '#3d4045', L: [255, 226, 184],      // small bulbs behind clear lenses: a warm white, never blue
      
       m: { face: { tex: 'alu_gun' }, key: { tex: 'alu_gunKey', icon: '#e2e6ea', iconHi: 'rgba(0,0,0,.5)' }, slider: { tex: 'alu_gun' }, ink: '#e9ecef', hi: 'rgba(0,0,0,.55)', edge: .4, lip: 'rgba(255,255,255,.3)', knob: { skirtC: ['#0e0f11', '#4b5058'], face: 'spun_dark', pointer: '#eef1f4' } },
@@ -2620,9 +2628,9 @@ const CW = {
     { id: 'stone', name: 'Stone', bg: '#d5d1c7',
       map: { '#ecebe6': '#d7d3c9', '#f7f6f2': '#e8e5dd', '#f6f5f1': '#e1ddd3', '#dddbd5': '#c9c5ba', '#cfcdc7': '#bdb9ae', '#c9c7c1': '#b9b5aa', '#f1f0ec': '#e4e1d9', '#dcdad4': '#cbc7bd', '#d9d7d1': '#c8c4b9', '#bdbab3': '#aca89d', '#c4c2bc': '#aeaa9f', '#d8d6d0': '#c7c3b8', '#ffffff': '#f3f1ec', '#e9e3d6': '#e3ded3', '#5f5d58': '#4a4843', '#615f5a': '#4a4843' } },
     { id: 'anthracite', name: 'Anthracite', bg: '#3c3a37', dark: true,
-      map: { '#ecebe6': '#3f3d3c', '#f6f5f1': '#4a4847', '#dddbd5': '#302e2d', '#cfcdc7': '#2c2a28', '#c9c7c1': '#575555', '#5f5d58': '#d4d1c9', '#615f5a': '#ebe8e1', '#2e2e2d': '#e8e5de', '#3b3b3a': '#e0ddd5', '#f1f0ec': '#5a5858', '#dcdad4': '#413f3e', '#d9d7d1': '#5c5a5a', '#bdbab3': '#3c3a39', '#8f8d87': '#2d2b29', '#c4c2bc': '#6c6a6a', '#3a3936': '#171512', '#ffffff': '#706e6e', '#d8d6d0': '#4c4a4a', '#9b9993': '#2e2c2a', '#e9e3d6': '#585656', '#4a382a': '#e6e3dc', '#fffffe': '#4c4a4a' } },
+      map: { '#ecebe6': '#3f3d3c', '#f6f5f1': '#4a4847', '#dddbd5': '#302e2d', '#cfcdc7': '#2c2a28', '#c9c7c1': '#575555', '#5f5d58': '#d4d1c9', '#615f5a': '#ebe8e1', '#2e2e2d': '#e8e5de', '#3b3b3a': '#e0ddd5', '#f1f0ec': '#5a5858', '#dcdad4': '#413f3e', '#d9d7d1': '#5c5a5a', '#bdbab3': '#3c3a39', '#8f8d87': '#2d2b29', '#c4c2bc': '#6c6a6a', '#3a3936': '#171512', '#ffffff': '#706e6e', '#d8d6d0': '#4c4a4a', '#9b9993': '#2e2c2a', '#e9e3d6': '#585656', '#4a382a': '#e6e3dc', '#fffffe': '#4c4a4a', '#f7f6f2': '#dddbd3', '#bdbbb5': '#4b4948', '#b5b3ad': '#5c5a5a' } },
     { tint: true, id: 'sage', name: 'Sage', bg: '#b0b9a2',
-      map: { '#ecebe6': '#b3bca5', '#f7f6f2': '#e2e7da', '#f6f5f1': '#c0c9b3', '#dddbd5': '#9fa891', '#cfcdc7': '#969f88', '#c9c7c1': '#99a28b', '#f1f0ec': '#cfd7c3', '#dcdad4': '#b5bea7', '#d9d7d1': '#b0b9a2', '#bdbab3': '#939c84', '#c4c2bc': '#919a82', '#d8d6d0': '#a9b29b', '#ffffff': '#e5ecdc', '#5f5d58': '#3b4432', '#615f5a': '#3b4432', '#9b9993': '#78816c', '#8f8d87': '#6e7760', '#e9e3d6': '#d8dfcd' } },
+      map: { '#ecebe6': '#b3bca5', '#f7f6f2': '#e2e7da', '#f6f5f1': '#c0c9b3', '#dddbd5': '#9fa891', '#cfcdc7': '#969f88', '#c9c7c1': '#99a28b', '#f1f0ec': '#cfd7c3', '#dcdad4': '#b5bea7', '#d9d7d1': '#b0b9a2', '#bdbab3': '#939c84', '#c4c2bc': '#919a82', '#d8d6d0': '#a9b29b', '#ffffff': '#e5ecdc', '#bdbbb5': '#98a189', '#b5b3ad': '#9aa38c', '#5f5d58': '#3b4432', '#615f5a': '#3b4432', '#9b9993': '#78816c', '#8f8d87': '#6e7760', '#e9e3d6': '#d8dfcd' } },
     { tint: true, id: 'dove', name: 'Dove blue', bg: '#a2b3c1',
       map: { '#bdbbb5': '#b3bac1', '#ecebe6': '#a5b6c3', '#f7f6f2': '#dee5eb', '#f6f5f1': '#b6c3ce', '#dddbd5': '#8da2b3', '#cfcdc7': '#8399ac', '#c9c7c1': '#869cae', '#f1f0ec': '#c8d2da', '#dcdad4': '#a8b8c5', '#d9d7d1': '#a2b3c1', '#bdbab3': '#7e96a9', '#c4c2bc': '#7c94a8', '#d8d6d0': '#99acbb', '#ffffff': '#e2e8ed', '#5f5d58': '#323c44', '#615f5a': '#323c44', '#9b9993': '#627d93', '#8f8d87': '#597286', '#e9e3d6': '#d2dbe1' } },
   ],
@@ -2647,12 +2655,13 @@ function tint(D, map) {
 }
 function skinOf(md, i, scr) {
   const base = SKIN[md], cw = cwOf(md, i);
-  return Object.assign({}, base, { m: mergeMat(base.m, cw.m), L: md === 'dat' ? screenOf(scr).L : md === 'bauhaus' ? cw.L || base.L : scrL(scr, cw.L || base.L), meter: cw.meter, dialText: cw.dial, cw });
+  return Object.assign({}, base, { m: Object.assign({}, mergeMat(base.m, cw.m), cw.dark ? { lip: 'rgba(255,255,255,.2)' } : null), L: md === 'dat' ? screenOf(scr).L : md === 'bauhaus' ? cw.L || base.L : scrL(scr, cw.L || base.L), meter: cw.meter, dialText: cw.dial, cw });
 }
 
 /* ================================================================== the Pocket (S) and the Tuner (L) of each player
    Each player has its own small and large version, built from its own parts: body, lettering, display, keys, knobs and meters.
    Lettering follows one rule everywhere: labels at least 7.6 units, text you read at least 9 (at the default size 1.2). */
+const enamelOf = (m, cw) => Object.assign({}, MATS.enamel, { key: m.key }, cw && cw.dark ? { lip: 'rgba(255,255,255,.2)' } : null);      // a dark body's openings have no white rim
 const BAUM = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
 const SKIN = {
   silver: { id: 'silver', m: MATS.alu, L: LIGHTS.amber.c, name: 'RS-780', pocket: 'FIELD RECORDER  RQ-78', tuner: 'STEREO RECEIVER  SR-780', disp: 'amber', keys: 'piano', knob: 'metal', meters: 'vu', tint: .2, upper: true },
@@ -2671,7 +2680,7 @@ function skinBody(sk, P, W, H, px) {
     return `<rect x="0" y="0" width="${W}" height="${H}" rx="${br(R)}" fill="#ecebe6"/>
     <linearGradient id="${bg}" x1="0" y1="0" x2="0" y2="1">${softFall}</linearGradient>
     <rect x="0" y="0" width="${W}" height="${H}" rx="${br(R)}" fill="url(#${bg})"/><g clip-path="url(#${bg}c)">${grain(P, 0, 0, W, H, .22)}</g><clipPath id="${bg}c"><rect width="${W}" height="${H}" rx="${br(R)}"/></clipPath>
-    <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(R) - .6}" fill="none" stroke="#fff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(R)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
+    <rect data-edge="1" x=".6" y=".6" width="${W - 1.2}" height="${H - 1.2}" rx="${br(R) - .6}" fill="none" stroke="#ffffff" stroke-width="1.2"/><rect data-edge="1" x="0" y="0" width="${W}" height="${H}" rx="${br(R)}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".8"/>`;
   }
   let s = face(P, m, L, 0, 0, W, H, px);
   if (sk.id === 'silver') {
@@ -2745,11 +2754,12 @@ function skinKeys(sk, add, P, x, y, keys, st, h) {
   let s = '', cx = x;
   const gap = sk.keys === 'piano' ? 3 : 5, w = keys.reduce((a, [, kw]) => a + kw, 0) + gap * (keys.length - 1);
   if (sk.keys === 'piano') s += well(P, sk.m, x - 3, y - 3, w + 6, h + 6, 2.5, '#0e0e0f');
-  if (sk.keys === 'soft') s += well(P, sk.m, x - 4, y - 10, w + 8, h + 14, 3, '#0b0c0d');
+  if (sk.keys === 'soft' && !sk.metal) s += well(P, sk.m, x - 4, y - 10, w + 8, h + 14, 3, '#0b0c0d');
   keys.forEach(([n, kw]) => {
     if (sk.keys === 'soft') {
       const on = (n === 'play' && st.playing) || (n === 'playpause' && st.playing) || (n === 'pause' && !st.playing && st.posS > 0);
-      add('led_' + n, 'part', cx + kw / 2 - 3.5, y - 6, 7, 2.4, softLed(P, sk.L, on));
+      if (sk.metal && !FLAT) add('led_' + n, 'part', cx + kw / 2 - 2.6, y - 7.4, 5.2, 5.2, glassLed(P, /^play/.test(n) ? [96, 255, 150] : sk.L, on));
+      else add('led_' + n, 'part', cx + kw / 2 - 3.5, y - 6, 7, 2.4, softLed(P, sk.L, on));
     }
     add('key_' + n, 'part', cx, y, kw, h, skinKey(sk, P, n, kw, h, st), { act: 'key:' + n });
     cx += kw + gap;
@@ -2792,7 +2802,7 @@ function formWear(md, F, P) {
   let s = grime(P, open, lohr ? 1 : 1.25, lohr ? '#4a3a26' : '#000');
   if (!F.beds.length) s += grime(P, F.keys.concat(F.vol || []).map(([, x, y, w, h]) => [x, y, w, h, 2.4]), .9, lohr ? '#4a3a26' : '#000');
   s += (F.met || []).map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${r2(h * .86)}" rx="3" fill="#d6ae62" opacity=".17"/>`).join('');
-  s += dust(P, [[6, F.H - 13, F.W - 12, 11, 110], ...(F.win ? [[F.win[0] + 6, F.win[1] + F.win[3] - 11, F.win[2] - 12, 8, 60]] : []), ...(F.strip ? [[2, F.strip - 8, F.W - 4, 7, 55]] : [])], SEED[md] + F.W, '#fff', lohr ? .5 : 1);
+  s += dust(P, [[0, F.H - 13, F.W, 13, 110], ...(F.win ? [[F.win[0] + 6, F.win[1] + F.win[3] - 11, F.win[2] - 12, 8, 60]] : []), ...(F.strip ? [[0, F.strip - 8, F.W, 7, 55]] : [])], SEED[md] + F.W, '#fff', lohr ? .5 : 1);
   if (!lohr) {
     s += F.knobs.map(([x, y, d]) => rubbed(P, x - d * .95, y - d * .95, d * 1.9, d * 1.9, glass && y < y1 ? .03 : .08)).join('');
     const kx = F.keys[0][1], ky = F.keys[0][2] + F.keys[0][4], kw = Math.max(...F.keys.map((k) => k[1] + k[3])) - kx; if (!glass || F.strip) s += rubbed(P, kx - 6, ky - 2, kw + 12, Math.min(26, F.H - ky + 4), .16);
@@ -2822,6 +2832,13 @@ const FORMDEF = /*FORMDEF*/{
 }/*END*/;
 const STATION_KEYS = 6;
 // a brushed metal strip along the bottom, under a sheet of glass (the Technix)
+/* Technix's glass sits in a frame of the strip's metal, as in 3D: 2 units wide, its upper edge catching the light */
+function datFrame(P, SM, W, H, r, foot) {
+  if (FLAT) return '';
+  const g = U(P), t = 2, d = `${rrect(0, 0, W, H, r)}${rrect(t, t, W - 2 * t, (foot || H - t) - t, Math.max(1, r - 1.4))}`;
+  return `<linearGradient id="${g}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".12" stop-color="#fff" stop-opacity=".04"/><stop offset=".8" stop-color="#000" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>` + (foot ? `<clipPath id="${g}k"><rect width="${W}" height="${foot}"/></clipPath><g clip-path="url(#${g}k)">` : '<g>') +
+    `<path d="${d}" fill="url(#${P}t_${SM.face.tex})" fill-rule="evenodd"/><path d="${d}" fill="url(#${g}f)" fill-rule="evenodd"/><path d="${rrect(.35, .35, W - .7, H - .7, Math.max(0, r - .35))}" fill="none" stroke="#fff" stroke-opacity="${r2(.2 + SM.edge * .5)}" stroke-width=".5"/><path d="${rrect(t, t, W - 2 * t, (foot || H - t) - t, Math.max(1, r - 1.4))}" fill="none" stroke="#000" stroke-opacity=".7" stroke-width=".7"/></g>`;
+}
 function stripUnder(P, SM, W, y, H) {
   const g = U(P);
   return `<rect x="0" y="${y + 2}" width="${W}" height="${H - y - 2}" fill="url(#${P}t_${SM.face.tex})"/>
@@ -2888,7 +2905,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned, STATION) {
 /* ---- the cassette in a portable's window: the same cassette as in the deck, and a small door of the same make over it */
 const WIN_DOOR = {
   silver: { frameScratch: 14, scratchK: 1.8, frame: 7, r: 4, frameStops: '<stop offset="0" stop-color="#e6e8ea"/><stop offset=".5" stop-color="#bfc3c7"/><stop offset="1" stop-color="#9ea3a8"/>', tex: 't_alu', frameTexOp: .55, tint: '#2a2018', tintOp: .1, pin: '#6c7075' },
-  black84: { frameScratch: 6, printK: 1.25, frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#34363a"/><stop offset="1" stop-color="#1c1d20"/>', tex: 't_anod', frameTexOp: .5, edgeHi: .3, tint: '#0c1110', tintOp: .16, pin: '#55585d' },
+  black84: { frameScratch: 6, frame: 8, r: 4, frameStops: '<stop offset="0" stop-color="#34363a"/><stop offset="1" stop-color="#1c1d20"/>', tex: 't_anod', frameTexOp: .5, edgeHi: .3, tint: '#0c1110', tintOp: .16, pin: '#55585d' },
 };
 /* ---- the phonosuper: a turntable with a rubber mat, a 45 on it at the players' own scale (17.5 cm, 1.2 units per mm), the
    song's cover as its label. The light on the grooves stands still while the record turns: only the label goes round */
@@ -2937,7 +2954,7 @@ function formOf(md, form) {
   return function (o) {
     UID = 0; useFace(md); BODY_R = o.corner != null ? o.corner : null; BLEED = !!o.bleed; COND = o.condition === 'lived' ? 'lived' : 'mint'; AGE_Y = false; FLAT = !!o.d3;      // (the yellowed body is drawn on the deck only)
     const F = FORMDEF[md + form], sk = skinOf(md, o.cw, o.screen), m = sk.m = flatMat(sk.m), SM = md === 'dat' ? sk.metal = flatMat(sk.cw.strip) : null, lohr = md === 'bauhaus', vf = VF(md);
-    const bk = FLAT && SM ? SM : lohr ? Object.assign({}, MATS.enamel, { key: m.key }) : m, L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'pf', W = F.W, H = F.H;
+    const bk = SM || (lohr ? enamelOf(m, sk.cw) : m), L = sk.L, st = o.state, px = o.px || 2, P = o.prefix || 'pf', W = F.W, H = F.H;
     if (F.win) { const n = CW[md].indexOf(cwOf(md, o.cw)); if (md === 'dat') DAT_ID = DAT_FOR.dat[n] || DAT_FOR.dat[0]; else CAS_ID = CAS_FOR[md][n] || CAS_FOR[md][0]; }      // each colour's own tape, as in the deck
     const layers = [], pend = [];
     // parts made while the body is still being drawn go on top of it
@@ -2947,6 +2964,7 @@ function formOf(md, form) {
     /* ---- the body, and what is cut into it or printed on it */
     let s = skinBody(sk, P, W, H, px) + (FLAT ? '' : dithDef(P));
     if (F.strip && !FLAT) s += stripUnder(P, SM, W, F.strip, H);
+    if (SM) s += datFrame(P, SM, W, H, br(radiusOf(md, form)), F.strip);
     if (F.grille && !FLAT) s += grilleOf(P, F.grille);
     s += skinBrand(sk, P, ...F.logo, form === 'S' ? sk.pocket : sk.tuner); makerHit(add, md, ...F.logo);
     s += formWell(P, m, tb);
@@ -3006,7 +3024,7 @@ function formOf(md, form) {
     if (cw) {
       (md === 'dat' ? addDat : addCassette).pending();
       const d = WIN_DOOR[md];
-      if (!FLAT) add('casWin', 'still', ...cw, d ? doorPanel(P, cw[2], cw[3], Object.assign({}, d, { frameTex: `url(#${P}${d.tex})` })) : glassOver(P, cw[2], cw[3], 4, 1.1) + `<rect x=".5" y=".5" width="${cw[2] - 1}" height="${cw[3] - 1}" rx="4" fill="none" stroke="#000" stroke-opacity=".6"/>`);
+      if (!FLAT) add('casWin', 'still', ...cw, d ? doorPanel(P, cw[2], cw[3], Object.assign({}, d, { over: (cw[3] - CAS.H * F.cas) / 2, frameTex: `url(#${P}${md === 'silver' ? 't_' + m.face.tex : d.tex})` }, md === 'silver' && m.edge <= .5 ? { frameTexOp: .72, edgeHi: .4 } : null)) : glassOver(P, cw[2], cw[3], 4, 1.1) + `<rect x=".5" y=".5" width="${cw[2] - 1}" height="${cw[3] - 1}" rx="4" fill="none" stroke="#000" stroke-opacity=".6"/>`);
     }
     // in 3D the dial's own lamps, behind its lower edge: a sheet of light over the dark glass
     if (FLAT && dial && md === 'silver') { const g = mix(L, [255, 244, 220], .35); add('dialGlow', 'still', ...dial, `${dithDef(P)}<radialGradient id="${P}dl" cx=".5" cy="1.25" r="1.1"><stop offset="0" stop-color="${rgba(g, .50)}"/><stop offset=".3" stop-color="${rgba(g, .34)}"/><stop offset=".55" stop-color="${rgba(L, .17)}"/><stop offset=".8" stop-color="${rgba(L, .07)}"/><stop offset="1" stop-color="${rgba(L, .03)}"/></radialGradient><rect x=".6" y=".6" width="${dial[2] - 1.2}" height="${dial[3] - 1.2}" rx="3.6" fill="url(#${P}dl)"/>`); }
