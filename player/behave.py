@@ -65,7 +65,7 @@ async def arm(p,d3):
 async def keys(p,md,f):
     # in 3D: what is latched, or held, stands lower than its neighbours, picture and symbol
     g=await page(p,md,f,True)
-    await g.evaluate("""void (I.depth=(n)=>{const S=I.stage,c=S.parts['cell_'+n],k=S.parts[n],d=c.l.d3,q=c.el.width/c.l.w,x=Math.round((d.cap[0]-c.l.x+d.cap[2]*.3)*q),w=Math.round(d.cap[2]*.4*q),y=Math.round((d.cap[1]-c.l.y+.7)*q),h=Math.max(1,Math.round(.8*q)),a=c.el.getContext('2d').getImageData(x,y,w,h).data;let m=0;for(let i=0;i<a.length;i+=4)m+=a[i+1];
+    await g.evaluate("""void (I.depth=(n)=>{const S=I.stage,c=S.parts['cell_'+n],k=S.parts[n],d=c.l.d3,q=c.el.width/c.l.w,x=Math.round((d.cap[0]-c.l.x+d.cap[2]*.3)*q),w=Math.round(d.cap[2]*.4*q),y=Math.round((d.cap[1]-c.l.y+.7)*q),h=Math.max(1,Math.round(.8*q)),a=c.el.getContext('2d').getImageData(x,y,w,h).data;let m=0;for(let i=0;i<a.length;i+=4)m+=Math.max(a[i],a[i+1],a[i+2]);
       return {ink:+((parseFloat((getComputedStyle(k.el).translate.split(' ')[1])||'0'))/S.sc).toFixed(2),edge:Math.round(m/(a.length/4)),go:d.go,down:!!d.down}})""")
     n='key_playpause' if await g.evaluate("!!I.stage.parts.key_playpause") else 'key_play'; o='key_ff'; go=0
     up=await g.evaluate("n=>I.depth(n)",o)
