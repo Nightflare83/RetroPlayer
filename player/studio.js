@@ -217,10 +217,24 @@ async function body(o, q, ink, alive, cards) {
 }
 const pxOf = (r, q) => { const x = Math.round(r[0] * q), y = Math.round(r[1] * q); return [x, y, Math.round((r[0] + r[2]) * q) - x, Math.round((r[1] + r[3]) * q) - y]; };
 /* one key's place in the front, pressed or not, its lamp lit or not (L: the lamp's colour, else the player's own) */
-function cell(o, q, rect, down, lit, L) {
+function cell(o, q, rect, down, lit, L, cap, go) {
   const V = view(o), LA = lamps(o), [x0, y0, w, h] = pxOf(rect, q), st = V.keys.find((k) => rect[0] >= k[0] - .01 && rect[0] + rect[2] <= k[0] + k[2] + .01 && rect[1] >= k[1] - .01 && rect[1] + rect[3] <= k[1] + k[3] + .01), at = (n) => { const r = V.img[n].r; return [st[0], st[1] - st[4], r[2], r[3]]; };
   const ln = down ? 'l_dn' : 'l_up', col = (L || o.L).map((v) => SRGB[v] * (.25 + .75 * Math.min(1.6, o.glow)) * 1.5 * (LA.dk.led || 1)), out = cvs(w, h);
-  out.getContext('2d').putImageData(area(V, o, q, LA, x0, y0, w, h, { src: down ? 'k_' : 'b_', at: down ? at : undefined, up: down, lit: lit ? [ln, at(ln), col] : null }), 0, 0); return out;
+  out.getContext('2d').putImageData(area(V, o, q, LA, x0, y0, w, h, { src: down ? 'k_' : 'b_', at: down ? at : undefined, up: down, lit: lit ? [ln, at(ln), col] : null }), 0, 0); return down && cap ? sunk(LA, out, cap.map((v, i) => (i < 2 ? v - [x0, y0][i] / q : v)), go * (down > 1 ? 1.35 : 1), q, { black84: .55, bauhaus: .3, silver: -.2 }[o.model] || 0) : out;
+}
+/* a key that is down, as the eye sees it from a little above: its cap has gone down in its opening, the opening's upper edge
+   throws its shadow on it, and less light reaches its face. cap: where it stands when it is up (units, in this picture) */
+function sunk(LA, pic, [x, y, w, h], go, q, e) {
+  const c = cvs(pic.width, pic.height), g = c.getContext('2d'), d = Math.max(1, Math.round(go * q)), X = (x + e) * q, Y = (y + e) * q, W = (w - 2 * e) * q, H = (h - e + .1) * q, r = (2.1 - e) * q, deep = Math.min(2.4, .9 + go * .75) * q; g.drawImage(pic, 0, 0);
+  const box = (dy, hh) => { g.beginPath(); g.roundRect(X, Y + dy, W, hh, r); };
+  // the well behind the cap's upper edge: dark
+  g.save(); g.beginPath(); g.roundRect(X, Y, W, H, r); g.clip(); const k = g.createLinearGradient(0, Y, 0, Y + d + 1.2 * q); k.addColorStop(0, 'rgba(6,6,7,.96)'); k.addColorStop(1, 'rgba(6,6,7,.86)'); g.fillStyle = k; g.fillRect(X, Y, W, d + 2 * q);
+  // the cap itself, lower by its travel, cut off by the opening's lower edge
+  box(d, H + 4 * q); g.clip(); g.drawImage(pic, 0, d);
+  g.fillStyle = 'rgba(0,0,0,.075)'; g.fillRect(X, Y, W, H);
+  const s = g.createLinearGradient(0, Y + d, 0, Y + d + deep); s.addColorStop(0, 'rgba(0,0,0,.46)'); s.addColorStop(.35, 'rgba(0,0,0,.24)'); s.addColorStop(.7, 'rgba(0,0,0,.07)'); s.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(X, Y + d, W, deep);
+  const side = { L: 1, R: -1 }[LA.ang]; if (side) { const x0 = side > 0 ? X : X + W, z = g.createLinearGradient(x0, 0, x0 + side * deep * .7, 0); z.addColorStop(0, 'rgba(0,0,0,.26)'); z.addColorStop(.5, 'rgba(0,0,0,.08)'); z.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = z; g.fillRect(X, Y + d, W, H); }
+  g.restore(); return c;
 }
 /* a card behind glass with its own lamps on (a meter's face). ink: its print, a canvas of the same size */
 function card(o, q, rect, ink) {

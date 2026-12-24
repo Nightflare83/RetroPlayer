@@ -1,0 +1,80 @@
+"""How the players behave: what must happen in which order. python3 behave.py [tune meters titles arm keys]
+   tune: after tuning the dial shows the new station, never the old one again; meters: silent until the door is shut and the heads
+   are up; titles: a long line that stands still is shortened, whole while it moves; arm: Lohr's needle lifts before the record
+   stops and comes down after it runs; keys: in 3D a key that is down stands lower, and so does its symbol"""
+import asyncio,json,sys,os
+from playwright.async_api import async_playwright
+H=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); bad=0; n=0
+def check(what,ok,more=''):
+    global bad,n; n+=1
+    if not ok: bad+=1
+    print(('  ok  ' if ok else 'FAIL  ')+what+('' if ok else '  '+str(more)[:400]),flush=True)
+async def page(p,md,f,d3,**kw):
+    b=await p.chromium.launch(); g=await b.new_page(viewport={'width':1300,'height':900},device_scale_factor=1)
+    await g.add_init_script("Object.defineProperty(window,'documentPictureInPicture',{value:undefined,configurable:true});window.__rp3dAnywhere=1;window.__rp3dSrc='file://"+H+"/dist/3d/'")
+    await g.goto('file://'+H+'/player/harness.html'); await g.evaluate("s=>localStorage.setItem('retroplayer',s)",json.dumps({'form':f,'model':md,'d3':d3,'size':{f:1.2},'inPos':[10,10],**kw})); await g.reload()
+    await g.click('#fakeapp'); await g.wait_for_function("window.__retro&&__retro._internals.stage"); await g.evaluate("window.I=__retro._internals;window.trace=async(ms,f)=>{const o=[],t0=performance.now();let l;while(performance.now()-t0<ms){await new Promise(requestAnimationFrame);const v=f();const k=JSON.stringify(v);if(k!==l){l=k;o.push([Math.round(performance.now()-t0),v])}}return o}")
+    await g.wait_for_timeout(1500); await g.evaluate("Spicetify.Player.play()"); await g.wait_for_timeout(2500); await g.wait_for_function("!I.stage.busy")
+    g.act=lambda a:g.evaluate("a=>I.act(a)",a); g.done=b.close; return g
+async def tune(p,md):
+    g=await page(p,md,'L',False)
+    r=await g.evaluate("(()=>{const t=trace(3200,()=>{const s=I.stage.parts.dialStrip.el,q=[...s.querySelectorAll('text')].filter(t=>t.getAttribute('font-weight')==='700').map(t=>t.textContent);return [q.join('|'),I.ST.mode,I.ST.pending?1:0]});I.act('tune:+');return t})()")
+    lit=[]; [lit.append(v[0]) for _,v in r if not lit or lit[-1]!=v[0]]
+    check(f'{md}: after tuning the light goes to the new station and stays there',len(lit)<=2 and r[-1][1][1]=='rest' and not r[-1][1][2],r)
+    # Spotify that does not answer: the dial goes back
+    r=await g.evaluate("(()=>{const P=Spicetify.Player,q=Spicetify.Platform.PlayerAPI||{};for(const o of [P,q]){for(const k of ['playUri','play'])if(o[k]&&k==='playUri'||o===q&&o[k])o[k]=async()=>{}}const t=trace(6600,()=>[I.ST.mode,Math.round(I.ST.x/118*10)/10,I.ST.pending?1:0]);I.act('tune:+');return t})()")
+    a=r[0][1][1]; check(f'{md}: not taken by Spotify, the dial goes back to what plays',abs(r[-1][1][1]-round(a))<.05 and max(v[1] for _,v in r)>=round(a)+.95 and not r[-1][1][2],[r[0],r[-3:]])
+    check(f'{md}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
+async def meters(p,md,d3):
+    g=await page(p,md,'M',d3); await g.act('key:stop'); await g.wait_for_timeout(1500); await g.act('key:eject'); await g.wait_for_timeout(1800)
+    r=await g.evaluate("(()=>{const t=trace(1600,()=>{const s=I.stage,d=getComputedStyle(s.parts.door.wrap).transform;return [+(d==='none'?1:new DOMMatrix(d).m22).toFixed(3),I.VIS.df.map(v=>+v.toFixed(2)),Math.max(...I.VIS.dl)>-36?1:0,playing?1:0]});I.act('key:play');return t})()")
+    shut=next(t for t,v in r if v[0]==1); first=next((t for t,v in r if max(v[1])>.02 or v[2]),None); play=next((t for t,v in r if v[3]),None)
+    check(f"{md}{' 3D' if d3 else ''}: the meters wait for the door ({shut} ms) and the heads: {first} ms; the music starts at {play} ms",first is not None and first>=shut+90 and first<900 and play is not None and play>=shut,r[:12]); 
+    await g.act('key:pause'); await g.wait_for_timeout(1500)
+    r=await g.evaluate("(()=>{const t=trace(900,()=>[I.VIS.df.map(v=>+v.toFixed(2)),Math.max(...I.VIS.dl)>-36?1:0]);I.act('key:play');return t})()"); first=next((t for t,v in r if max(v[0])>.02 or v[1]),None)
+    check(f'{md}: with the door shut they move at once',first is not None and first<400,r[:6]); await g.done()
+async def titles(p,md,f,part):
+    g=await page(p,md,f,False,scroll='normal'); T='Everything In Its Right Place Again And Again (Long Version Of The Song)'
+    q="((n)=>{const p=I.stage.parts[n],u=p.el.querySelector('[data-text]'),t=u?u.dataset.text:p.el.textContent;return [t.length,/…$/.test(t)||/\\.\\.\\.$/.test(t),p.el.style.transform]})"
+    await g.evaluate("t=>{const s=tracks[ti];s.title=t}",T); await g.wait_for_timeout(900)
+    a=await g.evaluate(q+f"('{part}')"); await g.wait_for_timeout(2600); b=await g.evaluate(q+f"('{part}')")
+    check(f'{md} {f} {part}: shortened while it stands, whole while it moves',a[1] and not b[1] and b[0]>a[0],[a,b])
+    w=await g.evaluate(f"(()=>{{const p=I.stage.parts.{part},r=p.wrap.getBoundingClientRect();return [r.left,r.right]}})()")
+    await g.done()
+async def arm(p,d3):
+    g=await page(p,'bauhaus','L',d3)
+    st="()=>{const a=I.stage.parts.arm,r=I.stage.parts.record,c=getComputedStyle(a.el);return [c.scale==='none'?1:+(+c.scale).toFixed(3),+(r.anim.playState==='running'?r.cur||r.rate:0).toFixed(2),Math.round(I.angle(a.el))]}"
+    await g.evaluate("void (I.angle=(e)=>{const m=new DOMMatrix(getComputedStyle(e).transform);return Math.atan2(m.b,m.a)*180/Math.PI})")
+    r=await g.evaluate(f"(()=>{{const t=trace(2200,{st});I.act('key:pause');return t}})()"); up=next((t for t,v in r if v[0]>1.02),9999); stop=next((t for t,v in r if v[1]==0),None)
+    check(f"Lohr{' 3D' if d3 else ''}: Pause lifts the arm ({up} ms) before the record stands still ({stop} ms)",up<400 and stop and stop>up+500 and r[-1][1][0]>1.02,r[-3:])
+    r=await g.evaluate(f"(()=>{{const t=trace(2200,{st});I.act('key:play');return t}})()"); dn=next((t for t,v in r if v[0]<1.002),9999); run=next((t for t,v in r if v[1]>.4),9999)
+    check(f'Lohr: Play: the record runs ({run} ms), then the needle comes down ({dn} ms)',run<dn and dn<1400,[r[0],r[-2:]])
+    r=await g.evaluate(f"(()=>{{const t=trace(3000,{st});I.act('key:ff');return t}})()"); mv=[v for _,v in r]; lifted=all(v[0]>1.005 for i,v in enumerate(mv) if i and abs(v[2]-mv[i-1][2])>1)
+    check('Lohr: on a skip the arm is up while it swings',any(v[0]>1.02 for v in mv) and mv[-1][0]<1.002 and lifted,r[-4:]); 
+    check('Lohr: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
+async def keys(p,md,f):
+    # in 3D: what is latched, or held, stands lower than its neighbours, picture and symbol
+    g=await page(p,md,f,True)
+    await g.evaluate("""void (I.depth=(n)=>{const S=I.stage,c=S.parts['cell_'+n],k=S.parts[n],d=c.l.d3,q=c.el.width/c.l.w,x=Math.round((d.cap[0]-c.l.x+d.cap[2]*.3)*q),w=Math.round(d.cap[2]*.4*q),y=Math.round((d.cap[1]-c.l.y+.7)*q),h=Math.max(1,Math.round(.8*q)),a=c.el.getContext('2d').getImageData(x,y,w,h).data;let m=0;for(let i=0;i<a.length;i+=4)m+=a[i+1];
+      return {ink:+((parseFloat((getComputedStyle(k.el).translate.split(' ')[1])||'0'))/S.sc).toFixed(2),edge:Math.round(m/(a.length/4)),go:d.go,down:!!d.down}})""")
+    n='key_playpause' if await g.evaluate("!!I.stage.parts.key_playpause") else 'key_play'; o='key_ff'; go=0
+    up=await g.evaluate("n=>I.depth(n)",o)
+    if n=='key_play':
+        a=await g.evaluate("n=>I.depth(n)",n); go=a['go']
+        check(f'{md} {f}: PLAY is down while the tape runs',a['down'] and abs(a['ink']-go)<.1 and a['edge']<up['edge']*.75,[a,up])
+        await g.act('key:pause'); await g.wait_for_timeout(700); b=await g.evaluate("n=>I.depth(n)",n); c=await g.evaluate("n=>I.depth(n)",'key_pause')
+        check(f'{md} {f}: PAUSE goes down, PLAY comes up',b['ink']==0 and c['ink']>go*.9 and b['edge']>a['edge']*1.2,[a,b,c])
+    w=await g.evaluate("a=>I.where(a)",o.replace('_',':')); await g.mouse.move(w[0],w[1]); await g.mouse.down(); await g.wait_for_timeout(260); d=await g.evaluate("n=>I.depth(n)",o); await g.mouse.up(); await g.wait_for_timeout(600); e=await g.evaluate("n=>I.depth(n)",o)
+    check(f'{md} {f}: a key goes down under the finger and comes up again',d['ink']>.8 and d['edge']<up['edge']*.75 and e['ink']==0 and abs(e['edge']-up['edge'])<=3,[up,d,e])
+    check(f'{md} {f}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
+async def main():
+    W=sys.argv[1:] or ['tune','meters','titles','arm','keys']; J=[]
+    async with async_playwright() as p:
+        if 'tune' in W: J+=[tune(p,m) for m in ('silver','black84','bauhaus','dat')]
+        if 'meters' in W: J+=[meters(p,m,m=='silver') for m in ('silver','black84','bauhaus')]
+        if 'titles' in W: J+=[titles(p,*a) for a in (('silver','M','casTitle'),('black84','M','vfdTitle'),('dat','M','vfdTitle'),('bauhaus','L','title'),('silver','S','title'),('black84','Z','title'))]
+        if 'arm' in W: J+=[arm(p,False),arm(p,True)]
+        if 'keys' in W: J+=[keys(p,m,f) for m in ('silver','black84','bauhaus','dat') for f in 'MSL']
+        for i in range(0,len(J),3): await asyncio.gather(*J[i:i+3])
+    print(f'{n-bad} of {n} pass'); sys.exit(1 if bad else 0)
+if __name__=='__main__': asyncio.run(main())
