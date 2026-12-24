@@ -42,7 +42,7 @@ const MATS = {
     key: { acrylic: true, icon: '#ece8e0' },
     knob: { skirt: 'chrome', face: 'spun', pointer: '#1d1e20' },
     slider: { chrome: true }, screw: 'chrome', light: 'rose' },
-  anod: { name: 'Black anodised', metal: true, face: { tex: 'anod' }, ink: '#c3c6ca', hi: null, engraved: false, etched: true,
+  anod: { name: 'Black anodised', metal: true, face: { tex: 'anod' }, ink: '#cdd0d4', hi: null, engraved: false, etched: true,
     lip: 'rgba(255,255,255,.22)', lipDark: 'rgba(0,0,0,.5)', edge: .32,
     key: { tex: 'anod', icon: '#d3d6da' },
     knob: { skirt: 'knurl', skirtC: ['#161718', '#5c6066'], face: 'spun_dark', chamfer: true, pointer: '#eceeef' },

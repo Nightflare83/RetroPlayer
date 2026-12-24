@@ -811,6 +811,12 @@
   .rp-cols{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--n),minmax(1.75em,auto));grid-template-columns:minmax(0,1.54fr) minmax(0,1fr);gap:.62em 1.6em}      /* the same two columns on every tab */
   .rp-root[data-form="L"] .rp-cols{grid-template-columns:minmax(0,1.24fr) minmax(0,1fr)}
   .rp-list{display:flex;flex-direction:column}
+  .rp-root .rp-lib{padding-top:1.5em}
+  .rp-lib .rp-g{align-items:flex-start;flex-wrap:nowrap}
+  .rp-lib b{line-height:2.5em}
+  .rp-lib.narrow .rp-g{flex-wrap:wrap}
+  .rp-tapes{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.45em .35em}      /* the tapes stand in rows of their own, all beginning at one line */
+  .rp-lib.narrow .rp-tapes{flex-basis:100%}
   .rp-root .rp-dr:not(.narrow) .rp-g.r b{flex-basis:7em}
   .rp-cols[data-tab="sound"]{grid-auto-flow:row}
   .rp-cols .rp-g.wide{grid-column:1/-1}
@@ -863,7 +869,7 @@
   .rp-root[data-model="black84"] .rp-g b,.rp-root[data-model="dat"] .rp-g b{font-size:.74em;letter-spacing:.1em}
   .rp-root[data-model="black84"] .rp-btn,.rp-root[data-model="dat"] .rp-btn{font-size:.78em;letter-spacing:.06em}
   .rp-root[data-tone="light"] .rp-btn.on{text-shadow:none}
-  .rp-root[data-tone="light"] .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,#e0771f);box-shadow:0 0 .35em var(--accent,#e0771f)}
+  .rp-root[data-tone="light"] .rp-btn.on::after{content:'';display:inline-block;width:.42em;height:.42em;margin-left:.45em;border-radius:50%;background:var(--accent,#e0771f);box-shadow:0 0 0 .1em rgba(30,34,40,.62),0 0 .35em .06em var(--accent,#e0771f)}
   .rp-root[data-tone="light"] .rp-drawer::before{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
   .rp-show{position:absolute;inset:0 0 var(--legs,0) 0;border-radius:var(--rad,0);z-index:6;display:grid;place-items:center;background:rgba(8,8,10,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .18s ease;pointer-events:auto;cursor:default;font-family:var(--dr-font)}
   .rp-show.in{opacity:1}
@@ -901,7 +907,8 @@
   const fullH = (D) => D.h + (S.drawer ? drawerH() : 0) + legsH();      // the body, the drawer when out, the feet
   function drawerH(form = S.form, model = S.model) {
     const narrow = form === 'Z' || form === 'S';
-    if (ui.library) { const rows = 1 + Math.ceil(Math.min(8, stations().length || 1) / (narrow ? 2 : 4)); return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42)); }
+    if (ui.library) { const rows = 1 + Math.ceil(8 / (narrow ? 2 : 4));      // room for all eight, also while the playlists are still loading
+      return Math.round(12 * (1.4 + rows * 1.45 + (rows - 1) * .42)); }
     // the tabs, then the longest tab's rows: on a narrow player each label sits over its row, and the speakers may wrap
     const n = Math.max(...drTabs().map(([k]) => (twoCols(form, model) ? colRows(k) : drawerRows(k).length)));
     const row = narrow ? 2.8 : 1.75, gap = narrow ? .5 : .62;
@@ -1175,8 +1182,8 @@
     Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 12 * sc + 'px', display: 'block' });      // always laid out (hidden below the player), so it opens complete
     const tray = doc.createElement('div'); tray.className = 'rp-tray';
     {
-      const light = r.dataset.tone === 'light', tan = cwNow().id === 'bronze', tex = S.model === 'bauhaus' ? null : light || tan ? A.tex.alu : A.tex.anod;
-      tray.style.backgroundColor = tan ? '#534539' : cwNow().bg;
+      const light = r.dataset.tone === 'light', tan = /^(bronze|onyx)$/.test(cwNow().id), tex = S.model === 'bauhaus' ? null : light || tan ? A.tex.alu : A.tex.anod;
+      tray.style.backgroundColor = ({ bronze: '#534539', onyx: '#303134', cobalt: '#3a4a64', silver84: '#ebe9e5', champagne: S.model === 'dat' ? '#cfc1a3' : '#cabca4' })[cwNow().id] || cwNow().bg;      // under the texture, so that it comes out as the panel's own colour
       tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,${light ? .3 : .06}),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,${light ? .18 : .35}))` + (tex ? `,linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,${tan ? .1 : .05}) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,${tan ? .055 : .03}) 76%,rgba(255,255,255,0)),url(${tex})` : '');      // (the sheen across belongs to metal; on enamel it only bands)
       // the panel's own texture, taking the colourway's colour (lighter metals and bronze multiply, dark ones lighten: that would make bronze look like wood)
       tray.style.backgroundBlendMode = tex ? `normal,normal,${light || tan ? 'multiply' : 'luminosity'}` : 'normal';
@@ -1257,7 +1264,7 @@
       dat: `background:radial-gradient(circle at 30% 65%,#d2b67e 0 13%,transparent 17%),radial-gradient(circle at 72% 35%,#60def0 0 9%,transparent 13%),url(${A.tex.anod}) 0 0/cover` };
     const chips = MODEL_ORDER.map((k) => `<div class="rp-chip${S.model === k ? ' on' : ''}" data-act="model:${k}" title="${MODELS[k].name}" style="${SW[k]}"></div>`).join('');
     const lib = ui.library ? stations().slice(0, 8).map((st, i) => `<div class="rp-btn rp-dev" data-act="tape:${i}" title="Play ${esc(st.name)}">${esc(st.name.length > 16 ? st.name.slice(0, 15) + '…' : st.name)}</div>`).join('') || '<span class="rp-val" style="min-width:0">loading your playlists…</span>' : '';
-    if (ui.library) return `<div class="rp-dr" style="grid-auto-rows:auto"><div class="rp-g wide" style="row-gap:.45em"><b>TAPES</b>${lib}</div></div>`;
+    if (ui.library) return `<div class="rp-dr rp-lib${S.form === 'S' || S.form === 'Z' ? ' narrow' : ''}"><div class="rp-g wide"><b>TAPES</b><div class="rp-tapes">${lib}</div></div></div>`;
     const devs = DEV.list == null ? '<span class="rp-val" style="min-width:0">looking…</span>' : DEV.list.length ? DEV.list.slice(0, 4).map((d) => `<div class="rp-btn rp-dev${d.active ? ' on' : ''}" data-act="dev:${esc(d.id)}" title="Play on ${esc(d.name)}">${esc(d.name.length > 14 ? d.name.slice(0, 13) + '…' : d.name)}</div>`).join('') : '<span class="rp-val" style="min-width:0">none found</span>';
     const seg = (opts, cur, tip) => `<div class="rp-seg">${opts.map(([v, t, act]) => `<div class="rp-btn${v === cur ? ' on' : ''}" data-act="${act}" title="${esc(tip + ': ' + t)}">${esc(t)}</div>`).join('')}</div>`;
     const narrow = S.form === 'S' || S.form === 'Z', tab = drTabs().some(([k]) => k === ui.drTab) ? ui.drTab : 'look';
