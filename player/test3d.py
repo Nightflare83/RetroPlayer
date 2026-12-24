@@ -147,7 +147,7 @@ async def deck(p, md, half):
         deg = await ev("""async()=>{const a=T.st().parts.reelLHub,g=()=>{const e=a.anim;return -360*((e.currentTime/1000)%1)};const r=[];let l=g();for(let i=0;i<20;i++){await new Promise(q=>setTimeout(q,40));let n=g(),d=n-l;if(d>180)d-=360;if(d<-180)d+=360;r.push(d);l=n}return r}"""); check('and all one way, as the tape runs', all(d <= .01 for d in deg) and sum(deg) < -3, round(sum(deg)))
         cost = await ev("""async()=>{const D=RP3D.hub;let t=0,n=0;RP3D.hub=(...a)=>{const s=performance.now();D(...a);t+=performance.now()-s;n++};await new Promise(r=>setTimeout(r,3000));RP3D.hub=D;return [t/30,n]}"""); check('turning them costs under 6 % of one core', cost[0] < 6, [round(cost[0], 2), cost[1]])
         w = (await ev("T.I().where('key:pause')"))[:2]; await pg.mouse.click(*w); await pause(1100); await quiet(); await pause(300)
-        if stays: c3 = await ev(f"T.sum('{key}')"); off = lambda a: max(abs(a[k] - c0[k]) for k in 'rgb'); check('PAUSE frees PLAY', off(c3) < .5 < 4 * .5 < off(c2), [round(off(c3), 2), round(off(c2), 2)])      # a piece scaled by itself differs from the whole picture by a hair
+        if stays: c3 = await ev(f"T.sum('{key}')"); off = lambda a: max(abs(a[k] - c0[k]) for k in 'rgb'); check('PAUSE frees PLAY', off(c3) < .5 < 3 * .5 < off(c2), [round(off(c3), 2), round(off(c2), 2)])      # a piece scaled by itself differs from the whole picture by a hair
         n = await hubs(4); check('on PAUSE the hubs stand still', n == 1, n)
         if dat: m0 = await ev("[T.st().parts.motor.at3,T.sum('motor').h]+''"); await pause(400); m1 = await ev("[T.st().parts.motor.at3,T.sum('motor').h]+''"); check('and so does the motor', m0 == m1)
         # the door

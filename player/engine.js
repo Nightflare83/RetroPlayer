@@ -6,7 +6,7 @@
 'use strict';
 
 const LIGHTS = {
-  amber: { name: 'Bulb amber', c: [255, 168, 66] },     // a small bulb behind an amber filter
+  amber: { name: 'Bulb amber', c: [255, 172, 76] },     // a small bulb behind an amber filter
   ice:   { name: 'Ice blue',   c: [128, 196, 255] },    // 1980s Japanese blue display
   mint:  { name: 'VFD teal',   c: [76, 238, 204] },     // vacuum fluorescent display
   rose:  { name: 'LED red',    c: [255, 64, 56] },      // 1970s red LED digits
@@ -67,8 +67,8 @@ const TEXV = {
   alu_pale: ['alu', [['#e8ecf0', .25, 'screen']]],
   anod_mocha: ['anod', [['#584b41', .6, 'color'], ['#8f857b', .5, 'multiply'], ['#5c5047', .2, 'screen']]],
   alu_cobalt: ['alu', [['#2b466c', .9, 'multiply'], ['#86a4c8', .1, 'screen']]],
-  alu_onyx: ['alu', [['#1f2023', .95, 'multiply'], ['#8a8d92', .06, 'screen']]],
-  alu_onyxKey: ['alu', [['#34363a', .92, 'multiply'], ['#a2a5aa', .09, 'screen']]],
+  alu_onyx: ['alu', [['#17181a', .96, 'multiply'], ['#8a8d92', .035, 'screen']]],
+  alu_onyxKey: ['alu', [['#2b2d30', .93, 'multiply'], ['#a2a5aa', .07, 'screen']]],
   anod_slate: ['anod', [['#4f5b68', .6, 'color'], ['#a3aab2', .4, 'multiply'], ['#5d6b7a', .36, 'screen']]],
   anod_brown: ['anod', [['#3a2416', .7, 'color'], ['#5a4436', .62, 'multiply'], ['#2a1a10', .1, 'screen']]],
 };
@@ -1695,6 +1695,8 @@ function silver(o) {
     add('drum' + i, 'part', x, y, C.dw - 1.2, 17, drum(P, C.dw, 17), { shiftY: -(d + 1) * 17, clip: [0, 0, C.dw - 1.2, 17] });
     add('drumShade' + i, 'still', x, y, C.dw - 1.2, 17, drumShade(C.dw, 17));
   });
+  // in 3D the web between the drums lies over the picture, as they do: dark like them, with the colon printed on it
+  if (FLAT) add('counterWeb', 'still', cnt[0] + 4 + 2 * C.dw - 1.1, cnt[1] + 2.5, 7, 17, `<rect width="7" height="17" fill="#1c1c1e"/><circle cx="3.5" cy="6" r=".95" fill="#eee8da"/><circle cx="3.5" cy="11" r=".95" fill="#eee8da"/>${drumShade(8.2, 17)}`);
   add('counterGlass', 'still', cnt[0], cnt[1], C.w, C.h, glassOver(P, C.w, C.h, 2.5));
   add('hitCounter', 'hit', cnt[0] - 4, cnt[1] - 4, C.w + 8, 78, '', { act: 'counter' });
   add('lampPlay', 'part', cnt[0], cnt[1] + 44, 12, 12, lamp(P, L, !!st.playing));
@@ -1757,8 +1759,8 @@ const D3D = {
     return T ? [[T[0], 156.6, T[1], 33], on, on] : n === 'key_eject' ? [[18, 213.6, 68, 18.6]] : /^fkey/.test(n) ? [[l.x - 11.8, 214, 63.2, 18], on, on] : null; } },
   silver: { cas: [11, 0], floor: 181.4, door: [18, 38, 226, 156], bt: [0, 0], knob: [462, 126, 76, 76, 33], cell(n, l, on, st) {
     return /^key_/.test(n) ? [[l.x - 1.5, 202.5, l.w + 3, 36], on && n !== 'key_heart'] : /^lamp(Play|Left)$/.test(n) ? [[474, l.y, 12, 12], false, n === 'lampPlay' ? !!st.playing : !!st.counterLeft] : null; } },
-  bauhaus: { lamp: [52, 168, 96], cas: [198, -15], floor: 160.6, door: [218, 34, 200, 138], bt: [0, 0], knob: [450, 56, 72, 72, 31.6], cell(n, l, on, st) {
-    return /^key_/.test(n) ? [[l.x - 1.5, 204.5, 28, 28], on && n !== 'key_heart'] : n === 'lampPlay' ? [[180, 18, 16, 16], false, !!st.playing, [52, 168, 96]] : null; } },
+  bauhaus: { lamp: [232, 86, 40], cas: [198, -15], floor: 160.6, door: [218, 34, 200, 138], bt: [0, 0], knob: [450, 56, 72, 72, 31.6], cell(n, l, on, st) {
+    return /^key_/.test(n) ? [[l.x - 1.5, 204.5, 28, 28], on && n !== 'key_heart'] : n === 'lampPlay' ? [[180, 18, 16, 16], false, !!st.playing, [232, 86, 40]] : null; } },
   dat: { bt: [-102, DG_ROW - 14], cell(n, l, on) {
     const c = { key_power: [255, 96, 72], key_play: [96, 255, 150], key_pause: [255, 176, 84], key_heart: [255, 128, 64] }[n];
     return /^key_/.test(n) ? [[l.x - 2.5, 179.5, l.w + 5, 29], on && n !== 'key_heart', on || n === 'key_power', c] : /^fkey/.test(n) ? [[l.x - 10, DG_ROW - 3, 61, 18], on && +n[4] < 2, on] : null; } },
@@ -1852,7 +1854,7 @@ function studioForm(md, form, layers, st) {
       cell(n, [l.x + a, l.y + b, l.w + c, l.h + d], latched, sk.keys === 'soft' && !X.noled && lit, md === 'dat' ? G[k === 'playpause' ? 'play' : k] : null);
     } else if (/^pad_/.test(n)) { const [a, b, c, d] = D3_KEY.soft, nr = /^pad_p/.test(n) ? 0 : 6.9; cell(n, [l.x + a, l.y + b + nr, l.w + c, l.h + d - nr], false, l.on); }
     else if (/^vol\d$/.test(n)) cell(n, [l.x - 2, l.y - 2, l.w + 4, l.h + 4], false, false);
-    else if (/^btn/.test(n)) { const here = n === 'btn' + form, on = here || n === 'btnNow' && st.nowLit || n === 'btnRadio' && st.radioLit; cell(n, [l.x - 1, l.y - 1.6, l.w + 2, 17.2], on || n === 'btnSet' && st.drawer, on, md === 'bauhaus' ? [52, 168, 96] : null); }
+    else if (/^btn/.test(n)) { const here = n === 'btn' + form, on = here || n === 'btnNow' && st.nowLit || n === 'btnRadio' && st.radioLit; cell(n, [l.x - 1, l.y - 1.6, l.w + 2, 17.2], on || n === 'btnSet' && st.drawer, on, md === 'bauhaus' ? ORANGE : null); }
     out.push(l);
   }
   return sinkKeys(md, out, layers);
@@ -2459,7 +2461,7 @@ function bauhaus(o) {
   const m = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
   CAS_ID = CAS_FOR.bauhaus[CW.bauhaus.indexOf(cwOf('bauhaus', o.cw))] || CAS_FOR.bauhaus[0];
   const CWY = cwOf('bauhaus', o.cw); AGE_Y = COND === 'lived' && !CWY.dark && (CWY.tint ? .4 : 1);      // a tinted enamel yellows far less than a white one, and its keys keep their colour
-  const L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = [52, 168, 96], st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
+  const L = [244, 238, 226], ORANGE = [232, 86, 40], GREEN = ORANGE, st = o.state, px = o.px || 2, P = o.prefix || 'bh', W = BAU.w, H = BAU.h;
   const layers = [], add = (name, kind, x, y, w, h, svg, extra = {}) => layers.push(Object.assign({ name, kind, x, y, w, h, svg }, extra));
   well.n = 0;
   const grille = [118, 142, 74], win = [222, 38, 192, 130], lvl = [223, 173, 118, 17], tm = [354, 174, 58, 15], keysY = 206, disc = [486, 92, 30], SX = 460;      // the same 560 x 250 as the other two
@@ -2592,11 +2594,12 @@ const CW = {
     { id: 'champagne', name: 'Champagne', bg: '#ceb48a', L: [255, 186, 104],
       m: { face: { tex: 'alu_champ' }, key: { tex: 'alu_champ', icon: '#3d3426', iconHi: 'rgba(255,248,230,.7)' }, slider: { tex: 'alu_champ' }, ink: '#2f271b', hi: 'rgba(255,248,230,.65)', knob: { skirtC: ['#3a2e1c', '#a8915e'], face: 'spun_brass', pointer: '#2e2414' } },
       map: { '#e6e8ea': '#efe2c6', '#bfc3c7': '#cdb58a', '#9ea3a8': '#a68e62', '#6c7075': '#7a6644' } },
-    { id: 'gunmetal', name: 'Gunmetal', bg: '#3d4045', L: [176, 214, 255],
+    { id: 'gunmetal', name: 'Gunmetal', bg: '#3d4045', L: [255, 226, 184],      // small bulbs behind clear lenses: a warm white, never blue
+     
       m: { face: { tex: 'alu_gun' }, key: { tex: 'alu_gunKey', icon: '#e2e6ea', iconHi: 'rgba(0,0,0,.5)' }, slider: { tex: 'alu_gun' }, ink: '#e9ecef', hi: 'rgba(0,0,0,.55)', edge: .4, lip: 'rgba(255,255,255,.3)', knob: { skirtC: ['#0e0f11', '#4b5058'], face: 'spun_dark', pointer: '#eef1f4' } },
       map: { '#e6e8ea': '#686c71', '#bfc3c7': '#4a4e54', '#9ea3a8': '#2f3236', '#6c7075': '#1f2124' } },
     // the deep blue anodised aluminium of the first personal stereos (1979), with bright silver keys
-    { id: 'cobalt', name: 'Cobalt', bg: '#2a4266', L: [255, 196, 112],
+    { id: 'cobalt', name: 'Cobalt', bg: '#2a4266', L: [255, 180, 92],
       m: { face: { tex: 'alu_cobalt' }, key: { tex: 'alu', icon: '#2b3038' }, slider: { tex: 'alu' }, ink: '#eef2f7', hi: 'rgba(0,0,0,.45)', edge: .45, lip: 'rgba(255,255,255,.35)', knob: { skirtC: ['#5a6068', '#c4c9ce'], face: 'spun', pointer: '#22262b' } },
       map: { '#e6e8ea': '#5d7ba2', '#bfc3c7': '#3a5880', '#9ea3a8': '#263f62', '#6c7075': '#182a44' } },
   ],
@@ -2657,7 +2660,7 @@ const SKIN = {
   bauhaus: { id: 'bauhaus', m: BAUM, L: [244, 238, 226], name: 'tc 600', pocket: '', tuner: 'ps 600  phonosuper', disp: 'lcd', keys: 'flush', knob: 'disc', meters: 'pointer', upper: false },
   dat: { id: 'dat', m: DATM, L: [190, 226, 255], name: 'DTR-90', pocket: 'DT-P9', tuner: 'DIGITAL TUNER  ST-D90', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
 };
-const ORANGE = [232, 86, 40], BGREEN = [52, 168, 96], B84HOT2 = [255, 128, 64];
+const ORANGE = [232, 86, 40], B84HOT2 = [255, 128, 64];
 
 // the body of each player, at any size
 function skinBody(sk, P, W, H, px) {
@@ -3102,7 +3105,8 @@ function legibilityList() {
    Technix   wide flat feet in the strip's metal on a black rubber damping ring (1989)
    Drawn in a band of its own below the body (h units tall), with the soft shadow each foot casts where it stands. */
 const LEG_H = { silver: 22, black84: 19, bauhaus: 15, dat: 20 };
-function legs(model, cw, w, cond) {
+// from: where the lamp stands in 3D ('L', 'C', 'R'): there each foot has the light of its own place, and stands deeper in the body's shade
+function legs(model, cw, w, cond, from) {
   // sized from life: the body is a 43 cm hi-fi unit, so k units make a millimetre
   const h = LEG_H[model] || 18, c = cwOf(model, cw), id = 'lg' + model, lived = cond === 'lived', k = w / 430;
   const base = hexRgb(c.bg), lt = (t) => rgb(mix(base, [255, 255, 255], t)), dk = (t) => rgb(mix(base, [0, 0, 0], t));
@@ -3147,10 +3151,10 @@ function legs(model, cw, w, cond) {
       `<path d="M${r2(x + tp * .55)} ${r2((fh - pad) * .55)} L${r2(x + tp)} ${r2(fh - pad - .25)} H${r2(x + fw - tp)} L${r2(x + fw - tp * .55)} ${r2((fh - pad) * .55)}" fill="none" stroke="#fff" stroke-opacity="${c.id === 'silver84' ? .3 : .17}" stroke-width=".4" stroke-linejoin="round"/>` + nick(x + fw * .64, fh - pad - .3, .9) : ''}`;
   } else if (model === 'bauhaus') {
     // no feet to see: a plinth set well back under the body, in deep shade, so the body seems to float
-    const x0 = Math.round(w * .09), x1 = w - x0, ph = h - 6, sh = c.dark ? [30, 30, 29] : [92, 90, 86], g = id + 'k';
-    defs += `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(mix(sh, [0, 0, 0], .6))}"/><stop offset=".75" stop-color="${rgb(sh)}"/><stop offset="1" stop-color="${rgb(mix(sh, [255, 255, 255], .12))}"/></linearGradient>`;
+    const x0 = Math.round(w * .09), x1 = w - x0, ph = h - 6, g = id + 'k';
+    defs += `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151413"/><stop offset="1" stop-color="#262423"/></linearGradient><linearGradient id="${g}e" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".05" stop-color="#000" stop-opacity="0"/><stop offset=".95" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient>`;
     const floor = shade(x0 - 18, x1 + 18, ph - 1, 6, .42), deep = shade(x0, x1, 0, r2(ph * .6), .35);      // (before the defs are written out: each shade adds its own)
-    return { h, svg: `<defs>${defs}</defs>${floor}<rect x="${x0}" y="0" width="${x1 - x0}" height="${ph}" fill="url(#${g})"/>${lived ? greyed(x0, ph * .62, x1 - x0, r2(ph * .38), 0, .6) + nick(x0 + (x1 - x0) * .19, ph - 1.1, 2.2, .3) + nick(x0 + (x1 - x0) * .74, ph - 1.6, 1.5, .3) : ''}${deep}${lip}` };
+    return { h, svg: `<defs>${defs}</defs>${floor}<path d="M${x0} 0H${x1}V${ph - 2}a2 2 0 0 1 -2 2H${x0 + 2}a2 2 0 0 1 -2 -2Z" fill="url(#${g})"/><path d="M${x0} 0H${x1}V${ph - 2}a2 2 0 0 1 -2 2H${x0 + 2}a2 2 0 0 1 -2 -2Z" fill="url(#${g}e)"/>${lived ? greyed(x0, ph * .62, x1 - x0, r2(ph * .38), 0, .6) + nick(x0 + (x1 - x0) * .19, ph - 1.1, 2.2, .3) + nick(x0 + (x1 - x0) * .74, ph - 1.6, 1.5, .3) : ''}${deep}${lip}` };
   } else {
     // a damping foot of the late 80s, 46 × 14 mm: a short metal cap on a thick rubber ring
     fw = r2(46 * k); fh = Math.min(h - 3.5, r2(14 * k)); const cap = r2(fh * .55), col = mix(base, [190, 192, 196], .4);
@@ -3158,10 +3162,10 @@ function legs(model, cw, w, cond) {
     foot = (x) => `<rect x="${x}" y="0" width="${fw}" height="${cap}" fill="url(#${id}m)"/><rect x="${x}" y="0" width="${fw}" height="${cap}" fill="url(#${id}v)"/><rect x="${x}" y=".9" width="${fw}" height=".35" fill="#fff" opacity=".35"/>
       <rect x="${r2(x + 2.5)}" y="${cap}" width="${r2(fw - 5)}" height="${r2(fh - cap)}" rx="1.2" fill="url(#${id}r)"/>${lived ? greyed(x + 2.5, cap + .4, fw - 5, fh - cap - .4, 1.2) + nick(x + fw * .3, cap - .5, 1.2) + nick(x + fw * .83, 1.1, .7) : ''}`;
   }
-  const xs = [inset, r2(w - inset - fw)];
+  const xs = [inset, r2(w - inset - fw)]; if (from) defs += `<linearGradient id="${id}u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".45" stop-color="#000" stop-opacity=".26"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>`;
   // order: the shade on the surface, each foot's tight contact shadow, the feet, the chassis edge over them
   const floor = shade(inset - 6, r2(w - inset + 6), 0, r2(ground), .32);      // (before the defs are written out: it adds its own)
-  return { h, svg: `<defs>${defs}</defs>${floor}${xs.map((x) => contact(x + fw / 2, fw, fh + .2)).join('')}${xs.map(foot).join('')}${lip}` };
+  return { h, svg: `<defs>${defs}</defs>${floor}${xs.map((x) => contact(x + fw / 2, fw, fh + .2)).join('')}${xs.map((x, i) => (from ? `<g style="filter:brightness(${(model === 'silver' ? { L: [.66, .5], C: [.58, .58], R: [.5, .66] } : { L: [.86, .68], C: [.77, .77], R: [.68, .86] })[from][i]})">${foot(x)}</g><rect x="${r2(x - .3)}" y="0" width="${r2(fw + .6)}" height="4" fill="url(#${id}u)"/>` : foot(x))).join('')}${lip}` };
 }
 
 G.RPE = { ARM_UP, TRAVEL, BAY, toBay, FORMDEF, grilleHoles, datGear, DG_LIDY: toBay([0, DG_LIDY])[1], NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech: (...a) => inBay(datMech(...a)), datPlaces(t, pin) { const p = datPlaces(t, pin), o = {}; for (const n of ['post0', 'post1', 'roller']) o[n] = toBay(p[n]); return o; }, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, shade, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };

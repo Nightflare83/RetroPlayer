@@ -1179,7 +1179,7 @@
     tray.innerHTML = `<canvas class="rp-metal"></canvas><div class="rp-in">${drawerHTML()}</div>`; dr.appendChild(tray); r.appendChild(dr);
     let legsEl = null;
     if (legsOn()) {
-      const lg = RPE.legs(S.model, S.cw[S.model] || 0, D.w, S.condition);
+      const lg = RPE.legs(S.model, S.cw[S.model] || 0, D.w, S.condition, d3 && S.lamp.from);
       legsEl = doc.createElement('div'); legsEl.className = 'rp-legs';
       Object.assign(legsEl.style, { position: 'absolute', left: '0', top: D.h * sc + 'px', width: D.w * sc + 'px', height: lg.h * sc + 'px', pointerEvents: 'none' });
       legsEl.innerHTML = `<svg viewBox="0 0 ${D.w} ${lg.h}" width="${D.w * sc}" height="${lg.h * sc}" style="display:block">${lg.svg}</svg>`;
