@@ -8,7 +8,7 @@ base.py: materials and shapes. black84.py, silver.py, bauhaus.py, dat.py: the de
 the strip of all four. cassette.py: the compact cassettes
 (shared by three of them). light.py: the lamps, the camera, the render. Jobs of a deck: A keys up, door taken away;
 B keys pressed, door closed on an empty bay; mask, irr (the light that falls on a print), knob, cap, and the Technix's
-own. Jobs of the cassettes: shell, shellT, inside, pack, hub, heads, irrcas. See render.sh and pack.py."""
+own. Jobs of the cassettes: shell, shellT, inside, pack, hub, heads, pinch, irrcas. See render.sh and pack.py."""
 import sys, os
 HERE=os.path.dirname(os.path.abspath(__file__))+'/'; sys.path.insert(0,HERE)
 from layout import L as LAYOUT

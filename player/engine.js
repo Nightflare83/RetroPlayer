@@ -1134,9 +1134,9 @@ function tapeRuns(hubs, radii, rolls) {
 }
 const tapeLine = (path, t, w = .55, cls = '') => `<path${cls} d="${path}" fill="none" stroke="${t.run}" stroke-width="${w}" stroke-linejoin="round"/><path${cls} d="${path}" fill="none" stroke="${t.runHi}" stroke-width="${r2(w * .3)}" stroke-opacity=".7" stroke-linejoin="round"/>`;
 // the run along the open edge, and the felt pad on its spring behind it. At rest it is straight; Play brings the heads up,
-// and they push the tape and the pad back into the shell (the runtime moves between the two, with the heads)
-const NIP_REST = `M${CAS_ROLL[0][0]} ${RUN_Y} L23.8 ${RUN_Y} L33.8 ${RUN_Y} L38.6 ${RUN_Y} L47.2 ${RUN_Y} L50.2 ${RUN_Y} L53.2 ${RUN_Y} L62.6 ${RUN_Y} L65.8 ${RUN_Y} L76.6 ${RUN_Y} L${CAS_ROLL[1][0]} ${RUN_Y}`;
-const NIP_UP = `M${CAS_ROLL[0][0]} ${RUN_Y} L23.8 ${RUN_Y} L33.8 60.7 L38.6 60.7 L47.2 60.5 L50.2 60.25 L53.2 60.5 L62.6 60.5 L65.8 60.5 L76.6 ${RUN_Y} L${CAS_ROLL[1][0]} ${RUN_Y}`;
+// and they push the tape and the pad back into the shell; the roller carries it on to the capstan (the runtime moves between the two, with the heads)
+const NIP_REST = `M${CAS_ROLL[0][0]} ${RUN_Y} L23.8 ${RUN_Y} L33.8 ${RUN_Y} L38.6 ${RUN_Y} L47.2 ${RUN_Y} L50.2 ${RUN_Y} L53.2 ${RUN_Y} L62.6 ${RUN_Y} L64.2 ${RUN_Y} L65.8 ${RUN_Y} L76.6 ${RUN_Y} L${CAS_ROLL[1][0]} ${RUN_Y}`;
+const NIP_UP = `M${CAS_ROLL[0][0]} ${RUN_Y} L23.8 ${RUN_Y} L33.8 60.7 L38.6 60.7 L47.2 60.5 L50.2 60.25 L53.2 60.5 L62.6 58.1 L64.2 57.85 L65.8 58.1 L76.6 ${RUN_Y} L${CAS_ROLL[1][0]} ${RUN_Y}`;
 const NIP_PAD = 1.75;
 function casNip(d, up) {
   const t = TAPE[d.tape], X = CAS.W / 2, y = RUN_Y - .25;
@@ -1501,14 +1501,25 @@ function casText(k, d = CASD[CAS_ID]) {
   return { small, ts, tx: d.text.x, ty: d.text.y + (T - ts) * .82, gap: T * (d.text.lead || 1.3), maxW: d.text.w };
 }
 /* the deck's head block, seen through the cassette's openings and below its edge: erase head, record/play head with its
-   gap and shield, the rubber pinch roller, all on one carriage. Play raises it into the tape; Stop drops it */
+   gap and shield, on one carriage. Play raises it into the tape; Stop drops it */
 function headBlock(p) {
   const H = CAS.H, id = U(p);
   return `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d9298"/><stop offset=".45" stop-color="#e4e7ea"/><stop offset=".7" stop-color="#b9bec4"/><stop offset="1" stop-color="#7b8086"/></linearGradient>
   <rect x="24" y="${H + 1.4}" width="52" height="5" rx=".8" fill="#2a2b2e"/><rect x="24" y="${H + 1.4}" width="52" height=".6" fill="#fff" opacity=".18"/>
   <rect x="33.6" y="${H - 3}" width="5.2" height="5.6" rx=".6" fill="url(#${id}m)"/>
-  <rect x="47" y="${H - 3.4}" width="6.4" height="6" rx=".9" fill="url(#${id}m)"/><rect x="50.05" y="${H - 3.4}" width=".3" height="2.2" fill="#1a1a1c"/><rect x="46.6" y="${H - 1}" width="7.2" height="2.4" rx=".4" fill="#5b6066"/>
-  <rect x="61.4" y="${H - 3.2}" width="5.6" height="6" rx="1.8" fill="#151517"/><rect x="62" y="${H - 3}" width="1.1" height="5.6" rx=".5" fill="#fff" opacity=".13"/>`;
+  <rect x="47" y="${H - 3.4}" width="6.4" height="6" rx=".9" fill="url(#${id}m)"/><rect x="50.05" y="${H - 3.4}" width=".3" height="2.2" fill="#1a1a1c"/><rect x="46.6" y="${H - 1}" width="7.2" height="2.4" rx=".4" fill="#5b6066"/>`;
+}
+/* the pinch roller, seen end on: black rubber on a steel core, held by its arm. Play swings it up, further than the heads
+   rise: it takes the tape with it and presses it against the capstan, which stands behind the tape. y: where its middle is */
+const PINCH = { x: 64.2, y: 61.55, r: 3.7, drop: 6.45, top: 57, w: 9.9, h: 15 };
+function pinchRoller(p) {
+  const { x, y, r } = PINCH, id = U(p);
+  return `<linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7f848a"/><stop offset=".4" stop-color="#d5d9dc"/><stop offset="1" stop-color="#858a90"/></linearGradient>
+  <radialGradient id="${id}r" cx=".36" cy=".26" r=".8"><stop offset="0" stop-color="#3a3a3c"/><stop offset=".45" stop-color="#1f1f21"/><stop offset="1" stop-color="#0d0d0e"/></radialGradient>
+  <circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id}r)"/><circle cx="${x}" cy="${y}" r="${r - .18}" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width=".25"/>
+  <circle cx="${x}" cy="${y}" r="2.1" fill="#0a0a0b"/><circle cx="${x}" cy="${y}" r="1.9" fill="#a7acb1"/>
+  <path d="M${x - 1.45} ${y + 10} V${y} a1.45 1.45 0 0 1 2.9 0 V${y + 10}Z" fill="url(#${id}a)"/><path d="M${x - 1.45} ${y + 10} V${y} a1.45 1.45 0 0 1 2.9 0 V${y + 10}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".2"/>
+  <circle cx="${x}" cy="${y}" r=".8" fill="#eceff1"/><circle cx="${x}" cy="${y}" r=".8" fill="none" stroke="#53585d" stroke-width=".22"/>`;
 }
 /* cassette layers for any player: interior, both reels, the shell with its label, the song as two lines of the label */
 function addCassette(add0, P, L, st, x, y, k, light, floor) {
@@ -1527,6 +1538,7 @@ function addCassette(add0, P, L, st, x, y, k, light, floor) {
   // (redrawn some 200 times over a song, as the reels change size)
   if (d.clear) add('tapeRun', 'part', x, y, cw, ch, `<g transform="scale(${k})">${tapeLine(tapeRuns([CAS.hubL, CAS.hubR], packRadii(Math.round((st.prog || 0) * 200) / 200), CAS_ROLL), TAPE[d.tape])}${casRollers()}</g>`);
   add('heads', 'part', x, y + (CAS.H - 4) * k, cw, 12 * k, `<g transform="translate(0 ${r2(-(CAS.H - 4) * k)}) scale(${k})">${headBlock(P)}</g>`, { shiftY: engaged ? 0 : 3.4 * k, clip: [0, 0, cw, r2(Math.min(12 * k, floor - y - (CAS.H - 4) * k))] });      // the carriage ends at the holder's floor, never below the door
+  { const q = PINCH, y0 = y + q.top * k; add('pinch', 'part', x + (q.x - q.w / 2) * k, y0, q.w * k, q.h * k, `<g transform="scale(${k}) translate(${r2(q.w / 2 - q.x)} ${-q.top})">${pinchRoller(P)}</g>`, { shiftY: engaged ? 0 : q.drop * k, clip: [0, 0, q.w * k, r2(Math.min(q.h * k, floor - y0))] }); }
   const nip = (up) => `<g transform="scale(${k})">${casNip(d, up)}</g>`;
   add('nip', 'part', x, y, cw, ch, nip(false), { up: engaged, svgStill: nip(engaged) });
   add('cassette', 'label', x, y, cw, ch, `<g transform="scale(${k})">${cas2Over(P, L, st, k)}</g>`);
@@ -1734,6 +1746,9 @@ function cassette3d(l, by, at, s, frame, floor, st, out, pic, door) {
   const bare = (g) => (d.clear && !d.frame ? g.replace(/<g class="rp-pad"[\s\S]*?<\/g>/, '') : `<clipPath id="d3nip"><path d="${open}"/></clipPath><g clip-path="url(#d3nip)">${g}</g>`);
   out.push(Object.assign({}, l, { x: nx, y: ny, svg: bare(l.svg), svgStill: bare(l.svgStill) }));
   const hy = c.y + (CAS.H - 6) * k; pic('heads', 'part', [c.x + 38 * s, hy, 96 * s, 24 * s], '', { kind: 'heads' }, { shiftY: by.heads.shiftY, clip: [0, 0, 96 * s, r2(floor - hy)] });
+  // the pinch roller lies in its opening, behind the shell's front: a clear shell lets the part above the opening shine through
+  const pr = [c.x + (PINCH.x * CAS_K - 8) * s, c.y + PINCH.top * k, 17 * s, 26 * s], cut = d.clear && !d.frame ? 0 : r2(Y(l.y + (CAS.H - NOTCH) * k, -5.5) - pr[1]);
+  pic('pinch', 'part', pr, '', { kind: 'heads', n: 'pinch' }, { shiftY: by.pinch.shiftY, clip: [0, cut, pr[2], r2(floor - pr[1] - cut)], veil: cut ? 0 : r2((Y(l.y + (CAS.H - NOTCH) * k, -5.5) - pr[1])) });
 }
 function studio(md, layers, st) {
   if (!FLAT) { for (const l of layers) delete l.d3; return layers; }
@@ -1747,7 +1762,7 @@ function studio(md, layers, st) {
   const cas3 = (l) => cassette3d(l, by, D.cas, 1, D.door, D.floor, st, out, pic, true);
   for (const l of layers) {
     const n = l.name;
-    if (/^(casBack|reel[LR]Pack|tapeRun|casLight|led_\w+|fled\d|reel[LR]Hub|heads|knobFace|knobSkirt|discLight|drumGloss|glassTop|datLid)$/.test(n)) continue;
+    if (/^(casBack|reel[LR]Pack|tapeRun|casLight|led_\w+|fled\d|reel[LR]Hub|heads|pinch|knobFace|knobSkirt|discLight|drumGloss|glassTop|datLid)$/.test(n)) continue;
     if (n === 'nip') { cas3(l); continue; }
     if (n === 'cassette') {
       if (md !== 'dat') continue;
@@ -1786,7 +1801,7 @@ function studioForm(md, form, layers, st) {
     const n = l.name;
     if (W) {      // the cassette in its window, as in the deck but smaller
       const c = by.cassette, k = X.cas;
-      if (/^(casBack|reel[LR]Pack|tapeRun|casLight|reel[LR]Hub|heads|datLid)$/.test(n) || n === 'cassette' && md !== 'dat') continue;
+      if (/^(casBack|reel[LR]Pack|tapeRun|casLight|reel[LR]Hub|heads|pinch|datLid)$/.test(n) || n === 'cassette' && md !== 'dat') continue;
       if (n === 'nip') { const s = k / CAS_K; cassette3d(l, by, [c.x - CAS3[0] * s, c.y - CAS3[1] * s], s, [W[0] - 2, W[1] - 2, W[2] + 4, W[3] + 4], W[1] + W[3] - WIN_DOOR[md].frame - .5, st, out, pic); continue; }
       if (n === 'cassette') {
         const d = datOf(st), id = st.cas || DAT_ID, s = k / DG.casK, prog = Math.round((st.prog || 0) * 100) / 100, rad = packRadii(prog).map((v) => v * DAT.DK);
@@ -2005,7 +2020,7 @@ function datOver(P, L, st, k) {
   s += `<rect x="${r2(bx)}" y="${ly}" width="${r2(lx + lw - bx)}" height="${lh}" fill="${d.accent}" opacity="${d.paper ? .92 : .9}"/>`;
   s += '<g data-deco="1">' + ptxt(bx + 1.6, ly + 4.6, d.brand, d.brand.length > 7 ? 2.15 : 2.5, F_ARCH, 700, d.bandInk || (d.paper ? '#f6f0e2' : d.label === '#c9a961' ? '#ecd9a6' : '#e8ecf0'), ' letter-spacing=".12"');
   s += ptxt(bx + 1.6, ly + 8.2, d.type, 2.6, F_BARC, 600, d.bandInk || (d.paper ? '#f6f0e2' : d.label === '#c9a961' ? '#ecd9a6' : '#e8ecf0'));
-  s += ptxt(bx + 1.6, ly + 11.4, 'DIGITAL AUDIO', 1.6, F_BARC, 600, d.bandInk || (d.paper ? '#f0e4cc' : d.label === '#c9a961' ? '#e2cd94' : '#c8d2de')) + '</g>';
+  s += ptxt(bx + 1.6, ly + 11.5, 'DIGITAL AUDIO', 2.15, F_BARC, 600, d.bandInk || (d.paper ? '#f0e4cc' : d.label === '#c9a961' ? '#e2cd94' : '#c8d2de')) + '</g>';
   // a writing rule under the title lines
   s += `<line x1="${lx + 2}" y1="${r2(ly + lh - 1.2)}" x2="${r2(bx - 2)}" y2="${r2(ly + lh - 1.2)}" stroke="${d.ink2}" stroke-opacity=".3" stroke-width=".2"/>`;
   // "A" and the arrow that says which way it loads, moulded into the shell
@@ -2856,6 +2871,22 @@ function dialStripOf(sk, P, stations, vw, vh, tuned, STATION) {
   });
   return s + '</g>';
 }
+/* the same dial on a fluorescent display (Vectonic, Technix). Its segments stand still and can only switch: three fixed places for a
+   name (the middle one in brackets), and a row of dots with one bright dot that says how far along the list you are.
+   A glass dial slides, a segment display switches */
+const FIELD_SZ = 9.4, DIAL_DOTS = 61;
+function dialFields(sk, P, stations, vw, vh, tuned, at, step) {
+  if (!stations.length) return dialStripOf(sk, P, stations, vw, vh, tuned, step);
+  const L = sk.L, low = vh < 70, tickY = vh - (low ? 24 : 26), numY = vh - (low ? 5.5 : 7), y = low ? 28 : 39, wOf = (t) => (dotOK(t) ? dotW(t, FIELD_SZ) : textW(t, FIELD_SZ, 700) + .5 * t.length); let s = '';
+  for (let i = 0; i < DIAL_DOTS; i++) s += `<circle cx="${r2(8 + i * (vw - 16) / (DIAL_DOTS - 1))}" cy="${tickY + 6}" r=".75" fill="${rgba(L, .3)}"/>`;
+  [-1, 0, 1].forEach((k) => {
+    const i = at + k, name = stations[i]; if (name == null) return;
+    const x = vw / 2 + k * step, on = i === tuned, T = name.toUpperCase(); let t = T; if (wOf(t) > step - 12) { while (t.length > 3 && wOf(t + '…') > step - 12) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
+    s += `<g data-name="${on ? 'on' : 'off'}">${dotOK(t) ? dotText(P, L, x, y, t, FIELD_SZ, on ? 1 : .6, 'middle') : skinText(sk, P, x, y, t, FIELD_SZ, 700, on ? 1 : .7, 'middle', vw, vh)}</g>`;
+    s += `<text data-scale="1" x="${x}" y="${numY}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" text-anchor="middle" fill="${rgba(mix(L, [255, 244, 220], .35), on ? .95 : .7)}">${i + 1}</text>`;
+  });
+  return s;
+}
 /* ---- the cassette in a portable's window: the same cassette as in the deck, and a small door of the same make over it */
 const WIN_DOOR = {
   silver: { frameScratch: 14, scratchK: 1.8, frame: 7, r: 4, frameStops: '<stop offset="0" stop-color="#e6e8ea"/><stop offset=".5" stop-color="#bfc3c7"/><stop offset="1" stop-color="#9ea3a8"/>', tex: 't_alu', frameTexOp: .55, tint: '#2a2018', tintOp: .1, pin: '#6c7075' },
@@ -2994,7 +3025,11 @@ function formOf(md, form) {
     /* ---- the dial */
     if (dial) {
       const [dx, dy, dw, dh] = dial, mid = dw / 2, low = dh < 70, y0 = low ? 32 : 43, step = F.step || STATION, br_ = r2(step / 2 - 1);
-      add('dialStrip', 'part', dx, dy, dw, dh, dialStripOf(sk, P, st.stations || [], dw, dh, st.tuned, step), { clip: [0, 0, dw, dh], shiftX: -(st.dialX || 0) * step / STATION, wide: true, act: 'dial', fade: r2(Math.max(2, 100 * (dw / 2 - step * 1.5 + 11) / dw)) });      // the scale goes out of the light at both ends (the runtime's mask)
+      if (vf) {
+        const list = st.stations || [], at = Math.max(0, Math.min(list.length - 1, st.dialAt != null ? st.dialAt : st.tuned != null ? st.tuned : 0)), sp = (dw - 16) / (DIAL_DOTS - 1);
+        add('dialStrip', 'part', dx, dy, dw, dh, dialFields(sk, P, list, dw, dh, st.tuned, at, step), { clip: [0, 0, dw, dh], digital: at + 1, act: 'dial' });
+        add('dialDot', 'part', dx + 8 - 3, dy + dh - (low ? 24 : 26) + 3, 6, 6, !list.length ? '' : `<circle cx="3" cy="3" r="2.4" fill="${rgba(L, .6)}" filter="url(#${P}b1)"/><circle cx="3" cy="3" r="1.4" fill="${rgba(tintW(L, .4), 1)}"/>`, { shiftX: r2(sp * Math.round(at / Math.max(1, list.length - 1) * (DIAL_DOTS - 1))), steps: [DIAL_DOTS, sp] });
+      } else add('dialStrip', 'part', dx, dy, dw, dh, dialStripOf(sk, P, st.stations || [], dw, dh, st.tuned, step), { clip: [0, 0, dw, dh], shiftX: -(st.dialX || 0) * step / STATION, wide: true, act: 'dial', fade: r2(Math.max(2, 100 * (dw / 2 - step * 1.5 + 11) / dw)) });      // the scale goes out of the light at both ends (the runtime's mask)
       const red = lohr ? `rgb(${ORANGE})` : '#e33a24', needle = vf
         ? `<path d="M${r2(mid - br_)} 18 h-4 V${dh - (low ? 16 : 22)} h4 M${r2(mid + br_)} 18 h4 V${dh - (low ? 16 : 22)} h-4" fill="none" stroke="${rgba(tintW(L, .2), .9)}" stroke-width="1.2"/>`
         : `<rect x="${mid - 1}" y="${y0}" width="2" height="${dh - y0 - (low ? 13 : 16)}" fill="${red}"/><path d="M${mid - 4} ${y0 - 1} h8 l-4 5z" fill="${red}"/>` + (lohr ? '' : `<rect x="${mid - 3}" y="${y0}" width="6" height="${dh - y0 - 13}" fill="#ff4a2a" opacity=".35" filter="url(#${P}b2)"/>`);
@@ -3029,6 +3064,7 @@ function formOf(md, form) {
       add('artist', 'part', tx, ty + 18, aw, 15, skinText(sk, P, ARABIC.test(ar) ? aw - 1.2 : 1.2, 11.5, ar, 9, 500, .8, 'start', aw, 15), { clip: [0, 0, aw, 15], label: true });
       add('hitInfo', 'hit', tx - 3, ty, aw, 33, '', { act: 'info' });
       if (tm) add('time', 'part', tm[0], tm[1], tm[2], 15, skinText(sk, P, beside ? tm[2] - .6 : 1.2, 11.5, small, 9, 500, .95, beside ? 'end' : 'start', tm[2], 15), { act: 'counter', label: true });
+      if (F.noled) add('stateWord', 'part', 262, 65, 50, 12, glowText(P, L, 48.6, 9, st.playing ? 'PLAY' : st.posS > 0 ? 'PAUSE' : 'STOP', 7.6, 700, .95, 'end', 1));      // (its keys have no lamps: the display says what it does)
       if (F.clock) { const [cx, cy, cwd, sz] = F.clock; add('time', 'part', cx, cy, cwd, Math.max(20, sz + 6), skinTime(sk, P, cwd, sec, st.counterLeft, sz), { act: 'counter', label: true }); }
     }
     if (F.line) {      // the song's position as a line of the display, which you can take hold of

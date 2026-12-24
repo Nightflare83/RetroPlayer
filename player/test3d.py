@@ -25,7 +25,7 @@ CON = """(R)=>{const s=T.st(),q=s.sc*s.dpr,L=(v)=>{v/=255;return v<=.04045?v/12.
 WORDS = """()=>{const s=T.st(),b=s.parts.base.l,e=document.createElementNS('http://www.w3.org/2000/svg','svg'),o={};e.setAttribute('width',b.w);e.setAttribute('height',b.h);e.setAttribute('viewBox',`0 0 ${b.w} ${b.h}`);e.style.cssText='position:fixed;left:0;top:0;visibility:hidden';e.innerHTML=b.svg;document.body.appendChild(e);
   for(const t of e.querySelectorAll('text')){if(t.dataset.scale)continue;const r=t.getBoundingClientRect(),n=t.textContent.trim();if(n&&r.width>3)o[n]=[r.x,r.y+r.height*.2,r.width,r.height*.62]}e.remove();return o}"""
 # the names in the dial at rest: the tuned one and its neighbours. gap: the least room between two, out: how far one reaches into the faded end
-DIAL = """()=>{const p=T.st().parts.dialStrip,b=p.wrap.getBoundingClientRect(),r=[...p.el.querySelectorAll('text:not([data-scale])')].map(e=>e.getBoundingClientRect()).filter(r=>r.x+r.width/2>b.x&&r.x+r.width/2<b.right).sort((a,c)=>a.x-c.x),f=b.width*p.l.fade/100*.55;
+DIAL = """()=>{const p=T.st().parts.dialStrip,b=p.wrap.getBoundingClientRect(),r=[...p.el.querySelectorAll(p.l.digital?'[data-name]':'text:not([data-scale])')].map(e=>e.getBoundingClientRect()).filter(r=>r.x+r.width/2>b.x&&r.x+r.width/2<b.right).sort((a,c)=>a.x-c.x),f=b.width*(p.l.fade||0)/100*.55;
   return {n:r.length,line:r.every(k=>Math.abs(k.y-r[0].y)<1),gap:+Math.min(...r.slice(1).map((k,i)=>k.x-r[i].right)).toFixed(1),out:+Math.max(...r.map(k=>Math.max(b.x+f-k.x,k.right-b.right+f))).toFixed(1)}}"""
 async def forms(pg, md, boot, quiet, upto, base):
     ev = pg.evaluate; act = lambda a: ev("a=>T.I().act(a)", a); pause = pg.wait_for_timeout; dat = md == 'dat'

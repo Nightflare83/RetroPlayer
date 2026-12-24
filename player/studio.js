@@ -11,7 +11,7 @@ const deep = (z) => EYE / (EYE - z), px_ = (x, z) => 280 + (x - 280) * deep(z), 
 const lin = (v) => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }, hex = (h) => [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16)));
 /* what each colourway is made of: the tints of its parts, how much the brushing shows, how far the lens is opened, how
    strong the soft light over it is. bare: bright metal, whose streaks need no taming */
-const BTNS = [[386, 13, 90.4, 16.4], [485, 13, 42.6, 16.4]], BARE = { bare: true, open: .62, amb: .92 };
+const BTNS = [[386, 13, 90.4, 16.4], [485, 13, 42.6, 16.4]], BTNR = BTNS.map((r) => [r[0] + 14, ...r.slice(1)]), BARE = { bare: true, open: .62, amb: .92 };
 const enamel = (body, key, knob, lid, more) => Object.assign({ face: hex(body), key: hex(key), btn: hex(key), knob: hex(knob), door: hex(lid), play: hex('#e2521f'), grain: 0, bare: true, open: .80, amb: 1, gloss: .8 }, more);
 const DT = G.RPE.DG, BS = G.RPE.BAY[0], BX = (x) => G.RPE.BAY[1] + x * BS, BY = (y) => G.RPE.BAY[2] + y * BS;      // the Technix: its keys, and where its transport stands (engine.js)
 const BRASS = [1.85, 1.24, .55], COPPER = [2.25, 1.02, .5];
@@ -20,19 +20,19 @@ const rotor = (deg) => [0, 1, 2, 3, 4, 5].map((i) => { const a = (i * 60 + deg) 
 const DECK = {
   // cas: how far this deck's cassette lies from Vectonic's. door: its picture, and its outline [x, y, w, h, r].
   // zones: [the tint, a rectangle or a circle]; everything else that takes a tint is the face
-  black84: { led: .55, low: .4, cas: [0, 0], door: [15, 39, 210, 156], out: [17.05, 41.05, 205.9, 151.9, 5], logo: [18, 13, 66, 17], zones: BTNS.map((r) => ['btn', r]), pane: .86, room: 1, finish: [
+  black84: { led: .55, low: .4, cas: [0, 0], door: [15, 39, 210, 156], out: [17.05, 41.05, 205.9, 151.9, 5], logo: [18, 13, 66, 17], zones: BTNR.map((r) => ['btn', r]), pane: .86, room: 1, finish: [
     { face: [.052, .0545, .060], door: [.043, .045, .050], btn: [.078, .081, .088], logo: [.80, .815, .84], grain: .105, open: 1, amb: 1 },
     { face: [.58, .59, .605], door: [.36, .37, .385], btn: [.60, .61, .625], logo: [.030, .032, .036], bare: true, grain: .050, open: .62, amb: .92, bay: .8 },
     { face: [.072, .0615, .0535], door: [.058, .050, .0435], btn: [.103, .089, .078], logo: [.80, .755, .70], grain: .10, open: 1, amb: 1 },
     { face: [.079, .091, .106], door: [.063, .073, .085], btn: [.110, .126, .145], logo: [.80, .83, .87], grain: .10, open: 1, amb: 1 } ] },
-  silver: { led: .3, lens: true, cas: [11, 0], door: [18, 38, 226, 156], out: [19.65, 39.65, 222.7, 152.7, 5.2], zones: [...BTNS.map((r) => ['btn', r]), ['key', [21, 204, 314, 32]], ['key', [258, 150, 88, 24]], ['key', [362, 150, 88, 24]], ['knob', [500, 164, 32.4]]], pane: .88, room: 1, finish: [
+  silver: { led: .3, lens: true, cas: [11, 0], door: [18, 38, 226, 156], out: [19.65, 39.65, 222.7, 152.7, 5.2], zones: [...BTNR.map((r) => ['btn', r]), ['key', [21, 204, 314, 32]], ['key', [258, 150, 88, 24]], ['key', [362, 150, 88, 24]], ['knob', [500, 164, 32.4]]], pane: .88, room: 1, finish: [
     Object.assign({ face: [.50, .51, .525], door: [.60, .61, .625], btn: [.66, .67, .685], key: [.66, .67, .685], knob: [.60, .61, .625], grain: .085, bay: .8 }, BARE),
     Object.assign({ face: [.525, .447, .335], door: [.54, .454, .335], btn: [.66, .575, .43], key: [.66, .575, .43], knob: [.60, .48, .30], grain: .075, bay: .8 }, BARE),
     { face: [.060, .064, .071], door: [.088, .093, .102], btn: [.125, .130, .140], key: [.125, .130, .140], knob: [.215, .222, .238], grain: .10, open: 1, amb: 1 },
     { face: [.045, .062, .095], door: [.060, .080, .118], btn: [.40, .41, .425], key: [.40, .41, .425], knob: [.36, .37, .385], grain: .09, open: .92, amb: 1, soft: true } ] },
-  bauhaus: { cas: [198, -15], door: [218, 34, 200, 138], out: [220.65, 36.65, 194.7, 132.7, 5.2], two: true, led: .26, lens: true, zones: [...BTNS.map((r) => ['btn', r]), ...[0, 2, 3, 4, 5].map((i) => ['key', [222.35 + 33.4 * i, 206.35, 24.3, 24.3, 2.1]]), ['play', [255.75, 206.35, 24.3, 24.3, 2.1]], ['knob', [486, 92, 31.6]]], pane: .90, room: 2.1, finish: [
+  bauhaus: { cas: [198, -15], door: [218, 34, 200, 138], out: [220.65, 36.65, 194.7, 132.7, 5.2], two: true, led: .26, lens: true, zones: [...BTNS.map((r) => ['btn', r]), ...[0, 2, 3, 4, 5].map((i) => ['key', [222.35 + 33.4 * i, 209.35, 24.3, 24.3, 2.1]]), ['play', [255.75, 209.35, 24.3, 24.3, 2.1]], ['knob', [495, 92, 31.6]]], pane: .90, room: 2.1, finish: [
     enamel('#d9d5cb', '#e6e1d6', '#e6e3db', '#e0dcd2'), enamel('#3c3a39', '#555352', '#575554', '#464443', { open: 1, dark: true, gloss: .04 }), enamel('#aebaa0', '#d8dfcd', '#cfd7c3', '#b9c4ab', { tinted: true, gloss: .6 }), enamel('#9fb2c0', '#d2dbe1', '#c8d2da', '#abbdca', { tinted: true, gloss: .6 }) ] },
-  dat: { cs: [BX(73.2), BY(20), 1.2 * BS], cas: [0, 0], zones: [...DT.keys.map(([, x, w]) => ['key', [x - .4, DT.keyY - .6, w + .8, DT.keyH + .6]]), ...[0, 1, 2, 3].map((i) => ['key', [24.6 + 62 * i, DT.rowY - .5, 49.8, DT.rowH + 1]]), ...BTNS.map((r) => ['btn', [r[0] - 102, r[1] + DT.rowY - 14, r[2], r[3]]])], room: 1, lamp: [.84, .93, 1.05], led: .30, bay: 2.1, bed: 7, smoke: [BX(14), BY(14), 206 * BS, 140 * BS, 5 * BS, [.20, .213, .232]], pane2: .62, hue: [[...DT.jack, 7.4, [1.55, 1.10, .52]], ...[[43, 112, 15.3, COPPER, 11.75], [43, 112, 3.25, BRASS], [187, 112.4, 6.9, BRASS], [117, 118, 4.05, BRASS, 1.8]].map(([x, y, a, c, b]) => [BX(x), BY(y), a * BS, c, b && b * BS])], finish: [
+  dat: { cs: [BX(73.2), BY(20), 1.2 * BS], cas: [0, 0], zones: [...DT.keys.map(([, x, w]) => ['key', [x - .4, DT.keyY - .6, w + .8, DT.keyH + .6]]), ...[0, 1, 2, 3].map((i) => ['key', [15.6 + 62 * i, DT.rowY - .5, 58.8, DT.rowH + 1]]), ...BTNS.map((r) => ['btn', [r[0] - 114, r[1] + DT.rowY - 14, r[2], r[3]]])], room: 1, lamp: [.84, .93, 1.05], led: .30, bay: 2.1, bed: 7, smoke: [BX(14), BY(14), 206 * BS, 140 * BS, 5 * BS, [.20, .213, .232]], pane2: .62, hue: [[...DT.jack, 7.4, [1.55, 1.10, .52]], ...[[43, 112, 15.3, COPPER, 11.75], [43, 112, 3.25, BRASS], [187, 112.4, 6.9, BRASS], [117, 118, 4.05, BRASS, 1.8]].map(([x, y, a, c, b]) => [BX(x), BY(y), a * BS, c, b && b * BS])], finish: [
     { face: [.141, .144, .151], key: [.196, .200, .209], btn: [.205, .209, .218], grain: .10, open: 1, amb: 1, top: 1.45 },
     { face: [.50, .425, .30], key: [.57, .49, .355], btn: [.57, .49, .355], grain: .075, bare: true, open: .80, amb: .92 },
     { face: [.121, .098, .076], key: [.185, .152, .120], btn: [.185, .152, .120], grain: .075, open: 1, amb: .95, top: 1.7, tray: [.110, .090, .071] },
@@ -44,7 +44,7 @@ const FORM_Z = { W: 410, H: 44, keys: [['playpause', 264, 13, 32, 18], ['ff', 29
 for (const md of Object.keys(DECK)) for (const f of 'SLZ') {
   const D = DECK[md], lohr = md === 'bauhaus', soft = md === 'black84', dat = md === 'dat', vf = soft || dat, X = G.RPE.FORMDEF[md + f] || FORM_Z, btn = [], W = X.win;
   if (X.tools) { const [x, y] = X.tools; btn.push([x - 1, y - 1, 125, 16.4]); } else btn.push([335, 14, 60, 16.4]);
-  if (X.tune) { const [x, y] = X.tune; btn.push([x - 1, y - 1, 100, 16.4]); }
+  if (X.tune) { const [x, y] = X.tune; btn.push([x - 1, y - 1, 104, 16.4]); }
   const keys = soft ? [] : [...X.keys, ...(X.vol || []), ...(X.pads || [])].map(([n, x, y, w, h]) => [lohr && /^play/.test(n) ? 'play' : 'key', [f === 'Z' && md !== 'silver' && n === 'ff' ? x + 2 : x, f === 'Z' && vf ? y + 3 : y, w, h, 2]]);
   DECK[md + f] = Object.assign({}, D, { W: X.W, H: X.H, cs: null, door: null, out: null, hue: null, smoke: null, bed: 1, bay: 1, logo: soft && X.logo ? [X.logo[0] - 2, X.logo[1] - 13, 66, 17] : null, lowIn: X.beds.map((b) => b.slice(0, 4)), sheetH: X.strip || X.H,
     zones: [...btn.map((r) => ['btn', r]), ...keys, ...(dat ? [] : X.knobs.map(([x, y, d]) => ['knob', [x, y, d / 2 + (lohr ? .3 : 1)]]))],
@@ -428,9 +428,9 @@ function dcas(o, q, art, t, shut) {
   const hr = V.img.dhub_a.r, m = Math.round(hr[2] * z0), hubs = [0, 1].map((e) => { const X = Math.round((hr[0] + e * step) * z0 + ox), Y = Math.round(hr[1] * z0 + oy), u = new Float32Array(m * m * 3), tq = new Float32Array(m * m * 3), a = new Float32Array(m * m * 3); for (let y = 0; y < m; y++) for (let x = 0; x < m * 3; x++) { const s = ((Y - y0 + y) * w + X - x0) * 3 + x, f = y * m * 3 + x; u[f] = under[s]; tq[f] = Tr[s]; a[f] = Ad[s]; } return { x: X / q, y: Y / q, n: m, u, t: tq, a }; });
   return { pic: out, hubs, LA, V, room: 1, fr: V.hub, pre: 'dhub_', turns: false, mid: [m / 2, m / 2], hole: 0, rim: 0, u: DK * .56 * z0, col: d.hub === 'clear' ? [.5, .52, .54] : HUBC[d.hub] || HUBC.white };
 }
-/* the head block, a picture of its own that rises into the tape and drops */
-function heads(o, q, clipH) {
-  const V = view(o), LA = lamps(o), rm = LA.dk.room, [z0] = seat(LA.dk, q), r = V.img.heads_a.r, w = Math.round(r[2] * z0), h = Math.round(Math.min(r[3], clipH || r[3]) * z0), x0 = r[0] * z0, y0 = r[1] * z0, A = bytes(V, 'heads_amb', x0, y0, w, h, z0), B = bytes(V, 'heads_bay', x0, y0, w, h, z0), M = bytes(V, 'heads_a', x0, y0, w, h, z0), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data;
+/* the head block and the pinch roller, each a picture of its own that rises into the tape and drops */
+function heads(o, q, n = 'heads') {
+  const V = view(o), LA = lamps(o), rm = LA.dk.room, [z0] = seat(LA.dk, q), r = V.img[n + '_a'].r, w = Math.round(r[2] * z0), h = Math.round(r[3] * z0), x0 = r[0] * z0, y0 = r[1] * z0, A = bytes(V, n + '_amb', x0, y0, w, h, z0), B = bytes(V, n + '_bay', x0, y0, w, h, z0), M = bytes(V, n + '_a', x0, y0, w, h, z0), c = cvs(w, h), cx = c.getContext('2d'), im = cx.createImageData(w, h), d = im.data;
   for (let i = 0, k = 0; i < w * h; i++, k += 4) { const al = M.d[i]; if (!al) continue; const z = 255 / al * .86, a = A.l[A.d[i]] * z * rm, b = B.l[B.d[i]] * z; d[k] = film(a * LA.amb[0] + b * LA.bay[0]) + .5; d[k + 1] = film(a * LA.amb[1] + b * LA.bay[1]) + .5; d[k + 2] = film(a * LA.amb[2] + b * LA.bay[2]) + .5; d[k + 3] = al; }
   cx.putImageData(im, 0, 0); return { pic: c, x: r[0], y: r[1], w: w / q, h: h / q };
 }

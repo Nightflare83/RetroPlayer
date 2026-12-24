@@ -2,13 +2,13 @@
 meters in polished frames, piano keys that stand out of their bed, interlocking push buttons, a knurled knob."""
 TH=3.2; bezM=anod('bez',1.,.15,.3); keyO=anod('okey',1.,.30,.72); latM=anod('lat',1.,.30,.72)
 skM=anod('skirt',1.,.30,.0); capM=anod('capm',1.,.26,.6)
-door=(20,40,222,152,5); met=[(256,42,94,58,3),(360,42,94,58,3)]; cnt=(474,44,60,22,2.5); info=(256,108,198,18,4); lat=[(257,149,90,26,2.5),(361,149,90,26,2.5)]
-kbed=(20,203,316,34,2.5); wells=[(385,12,92,18,3),(484,12,44,18,3)]; lamps_=[(480,94),(480,110)]; kn=(500,164)
+door=(20,40,222,152,5); met=[(256,42,94,58,3),(360,42,94,58,3)]; cnt=(481,44,60,22,2.5); info=(256,108,198,18,4); lat=[(257,149,90,26,2.5),(361,149,90,26,2.5)]
+kbed=(20,203,316,34,2.5); wells=[(399,12,92,18,3),(498,12,44,18,3)]; lamps_=[(487,94),(487,110)]; hl=(317,197.5); kn=(500,164)
 G=.30; edgeB=.9
 # the panel in two pieces, so that a real groove runs under the maker's name
 plate('top',rr(0,0,W,31.4-G,2.4,8),[rr(*w) for w in wells],-TH,0,face,.45,4)
 sl=(361.6,215.1,116.8,4.8,2.3)
-plate('mid',rr(0,31.4+G,W,H-31.4-G,2.4,8),[rr(*w) for w in [grow(door,.9),*met,cnt,info,*lat,kbed,sl]]+[circ(x,y,4.0,48) for x,y in lamps_],-TH,0,face,.45,4)
+plate('mid',rr(0,31.4+G,W,H-31.4-G,2.4,8),[rr(*w) for w in [grow(door,.9),*met,cnt,info,*lat,kbed,sl]]+[circ(x,y,4.0,48) for x,y in lamps_]+[circ(*hl,2.35,32)],-TH,0,face,.45,4)
 box('chassis',1.5,1.5,W-3,H-3,-60,-TH-26,wellM,.5,1.5); box('rib',2,29.5,W-4,4,-TH-2,-TH-.3,wellM,.1,.2)
 ring('ch',.0,.0,W,H,2.4,-1.0,-.55,.03,edge) if False else None
 def rim(w,t=.75,d=.65): ring('ch',w[0]+.1,w[1]+.1,w[2]-.2,w[3]-.2,w[4]-.1,t,-d,.05,edge)
@@ -16,7 +16,7 @@ for w in (*wells,cnt,info,*lat,kbed): rim(w)
 rim(grow(door,.9),.8,.7); rim(sl,.4,.4)
 def well(w,d,m=None): recess('well',*w,-d,-.6,m or wellM)
 [well(w,9) for w in wells]; [well(w,12) for w in lat]; well(kbed,14); well(sl,5)
-well(cnt,9); box('drumbed',477,46,54,18,-8,-3,wellM,.5,1)
+well(cnt,9); box('drumbed',484,46,54,18,-8,-3,wellM,.5,1)
 for i,(x,y) in enumerate(((9,9),(W-9,9),(9,H-9),(W-9,H-9))): pscrew(x,y,(.35,1.1,1.9,.6)[i],mat=spun('scrm%d'%i,x,y,0,.46,.72,.30))      # satin, turned: a polished head would only mirror the lamp
 # the meters: a card behind glass, two small lamps under it, a polished frame round it
 for x,y,w,h,r in met:
@@ -30,6 +30,7 @@ if JOB in('A','B'): glow(262,112,180,10,.55)
 lensM=lens('lensm',(.05,.028,.014),9.)
 for x,y in lamps_:
     lathe('lring',x,y,[(4.7,-.05),(4.5,.7),(4.1,.9),(3.7,.6),(3.4,-1.0)],edge,48,30,False); group(lathe('lampl',x,y,[(3.4,-1.0),(3.2,.2),(2.7,1.1),(1.9,1.8),(1.0,2.15),(.3,2.25)],lensM,40,80),'led')
+dot(*hl,lensM,seat=wellM)      # liked: a small lamp above the heart
 # interlocking push buttons: one bank for shuffle, one for repeat
 t=-2.6 if DOWN else 0
 for lx in (260,364):
@@ -37,7 +38,7 @@ for lx in (260,364):
         cap('lat',lx+29*j+.2,152.2,25.6,19.6,1.8,-12,4.6+t,latM,1.1,.35,(.70,2.6)); group(lathe('ll',lx+29*j+13,158.9,[(1.55,4.0+t),(1.45,4.7+t),(.9,5.0+t),(.2,5.1+t)],lensM,28,80),'led')
 x=kbed[0]+3
 for n,w in __import__('layout').OZ_KEYS: cap('okey',x+.2,206.2,w-.4,27.6,1.8,-14,6.2+t*1.25,keyO,1.3,.45,(.70,4.6)); x+=w+3
-btns(385,12,btnM)
+btns(399,12,btnM)
 # the volume knob: a knurled skirt, a turned face with a cut edge
 TURN=(*kn,LAYOUT['silver']['knobN'][0]/LAYOUT['silver']['knobN'][1]); hubparts=[]
 g=[]

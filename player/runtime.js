@@ -760,7 +760,7 @@
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
-    if (S.form === 'L') { st.stations = stations().map((s) => s.name); const hold = ST.mode === 'rest' ? pendingIndex() : -1; st.tuned = ST.mode !== 'rest' ? nearest() : hold >= 0 ? hold : tunedIndex(); if (st.tuned < 0) st.tuned = null; }
+    if (S.form === 'L') { st.dialAt = nearest(); st.stations = stations().map((s) => s.name); const hold = ST.mode === 'rest' ? pendingIndex() : -1; st.tuned = ST.mode !== 'rest' ? nearest() : hold >= 0 ? hold : tunedIndex(); if (st.tuned < 0) st.tuned = null; }
     return st;
   }
 
@@ -906,7 +906,7 @@
   }
   const dprOf = () => ((doc.defaultView || window).devicePixelRatio) || 1;
   const GLASS = /^(door|vuglass\d|dispGlass|npGlass|counterGlass)$/;
-  const ANIMATED = /^(reel[LR]Hub|record|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|drum\d|fly(Skirt|Pointer)|spec|datMech|drumHeads|drumBlur|datTest)$/;
+  const ANIMATED = /^(reel[LR]Hub|record|needle\d|title|info|vfdTitle|stripText|casTitle|casArtist|bars|levelPointer|dialStrip|dialDot|drum\d|fly(Skirt|Pointer)|spec|datMech|drumHeads|drumBlur|datTest)$/;
   // of these, the ones that move all the time have a layer of their own from the start; a line of text gets one while it scrolls (marqueeOf)
   const OWN_LAYER = /^(reel[LR]Hub|record|needle\d|levelPointer|dialStrip|fly(Skirt|Pointer)|drumHeads)$/;
   const MARQUEES = ['title', 'info', 'vfdTitle', 'stripText', 'casTitle', 'casArtist'];
@@ -1009,7 +1009,7 @@
     } else if (d.kind === 'dcas') {      // the DAT cassette, open in the deck or (shut) as it looks outside it
       const art = await inkOf(`<g transform="translate(${((d.at ? d.at[0] : 73.2) - l.x).toFixed(3)} ${((d.at ? d.at[1] : 20) - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P); if (!alive()) return null;
       r = D3.dcas(o, q, art, { d: d.d, radii: d.radii, runs: d.runs }, d.shut);
-    } else if (d.kind === 'heads') r = D3.heads(o, q);
+    } else if (d.kind === 'heads') r = D3.heads(o, q, d.n);
     else if (d.kind === 'card') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return null; r = D3.card(o, q, rect, ink); }
     else if (d.kind === 'glass') r = D3.glass(o, q, d.r);
     else if (d.kind === 'shade') r = D3.shade(o, q, rect);
@@ -1140,8 +1140,10 @@
       if (l.fade) wrap.style.maskImage = wrap.style.webkitMaskImage = ((f) => `linear-gradient(90deg,transparent ${f * .1}%,rgba(0,0,0,.7) ${f * .55}%,#000 ${f}%,#000 ${100 - f}%,rgba(0,0,0,.7) ${100 - f * .55}%,transparent ${100 - f * .1}%)`)(l.fade);      // the dial's scale goes out of the light at both ends
       if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
       let el;
+      const shut = l.clip && (l.clip[0] || l.clip[1]) ? (e) => { e.style.left = -l.clip[0] * sc + 'px'; e.style.top = -l.clip[1] * sc + 'px'; } : () => {};      // cut on its left or upper side: what is inside stays where it was
+      if (l.veil) wrap.style.maskImage = wrap.style.webkitMaskImage = `linear-gradient(rgba(0,0,0,.45) ${l.veil * sc}px,#000 ${l.veil * sc}px)`;
       if (l.d3) {      // a picture of the 3D mode
-        el = doc.createElement('canvas'); el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px'; if (!/^(hub|motor)$/.test(l.d3.kind)) plain(el); sharp(el, box, l, false);
+        el = doc.createElement('canvas'); el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px'; if (!/^(hub|motor)$/.test(l.d3.kind)) plain(el); sharp(el, box, l, false); shut(el);
         wrap.appendChild(el); r.appendChild(wrap); parts[l.name] = { wrap, el, l, svg: l.svg };
         continue;
       }
@@ -1308,7 +1310,6 @@
         else {
           p.el.innerHTML = l.svg; p.mq = null; p.cut = false;
           if (!calm()) settleKey(p, was, l); else p.el.style.translate = '';
-          if (!calm() && /^swName\d$/.test(l.name)) p.el.animate([{ opacity: .2 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
         }
       }
       p.l = l;
@@ -1373,12 +1374,13 @@
   /* light and crystal have their own pace. A bulb's filament takes a moment to glow and a moment to die (Ozaki); liquid
      crystal turns slowly, so the last digit lingers for a blink (Lohr). LEDs and fluorescent displays switch at once */
   function cooling(p, l) {
-    const bulb = S.model === 'silver' && /^lamp(Play|Left)$/.test(l.name), lcd = S.model === 'bauhaus' && l.name === 'time';
-    if (!bulb && !lcd || p.el.tagName.toLowerCase() !== 'svg') return;
+    const bulb = S.model === 'silver' && /^lamp(Play|Left)$/.test(l.name), lcd = S.model === 'bauhaus' && l.name === 'time', dial = l.digital && l.digital !== p.l.digital;      // (on a fluorescent dial the old names go dark for a moment before the new ones are there)
+    if (!bulb && !lcd && !dial || p.el.tagName.toLowerCase() !== 'svg') return;
     for (const g of p.wrap.querySelectorAll('.rp-ghost')) g.remove();
     const g = p.el.cloneNode(true); g.classList.add('rp-ghost'); g.style.pointerEvents = 'none'; p.wrap.appendChild(g);
-    const ms = bulb ? 190 : 130;
+    const ms = bulb ? 190 : dial ? 100 : 130;
     g.animate([{ opacity: lcd ? .75 : 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
+    if (dial) { p.el.animate([{ opacity: 0 }, { opacity: 0, offset: .99 }, { opacity: 1 }], { duration: 60 }); return; }
     p.el.animate([{ opacity: lcd ? .3 : 0 }, { opacity: 1 }], { duration: ms, easing: bulb ? 'ease-in' : 'ease-out' });
   }
   /* Lohr's tonearm. The needle never slides across the record and never rests on one that stands still: the arm is lifted
@@ -1428,7 +1430,7 @@
     else if (/^(cap_)?slider\d$/.test(l.name)) p.el.style.transition = 'transform .12s cubic-bezier(.3,.7,.4,1)';
     else if (/^src(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .16s cubic-bezier(.3,1.4,.5,1)';
     else if (/^(cap_)?seekCap$/.test(l.name)) p.el.style.transition = 'none';
-    else if (l.name === 'heads') p.el.style.transition = calm() ? 'none' : 'transform .15s cubic-bezier(.3,.8,.3,1)';      // the head block snaps up into the tape
+    else if (l.name === 'heads' || l.name === 'pinch') p.el.style.transition = calm() ? 'none' : 'transform .15s cubic-bezier(.3,.8,.3,1)';      // the head block and the roller snap up into the tape
     else if (GLASS.test(l.name) && !l.d3) { p.el.style.transform = `translateX(${(ui.glassX * sc).toFixed(2)}px)`; return; }
     p.el.style.transform = t.trim();
   }
@@ -1634,10 +1636,17 @@
   function updateDial() {
     if (!stage) return;
     const p = stage.parts.dialStrip; if (!p) return;
-    p.el.style.transform = `translateX(${(-ST.x * dialK() * stage.sc).toFixed(2)}px)`;
+    if (p.l.digital) dialDot(); else p.el.style.transform = `translateX(${(-ST.x * dialK() * stage.sc).toFixed(2)}px)`;
     const fly = ['flySkirt', 'flyPointer'].map((n) => stage.parts[n]);
     const ang = 20 + ST.x / RPE.STATION * 120;
     fly.forEach((f) => { if (f) { f.el.style.transition = 'none'; f.el.style.transformOrigin = `${f.l.origin[0] * stage.sc}px ${f.l.origin[1] * stage.sc}px`; f.el.style.transform = `rotate(${ang.toFixed(2)}deg)`; } });
+  }
+
+  // a fluorescent dial has no moving parts: the bright dot in its row goes from dot to dot, at most twelve times a second
+  function dialDot() {
+    const d = stage.parts.dialDot; if (!d) return; const [n, w] = d.l.steps, at = Math.round(ST.x / Math.max(1, (stations().length - 1) * RPE.STATION) * (n - 1)), now = performance.now(); if (at === d.at) return;
+    if (now - (d.t || 0) < 82) { cancel(d.late); d.late = later(() => { if (stage && stage.parts.dialDot === d) dialDot(); }, 90); return; }
+    d.at = at; d.t = now; d.el.style.transform = `translateX(${(at * w * stage.sc).toFixed(2)}px)`;
   }
 
   /* one frame loop, run only while something needs it */
@@ -2121,7 +2130,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     const sh = st.shade; if (sh) { swing(sh); sh.wrap.style.transition = fast ? 'none' : `${tr}, opacity ${open ? mech.open : mech.close}`; sh.wrap.style.opacity = open ? '.2' : '0'; }
     if (st.d3door) {      // the heads stay in the deck, and so do the spindles: behind the door they are out of sight
       for (const n of ['reelLHub', 'reelRHub']) if (p[n]) swing(p[n]);
-      const h = p.heads; if (h) { h.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? '0s' : '.26s'}`; h.wrap.style.opacity = open ? '0' : '1'; }
+      for (const h of [p.heads, p.pinch]) if (h) { h.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? '0s' : '.26s'}`; h.wrap.style.opacity = open ? '0' : '1'; }
       drawHubs(st, true);
     }
   }

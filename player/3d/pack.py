@@ -42,7 +42,7 @@ if MODEL=='tapes':
     SC=round(load(R+'inO.exr')['Combined.A'].shape[1]/CAS[2]); r=box(CAS); c=load(R+'irrcas.exr'); [enc('ci_'+g,gray(grp(c,g))/.8,r,1.6,q=95) for g in ('amb','C','bay')]
     shells(('O1','O2','O3','O4','C1','C2','C3'),(('amb',.5),('C',.8),('bay',.5)),r,'s',False)
     for n in ('inO','inC'): c=load(R+n+'.exr'); [enc('%s_%s'%(n,g),gray(grp(c,g)),r,mx,q=93) for g,mx in (('amb',.6),('bay',.12))]
-    sprite('pack','pack',(hub[0]-42,hub[1]-43,86,86),(('amb',None),('bay',None))); sprite('heads','heads',(CX+38,CY+(ch-6)*K,96,24),(('amb',1.4),('bay',.4))); turning('hub[0-9][0-9].exr','hub',(hub[0]-19,hub[1]-20,40,40),(('amb',1.4),('bay',.5)))
+    sprite('pack','pack',(hub[0]-42,hub[1]-43,86,86),(('amb',None),('bay',None))); sprite('heads','heads',(CX+38,CY+(ch-6)*K,96,24),(('amb',1.4),('bay',.4))); sprite('pinch','pinch',(CX+64.2*K-8,CY+57*K,17,26),(('amb',1.4),('bay',.4))); turning('hub[0-9][0-9].exr','hub',(hub[0]-19,hub[1]-20,40,40),(('amb',1.4),('bay',.5)))
 elif MODEL[-1]=='U':
     # the settings drawer: the pieces, and the plain panel (small: it is only light)
     fs=['_w','_k'] if LAY.get('two') else ['']; SC=4; r=(0,0,LAY['W']*SC,LAY['H']*SC)

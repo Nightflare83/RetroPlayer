@@ -152,6 +152,10 @@ def pscrew(x,y,a,r=2.6,mat=None):
     # a countersunk panel screw with its slot
     mat=mat or steel; lathe('screw',x,y,[(r+.5,-.02),(r+.25,-.5),(r,-.9),(r,-.3),(r-.35,.12),(r*.4,.3)],mat,48); c_,s_=cos(a),sin(a); L_,w_=r-.45,.42
     mesh('slot',[P(x+c_*i*L_-s_*j*w_,y+s_*i*L_+c_*j*w_,.32) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))],[(0,1,2,3)],black0)
+def dot(x,y,m,z=0,r=1.9,seat=None):
+    # a small round lamp, sunk into the front or into a key's cap
+    if seat: recess('lw',x-r-.45,y-r-.45,2*r+.9,2*r+.9,r+.449,-3,-.5,seat)
+    group(lathe('lampl',x,y,[(r+.15,z-2.0),(r+.05,z-.3),(r*.8,z+.3),(r*.45,z+.65),(.1,z+.8)],m,32,80),'led')
 def btns(wx,by,mat,wells=True):
     # S M L and settings, minimise and close: the same six small buttons on every deck
     d=-1.4 if DOWN else 0

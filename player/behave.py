@@ -18,7 +18,7 @@ async def page(p,md,f,d3,**kw):
     g.act=lambda a:g.evaluate("a=>I.act(a)",a); g.done=b.close; return g
 async def tune(p,md):
     g=await page(p,md,'L',False)
-    r=await g.evaluate("(()=>{const t=trace(3200,()=>{const s=I.stage.parts.dialStrip.el,q=[...s.querySelectorAll('text')].filter(t=>t.getAttribute('font-weight')==='700').map(t=>t.textContent);return [q.join('|'),I.ST.mode,I.ST.pending?1:0]});I.act('tune:+');return t})()")
+    r=await g.evaluate("(()=>{const t=trace(3200,()=>{const s=I.stage.parts.dialStrip.el,q=[...s.querySelectorAll('text')].filter(t=>t.getAttribute('font-weight')==='700').map(t=>t.textContent).concat([...s.querySelectorAll('[data-name=on] [data-text]')].map(t=>t.dataset.text));return [q.join('|'),I.ST.mode,I.ST.pending?1:0]});I.act('tune:+');return t})()")
     lit=[]; [lit.append(v[0]) for _,v in r if not lit or lit[-1]!=v[0]]
     check(f'{md}: after tuning the light goes to the new station and stays there',len(lit)<=2 and r[-1][1][1]=='rest' and not r[-1][1][2],r)
     # Spotify that does not answer: the dial goes back

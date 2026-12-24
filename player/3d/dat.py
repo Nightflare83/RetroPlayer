@@ -34,15 +34,17 @@ if BODY:
     keyT=anod('tkey',1.,.31,.80); glassM=M('gsheet',Base_Color=(.0032,.0034,.0038),Roughness=.03,IOR=1.5)
     hole=[] if JOB=='G' else [rr(*LAY['win'],5*BAY[0],10)]
     plate('gsheet',rr(0,0,W,179,2.4,8),hole,-3,0,glassM,.35 if JOB=='G' else .22,4)
-    leds=[(x+w/2,185) for n,x,w in DT_KEYS if n in('power','play','pause','heart')]; ROW=223.1; fl=[(18.6+62*i,ROW+6.5) for i in range(4)]; fk=[(25+62*i,ROW,49,13) for i in range(4)]; wells=[(283,ROW-2,92,18,3),(382,ROW-2,44,18,3)]; jk=(450,199); kn=(518,207); kk=.85
-    plate('top',rr(0,181.2,W,H-181.2,2.4,8),[rr(x-.55,189.45,w+1.1,18.5,2.6) for n,x,w in DT_KEYS]+[rr(x-.5,y-.5,w+1,h+1,2.4) for x,y,w,h in fk]+[rr(*w) for w in wells]+[circ(x,y,2.35,32) for x,y in leds+fl]+[circ(*jk,6.9,64)],-3.2,-.2,face,.5,4)
+    leds=[(x+w/2,185) for n,x,w in DT_KEYS if n in('power','play','pause','heart')]; ROW=223.1; fk=[(16+62*i,ROW,58,13) for i in range(4)]; fl=[(21.6+62*i,ROW+6.3) for i in range(3)]; wells=[(271,ROW-2,92,18,3),(370,ROW-2,44,18,3)]; jk=(461,199); kn=(527.5,207); kk=.85
+    plate('top',rr(0,181.2,W,H-181.2,2.4,8),[rr(x-.55,189.45,w+1.1,18.5,2.6) for n,x,w in DT_KEYS]+[rr(x-.5,y-.5,w+1,h+1,2.4) for x,y,w,h in fk]+[rr(*w) for w in wells]+[circ(x,y,2.35,32) for x,y in leds]+[circ(*jk,6.9,64)],-3.2,-.2,face,.5,4)
     box('chassis',1.5,1.5,W-3,H-3,-64,-34,wellM,.5,1.5); box('rib',2,177,W-4,6,-6,-3.4,wellM,.1,.2)
     for w in wells: ring('ch',w[0]+.1,w[1]+.1,w[2]-.2,w[3]-.2,2.9,.5,-.65,-.16,edge); recess('well',*w,-9,-.8,wellM)
     for n,x,w in DT_KEYS: recess('well',x-.55,189.45,w+1.1,18.5,2.6,-9,-.8,wellM); cap('tkey',x,190,w,17.4,2.1,-9,(1.5 if DOWN else 3.9),keyT,1.0,.4)
     for x,y,w,h in fk: recess('well',x-.5,y-.5,w+1,h+1,2.4,-9,-.8,wellM); cap('tkey',x,y,w,h,2.1,-9,(.9 if DOWN else 2.7),keyT,.85,.25)
     lensM=lens('lensm',(.022,.022,.024),9.)
-    for x,y in leds+fl: recess('lw',x-2.3,y-2.3,4.6,4.6,2.299,-3,-.6,wellM); group(lathe('lampl',x,y,[(2.05,-2.2),(1.95,-.3),(1.55,.35),(.9,.75),(.2,.9)],lensM,32,80),'led')
-    btns(283,ROW-2,btnM)
+    for x,y in fl:      # each function key carries its own lamp, at its left end
+        z=.65 if DOWN else 2.45; cyl('lseat',x,y,2.15,z-.5,z+.12,black0,.05); dot(x,y,lensM,z+.1,1.55)
+    for x,y in leds: recess('lw',x-2.3,y-2.3,4.6,4.6,2.299,-3,-.6,wellM); group(lathe('lampl',x,y,[(2.05,-2.2),(1.95,-.3),(1.55,.35),(.9,.75),(.2,.9)],lensM,32,80),'led')
+    btns(271,ROW-2,btnM)
     # the headphone socket, turned from brass and gilt; the output knob, smooth and black
     gold=spun('gold',*jk,0,.20,.5,.7); gold.b.inputs[0].default_value=(.80,.56,.22,1)
     lathe('jack',*jk,[(6.8,-1.5),(6.8,1.2),(6.4,1.7),(5.3,1.8),(4.5,1.2),(3.7,.9),(3.15,.4),(3.1,-9)],gold,96,30,False); lathe('jackh',*jk,[(3.3,-8.8),(.1,-8.9)],black0,32)

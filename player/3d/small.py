@@ -12,6 +12,8 @@ def smalls(mat):
     for x,y,w,l_ in LAY['btn']:
         cap('btn',x+.25,y+.2,w-.5,13.4,2,-9,2.2+d,mat,.9,.15)
         if l_: group(cyl('bl',x+w-(3.6 if w==20 else 5.5),y+(3.6 if w==20 else 6.0),1.35,0+d,2.6+d,lit,.3),'led')
+# the small lamps beside the keys, and the slot the album's printed card lies in
+lampsD=LAY.get('lamps') or []; cardR=(*LAY['card'],3) if LAY.get('card') else None
 # the seek slot (x, y, width) and its place among the openings
 slot=(seek[0],seek[1]+.5,seek[2],4,2-.001) if seek else None
 hubparts=[]; KN=int(args.get('which',0))
@@ -41,8 +43,9 @@ def tray(w,d,s,glz=(-3.4,-1.4)):
 def casdoor(fr,z1):
     # the cassette's window: a frame of the player's own metal round a pane, over a dark bay. It never opens: the small
     # players have no Eject, so it is closed in every picture
-    x,y,w,h=cwin; q_=.7; o_=(x+q_,y+q_,w-2*q_,h-2*q_); i_=(x+fr,y+fr,w-2*fr,h-2*fr); rim((*cwin,5),.6,.55)
-    recess('bay',x-1.5,y-1.5,w+3,h+3,5,-22,-1.2,bayM); plate('dframe',rr(*o_,4.4),[rr(*i_,3)],-3.6,z1,doorM,.8,5)
+    x,y,w,h=cwin; q_=.8; o_=(x+q_,y+q_,w-2*q_,h-2*q_); i_=(x+fr,y+fr,w-2*fr,h-2*fr); rim((*cwin,5),.6,.55); nw=min(36,o_[2]*.2); f_=fr-.8; gp=(x+w/2-nw/2,o_[1]+f_*.22,nw,max(3,f_*.42),max(1.5,f_*.21)-.001)
+    recess('gripd',*gp,.2,z1-.3,doorM if oz else wellM); [box('hinge',o_[0]+o_[2]*k-6,o_[1]+o_[3]-3.3,12,2.5,z1-.5,z1+.9,doorM,.4,1.0) for k in (.18,.82)]      # the finger's notch, and the two hinge clips
+    recess('bay',x-1.5,y-1.5,w+3,h+3,5,-22,-1.2,bayM); plate('dframe',rr(*o_,4.4),[rr(*i_,3),rr(*gp)],-3.6,z1,doorM,.8,5)
     ring('dtrim',i_[0]+.8,i_[1]+.8,i_[2]-1.6,i_[3]-1.6,2.5,1.0,-.6,z1-.6,edge); plate('window',rr(i_[0]-.1,i_[1]-.1,i_[2]+.2,i_[3]+.2,2.9),[],-2.3,-.2,acryl,.4,3)
 def ylathe(name,x,z,prof,mat,n=40,ang=40):
     # a turned part that lies along the front: the profile is (y, radius)
@@ -59,7 +62,9 @@ def rings(m,x,y,base,amount,scale=210):
     mr=m.n('ShaderNodeMapRange'); m.l(nz.outputs[0],mr.inputs[0]); mr.inputs[1].default_value=.25; mr.inputs[2].default_value=.75; mr.inputs[3].default_value=base*(1-amount); mr.inputs[4].default_value=base*(1+amount)
     cc=m.n('ShaderNodeCombineColor'); [m.l(mr.outputs[0],cc.inputs[i]) for i in range(3)]; m.l(cc.outputs[0],m.inp('Base Color')); return m
 if oz or ve:
-    holes=[rr(*w) for w in [*wells,*beds,*wins]]
+    holes=[rr(*w) for w in [*wells,*beds,*wins,*([cardR] if cardR else [])]]+[circ(x,y,2.35,32) for n,x,y in lampsD]
+    if cardR: recess('mbox',*cardR,-5,-.5,wellM); pane('card',*cardR[:4],-3.2,cardM); pane('mglass',cardR[0]-.3,cardR[1]-.3,cardR[2]+.6,cardR[3]+.6,-1.0,filt); rim(cardR,.9,.75)
+    if lampsD: lensO=lens('lensm',(.05,.028,.014),9.); [dot(x,y,lensO,seat=wellM) for n,x,y in lampsD]
     if cwin: holes.append(rr(*cwin,5))
     if dial: holes.append(rr(*dial,4))
     if met: holes+=[rr(*m,3) for m in met]
@@ -118,10 +123,11 @@ if lo:
     if gh: x0,y0=min(g[0] for g in gh)-4,min(g[1] for g in gh)-4; plate('cloth',rr(x0,y0,max(g[0]+g[2] for g in gh)+4-x0,max(g[1]+g[3] for g in gh)+4-y0,2),[],-9,-7.5,darkP,.2,2)
     ks=[(x+.0,y+.0,w,h,2.0) for n,x,y,w,h in keys_]
     boxes=[*[(w,.8) for w in wells],*[(grow(c_,2.0),.5) for c_ in cards],*[(k,.8) for k in ks]]+([(slot,.6)] if slot else [])+[(g,.45) for g in gh]
-    sr=[(x,y,d/2+2.2) for x,y,d in knobs]
-    sheet('top',rr(E0,E0,W-2*E0,H-2*E0,R0-E0,36),[rr(*grow(b,t_),10) for b,t_ in boxes]+[rr(x-r-.875,y-r-.875,2*r+1.75,2*r+1.75,r+.874,36) for x,y,r in sr],enam)
+    sr=[(x,y,d/2+2.2) for x,y,d in knobs]; lensO=lens('lenso',(.07,.028,.014),9.); [dot(x,y,lensO,r=1.8,seat=darkP) for n,x,y in lampsD]; dl=[(x-2.35,y-2.35,4.7,4.7,2.349) for n,x,y in lampsD]
+    sheet('top',rr(E0,E0,W-2*E0,H-2*E0,R0-E0,36),[rr(*grow(b,t_),10) for b,t_ in boxes]+[rr(x-r-.875,y-r-.875,2*r+1.75,2*r+1.75,r+.874,36) for x,y,r in sr]+[circ(x,y,2.75,32) for n,x,y in lampsD],enam)
     lips('lipb',[(0,0,W,H,R0)],E0/1.25,20,enam,outer=True,n=12)
     for b,t_ in boxes: lips('lipb',[b],t_*.8,3.0,enam,n=7)
+    for d_ in dl: lips('lipb',[d_],.4,2,enam,n=5)
     if sr: lips('lipb',[(x-r,y-r,2*r,2*r,r-.001) for x,y,r in sr],.7*.8,3,enam,n=7)
     box('chassis',4,4,W-8,H-8,-60,-34,wellM,.5,max(2,R0-6)); [well(w,9) for w in wells]; [well(k,9) for k in ks]; smalls(pl)
     if slot: well(slot,4.2)
@@ -132,9 +138,9 @@ if lo:
     if rec:
         # the record player: a turned aluminium platter with a rubber mat, a single of black vinyl, the arm's pillar and its rest.
         # What turns is only the label, which the player draws: the light on the grooves stands still
-        x,y,r=rec; Rp=r+7; lab=r*.46; al=rings(spun('plat',x,y,0,.30,.86,.62),x,y,.62,.10)
+        x,y,r=rec; Rp=r+7; lab=r*.513; al=rings(spun('plat',x,y,0,.30,.86,.62),x,y,.62,.10)
         lathe('plat',x,y,[(Rp,-.4),(Rp,2.6),(Rp-.5,3.6),(Rp-1.6,4.1),(Rp-3.2,4.1),(Rp-3.6,3.6),(Rp-3.7,3.0)],al,256,30,False); lathe('mat',x,y,[(Rp-3.7,3.2),(.2,3.2)],rubber,192)
-        vin=rings(spun('vinyl',x,y,0,.27,.93,.018),x,y,.018,.30,150); smth=satin('vinyls',(.005,.005,.0055),.26,.28); cuts=[r*.965,r*.90,r*.77,r*.62,lab+4.2]; g_=.55
+        vin=rings(spun('vinyl',x,y,0,.27,.93,.018),x,y,.018,.30,150); smth=satin('vinyls',(.005,.005,.0055),.26,.28); cuts=[r*.965,r*.645,r*.578,lab+1.2]; g_=.55
         lathe('vin',x,y,[(r,3.4),(r+.15,4.2),(r-.1,4.9),(r-.8,5.15),(cuts[0],4.95)],smth,256,30,False)
         for a,b in zip(cuts,cuts[1:]): lathe('vin',x,y,[(a-g_,4.9),(b+g_,4.9)],vin,256,30,False); lathe('vin',x,y,[(a,4.95),(a-g_,4.9)],smth,256,30,False); lathe('vin',x,y,[(b+g_,4.9),(b,4.95)],smth,256,30,False)
         lathe('vin',x,y,[(cuts[-1],4.95),(lab+.4,5.0),(lab,4.8)],smth,192,30,False); lathe('card',x,y,[(lab,4.85),(.2,4.85)],cardM,128)      # (the label's place: here only the light that falls on it is measured)

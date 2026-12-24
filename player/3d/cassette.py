@@ -91,4 +91,7 @@ if JOB=='hub':
 if JOB=='heads':
     hz=ch; box('bed',*q(24,hz+1.4),52*K,5*K,-24,-9,wellM,.5,1)
     box('erase',*q(33.6,hz-3),5.2*K,5.6*K,-18,-8.6,chrome,.6,1.0); box('head',*q(47,hz-3.4),6.4*K,6*K,-18,-8.4,chrome,.9,1.6); box('gap',*q(50.06,hz-3.42),.26*K,2.4*K,-17,-8.35,black0,.05,.1); box('hh',*q(46.6,hz-1),7.2*K,2.4*K,-18.5,-7.9,steel,.5,.7)
-    cyl('pinch',*q(64.2,hz+.6),3.7*K,-17,-9,rubber,.5); cyl('pinchc',*q(64.2,hz+.6),1.9*K,-17,-8.7,steel,.3); cyl('pinchp',*q(64.2,hz+.6),.8*K,-17,-8.0,chrome,.3); box('arm',*q(66,hz+2.4),9*K,2*K,-19,-10,steel,.4,1)
+if JOB=='pinch':
+    # the roller that presses the tape against the capstan (which stands behind the tape): rubber on a steel core, its arm
+    x,y=q(64.2,61.55); lathe('pinch',x,y,[(3.7*K,-17),(3.7*K,-9.5),(3.62*K,-9.2),(3.4*K,-9.05),(2.15*K,-9.0)],rubber,72,40,False); lathe('pinchc',x,y,[(2.15*K,-9.3),(2.0*K,-8.95),(1.7*K,-8.9),(.1,-8.9)],steel,64,30)
+    m_=1.45*K; arc=[(x+m_*cos(pi+pi*i/16),y+m_*sin(pi+pi*i/16)) for i in range(17)]; plate('arm',[(x-m_,y+16*K),*arc,(x+m_,y+16*K)],[],-8.7,-7.6,steel,.35,4); lathe('pinchp',x,y,[(.95*K,-7.7),(.9*K,-7.2),(.6*K,-6.9),(.1,-6.85)],chrome,40,30)

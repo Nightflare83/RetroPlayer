@@ -37,7 +37,7 @@ if 'MECH' in globals() and (BODY or JOB in('post','roller')):
 # the wound tape and the pale plastics get a small lamp each side, for the fans of light
 if JOB=='pack':
     for n,l in (('a',(-3.6,-3.2,12)),('b',(5.6,6.4,12))): card('L_fan'+n,'amb',l,(1.2,1.4,0),1.0,1.0,60.,.5)
-if JOB in('hub','inside','heads','shell','irrcas','dshell','dhub','dirr'): card('L_cas','amb',(-1.7,5.8,9),(1.2,1.4,0),2.0,2.0,26.,.5)
+if JOB in('hub','inside','heads','pinch','shell','irrcas','dshell','dhub','dirr'): card('L_cas','amb',(-1.7,5.8,9),(1.2,1.4,0),2.0,2.0,26.,.5)
 if JOB=='shell' and CLS[0]=='C': card('L_ed','C',(-2.4,4.6,14),(1.2,1.4,0),1.0,10,1.3,.4); 
 for x,yb in LAY['bulbs']:      # the bay's own two small bulbs, up behind the frame
     d=bpy.data.lights.new('bay','AREA'); d.shape='RECTANGLE'; bk=LAY['cs'][2]/1.72 if 'cs' in LAY else 1; d.size,d.size_y=.6*bk,.06*bk; d.energy=3.2*bk*bk; o=bpy.data.objects.new('bay',d); col.objects.link(o); o.location=(x*U,(H-yb)*U,-6*U); v=(Vector((x*U,(H-yb-80.5*bk)*U,-15*U))-o.location); o.rotation_euler=v.to_track_quat('-Z','Y').to_euler(); o.visible_camera=False; o.visible_transmission=False; o.lightgroup='bay'
@@ -68,7 +68,7 @@ cd=bpy.data.cameras.new('c'); cam=bpy.data.objects.new('c',cd); col.objects.link
 sc.render.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SPP; cy.use_adaptive_sampling=False; cy.use_denoising=False; cy.max_bounces=16; cy.transmission_bounces=14; cy.glossy_bounces=5; cy.diffuse_bounces=4; cy.transparent_max_bounces=24; cy.caustics_reflective=False; cy.caustics_refractive=False; cy.sample_clamp_indirect=6; cy.blur_glossy=.3
 sc.render.use_persistent_data=True; vl.cycles.denoising_store_passes=True
 sc.render.resolution_x=int(W*SC); sc.render.resolution_y=int(H*SC); sc.render.film_transparent=True
-if MODEL!='dat' and not FORM: CAS=(CX-3,CY-3,cw*K+6,ch*K+6); DEF={'shell':CAS,'shellT':CAS,'irrcas':CAS,'inside':CAS,'pack':(CX+28.8*K-42,CY+27.6*K-43,86,86),'hub':(CX+28.8*K-19,CY+27.6*K-20,40,40),'heads':(CX+38,CY+(ch-6)*K,96,24)}
+if MODEL!='dat' and not FORM: CAS=(CX-3,CY-3,cw*K+6,ch*K+6); DEF={'shell':CAS,'shellT':CAS,'irrcas':CAS,'inside':CAS,'pack':(CX+28.8*K-42,CY+27.6*K-43,86,86),'hub':(CX+28.8*K-19,CY+27.6*K-20,40,40),'heads':(CX+38,CY+(ch-6)*K,96,24),'pinch':(CX+64.2*K-8,CY+57*K,17,26)}
 if FORM: kr_=LAY.get('knobR') or [None]; DEF={'knob':kr_[min(int(args.get('which',0)),len(kr_)-1)],'cap':LAY.get('cap'),'arm':LAY.get('armR'),'G':LAY.get('win')}
 elif BODY: DEF={'knob':LAY.get('knob'),'cap':LAY.get('cap'),'G':LAY.get('win'),'gears':LAY.get('gears'),'motor':LAY.get('motor')}
 if MODEL=='dat' and not BODY and not FORM: DEF=DEFD
