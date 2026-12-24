@@ -39,4 +39,5 @@ async def main():
             await ctx.close()
         for r in res: print(*r)
         await b.close()
+    sys.exit(1 if any(r[0] == 'errors' and r[1] for r in res) else 0)
 asyncio.run(main())

@@ -67,13 +67,14 @@ in plain words, never assume he can read code, and never leave him a step he has
   lamps (light.py) that draw fans of light. Copper and brass are `hue` circles in `DECK.dat`. The loading gears turn with the
   posts (`datGear`, job `gears`, 36 positions); the drum's screws turn with the heads (`datHeads`).
   The motor's rotor turns with the tape, faster and either way while it winds (`turnMotor`, job `motor`, 30 positions, kept as
-  canvases); its copper is tinted round the rotor and through its six holes (`rotor` in studio.js). Turned parts (Ozaki's knob)
+  canvases; their outermost two pixels are left out, or a hairline square shows at some sizes); its copper is tinted round the rotor and through its six holes (`rotor` in studio.js). Turned parts (Ozaki's knob)
   have hairlines in rings (`turnedLines`), never the panel's straight brushing. Tape seen in a cassette's openings is cut at
   the opening's front and back edge (`open` in `studio()`). A few parts can be rendered alone (`crop=x,y,w,h`) and laid in.
 - A small player's cassette uses the deck's own cassette pictures, scaled to its window (`cassette3d` in engine.js, `cs` and `seat` in
   studio.js); its window never opens. The record's label is the engine's and turns; the light on it lies above and stands still
   (`shade`). The tonearm is a picture of its own (`arm`), its shadow falls further off when it is up. Players wider than the deck
   get a wider studio (`LX` in light.py), or the far corner falls into the dark. On a player without a meter `turning` keeps the clock going.
+  Beside Lohr's turning record the meter moves on every second frame only (they lie a whole player's width apart).
 - Nothing on the tilted (open) door may have a CSS filter or `overflow: hidden`: Chromium then draws it coarsely and lettering
   turns jagged. The shade is an element of its own (`st.shade`); a long title stands still at its start while the door is open.
 - Bronze is a metal, never wood: little red, a wide sheen, and its drawer multiplies the light aluminium texture (`tan`).
@@ -115,6 +116,7 @@ in plain words, never assume he can read code, and never leave him a step he has
   on whole pixels of the screen, or the merged picture would differ from the loose ones.
 
 ## Checks (all must pass before shipping)
+Every script ends with an error when it finds something (exit code 1), and prints what: believe the count it prints, not only that it ran.
 Run from `player/`. The audit is long: run it in two halves.
 - `python3 audit.py deck pocket tuner fall float perf new`
 - `python3 audit.py feat fix3 fix4 cap tape read wear`

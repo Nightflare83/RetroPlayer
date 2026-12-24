@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.10.1';
+  const VERSION = '4.11.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -899,7 +899,7 @@
      Its pictures are a file of their own, read only when the mode is on */
   const D3 = typeof RP3D !== 'undefined' ? RP3D : window.RP3D;
   const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && D3.DECK[S.model]);
-  const D3_FORMS = 'MZ';      // the sizes that have been rendered
+  const D3_FORMS = 'SMLZ';      // the sizes that have been rendered
   const d3Want = () => d3Can() && S.d3 && D3_FORMS.includes(S.form);
   const LIGHT0 = { silver: 'amber', black84: 'mint', bauhaus: 'pearl', dat: 'ice' };
   // the light of a player's lamps and display: the screen colour that was picked, or its own
@@ -1604,7 +1604,8 @@
     }
     if (bars) drawBars(bars, dt);
     const sp = stage.parts.spec; if (sp) { sp.dt = (sp.dt || 0) + dt; if (frames % 2 === 0 || sp.dt > .09) { drawSpec(sp, now, sp.dt); sp.dt = 0; } }      // an analyser's display is renewed 15 times a second, between the reels' own turns
-    if (ptr && ptr.l.pointer) {      // from the meter's own stop at the left to +3
+    // (beside Lohr's turning record, a whole player's width away, on every second frame: or everything between them is drawn anew each time)
+    if (ptr && ptr.l.pointer && !(stage.parts.record && frames % 2 && view('playing'))) {      // from the meter's own stop at the left to +3
       const f = clamp(Math.max(VIS.df[0], VIS.df[1]), 0, 1.02), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
       if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
     }

@@ -232,7 +232,9 @@ function knob(o, q, rect, i, rad, name = 'n_') {
 /* the Technix's loading gears (or, of: 'motor', its reel motor) in position i of all there are, with the plate behind them */
 function gears(o, q, rect, i, of = 'gears') {
   const V = view(o), LA = lamps(o), [x0, y0, w, h] = pxOf(rect, q), n = V[of], mot = of === 'motor', out = cvs(w, h), k = ((i % n) + n) % n;
-  out.getContext('2d').putImageData(area(V, o, q, LA, x0, y0, w, h, { src: mot ? 'm_' : 't_', hues: mot ? rotor(k * 2) : null, at: (m) => { const r = V.img[m].r; return [r[0], r[1] - k * r[3] / n, r[2], r[3]]; } }), 0, 0); return out;
+  out.getContext('2d').putImageData(area(V, o, q, LA, x0, y0, w, h, { src: mot ? 'm_' : 't_', hues: mot ? rotor(k * 2) : null, at: (m) => { const r = V.img[m].r; return [r[0], r[1] - k * r[3] / n, r[2], r[3]]; } }), 0, 0);
+  // the outermost pixels may reach past the picture's edge into nothing or into the next position; the deck below shows the same there
+  const c = out.getContext('2d'); c.globalCompositeOperation = 'destination-in'; c.fillRect(2, 2, w - 4, h - 4); return out;
 }
 /* a small part that slides: a picture of its own with its shadow. name: c (a cap), post, roller, arm; high: how far above
    the front it stands (the shadow falls that much further off, and softer) */

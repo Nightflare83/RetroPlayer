@@ -244,5 +244,5 @@ async def main():
         errors = await pg.evaluate("__retro.errors.slice()")
         check('no script errors', not errs and not errors, (errs + errors)[:4])
         await b.close()
-    print(f"\n{sum(results)}/{len(results)} passed")
+    print(f"\n{sum(results)}/{len(results)} passed"); sys.exit(0 if all(results) else 1)
 asyncio.run(main())

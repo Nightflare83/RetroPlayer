@@ -111,4 +111,5 @@ async def main():
             for l in probs[:30]: print(l)
         print(f"\n{total} layout problems")
         await b.close()
+    sys.exit(1 if total else 0)
 asyncio.run(main())

@@ -1731,7 +1731,7 @@ function silver(o) {
 const D3_TO = (v, mid, z) => r2(mid + (v - mid) * 1600 / (1600 - z));      // the camera of the renders sees what lies deeper a little nearer the middle
 const CAS3 = [33.656, 63.132];      // where Vectonic's deck holds its cassette (CX, CY in studio.js)
 const D3_BT = { btnS: [385.4, 23.6], btnM: [409, 22], btnL: [431, 23], btnSet: [454, 22.6], btnShade: [484.4, 21.6], btnClose: [506, 18.6] };
-const DG_ROW = 227.5;      // where the Technix's row of small keys begins (DG.rowY)
+const DG_ROW = 223.1;      // where the Technix's row of small keys begins (DG.rowY)
 const D3D = {
   black84: { cas: [0, 0], floor: 182.8, door: [15, 39, 210, 156], bt: [0, 0], cell(n, l, on) {
     const T = { key_rew: [232.5, 44], key_play: [276.5, 59], key_pause: [335.5, 43], key_stop: [378.5, 43], key_ff: [421.5, 44], vol0: [480.6, 29.9], vol1: [510.5, 29] }[n];
@@ -1742,7 +1742,7 @@ const D3D = {
     return /^key_/.test(n) ? [[l.x - 1.5, 204.5, 28, 28], on && n !== 'key_heart'] : n === 'lampPlay' ? [[180, 18, 16, 16], false, !!st.playing, [52, 168, 96]] : null; } },
   dat: { bt: [-102, DG_ROW - 14], cell(n, l, on) {
     const c = { key_power: [255, 96, 72], key_play: [96, 255, 150], key_pause: [255, 176, 84], key_heart: [255, 128, 64] }[n];
-    return /^key_/.test(n) ? [[l.x - 2.5, DG_ROW - 48, l.w + 5, 29], on && n !== 'key_heart', on || n === 'key_power', c] : /^fkey/.test(n) ? [[l.x - 10, DG_ROW - 3, 61, 18], on && +n[4] < 2, on] : null; } },
+    return /^key_/.test(n) ? [[l.x - 2.5, 179.5, l.w + 5, 29], on && n !== 'key_heart', on || n === 'key_power', c] : /^fkey/.test(n) ? [[l.x - 10, DG_ROW - 3, 61, 18], on && +n[4] < 2, on] : null; } },
 };
 /* a compact cassette in 3D. The window is in front of everything here, so the reels, the shell and the door come first, as one
    picture; then the two hubs, the tape in the openings, the heads. The pictures were rendered in Vectonic's deck: s is how large
@@ -2329,12 +2329,12 @@ function dat(o) {
   // the lamps along the glass's lower edge, one over each key
   /* ---- the strip: labels under the keys, the headphone socket and the output knob */
   const TK = DG.keys.map(([n, , w, t]) => [n, w, t]), kxs = DG.keys.map((k) => k[1]), kx = kxs[7] + TK[7][1];
-  TK.forEach(([n, w, t], i) => { s += txt(P, SM, r2(kxs[i] + w / 2), keyY + keyH + 11, t, { size: 7.6, ls: 1.2, anchor: 'middle' }); });
+  TK.forEach(([n, w, t], i) => { s += txt(P, SM, r2(kxs[i] + w / 2), keyY + keyH + 9.6, t, { size: 7.6, ls: 1.2, anchor: 'middle' }); });
   const jk = DG.jack, knob = DG.knob;
   if (!FLAT) s += `<circle cx="${jk[0]}" cy="${jk[1]}" r="7.6" fill="#000" opacity=".35"/><circle cx="${jk[0]}" cy="${jk[1]}" r="7" fill="#7d6230"/>
   <radialGradient id="${gid}j" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#f6e2a8"/><stop offset=".6" stop-color="#c9a35a"/><stop offset="1" stop-color="#7d6230"/></radialGradient>
   <circle cx="${jk[0]}" cy="${jk[1]}" r="6.4" fill="url(#${gid}j)"/><circle cx="${jk[0]}" cy="${jk[1]}" r="3" fill="#060606"/><circle cx="${jk[0] - 1.8}" cy="${jk[1] - 2}" r="1" fill="#fff" opacity=".6"/>`;
-  s += txt(P, SM, jk[0], keyY + keyH + 11, 'PHONES', { size: 7.6, ls: 1.2, anchor: 'middle' });
+  s += txt(P, SM, jk[0], keyY + keyH + 9.6, 'PHONES', { size: 7.6, ls: 1.2, anchor: 'middle' });
   s += knobStatic(P, SM, knob[0], knob[1], knob[2], false) + txt(P, SM, knob[0], knob[1] + knob[2] / 2 + 12.4, 'OUTPUT', { size: 7.6, ls: 1.2, anchor: 'middle' });
   s += buttonWells(P, SM, [286, rowY]);
   add('base', 'still', 0, 0, W, H, s, { d3: { kind: 'body' } });

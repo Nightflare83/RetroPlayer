@@ -1733,7 +1733,7 @@ function silver(o) {
 const D3_TO = (v, mid, z) => r2(mid + (v - mid) * 1600 / (1600 - z));      // the camera of the renders sees what lies deeper a little nearer the middle
 const CAS3 = [33.656, 63.132];      // where Vectonic's deck holds its cassette (CX, CY in studio.js)
 const D3_BT = { btnS: [385.4, 23.6], btnM: [409, 22], btnL: [431, 23], btnSet: [454, 22.6], btnShade: [484.4, 21.6], btnClose: [506, 18.6] };
-const DG_ROW = 227.5;      // where the Technix's row of small keys begins (DG.rowY)
+const DG_ROW = 223.1;      // where the Technix's row of small keys begins (DG.rowY)
 const D3D = {
   black84: { cas: [0, 0], floor: 182.8, door: [15, 39, 210, 156], bt: [0, 0], cell(n, l, on) {
     const T = { key_rew: [232.5, 44], key_play: [276.5, 59], key_pause: [335.5, 43], key_stop: [378.5, 43], key_ff: [421.5, 44], vol0: [480.6, 29.9], vol1: [510.5, 29] }[n];
@@ -1744,7 +1744,7 @@ const D3D = {
     return /^key_/.test(n) ? [[l.x - 1.5, 204.5, 28, 28], on && n !== 'key_heart'] : n === 'lampPlay' ? [[180, 18, 16, 16], false, !!st.playing, [52, 168, 96]] : null; } },
   dat: { bt: [-102, DG_ROW - 14], cell(n, l, on) {
     const c = { key_power: [255, 96, 72], key_play: [96, 255, 150], key_pause: [255, 176, 84], key_heart: [255, 128, 64] }[n];
-    return /^key_/.test(n) ? [[l.x - 2.5, DG_ROW - 48, l.w + 5, 29], on && n !== 'key_heart', on || n === 'key_power', c] : /^fkey/.test(n) ? [[l.x - 10, DG_ROW - 3, 61, 18], on && +n[4] < 2, on] : null; } },
+    return /^key_/.test(n) ? [[l.x - 2.5, 179.5, l.w + 5, 29], on && n !== 'key_heart', on || n === 'key_power', c] : /^fkey/.test(n) ? [[l.x - 10, DG_ROW - 3, 61, 18], on && +n[4] < 2, on] : null; } },
 };
 /* a compact cassette in 3D. The window is in front of everything here, so the reels, the shell and the door come first, as one
    picture; then the two hubs, the tape in the openings, the heads. The pictures were rendered in Vectonic's deck: s is how large
@@ -2331,12 +2331,12 @@ function dat(o) {
   // the lamps along the glass's lower edge, one over each key
   /* ---- the strip: labels under the keys, the headphone socket and the output knob */
   const TK = DG.keys.map(([n, , w, t]) => [n, w, t]), kxs = DG.keys.map((k) => k[1]), kx = kxs[7] + TK[7][1];
-  TK.forEach(([n, w, t], i) => { s += txt(P, SM, r2(kxs[i] + w / 2), keyY + keyH + 11, t, { size: 7.6, ls: 1.2, anchor: 'middle' }); });
+  TK.forEach(([n, w, t], i) => { s += txt(P, SM, r2(kxs[i] + w / 2), keyY + keyH + 9.6, t, { size: 7.6, ls: 1.2, anchor: 'middle' }); });
   const jk = DG.jack, knob = DG.knob;
   if (!FLAT) s += `<circle cx="${jk[0]}" cy="${jk[1]}" r="7.6" fill="#000" opacity=".35"/><circle cx="${jk[0]}" cy="${jk[1]}" r="7" fill="#7d6230"/>
   <radialGradient id="${gid}j" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#f6e2a8"/><stop offset=".6" stop-color="#c9a35a"/><stop offset="1" stop-color="#7d6230"/></radialGradient>
   <circle cx="${jk[0]}" cy="${jk[1]}" r="6.4" fill="url(#${gid}j)"/><circle cx="${jk[0]}" cy="${jk[1]}" r="3" fill="#060606"/><circle cx="${jk[0] - 1.8}" cy="${jk[1] - 2}" r="1" fill="#fff" opacity=".6"/>`;
-  s += txt(P, SM, jk[0], keyY + keyH + 11, 'PHONES', { size: 7.6, ls: 1.2, anchor: 'middle' });
+  s += txt(P, SM, jk[0], keyY + keyH + 9.6, 'PHONES', { size: 7.6, ls: 1.2, anchor: 'middle' });
   s += knobStatic(P, SM, knob[0], knob[1], knob[2], false) + txt(P, SM, knob[0], knob[1] + knob[2] / 2 + 12.4, 'OUTPUT', { size: 7.6, ls: 1.2, anchor: 'middle' });
   s += buttonWells(P, SM, [286, rowY]);
   add('base', 'still', 0, 0, W, H, s, { d3: { kind: 'body' } });
@@ -3365,7 +3365,9 @@ function knob(o, q, rect, i, rad, name = 'n_') {
 /* the Technix's loading gears (or, of: 'motor', its reel motor) in position i of all there are, with the plate behind them */
 function gears(o, q, rect, i, of = 'gears') {
   const V = view(o), LA = lamps(o), [x0, y0, w, h] = pxOf(rect, q), n = V[of], mot = of === 'motor', out = cvs(w, h), k = ((i % n) + n) % n;
-  out.getContext('2d').putImageData(area(V, o, q, LA, x0, y0, w, h, { src: mot ? 'm_' : 't_', hues: mot ? rotor(k * 2) : null, at: (m) => { const r = V.img[m].r; return [r[0], r[1] - k * r[3] / n, r[2], r[3]]; } }), 0, 0); return out;
+  out.getContext('2d').putImageData(area(V, o, q, LA, x0, y0, w, h, { src: mot ? 'm_' : 't_', hues: mot ? rotor(k * 2) : null, at: (m) => { const r = V.img[m].r; return [r[0], r[1] - k * r[3] / n, r[2], r[3]]; } }), 0, 0);
+  // the outermost pixels may reach past the picture's edge into nothing or into the next position; the deck below shows the same there
+  const c = out.getContext('2d'); c.globalCompositeOperation = 'destination-in'; c.fillRect(2, 2, w - 4, h - 4); return out;
 }
 /* a small part that slides: a picture of its own with its shadow. name: c (a cap), post, roller, arm; high: how far above
    the front it stands (the shadow falls that much further off, and softer) */
@@ -3568,7 +3570,7 @@ G.RP3D = { load, drop, trayAhead, trayReady, casQ: (o, q) => seat(DECK[idOf(o)],
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '4.10.1';
+  const VERSION = '4.11.0';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -4463,7 +4465,7 @@ G.RP3D = { load, drop, trayAhead, trayReady, casQ: (o, q) => seat(DECK[idOf(o)],
      Its pictures are a file of their own, read only when the mode is on */
   const D3 = typeof RP3D !== 'undefined' ? RP3D : window.RP3D;
   const d3Can = () => !!(D3 && (APP || window.__rp3dAnywhere) && D3.DECK[S.model]);
-  const D3_FORMS = 'MZ';      // the sizes that have been rendered
+  const D3_FORMS = 'SMLZ';      // the sizes that have been rendered
   const d3Want = () => d3Can() && S.d3 && D3_FORMS.includes(S.form);
   const LIGHT0 = { silver: 'amber', black84: 'mint', bauhaus: 'pearl', dat: 'ice' };
   // the light of a player's lamps and display: the screen colour that was picked, or its own
@@ -5168,7 +5170,8 @@ G.RP3D = { load, drop, trayAhead, trayReady, casQ: (o, q) => seat(DECK[idOf(o)],
     }
     if (bars) drawBars(bars, dt);
     const sp = stage.parts.spec; if (sp) { sp.dt = (sp.dt || 0) + dt; if (frames % 2 === 0 || sp.dt > .09) { drawSpec(sp, now, sp.dt); sp.dt = 0; } }      // an analyser's display is renewed 15 times a second, between the reels' own turns
-    if (ptr && ptr.l.pointer) {      // from the meter's own stop at the left to +3
+    // (beside Lohr's turning record, a whole player's width away, on every second frame: or everything between them is drawn anew each time)
+    if (ptr && ptr.l.pointer && !(stage.parts.record && frames % 2 && view('playing'))) {      // from the meter's own stop at the left to +3
       const f = clamp(Math.max(VIS.df[0], VIS.df[1]), 0, 1.02), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
       if (ptr.x !== x) { ptr.x = x; ptr.el.style.transform = `translateX(${x}px)`; }
     }

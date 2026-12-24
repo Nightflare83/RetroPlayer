@@ -128,6 +128,7 @@ async def deck(p, md, half):
             ms = [];
             for _ in range(8): ms.append((await ev("T.st().parts.motor.at3"))); await pause(90)
             check('the motor turns while the tape runs', len(set(ms)) >= 5, ms)
+            rim = await ev("(()=>{const c=T.st().parts.motor.el,w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data;let n=0;for(let i=0;i<w;i++)n+=d[i*4+3]+d[((h-1)*w+i)*4+3];for(let i=0;i<h;i++)n+=d[i*w*4+3]+d[(i*w+w-1)*4+3];return [n,d[((h>>1)*w+(w>>1))*4+3]]})()"); check('no hairline square round the motor', rim[0] == 0 and rim[1] == 255, rim)
         n = await hubs(6); check('the hubs turn', n >= 5, n)
         deg = await ev("""async()=>{const a=T.st().parts.reelLHub,g=()=>{const e=a.anim;return -360*((e.currentTime/1000)%1)};const r=[];let l=g();for(let i=0;i<20;i++){await new Promise(q=>setTimeout(q,40));let n=g(),d=n-l;if(d>180)d-=360;if(d<-180)d+=360;r.push(d);l=n}return r}"""); check('and all one way, as the tape runs', all(d <= .01 for d in deg) and sum(deg) < -3, round(sum(deg)))
         cost = await ev("""async()=>{const D=RP3D.hub;let t=0,n=0;RP3D.hub=(...a)=>{const s=performance.now();D(...a);t+=performance.now()-s;n++};await new Promise(r=>setTimeout(r,3000));RP3D.hub=D;return [t/30,n]}"""); check('turning them costs under 6 % of one core', cost[0] < 6, [round(cost[0], 2), cost[1]])

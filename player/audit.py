@@ -735,6 +735,6 @@ async def main():
         if "wear" in which: await wear(b)
         await b.close()
     bad = [r for r in results if not r[1]]
-    print(f"\n{len(results) - len(bad)}/{len(results)} passed")
+    print(f"\n{len(results) - len(bad)}/{len(results)} passed"); sys.exit(1 if bad else 0)
 
 asyncio.run(main())

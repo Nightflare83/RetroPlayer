@@ -99,4 +99,5 @@ async def main():
             for line in bad.get(k, [])[:40]: print(line)
         print(f"\n{total} problems in {len(ids)} players/forms; {len(items)} texts checked", "errors:" if errs else "", errs[:3])
         await b.close()
+    sys.exit(1 if total or errs else 0)
 asyncio.run(main())
