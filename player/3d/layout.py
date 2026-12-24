@@ -27,8 +27,8 @@ def form(md,f):
     g=dict(W=410,H=44,R=R,btn=[],wells=[],keys_=[],pads=[],vol=[],knobs=[],wins=[],met=[],beds=[],edge=None,dial=None,seek=None,logo=None,lamps=[],card=None,grille=None,strip=None,bare=None,led=vf,two=1 if lo else None,cas=(0,0),door=None,bulbs=[],rec=None)
     if f=='Z':
         x=264
-        for n,w in (('playpause',32),('ff',22)): g['keys_'].append((n,x,16 if vf else 13,w,18)); x+=w+(3 if md=='silver' else 5)
-        zx=FORMDEF['zx'][md]; g['wins']=[(zx,10,252-zx,24)]; g['lamps']=[('playpause',280,5.6)] if md=='silver' else [('playpause',280,6.5)] if lo else []; g['wells']=[(333,13,64,18,3)]; g['btn']=[(336+20*i,15,18,0) for i in range(3)]
+        for n,w in (('playpause',32),('ff',22)): g['keys_'].append((n,x,16 if vf else 15 if md=='silver' else 13,w,18)); x+=w+(3 if md=='silver' else 5)
+        zx=FORMDEF['zx'][md]; g['wins']=[(zx,10,252-zx,24)]; g['lamps']=[('playpause',280,7.6)] if md=='silver' else [('playpause',280,6.5)] if lo else []; g['wells']=[(333,13,64,18,3)]; g['btn']=[(336+20*i,15,18,0) for i in range(3)]
         x0,y0,x1=g['keys_'][0][1],g['keys_'][0][2],g['keys_'][-1][1]+22
         g['beds']=[(x0-3,y0-3,x1-x0+6,24,2.5)] if md=='silver' else [(x0-4,y0-9.5,x1-x0+8,31,3)] if md=='black84' else []
     else:

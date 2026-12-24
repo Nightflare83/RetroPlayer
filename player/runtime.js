@@ -1651,7 +1651,7 @@
 
   // a fluorescent dial has no moving parts: the bright dot in its row goes from dot to dot, at most twelve times a second
   function dialDot() {
-    const d = stage.parts.dialDot; if (!d) return; const [n, w] = d.l.steps, at = Math.round(ST.x / Math.max(1, (stations().length - 1) * RPE.STATION) * (n - 1)), now = performance.now(); if (at === d.at) return;
+    const d = stage.parts.dialDot; if (!d) return; const [n, w, step] = d.l.steps, at = Math.round((n - 1) / 2 + (ST.x / RPE.STATION - nearest()) * step / w), now = performance.now(); if (at === d.at) return;
     if (now - (d.t || 0) < 82) { cancel(d.late); d.late = later(() => { if (stage && stage.parts.dialDot === d) dialDot(); }, 90); return; }
     d.at = at; d.t = now; d.el.style.transform = `translateX(${(at * w * stage.sc).toFixed(2)}px)`;
   }

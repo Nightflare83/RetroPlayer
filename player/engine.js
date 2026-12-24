@@ -79,6 +79,7 @@ const ARABIC = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 let UID = 0;
 const U = (p) => `${p}u${UID++}`;
+const r3 = (v) => Math.round(v * 1000) / 1000;
 const r2 = (n) => Math.round(n * 100) / 100;
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -317,7 +318,7 @@ function key(p, m, L, w, h, icon, state, lit) {
   s += `<rect x="1" y="${kh - 2.5}" width="${w - 2}" height="${down ? 2.6 : 4.2}" rx="1.4" fill="#000" opacity="${down ? .45 : .7}" filter="url(#${p}b1)"/>`;
   s += `<g transform="translate(0 ${travel})">
    <rect x="0" y="0" width="${w}" height="${kh}" rx="1.8" fill="${fill}"/>
-   <rect x="0" y="0" width="${w}" height="${top}" rx="1.8" fill="url(#${sh})"/>${FACEK === 'silver' ? `<rect x="0" y="0" width="${w}" height="${top}" rx="1.8" fill="#fff" opacity="${keySheen(icon)}"/>` + (COND === 'lived' && /^(play|stop)$/.test(icon) ? `<radialGradient id="${sh}pol" cx=".5" cy=".6" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><rect x="${r2(w * .14)}" y="${r2(top * .12)}" width="${r2(w * .72)}" height="${r2(top * .86)}" fill="url(#${sh}pol)"/><linearGradient id="${sh}ref" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><rect x="${r2(w * .28)}" y="${r2(top * .58)}" width="${r2(w * .44)}" height=".5" fill="url(#${sh}ref)"/>` : '') : ''}
+   <rect x="0" y="0" width="${w}" height="${top}" rx="1.8" fill="url(#${sh})"/>${FACEK === 'silver' ? `<rect x="0" y="0" width="${w}" height="${top}" rx="1.8" fill="#fff" opacity="${keySheen(icon)}"/>` + (COND === 'lived' && /^(play|stop)$/.test(icon) ? (() => { const q = lumOf(hexRgb(k.icon || '#222222')) > 150 ? .34 : 1; return `<radialGradient id="${sh}pol" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#fff" stop-opacity="${r3(.2 * q)}"/><stop offset=".35" stop-color="#fff" stop-opacity="${r3(.14 * q)}"/><stop offset=".7" stop-color="#fff" stop-opacity="${r3(.04 * q)}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><rect x="${r2(w * .06)}" y="${r2(top * .06)}" width="${r2(w * .88)}" height="${r2(top * .92)}" fill="url(#${sh}pol)" filter="url(#${p}dith)"/>`; })() : '') : ''}
    <rect x="0" y="${top}" width="${w}" height="${lip}" rx="1.6" fill="${fill}"/>
    <rect x="0" y="${top}" width="${w}" height="${lip}" rx="1.6" fill="url(#${lp})"/>
    <rect x=".4" y="${top - .1}" width="${w - .8}" height=".55" fill="#fff" opacity="${k.soft ? .16 : .55}"/>
@@ -931,7 +932,7 @@ function stripOf(md) {
     const layers = [], pend = [];
     const add = (name, kind, x, y, w, h, svg, extra = {}) => { const l = Object.assign({ name, kind, x, y, w, h, svg }, extra); if (name === 'base') { layers.push(l, ...pend); pend.length = 0; } else (layers.some((q) => q.name === 'base') ? layers : pend).push(l); };
     well.n = 0;
-    const R = BLEED ? 0 : o.corner != null ? o.corner : radiusOf(md, 'Z'), zx = FORMDEF.zx[md], disp = [zx, (H - 24) / 2, 252 - zx, 24], kx = 264, ky = H / 2 - 9 + (VF(md) ? 3 : 0), at = [336, H / 2 - 7];
+    const R = BLEED ? 0 : o.corner != null ? o.corner : radiusOf(md, 'Z'), zx = FORMDEF.zx[md], disp = [zx, (H - 24) / 2, 252 - zx, 24], kx = 264, ky = H / 2 - 9 + (VF(md) ? 3 : md === 'silver' ? 2 : 0), at = [336, H / 2 - 7];
     let s;
     if (FLAT) s = '';
     else if (md === 'bauhaus') {
@@ -960,7 +961,7 @@ function stripOf(md) {
     add('dispGlass', 'still', ...disp, skinWindowOver(sk, P, disp[2], disp[3]));
     add('hitInfo', 'hit', disp[0], disp[1], disp[2] - 56, disp[3], '', { act: 'info' });
     layers.find((l) => l.name === 'base').svg += skinKeys(sk, add, P, kx, ky, [['playpause', 32], ['ff', 22]], st, 18);
-    if (!VF(md)) add('lamp_playpause', 'part', kx + 12, md === 'silver' ? 1.6 : 2.5, 8, 8, dotLamp(P, md === 'bauhaus' ? ORANGE : L, !!st.playing, md === 'bauhaus'));
+    if (!VF(md)) add('lamp_playpause', 'part', kx + 12, md === 'silver' ? 3.6 : 2.5, 8, 8, dotLamp(P, md === 'bauhaus' ? ORANGE : L, !!st.playing, md === 'bauhaus'));
     const bm = bk;
     add('btnSet', 'part', at[0], at[1], 18, 14, setBtn(P, bm, !!st.drawer), { act: 'drawer' });
     add('btnRestore', 'part', at[0] + 20, at[1], 18, 14, winBtn(P, bm, 'restore'), { act: 'unshade' });
@@ -2507,7 +2508,7 @@ function bauhaus(o) {
   // the ends of its travel, and the middle
   s += [-150, -75, 0, 75, 150].map((a) => { const q = (a - 90) * Math.PI / 180, r = dr + 6.4; return `<circle cx="${r2(dx + r * Math.cos(q))}" cy="${r2(dy + r * Math.sin(q))}" r="${a % 150 ? .8 : 1.1}" fill="#5f5d58"/>`; }).join('');
   [['shuffle', ['off', 'on', 'smart']], ['repeat', ['off', 'all', 'one']]].forEach(([t, names], i) => { const y = SY[i], word = (x, y, t, a, sz = 8.8) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(sz)}" font-weight="500" text-anchor="${a}" fill="#5f5d58">${t}</text>`;
-    s += solid(() => `<rect x="${SX}" y="${y}" width="${SW}" height="8" rx="4" fill="#c9c7c1"/><rect x="${SX + 1}" y="${y + 1}" width="${SW - 2}" height="6" rx="3" fill="#8f8d87"/>`) + word(SX, y - 6.4, t, 'start') + names.map((n, j) => word(j === 1 ? SX + 10 + SGO : j ? SX + SW : SX, y + 18.4, n, ['start', 'middle', 'end'][j], 7.6)).join(''); });
+    s += solid(() => `<rect x="${SX}" y="${y}" width="${SW}" height="8" rx="4" fill="#c9c7c1"/><rect x="${SX + 1}" y="${y + 1}" width="${SW - 2}" height="6" rx="3" fill="#8f8d87"/>`) + word(SX, y - 6.4, t, 'start') + names.map((n, j) => word(j ? SX + 10 + SGO * j : SX, y + 20.2, n, j ? 'middle' : 'start')).join('')      /* each word under the place where the slider stops */; });
   add('base', 'still', 0, 0, W, H, s, { d3: { kind: 'body', cards: [lvl, tm] } });
   // lived-in: scuffs where it was set down and slid along tables, a little dust caught in the speaker's holes
   if (COND === 'lived') { const R = rnd(SEED.bauhaus + 5); let w = ''; for (let i = 0; i < 9; i++) { const x = 30 + R() * (W - 60), y = H - 3 - R() * 7; w += `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(8 + R() * 26)}" height="${r2(.4 + R() * .7)}" rx=".4" fill="#000" opacity="${r2(.03 + R() * .05)}" transform="rotate(${r2((R() - .5) * 4)} ${r2(x)} ${r2(y)})" filter="url(#${P}b1)"/>`; } 
@@ -2821,8 +2822,8 @@ function formWear(md, F, P) {
    playing; keys: the transport, pads: the other keys of the same kind (stations), vol: volume keys, beds: the wells they lie in,
    lamps: [the key it belongs to, x, y], card: the cover's own slot, knobs: [x, y, across] (the volume first), srcRow: the source names in the dial, labels: the print (last: 1 on the strip, 2 in a well). zx: where the strip's display begins, after the maker's name. */
 const FORMDEF = /*FORMDEF*/{
-"silverS": {"W":420,"H":136,"logo":[16,27],"tools":[283,14],"win":[14,36,130,88],"cas":1.1,"wins":[[154,36,152,50]],"text":[163,40,134],"time":[247,58,50],"line":[163,79,134],"met":[[314,36,92,50]],"keys":[["rew",157,98.5,36,24],["stop",196,98.5,34,24],["playpause",233,98.5,46,24],["ff",282,98.5,36,24],["heart",321,98.5,28,24]],"beds":[[154,95.5,198,30,2.5]],"lamps":[["playpause",256,91.5],["heart",335,91.5]],"knobs":[[380,110.5,27]]},
-"silverL": {"W":664,"H":194,"logo":[16,27],"tools":[527,14],"tune":[414,14],"met":[[14,40,106,60],[128,40,106,60]],"dial":[242,40,408,60],"srcRow":[254,43],"wins":[[88,112,146,66]],"card":[14,112,66,66],"art":[17,115,60],"text":[95,115,133],"time":[95,149,100],"keys":[["rew",245,115,32,26],["stop",280,115,32,26],["play",315,115,44,26],["pause",362,115,32,26],["ff",397,115,32,26],["heart",432,115,30,26]],"beds":[[242,112,223,32,2.5]],"lamps":[["heart",447,107.4]],"seek":[244,156,219],"knobs":[[512,142,36],[602,142,60]],"labels":[[353.5,185.5,"TAPE POSITION","middle"],[512,185.5,"VOLUME","middle"],[602,185.5,"TUNING","middle"]]},
+"silverS": {"W":420,"H":136,"logo":[16,27],"tools":[283,14],"win":[14,36,130,88],"cas":1.1,"wins":[[154,36,152,50]],"text":[163,40,134],"time":[247,58,50],"line":[163,79,134],"met":[[314,36,92,50]],"keys":[["rew",157,98.5,36,24],["stop",196,98.5,34,24],["playpause",233,98.5,46,24],["ff",282,98.5,36,24],["heart",321,98.5,28,24]],"beds":[[154,95.5,198,29.9,2.5]],"lamps":[["playpause",256,91.5],["heart",335,91.5]],"knobs":[[380,110.5,27]]},
+"silverL": {"W":664,"H":194,"logo":[16,27],"tools":[527,14],"tune":[414,14],"met":[[14,40,106,60],[128,40,106,60]],"dial":[242,40,408,60],"srcRow":[254,43],"wins":[[88,112,146,66]],"card":[14,112,66,66],"art":[17,115,60],"text":[95,115,133],"time":[95,149,100],"keys":[["rew",245,115,32,26],["stop",280,115,32,26],["play",315,115,44,26],["pause",362,115,32,26],["ff",397,115,32,26],["heart",432,115,30,26]],"beds":[[242,112,223,32,2.5]],"lamps":[["heart",447,107.4]],"seek":[244,156,219],"knobs":[[512,142,36],[602,142,60]],"labels":[[353.5,181.8,"TAPE POSITION","middle"],[512,181.8,"VOLUME","middle"],[602,181.8,"TUNING","middle"]]},
 "black84S": {"W":190,"H":282,"logo":[14,165],"tools":[53,14],"win":[14,38,162,108],"cas":1.38,"wins":[[14,176,162,48]],"text":[23,180,144],"time":[117,198,50],"line":[23,217,144],"keys":[["rew",18,241,33,24],["playpause",55,241,50,24],["ff",109,241,33,24],["heart",146,241,26,24]],"vol":[["vol0",112,154,28,14],["vol1",144,154,28,14]],"beds":[[14,232,162,36,3],[109,151,66,20,3]],"knobs":[],"labels":[[14,27,"PX-84","start"]]},
 "black84L": {"W":664,"H":179,"logo":[14,27],"tools":[527,14],"tune":[414,14],"wins":[[97,38,553,76]],"card":[14,38,76,76],"art":[17,41,70],"text":[105,43,136],"line":[105,103,136],"dial":[254,38,290,76],"step":96,"srcRow":[264,42],"bars":[563,51,78.4,17,12],"clock":[556,82,85,18],"rules":[250,547],"keys":[["rew",18,140,34,24],["stop",56,140,34,24],["play",94,140,46,24],["pause",144,140,34,24],["ff",182,140,34,24],["heart",220,140,30,24]],"pads":[["dn",270,140,34,24,"down"],["up",308,140,34,24,"up"],["p1",362,140,26,24,"1"],["p2",392,140,26,24,"2"],["p3",422,140,26,24,"3"],["p4",452,140,26,24,"4"],["p5",482,140,26,24,"5"],["p6",512,140,26,24,"6"]],"vol":[["vol0",558,140,42,24],["vol1",604,140,42,24]],"beds":[[14,123,240,45,3],[266,123,80,45,3],[358,123,184,45,3],[554,123,96,45,3]],"knobs":[],"labels":[[306,134.2,"TUNING","middle",2],[602,134.2,"VOLUME","middle",2]],"noscale":1},
 "bauhausS": {"W":198,"H":292,"logo":[14,28],"tools":[61,15],"grille":{"kind":"dots","x":19,"y":46,"nx":21,"ny":12,"step":8,"r":2.1},"wins":[[14,146,170,48]],"text":[23,150,152],"time":[125,168,50],"line":[23,187,152],"keys":[["playpause",108,208,76,32],["rew",108,246,36,32],["ff",148,246,36,32]],"lamps":[["playpause",146,202.2]],"beds":[],"knobs":[[54,243,70]]},
@@ -2904,7 +2905,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned, STATION) {
   return s + '</g>';
 }
 /* the same dial on a fluorescent display (Vectonic, Technix). Its segments stand still and can only switch: three fixed places for a
-   name (the middle one in brackets), and a row of dots with one bright dot that says how far along the list you are.
+   name (the middle one in brackets), and a row of dots with one bright dot where the needle would be: under the station's number, up to half a field to either side while you tune.
    A glass dial slides, a segment display switches */
 const DIAL_DOTS = 61;
 function dialFields(sk, P, stations, vw, vh, tuned, at, step) {
@@ -3062,12 +3063,12 @@ function formOf(md, form) {
     if (dial) {
       const [dx, dy, dw, dh] = dial, mid = dw / 2, low = dh < 70, y0 = low ? 32 : 43, step = F.step || STATION, br_ = r2(step / 2 - 1);
       if (vf) {
-        const list = st.stations || [], at = Math.max(0, Math.min(list.length - 1, st.dialAt != null ? st.dialAt : st.tuned != null ? st.tuned : 0)), sp = (dw - 16) / (DIAL_DOTS - 1);
+        const list = st.stations || [], at = Math.max(0, Math.min(list.length - 1, st.dialAt != null ? st.dialAt : st.tuned != null ? st.tuned : 0)), sp = (dw - 16) / (DIAL_DOTS - 1);      // the dots are even, and one of them stands exactly in the middle
         add('dialStrip', 'part', dx, dy, dw, dh, dialFields(sk, P, list, dw, dh, st.tuned, at, step), { clip: [0, 0, dw, dh], digital: at + 1, act: 'dial' });
-        add('dialDot', 'part', dx + 8 - 3, dy + dh - (low ? 24 : 26) + 3, 6, 6, !list.length ? '' : `<circle cx="3" cy="3" r="2.4" fill="${rgba(L, .6)}" filter="url(#${P}b1)"/><circle cx="3" cy="3" r="1.4" fill="${rgba(tintW(L, .4), 1)}"/>`, { shiftX: r2(sp * Math.round(at / Math.max(1, list.length - 1) * (DIAL_DOTS - 1))), steps: [DIAL_DOTS, sp] });
+        add('dialDot', 'part', dx + 8 - 3, dy + dh - (low ? 24 : 26) + 3, 6, 6, !list.length ? '' : `<circle cx="3" cy="3" r="2.4" fill="${rgba(L, .6)}" filter="url(#${P}b1)"/><circle cx="3" cy="3" r="1.4" fill="${rgba(tintW(L, .4), 1)}"/>`, { shiftX: r2(sp * (DIAL_DOTS - 1) / 2), steps: [DIAL_DOTS, sp, step] });
       } else add('dialStrip', 'part', dx, dy, dw, dh, dialStripOf(sk, P, st.stations || [], dw, dh, st.tuned, step), { clip: [0, 0, dw, dh], shiftX: -(st.dialX || 0) * step / STATION, wide: true, act: 'dial', fade: r2(Math.max(2, 100 * (dw / 2 - step * 1.5 + 11) / dw)) });      // the scale goes out of the light at both ends (the runtime's mask)
       const red = lohr ? `rgb(${ORANGE})` : '#e33a24', needle = vf
-        ? `<path d="M${r2(mid - br_)} 18 h-4 V${dh - (low ? 16 : 22)} h4 M${r2(mid + br_)} 18 h4 V${dh - (low ? 16 : 22)} h-4" fill="none" stroke="${rgba(tintW(L, .2), .9)}" stroke-width="1.2"/>`
+        ? `<path d="M${r2(mid - br_)} 18 h-4 V${dh - (low ? 21 : 23)} h4 M${r2(mid + br_)} 18 h4 V${dh - (low ? 21 : 23)} h-4" fill="none" stroke="${rgba(tintW(L, .2), .9)}" stroke-width="1.2"/>`
         : `<rect x="${mid - 1}" y="${y0}" width="2" height="${dh - y0 - (low ? 13 : 16)}" fill="${red}"/><path d="M${mid - 4} ${y0 - 1} h8 l-4 5z" fill="${red}"/>` + (lohr ? '' : `<rect x="${mid - 3}" y="${y0}" width="6" height="${dh - y0 - 13}" fill="#ff4a2a" opacity=".35" filter="url(#${P}b2)"/>`);
       add('dialNeedle', 'still', ...dial, needle + (FLAT || lohr || vf ? '' : glassOver(P, dw, dh, 4)));
     }
