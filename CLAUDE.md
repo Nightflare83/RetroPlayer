@@ -81,6 +81,7 @@ in plain words, never assume he can read code, and never leave him a step he has
 - Nothing on the tilted (open) door may have a CSS filter or `overflow: hidden`: Chromium then draws it coarsely and lettering
   turns jagged. The shade is an element of its own (`st.shade`); a long title stands still at its start while the door is open.
 - Bronze is a metal, never wood: little red, a wide sheen, and its drawer multiplies the light aluminium texture (`tan`).
+- Version 5 is planned, not built: `docs/v5-plan.md` (an outside audit of 4.12, 45 findings, eight steps). Build it only on his word.
 - The Technix stack (units that snap together, an amplifier, a tuner) was planned as v2 and dropped by him in December 2026. Do not build it.
 
 ## Code
@@ -127,6 +128,7 @@ Run from `player/`. The audit is long: run it in two halves.
 - App: `xvfb-run -a -s "-screen 0 1920x1080x24" node tools/app_test.js` (real Electron against the harness; needs
   `npm i --prefix /tmp/rp-electron electron@<version in kit/app.sh>` once). The Mac packaging itself can only be
   tried on a Mac.
+- `tools/shoot.py` photographs every colour, new and lived-in, with settings and feet; `tools/slow.py` photographs a motion with the player's time slowed 12 times.
 - Visual: `python3 tools/play.py [n]` renders every player × colour × mint/lived to `/tmp/pl_*.png`
   (`OUT=dir` to change). `tools/sfx.py` measures sound levels, `tools/reels.py` reel spin-up/wow, `tools/prof.py`
   playing cost. Measure performance A/B alternately (old, new, old, new): timing drifts.
