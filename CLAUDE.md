@@ -112,7 +112,8 @@ in plain words, never assume he can read code, and never leave him a step he has
   - Lohr's enamel yellows by the same amount on every size, 2D and 3D: Stone 3.5 b*, tinted ones 1.5, Anthracite none (`yellowed`, `ye`).
   - The tonearm's head stands 20 degrees to its tube, along the groove (`ARM_HEAD`, `armGeo`, small.py). The small Technix shows the tape across its
     cassette's open mouth, drawn out by the posts when it plays (`datMouth`, `mouthGo`).
-  - Vectonic's trays end where the column below them ends; a line of the song begins where the text above it begins (`dotLine`).
+  - Vectonic's trays end where the column below them ends; a line of the song begins where the text above it begins, with dots as
+    large as the title's (`dotLine`).
 - The Technix stack (units that snap together, an amplifier, a tuner) was planned as v2 and dropped by him in December 2026. Do not build it.
 
 ## Code
@@ -140,7 +141,8 @@ in plain words, never assume he can read code, and never leave him a step he has
 - One clock draws everything 30 times a second (`kick`, `tick` in runtime.js). Nothing may keep the browser refreshing 60 times beside it: no running
   animation without need, not even one with nothing to move: reels, record, titles and counter drums are `clockwork`, moved in the tick
   (`turnAll`, `scrollAll`, `rollDrums`). What costs the graphics chip is the box round everything that changed in one frame: on the Technix
-  the reels (left) and the display (right) take turns, 15 times a second each.
+  the reels and the motor (left) and the display (right) take turns, 15 times a second each. Vectonic's deck renews its display on every second frame
+  (`behave.py audit` counts them).
 - What creeps (tape growing on a reel, the tonearm) moves in steps of a third of a pixel and glides only over a real jump (`placePart`): a CSS
   transition that never ends keeps the screen at 60 a second.
 - The floor (`floorLay`, `floorLift`): all still pictures of a stage are merged into one canvas, because the browser lays every canvas over

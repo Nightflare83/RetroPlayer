@@ -161,6 +161,16 @@ async def small(p):
     for q in (.955,.8,.657):
         d=R*q; e.append(90-math.degrees(math.acos((L*L+d*d-D*D)/(2*L*d)))-20-math.degrees(math.atan2(2.74,l-3.5)))
     check('Lohr: the needle\'s head stands within 5 degrees of the groove, all along the record',max(abs(v) for v in e)<5,[round(v,1) for v in e])
+async def turns(p,md):
+    # the two sides of a deck take turns: what moves on the left and the display on the right are never drawn in the same frame (it would cost the whole width between them)
+    g=await page(p,md,'M',True); await g.wait_for_timeout(4000)
+    r=await g.evaluate("""async(R)=>{const s=I.stage.parts,own=new Map();for(const n in s)for(const e of [s[n].el,s[n].wrap])if(e)own.set(e,n);const nm=(e)=>{for(;e;e=e.parentElement)if(own.has(e))return own.get(e);return ''};let cur=new Set();const P=CanvasRenderingContext2D.prototype,F=[];
+      for(const k of ['drawImage','clearRect','putImageData']){const o=P[k];P[k]=function(...a){if(this.canvas.isConnected)cur.add(nm(this.canvas));return o.apply(this,a)}}
+      const t0=performance.now();while(performance.now()-t0<3000){await new Promise(requestAnimationFrame);await 0;if(cur.size)F.push([...cur]);cur=new Set()}
+      const L=['motor','reelLHub','reelRHub'];return [F.filter(f=>f.includes(R)&&f.some(n=>L.includes(n))).length,F.filter(f=>f.includes(R)).length,F.filter(f=>f.some(n=>L.includes(n))).length]}""",'spec' if md=='dat' else 'bars')
+    check(f"{md}: the display is renewed {r[1]} times in 3 s, what turns {r[2]} times, both at once {r[0]} times",r[1]>20 and r[2]>20 and (r[0]<=4 if md=='dat' else r[1]<.65*r[2]),r)
+    s=await g.evaluate("(()=>{const s=I.stage.parts,w=(e)=>Math.max(0,...[...e.el.querySelectorAll('pattern')].map(q=>+q.getAttribute('width')));return [s.vfdSeek.el.querySelectorAll('pattern').length,w(s.vfdSeek)]})()")
+    check(f'{md}: the deck\'s line of the song is made of dots as large as the title\'s',s[0]==3 and s[1]>1.3,s); check(f'{md}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
 async def main():
     W=sys.argv[1:] or ['tune','meters','titles','arm','keys','colour','faults','slim','audit']; J=[]
     async with async_playwright() as p:
@@ -172,7 +182,7 @@ async def main():
         if 'colour' in W: J+=[colour(p,m,d) for m,d in (('black84',False),('black84',True),('silver',True),('bauhaus',False))]
         if 'faults' in W: J+=[faults(p,m) for m in ('bauhausL','door','text','dat','link')]
         if 'slim' in W: J+=[slim(p,m,d) for m in ('silver','black84','bauhaus','dat') for d in (False,True)]+[wheels(p)]
-        if 'audit' in W: J+=[stopped(p,m,f) for m in ('silver','black84','bauhaus','dat') for f in 'MLS']+[names(p,m) for m in ('black84','dat')]+[small(p)]
+        if 'audit' in W: J+=[stopped(p,m,f) for m in ('silver','black84','bauhaus','dat') for f in 'MLS']+[names(p,m) for m in ('black84','dat')]+[small(p)]+[turns(p,m) for m in ('dat','black84')]
         for i in range(0,len(J),3): await asyncio.gather(*J[i:i+3])
     print(f'{n-bad} of {n} pass'); sys.exit(1 if bad else 0)
 if __name__=='__main__': asyncio.run(main())

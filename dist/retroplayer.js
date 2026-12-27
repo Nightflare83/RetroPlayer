@@ -1908,7 +1908,7 @@ function black84(o) {
   const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3];
   add('bars', 'part', bx0, vy + 52.6, bw, 17, b84Bars(P, lv, pk, L), { bars: L });
   add('vfdTime', 'part', vx + 230, vy + 50, 70, 30, segTime(P, L, 2, 3, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, segN(st) > 4 ? 19 : 22, segN(st)), { label: true });
-  { const pw = vw - 16; add('vfdSeek', 'part', vx + 8, vy + vh - 9, pw, 6, dotLine(P, 'vfd', L, pw, st.prog, dotP(7.6), L, rgba(tintW(L, .15), 1)), { label: true }); }
+  { const pw = vw - 16; add('vfdSeek', 'part', vx + 8, vy + vh - 9, pw, 6, dotLine(P, 'vfd', L, pw, st.prog, dotP(15.5), L, rgba(tintW(L, .15), 1)), { label: true }); }
   add('hitSeek', 'hit', vx + 4, vy + vh - 14, vw - 8, 14, '', { act: 'seek', seek: { x0: vx + 8, w: vw - 16 } });
   add('vfdGlass', 'still', vx, vy, vw, vh, vfdMesh(P, vw, vh) + solid(() => glassOver(P, vw, vh, 3)));
   TK.forEach(([n, w], i) => {
@@ -2373,9 +2373,9 @@ function dat(o) {
   const bedAt = layers.length; let bed;
   add('vfdLegends', 'part', vx + 4, vy + 2, vw - 8, 52, `<g filter="url(#${P}b1)" opacity=".5">${glow}</g>${leg}`, { label: true });
   add('vfdTime', 'part', vx + 4, vy + 14, 100, 29, segTime(P, L, 2, 2, left ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 24.5, segN(st)), { label: true, act: 'counter' });
-  // the tape's position, a thin line under the time
-  const pw = vw - 8, pf = r2(pw * (st.prog || 0));
-  add('vfdSeek', 'part', vx + 4, vy + 50, pw, 4, `<rect width="${pw}" height="1.4" y="1.3" fill="${rgba(L, .08)}"/><rect width="${pf}" height="1.4" y="1.3" fill="${rgba(tintW(L, .2), 1)}"/><rect x="${r2(pf - 1.2)}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .45), 1)}"/>`);
+  // the tape's position under the time, made of the same dots as the title
+  const pw = vw - 8;
+  add('vfdSeek', 'part', vx + 4, vy + 49, pw, 6, dotLine(P, 'vfd', L, pw, st.prog, dotP(13.5), L, rgba(tintW(L, .15), 1)), { label: true });
   add('hitSeek', 'hit', vx, vy + 45, vw, 14, '', { act: 'seek', seek: { x0: vx + 4, w: pw } });
   // the song, in dots
   const title = st.volShow ? `LEVEL  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
@@ -3274,8 +3274,8 @@ const DECK = {
   dat: { cs: [BX(73.2), BY(20), 1.2 * BS], cas: [0, 0], zones: [...DT.keys.map(([, x, w]) => ['key', [x - .4, DT.keyY - .6, w + .8, DT.keyH + .6]]), ...[0, 1, 2, 3].map((i) => ['key', [15.6 + 62 * i, DT.rowY - .5, 58.8, DT.rowH + 1]]), ...BTNS.map((r) => ['btn', [r[0] - 114, r[1] + DT.rowY - 14, r[2], r[3]]])], room: 1, lamp: [.84, .93, 1.05], led: .30, bay: 2.1, bed: 7, smoke: [BX(14), BY(14), 206 * BS, 140 * BS, 5 * BS, [.20, .213, .232]], pane2: .62, hue: [[...DT.jack, 7.4, [1.55, 1.10, .52]], ...[[43, 112, 15.3, COPPER, 11.75], [43, 112, 3.25, BRASS], [187, 112.4, 6.9, BRASS], [117, 118, 4.05, BRASS, 1.8]].map(([x, y, a, c, b]) => [BX(x), BY(y), a * BS, c, b && b * BS])], finish: [
     { face: [.118, .121, .127], key: [.184, .188, .196], btn: [.192, .196, .204], grain: .10, open: 1, amb: 1, top: 1.45 },
     { face: [.50, .425, .30], key: [.57, .49, .355], btn: [.57, .49, .355], grain: .075, bare: true, open: .80, amb: .92 },
-    { face: [.121, .098, .076], key: [.185, .152, .120], btn: [.185, .152, .120], grain: .075, open: 1, amb: .95, top: 1.7, tray: [.110, .090, .071] },
-    { face: [.0235, .0240, .0255], key: [.052, .053, .057], btn: [.066, .067, .072], grain: .11, open: 1.05, amb: 1.05 } ] },
+    { face: [.142, .115, .089], key: [.212, .174, .137], btn: [.212, .174, .137], grain: .075, open: 1, amb: .95, top: 1.7, tray: [.110, .090, .071] },
+    { face: [.0285, .0291, .0308], key: [.060, .061, .0655], btn: [.070, .071, .076], grain: .11, open: 1.05, amb: 1.05 } ] },
 };
 /* the three other sizes: the same finishes on the forms of player/3d/forms.py. Each is an entry of its own (silverS ...),
    with its own pictures and its own places of what takes a tint */
@@ -3765,7 +3765,7 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '5.1.0';
+  const VERSION = '5.1.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -5455,7 +5455,7 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
         // screen never has to be made anew all the way across for them
         const even = S.model === 'dat' && frames % 2 === 0 && !ui.wind && !datSearch();
         safe('turning', () => { if (!even) turnAll(); scrollAll(); rollDrums(now); if (stage.d3door && !even) drawHubs(stage); });
-        safe('dat', () => frameDat(now, dt));
+        safe('dat', () => frameDat(now, dt, even));
         safe('dial', () => frameDial(now, dt));
         safe('wind', () => frameWind(now, dt));
         if (now - (FW.wow || 0) > 150) { FW.wow = now; safe('wow', wowTick); }
@@ -5493,7 +5493,8 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
       VIS.dl[i] = tb > VIS.dl[i] ? tb : Math.max(tb, VIS.dl[i] - 24 * dt);
       if (VIS.dl[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.dl[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
     }
-    if (bars) drawBars(bars, dt);
+    // Vectonic's deck: its display is electronic and is renewed on every second frame, between two turns of the reels on the other side
+    if (bars) { bars.dt = (bars.dt || 0) + dt; if (frames % 2 === 0 || bars.dt > .09 || !stage.parts.reelLHub || !view('playing') || now - VIS.powerOn < 900) { drawBars(bars, bars.dt); bars.dt = 0; } }
     const sp = stage.parts.spec; if (sp) { sp.dt = (sp.dt || 0) + dt; if (frames % 2 === 0 || sp.dt > .09) { drawSpec(sp, now, sp.dt); sp.dt = 0; } }      // an analyser's display is renewed 15 times a second, between the reels' own turns
     // (beside Lohr's turning record, a whole player's width away, on every second frame, and then one refresh of the screen after the record:
     // whatever changes in the same frame has everything between it drawn anew too)
@@ -5588,13 +5589,15 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
             the roller presses again. Held down, it winds until the key is let go. */
   // the motor turns with the tape, faster and either way while it winds; the pictures of its thirty positions are kept, so a turn costs next to nothing
   const MOT = { v: 0, a: 0 };
-  function turnMotor(m, dt, search) {
+  // (it stands beside the reels and moves in their turns: moving in the display's turns too, it had the whole width drawn anew in every one of them)
+  function turnMotor(m, dt, search, even) {
     if (!m || stage.busy) return;
-    const to = calm() ? 0 : search ? 720 * ((ui.wind ? ui.wind.dir : DATS.sdir) || 1) : 240 * DATS.pin; MOT.v += (to - MOT.v) * Math.min(1, dt / .18); if (!to && Math.abs(MOT.v) < 6) MOT.v = 0;
+    MOT.dt = (MOT.dt || 0) + dt; if (even) return; dt = Math.min(.1, MOT.dt); MOT.dt = 0;
+    const to = calm() ? 0 : search ? 720 * ((ui.wind ? ui.wind.dir : DATS.sdir) || 1) : 180 * DATS.pin; MOT.v += (to - MOT.v) * Math.min(1, dt / .18); if (!to && Math.abs(MOT.v) < 6) MOT.v = 0;
     MOT.a = (MOT.a + MOT.v * dt + 360) % 60; const L = stage.look, n = Math.round(MOT.a / 2) % 30; if (n === m.at3) return; m.at3 = n;
     const k = m.mk || (m.mk = {}), pic = k[n] || (k[n] = D3.gears(lampsOf(L), L.sc * L.dpr, [m.l.x, m.l.y, m.l.w, m.l.h], n, 'motor')); m.el.getContext('2d').drawImage(pic, 0, 0);
   }
-  function frameDat(now, dt) {
+  function frameDat(now, dt, even) {
     if (!datOn()) return;
     const p = stage.parts, g = datGoal(), heard = now - (SFX.pressAt || 0) < 1500, was = [DATS.load, DATS.spin, DATS.pin], search = datSearch();
     if (view('playing') || ui.doorOpen) DATS.idleAt = now;
@@ -5618,7 +5621,7 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
     if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin, prog, !!p.post0); p.datMech.el.innerHTML = svg; p.datMech.svg = svg;
       if (p.post0) { const at = RPE.datPlaces(ld, DATS.pin); for (const n in at) { const q = p[n]; if (q) { q.l.at = at[n]; placePart(q, q.l); } }
         const g = p.gears, n = RPE.datGear(ld); if (g && g.gt !== n && !stage.busy) { g.l.turn = n; paint3d(stage, g, g.l); } } }
-    turnMotor(p.motor, dt, search);
+    turnMotor(p.motor, dt, search, even);
     // the supply reel pays out the tape the posts pull from the cassette, and takes it back as they return
     const len = RPE.datTapeLen(ld), hub = p.reelLHub;
     if (DATS.len >= 0 && len !== DATS.len && hub && hub.anim) {

@@ -4,7 +4,7 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '5.1.0';
+  const VERSION = '5.1.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
   const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
@@ -1694,7 +1694,7 @@
         // screen never has to be made anew all the way across for them
         const even = S.model === 'dat' && frames % 2 === 0 && !ui.wind && !datSearch();
         safe('turning', () => { if (!even) turnAll(); scrollAll(); rollDrums(now); if (stage.d3door && !even) drawHubs(stage); });
-        safe('dat', () => frameDat(now, dt));
+        safe('dat', () => frameDat(now, dt, even));
         safe('dial', () => frameDial(now, dt));
         safe('wind', () => frameWind(now, dt));
         if (now - (FW.wow || 0) > 150) { FW.wow = now; safe('wow', wowTick); }
@@ -1732,7 +1732,8 @@
       VIS.dl[i] = tb > VIS.dl[i] ? tb : Math.max(tb, VIS.dl[i] - 24 * dt);
       if (VIS.dl[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.dl[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
     }
-    if (bars) drawBars(bars, dt);
+    // Vectonic's deck: its display is electronic and is renewed on every second frame, between two turns of the reels on the other side
+    if (bars) { bars.dt = (bars.dt || 0) + dt; if (frames % 2 === 0 || bars.dt > .09 || !stage.parts.reelLHub || !view('playing') || now - VIS.powerOn < 900) { drawBars(bars, bars.dt); bars.dt = 0; } }
     const sp = stage.parts.spec; if (sp) { sp.dt = (sp.dt || 0) + dt; if (frames % 2 === 0 || sp.dt > .09) { drawSpec(sp, now, sp.dt); sp.dt = 0; } }      // an analyser's display is renewed 15 times a second, between the reels' own turns
     // (beside Lohr's turning record, a whole player's width away, on every second frame, and then one refresh of the screen after the record:
     // whatever changes in the same frame has everything between it drawn anew too)
@@ -1827,13 +1828,15 @@
             the roller presses again. Held down, it winds until the key is let go. */
   // the motor turns with the tape, faster and either way while it winds; the pictures of its thirty positions are kept, so a turn costs next to nothing
   const MOT = { v: 0, a: 0 };
-  function turnMotor(m, dt, search) {
+  // (it stands beside the reels and moves in their turns: moving in the display's turns too, it had the whole width drawn anew in every one of them)
+  function turnMotor(m, dt, search, even) {
     if (!m || stage.busy) return;
-    const to = calm() ? 0 : search ? 720 * ((ui.wind ? ui.wind.dir : DATS.sdir) || 1) : 240 * DATS.pin; MOT.v += (to - MOT.v) * Math.min(1, dt / .18); if (!to && Math.abs(MOT.v) < 6) MOT.v = 0;
+    MOT.dt = (MOT.dt || 0) + dt; if (even) return; dt = Math.min(.1, MOT.dt); MOT.dt = 0;
+    const to = calm() ? 0 : search ? 720 * ((ui.wind ? ui.wind.dir : DATS.sdir) || 1) : 180 * DATS.pin; MOT.v += (to - MOT.v) * Math.min(1, dt / .18); if (!to && Math.abs(MOT.v) < 6) MOT.v = 0;
     MOT.a = (MOT.a + MOT.v * dt + 360) % 60; const L = stage.look, n = Math.round(MOT.a / 2) % 30; if (n === m.at3) return; m.at3 = n;
     const k = m.mk || (m.mk = {}), pic = k[n] || (k[n] = D3.gears(lampsOf(L), L.sc * L.dpr, [m.l.x, m.l.y, m.l.w, m.l.h], n, 'motor')); m.el.getContext('2d').drawImage(pic, 0, 0);
   }
-  function frameDat(now, dt) {
+  function frameDat(now, dt, even) {
     if (!datOn()) return;
     const p = stage.parts, g = datGoal(), heard = now - (SFX.pressAt || 0) < 1500, was = [DATS.load, DATS.spin, DATS.pin], search = datSearch();
     if (view('playing') || ui.doorOpen) DATS.idleAt = now;
@@ -1857,7 +1860,7 @@
     if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin, prog, !!p.post0); p.datMech.el.innerHTML = svg; p.datMech.svg = svg;
       if (p.post0) { const at = RPE.datPlaces(ld, DATS.pin); for (const n in at) { const q = p[n]; if (q) { q.l.at = at[n]; placePart(q, q.l); } }
         const g = p.gears, n = RPE.datGear(ld); if (g && g.gt !== n && !stage.busy) { g.l.turn = n; paint3d(stage, g, g.l); } } }
-    turnMotor(p.motor, dt, search);
+    turnMotor(p.motor, dt, search, even);
     // the supply reel pays out the tape the posts pull from the cassette, and takes it back as they return
     const len = RPE.datTapeLen(ld), hub = p.reelLHub;
     if (DATS.len >= 0 && len !== DATS.len && hub && hub.anim) {

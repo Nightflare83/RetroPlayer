@@ -1906,7 +1906,7 @@ function black84(o) {
   const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3];
   add('bars', 'part', bx0, vy + 52.6, bw, 17, b84Bars(P, lv, pk, L), { bars: L });
   add('vfdTime', 'part', vx + 230, vy + 50, 70, 30, segTime(P, L, 2, 3, st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, segN(st) > 4 ? 19 : 22, segN(st)), { label: true });
-  { const pw = vw - 16; add('vfdSeek', 'part', vx + 8, vy + vh - 9, pw, 6, dotLine(P, 'vfd', L, pw, st.prog, dotP(7.6), L, rgba(tintW(L, .15), 1)), { label: true }); }
+  { const pw = vw - 16; add('vfdSeek', 'part', vx + 8, vy + vh - 9, pw, 6, dotLine(P, 'vfd', L, pw, st.prog, dotP(15.5), L, rgba(tintW(L, .15), 1)), { label: true }); }
   add('hitSeek', 'hit', vx + 4, vy + vh - 14, vw - 8, 14, '', { act: 'seek', seek: { x0: vx + 8, w: vw - 16 } });
   add('vfdGlass', 'still', vx, vy, vw, vh, vfdMesh(P, vw, vh) + solid(() => glassOver(P, vw, vh, 3)));
   TK.forEach(([n, w], i) => {
@@ -2371,9 +2371,9 @@ function dat(o) {
   const bedAt = layers.length; let bed;
   add('vfdLegends', 'part', vx + 4, vy + 2, vw - 8, 52, `<g filter="url(#${P}b1)" opacity=".5">${glow}</g>${leg}`, { label: true });
   add('vfdTime', 'part', vx + 4, vy + 14, 100, 29, segTime(P, L, 2, 2, left ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, 24.5, segN(st)), { label: true, act: 'counter' });
-  // the tape's position, a thin line under the time
-  const pw = vw - 8, pf = r2(pw * (st.prog || 0));
-  add('vfdSeek', 'part', vx + 4, vy + 50, pw, 4, `<rect width="${pw}" height="1.4" y="1.3" fill="${rgba(L, .08)}"/><rect width="${pf}" height="1.4" y="1.3" fill="${rgba(tintW(L, .2), 1)}"/><rect x="${r2(pf - 1.2)}" y="0" width="2.4" height="4" fill="${rgba(tintW(L, .45), 1)}"/>`);
+  // the tape's position under the time, made of the same dots as the title
+  const pw = vw - 8;
+  add('vfdSeek', 'part', vx + 4, vy + 49, pw, 6, dotLine(P, 'vfd', L, pw, st.prog, dotP(13.5), L, rgba(tintW(L, .15), 1)), { label: true });
   add('hitSeek', 'hit', vx, vy + 45, vw, 14, '', { act: 'seek', seek: { x0: vx + 4, w: pw } });
   // the song, in dots
   const title = st.volShow ? `LEVEL  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
