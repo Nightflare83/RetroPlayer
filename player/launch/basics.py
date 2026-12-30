@@ -35,9 +35,9 @@ async def keys(b):
     await g.context.close()
 async def reads(b):
     # a state that is five seconds old, and an older one beside it
-    fix="const A={item:item(),isPaused:false,positionAsOfTimestamp:60000,timestamp:Date.now()-5000,duration:{milliseconds:367000},shuffle:false,repeat:2,speed:1,context:{uri:ctx},restrictions:{}};Object.defineProperty(Spicetify.Player,'data',{configurable:true,get:()=>A});Spicetify.Platform.PlayerAPI._state=Object.assign({},A,{positionAsOfTimestamp:200000,timestamp:Date.now()-90000,isPaused:true})"
-    g=await pg(b,{},harness(fix,'basics_old'),False); await g.wait_for_timeout(1200); st=await g.evaluate("I.viewState()")
-    t('The clock runs on between two readings, and the newer state counts',st['playing'] and 64<st['posS']<75,(st['playing'],st['posS'])); t('Repeat ONE is read as ONE',st['repeat']==2,st['repeat']); t('Song and artist',st['title']=='Windowlicker' and st['artist']=='Aphex Twin',(st['title'],st['artist'])); await g.context.close()
+    fix="const t0=window.__t0=Date.now();const A={item:item(),isPaused:false,positionAsOfTimestamp:60000,timestamp:Date.now()-5000,duration:{milliseconds:367000},shuffle:false,repeat:2,speed:1,context:{uri:ctx},restrictions:{}};Object.defineProperty(Spicetify.Player,'data',{configurable:true,get:()=>A});Spicetify.Platform.PlayerAPI._state=Object.assign({},A,{positionAsOfTimestamp:200000,timestamp:Date.now()-90000,isPaused:true})"
+    g=await pg(b,{},harness(fix,'basics_old'),False); await g.wait_for_timeout(1200); st,run=await g.evaluate("[I.viewState(),(Date.now()-__t0)/1000]")
+    t('The clock runs on between two readings, and the newer state counts',st['playing'] and abs(st['posS']-65-run)<2.5,(st['playing'],st['posS'],run)); t('Repeat ONE is read as ONE',st['repeat']==2,st['repeat']); t('Song and artist',st['title']=='Windowlicker' and st['artist']=='Aphex Twin',(st['title'],st['artist'])); await g.context.close()
     g=await pg(b,{},'file://'+__import__('common').H+'/player/harness.html?empty',False); r=await g.evaluate("Object.values(I.stage.parts).map(p=>p.svg||'').join('')"); t('An empty deck says so','Nothing playing' in r); await g.context.close()
     g=await pg(b,{'form':'S','model':'black84'},None,True,"tracks.forEach(x=>{x.title='<b id=\"evil\">T&T</b><img src=x>'})"); t('A title is only ever text',not await g.evaluate("document.querySelectorAll('#evil,img[src=x]').length+!Object.values(I.stage.parts).some(p=>/&lt;b id=/i.test(p.svg||''))")); await g.context.close()
 async def moves(b):
