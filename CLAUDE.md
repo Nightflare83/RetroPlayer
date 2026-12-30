@@ -11,10 +11,10 @@ in plain words, never assume he can read code, and never leave him a step he has
   - `silver` = **Ozaki** (Silver, Champagne, Gunmetal, Cobalt), brushed aluminium, VU meters with lamps
   - `black84` = **Vectonic** (Graphite, Silver '84, Mocha, Slate), 1984, VFD display. His favourite. (Wine and Pine were "very strong": he wants quiet colours)
   - `bauhaus` = **Lohr** (Stone, Anthracite, Sage, Dove blue), Braun-like enamel, orange accent
-  - `dat` = **Technix** DTR-90 (strip finishes Titanium, Champagne, Bronze, Onyx), 1989 DAT deck, "the glass machine": one
+  - `dat` = **Technix** DTX-89 (strip finishes Titanium, Champagne, Bronze, Onyx), 1989 DAT deck, "the glass machine": one
     sheet of black glass, dead until lit. Left: the transport under its own lamp (DAT cassette, chrome head drum, guide
     posts, capstan and pinch roller; on pause the drum keeps spinning 8 s, then the tape unwinds). Right: ice-white display (time, dot title, 20-band spectrum, power-on test of every segment). A brushed
-    metal strip below carries the keys. DAT tapes (`DATD`: Kisaragi, Novex, Ansei matched to the colours, Meridian for Onyx, plus Hoshi; random and picked tapes stay DATs). Screen colours (`SCREENS`: Original, Ice, Aqua, Green, Amber,
+    metal strip below carries the keys. DAT tapes (`DATD`: Kisaragi, Novex, Ansei matched to the colours, Merivane for Onyx, plus Hoshi; random and picked tapes stay DATs). Screen colours (`SCREENS`: Original, Ice, Aqua, Green, Amber,
     Red) also tint Ozaki's and Vectonic's lights; Lohr has an unlit LCD and keeps its own. Transport order as on a real
     deck (`frameDat`): drum spins up, tape threads (90° wrap, `datTape` worked out geometrically), pinch roller presses
     (`DATS.pin`); pause/skip/stop lift the roller first. Drum is to scale with the cassette (30 mm). The transport is worked out at 1.2 units per mm (`DG`, `datMech`, `dat.py`) and
@@ -23,7 +23,7 @@ in plain words, never assume he can read code, and never leave him a step he has
     The name is his choice. Engine: `datMech`, `DG`, `DAT_STRIP`; runtime: `DATS`, `frameDat`, `drawSpec`
 - Four forms: `S` small, `M` deck (the main, most detailed one), `L` large, `Z` slim.
   S, L and Z are twelve machines of their own, after what each maker would have built (his idea): Ozaki field recorder and receiver,
-  Vectonic upright personal stereo and synthesizer tuner, Lohr pocket radio and "phonosuper" (record player and radio, the album's
+  Vectonic upright personal stereo and synthesizer tuner, Lohr pocket radio and "radio phono" (record player and radio, the album's
   cover as the record's label, the tonearm follows the song), Technix portable DAT and a tuner with cover and jog wheel under one glass.
   The slim ones (462 x 56): Ozaki a small tuner with one needle meter, Vectonic a car stereo with one wide window, Lohr a flat pocket radio whose
   printed scale 0 to 100 is the song (`song`), Technix a car DAT player with the tape behind a smoked flap (`slot`). They have three small keys (`mini`).
@@ -114,6 +114,13 @@ in plain words, never assume he can read code, and never leave him a step he has
     cassette's open mouth, drawn out by the posts when it plays (`datMouth`, `mouthGo`).
   - Vectonic's trays end where the column below them ends; a line of the song begins where the text above it begins, with dots as
     large as the title's (`dotLine`).
+- The audits before the launch (5.2). What they settled:
+  - Model numbers and tape codes must not be those of a real product (RS-780, VT-K84, tc 600, DTX-89...): search before inventing a new one. The makers' names are his.
+  - A volume knob taken by its rim turns with the finger, near its middle up or right is louder (`drag.turn`). The needles vanish behind the meter's
+    dark foot (`behind`). In 3D the light print's soft edge is thinned (`fine` in studio.js), or letters grow spurs.
+  - Everything can be reached by keyboard and VoiceOver (`access()`, `tapEl`, `.rp-say`); a lamp's state must also show by brightness or place, never by hue alone.
+  - The app may ask Spotify only for what `linkAllowed` lets through, and only pages from Spotify may join its door.
+  - Mechanical sounds are heard until the part arrives, each mechanism has its own uneven run; `launch/sounds.py` measures it. Nobody here can listen: his ear decides.
 - The Technix stack (units that snap together, an amplifier, a tuner) was planned as v2 and dropped by him in December 2026. Do not build it.
 
 ## Code
@@ -162,6 +169,9 @@ Run from `player/`. The audit is long: run it in two halves.
   and `python3 match.py [silver black84 bauhaus dat]` (the panel's colour in 2D against 3D)
 - Look at in-between sizes with a real pixel density (Chromium's `--force-device-scale-factor`, `no_viewport`): Playwright's emulated one lays
   pictures up to a pixel off and shows faults that are not there.
+- Launch checks (`player/launch/`): `basics.py` (every key and reading, directly, 40 s: run it first), `music.py kinds` and `music.py hostile 1/2`, `2/2` (any kind of music, names
+  meant to break it), `spotify.py 1/8`... (one of Spotify's functions missing or changed), `access.py [silver ...]`, `sounds.py`, `app_faults.js lost|sleep|songs|looks` (run like the app
+  test), `sabotage.py [1/2]` (48 deliberate breaks: every one must be noticed; adapt its line when the code it breaks changes). `mac.sh` runs on GitHub's clean Macs when `kit/`, `app/` or itself changes.
 - App: `xvfb-run -a -s "-screen 0 1920x1080x24" node tools/app_test.js` (real Electron against the harness; needs
   `npm i --prefix /tmp/rp-electron electron@<version in kit/app.sh>` once). The Mac packaging itself can only be
   tried on a Mac.
@@ -183,7 +193,8 @@ Run from `player/`. The audit is long: run it in two halves.
 
 ## Shipping
 Once the checks pass, don't ask: bump `VERSION` in `player/runtime.js` and `kit/VERSION`, rebuild, commit, push to
-`main` (github.com/Nightflare83/RetroPlayer), then give him the update command:
+`main` (github.com/Nightflare83/RetroPlayer). The update command installs the commit named in `latest.txt` on the branch `builds`, which GitHub's
+run "Build the installer" writes after its own checks: wait until that run is green (and about 5 minutes more), then give him the update command:
 
     ~/.local/bin/retroplayer update
 

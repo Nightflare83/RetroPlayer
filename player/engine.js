@@ -1209,7 +1209,7 @@ const CASD = {
   },
   // Ozaki · Gunmetal — 1980, a metal tape: a cast metal frame round a grey smoked window shell, a black anodised plate
   kaido: {
-    name: 'Kaido MX Metal', year: 1980, tape: 'metal', hub: 'white', shell: [70, 76, 84], r: 2.6, op: .3, clear: true, sheet: [200, 210, 220], sheetOp: .2, frame: true,
+    name: 'Kaido KM Metal', year: 1980, tape: 'metal', hub: 'white', shell: [70, 76, 84], r: 2.6, op: .3, clear: true, sheet: [200, 210, 220], sheetOp: .2, frame: true,
     text: { x: 24.2, y: 4.55, w: 52.4, font: F_ARCH, w1: 600, w2: 500, ink: '#e4e7ea', ink2: '#b4bac1', size: 0.98, lead: 1.24, field: [3.6, 17.3] },
     art(c) {
       const W = CAS.W, H = CAS.H, fid = c.id + 'f', plate = [22.6, 3.6, 55.2, 14.6];
@@ -1224,7 +1224,7 @@ const CASD = {
       }
       s += `<path d="${rrect(...plate, .8)}" fill="#141416"/><path d="${rrect(...plate, .8)}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".25"/>`;
       s += `<rect x="${plate[0]}" y="${plate[1] + plate[3] - .9}" width="${plate[2]}" height=".9" fill="${rgb(acc)}"/>`;
-      s += `<g data-deco="1">${ptxt(6.4, 52.4, 'METAL', 2.6, F_ARCH, 700, '#2c3036', ' letter-spacing=".8"')}${ptxt(W - 6.4, 52.4, 'MX 90', 2.6, F_ARCH, 700, '#2c3036', ' text-anchor="end" letter-spacing=".5"')}${ptxt(W / 2, 46, 'KAIDO', 2.4, F_ARCH, 700, '#d6dade', ' text-anchor="middle" letter-spacing="1.2" opacity=".85"')}</g>`;
+      s += `<g data-deco="1">${ptxt(6.4, 52.4, 'METAL', 2.6, F_ARCH, 700, '#2c3036', ' letter-spacing=".8"')}${ptxt(W - 6.4, 52.4, 'KM 90', 2.6, F_ARCH, 700, '#2c3036', ' text-anchor="end" letter-spacing=".5"')}${ptxt(W / 2, 46, 'KAIDO', 2.4, F_ARCH, 700, '#d6dade', ' text-anchor="middle" letter-spacing="1.2" opacity=".85"')}</g>`;
       s += casEdges(true);
       s += casTabs([150, 155, 162]);
       return s + casScrews([[4.1, 4.1], [W - 4.1, 4.1], [4.2, H - 4.2], [W - 4.2, H - 4.2], [W / 2, 55.2]], ['#2a2c30', '#7a7f86', '#d6dade'], [90, 96, 104]);
@@ -1249,7 +1249,7 @@ const CASD = {
   },
   // Vectonic · Silver '84 — 1984, a premium chrome tape: pale grey screwed shell, label in navy with a diagonal sweep
   vecSAX: {
-    name: 'Vector SA-X 90', year: 1984, tape: 'chrome', hub: 'white', shell: [190, 195, 200], r: 2.8, op: 1, win: [21.6, 18.6, 57.2, 17.6],
+    name: 'Vector VS-H 90', year: 1984, tape: 'chrome', hub: 'white', shell: [190, 195, 200], r: 2.8, op: 1, win: [21.6, 18.6, 57.2, 17.6],
     text: { x: 9.6, y: 4.3, w: 74, font: F_BARC, w1: 600, w2: 500, ink: '#141c33', ink2: '#3d4766', size: 1.06, upper: true, field: [3.2, 0] },
     art(c) {
       const W = CAS.W, lab = [6.4, 3.2, 87.6, 43], navy = [22, 32, 62], paper = [246, 247, 248];
@@ -1259,7 +1259,7 @@ const CASD = {
       s += `<path d="${c.win}" fill="#000" opacity=".25"/><path d="${c.win}" fill="none" stroke="#141c33" stroke-width=".5"/>` + c.ticks('#fff', .35);
       s += lines2(lab[0] + 3, 10.1, 70, 7.2, '#9aa3b8', .7);
       s += c.sideMark(lab[0] + lab[2] - 4.2, 8.6, '#141c33');
-      s += ptxt(9.4, 45, 'SA-X', 6.6, F_BARC, 700, rgb(paper), ' font-style="italic" letter-spacing=".3"') + ptxt(27.6, 45, '90', 6.6, F_BARC, 700, rgb(acc), ' font-style="italic"');
+      s += ptxt(9.4, 45, 'VS-H', 6.6, F_BARC, 700, rgb(paper), ' font-style="italic" letter-spacing=".3"') + ptxt(27.6, 45, '90', 6.6, F_BARC, 700, rgb(acc), ' font-style="italic"');
       s += `<g data-deco="1">${ptxt(91.6, 45, 'VECTOR · HIGH POSITION', 2.2, F_BARC, 600, rgb(paper), ' text-anchor="end" letter-spacing=".4"')}</g>`;
       return s + casHead(this, this.shell) + casTabs(this.shell) + casScrews(SCREW5, ['#26282c', '#6a6e74', '#9a9ea4'], darken(this.shell, .45)) + casGloss(2.8, .05);
     },
@@ -1332,7 +1332,7 @@ const CASD = {
   },
   // Ozaki · Cobalt — 1981, a ferric tape: pale grey shell, white label, the blue deepening in steps below the window like water
   umi: {
-    name: 'Umi UD 90', year: 1981, tape: 'ferric', hub: 'white', shell: [206, 209, 212], r: 2.6, op: 1, win: CAS.win,
+    name: 'Umi UN 90', year: 1981, tape: 'ferric', hub: 'white', shell: [206, 209, 212], r: 2.6, op: 1, win: CAS.win,
     text: { x: 9.4, y: 4.3, w: 74, font: F_ARCH, w1: 600, w2: 500, ink: '#16294a', ink2: '#3a4d6e', size: 1, field: [3.2, 0] },
     art(c) {
       const lab = [6.4, 3.2, 87.6, 44], paper = [247, 248, 248], base = [30, 92, 168];
@@ -1341,8 +1341,8 @@ const CASD = {
       s += `<g clip-path="url(#${c.id}l)">` + [.72, .5, .26, 0].map((t, i) => `<rect x="${lab[0]}" y="${r2(24 + i * 5.2)}" width="${lab[2]}" height="${i === 3 ? 9 : 5.3}" fill="${rgb(mix(base, [255, 255, 255], t))}"/>`).join('') + `</g>`;
       s += `<path d="${c.win}" fill="none" stroke="#fff" stroke-width=".9"/><path d="${c.win}" fill="none" stroke="#16294a" stroke-opacity=".5" stroke-width=".25"/>` + c.ticks('#fff', .32);
       const on = contrastOf(base, [255, 255, 255]) >= 3 ? '#fff' : '#10203c';
-      s += ptxt(9.2, 45.4, 'UD', 6, F_ARCH, 700, on) + ptxt(20.6, 45.4, '90', 6, F_ARCH, 500, on);
-      s += `<g data-deco="1">${ptxt(lab[0] + lab[2] - 2.4, 45.2, 'UMI · ULTRA DYNAMIC · 120 µs', 1.95, F_ARCH, 600, on, ' text-anchor="end" letter-spacing=".25"')}</g>`;
+      s += ptxt(9.2, 45.4, 'UN', 6, F_ARCH, 700, on) + ptxt(20.6, 45.4, '90', 6, F_ARCH, 500, on);
+      s += `<g data-deco="1">${ptxt(lab[0] + lab[2] - 2.4, 45.2, 'UMI · LOW NOISE · 120 µs', 1.95, F_ARCH, 600, on, ' text-anchor="end" letter-spacing=".25"')}</g>`;
       s += c.sideMark(lab[0] + lab[2] - 4.2, 8.6, '#16294a');
       return s + casHead(this, this.shell) + casTabs(this.shell) + casScrews(SCREW5, ['#8a8e93', '#d4d7da'], darken(this.shell, .4)) + casGloss(2.6, .08);
     },
@@ -1862,8 +1862,8 @@ function black84(o) {
   if (!d3) s += `<rect x="0" y="0" width="${W}" height="1" fill="#fff" opacity=".22"/>`;
   const mx = r2(20 + makerW('black84') + 14), gold = m.metal ? m.ink : '#d1ab55';
   makerHit(add, 'black84', 20, 26);
-  s += solid(() => makerLogo('black84', P, m, 20, 26)) + txt(P, m, mx, 25.5, 'TC-K84', { size: 9.5, weight: 600, ls: 1.2 });
-  s += txt(P, m, r2(mx + textW('TC-K84', 9.5 * SZF[FACEK], 600) + 9 * LSF[FACEK] + 12), 25.5, 'LOGIC CONTROL', { size: 7.6, weight: 700, ls: 1.4, fill: gold, flat: true });
+  s += solid(() => makerLogo('black84', P, m, 20, 26)) + txt(P, m, mx, 25.5, 'VT-K84', { size: 9.5, weight: 600, ls: 1.2 });
+  s += txt(P, m, r2(mx + textW('VT-K84', 9.5 * SZF[FACEK], 600) + 9 * LSF[FACEK] + 12), 25.5, 'LOGIC CONTROL', { size: 7.6, weight: 700, ls: 1.4, fill: gold, flat: true });
   s += solid(() => buttonWells(P, m, [W - 18 - FB_W, 14]));
   // a lit cassette compartment behind a smoked door with a thin silver trim
   if (!d3) s += well(P, m, ...door, 4, '#070708') + `<rect x="${door[0] - 1.6}" y="${door[1] - 1.6}" width="${door[2] + 3.2}" height="${door[3] + 3.2}" rx="5" fill="none" stroke="#c8ccd1" stroke-opacity=".35" stroke-width=".8"/>`;
@@ -1953,7 +1953,7 @@ const DATD = {
   hoshi: { name: 'Hoshi DT-60', brand: 'HOSHI', type: 'DT-60', year: 1990, tape: 'metal', hub: 'white', shell: [54, 92, 136], op: .74, clear: true,
     label: '#eeeeea', labelHi: '#ffffff', ink: '#1b2a3c', ink2: '#2c3e54', accent: '#c8352a', bandInk: '#fbf3ec', text: { font: F_BARC, w1: 600, w2: 500 } },
   // a white shell, a black label printed in gold
-  meri: { name: 'Meridian DM-120', brand: 'MERIDIAN', type: 'DM-120', year: 1992, tape: 'metal', hub: 'black', shell: [218, 216, 210], op: 1,
+  meri: { name: 'Merivane MV-120', brand: 'MERIVANE', type: 'MV-120', year: 1992, tape: 'metal', hub: 'black', shell: [218, 216, 210], op: 1,
     label: '#1d1d20', labelHi: '#38383d', ink: '#e6d6b0', ink2: '#cbb98f', accent: '#b8984f', bandInk: '#18150e', text: { font: F_ARCH, w1: 600, w2: 500 } },
 };
 for (const k in DATD) DATD[k].key = k;
@@ -2077,7 +2077,7 @@ function addDat(add0, P, L, st, x, y, k, light) {
 }
 
 const DTR = { w: 560, h: 250 };
-/* TECHNIX DTR-90, the glass machine. One sheet of black glass, dead until lit: behind it on the left the tape transport
+/* TECHNIX DTX-89, the glass machine. One sheet of black glass, dead until lit: behind it on the left the tape transport
    itself under its own lamp (the DAT cassette, the chrome head drum, the guide posts that pull the tape out and wrap it
    round the drum), on the right the display that rises out of the dark. A brushed metal strip below carries the keys */
 const DG = { win: [14, 14, 206, 140], cx: 117, casK: 1.2, casY: 20, drum: [117, 118, 18], disp: [267, 38, 279, 134], glassH: 179, keyY: 190, keyH: 18, rowY: DG_ROW, rowH: 13, knob: [527.5, 207, 34], jack: [461, 199], wk: [274, DG_ROW],
@@ -2331,8 +2331,8 @@ function dat(o) {
   /* ---- printed on the glass: the maker, the model, what it is */
   makerHit(add, 'dat', vx + 4, 28);
   s += makerLogo('dat', P, m, vx + 4, 28);
-  s += txt(P, m, vx + vw - 2, 28, 'DTR-90', { size: 9.5, weight: 600, ls: 1.4, anchor: 'end' });
-  s += txt(P, m, r2(vx + vw - 2 - textW('DTR-90', 9.5 * SZF[FACEK], 600) - 6 * 1.4 * LSF[FACEK] - 10), 28, 'DIGITAL AUDIO TAPE DECK', { size: 7.6, weight: 600, ls: 1.4, anchor: 'end', op: .8 });
+  s += txt(P, m, vx + vw - 2, 28, 'DTX-89', { size: 9.5, weight: 600, ls: 1.4, anchor: 'end' });
+  s += txt(P, m, r2(vx + vw - 2 - textW('DTX-89', 9.5 * SZF[FACEK], 600) - 6 * 1.4 * LSF[FACEK] - 10), 28, 'DIGITAL AUDIO TAPE DECK', { size: 7.6, weight: 600, ls: 1.4, anchor: 'end', op: .8 });
   // the lamps along the glass's lower edge, one over each key
   /* ---- the strip: labels under the keys, the headphone socket and the output knob */
   const TK = DG.keys.map(([n, , w, t]) => [n, w, t]), kxs = DG.keys.map((k) => k[1]), kx = kxs[7] + TK[7][1];
@@ -2636,10 +2636,10 @@ function skinOf(md, i, scr) {
 const enamelOf = (m, cw) => Object.assign({}, MATS.enamel, { key: m.key }, cw && cw.dark ? { lip: 'rgba(255,255,255,.2)' } : null);      // a dark body's openings have no white rim
 const BAUM = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
 const SKIN = {
-  silver: { id: 'silver', m: MATS.alu, L: LIGHTS.amber.c, name: 'RS-780', pocket: 'FIELD RECORDER  RQ-78', tuner: 'STEREO RECEIVER  SR-780', disp: 'amber', keys: 'piano', knob: 'metal', meters: 'vu', tint: .2, upper: true },
-  black84: { id: 'black84', m: MATS.anod, L: [94, 238, 208], name: 'TC-K84', pocket: '', tuner: 'SYNTHESIZER TUNER  ST-S84', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
-  bauhaus: { id: 'bauhaus', m: BAUM, L: [244, 238, 226], name: 'tc 600', pocket: '', tuner: 'ps 600  phonosuper', disp: 'lcd', keys: 'flush', knob: 'disc', meters: 'pointer', upper: false },
-  dat: { id: 'dat', m: DATM, L: [190, 226, 255], name: 'DTR-90', pocket: 'DT-P9', tuner: 'DIGITAL TUNER  ST-D90', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
+  silver: { id: 'silver', m: MATS.alu, L: LIGHTS.amber.c, name: 'RS-780', pocket: 'FIELD RECORDER  RQ-78', tuner: 'STEREO RECEIVER  OR-780', disp: 'amber', keys: 'piano', knob: 'metal', meters: 'vu', tint: .2, upper: true },
+  black84: { id: 'black84', m: MATS.anod, L: [94, 238, 208], name: 'VT-K84', pocket: '', tuner: 'SYNTHESIZER TUNER  VX-T84', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
+  bauhaus: { id: 'bauhaus', m: BAUM, L: [244, 238, 226], name: 'tc 600', pocket: '', tuner: 'rk 610  radio phono', disp: 'lcd', keys: 'flush', knob: 'disc', meters: 'pointer', upper: false },
+  dat: { id: 'dat', m: DATM, L: [190, 226, 255], name: 'DTX-89', pocket: 'DT-P9', tuner: 'DIGITAL TUNER  ST-D90', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
 };
 const ORANGE = [232, 86, 40], B84HOT2 = [255, 128, 64];
 
@@ -2775,7 +2775,7 @@ function formWear(md, F, P) {
    Twelve machines of their own, each after what its player's maker would have built:
      Ozaki     S  a field recorder of 1979: the cassette, a needle meter, piano keys          L  a receiver: meters and dial in one lit band, the flywheel
      Vectonic  S  a personal stereo of 1984, upright: the cassette's window, a display, keys   L  a synthesizer tuner: one long display, station keys, no knob
-     Lohr      S  a pocket radio, upright: drilled speaker, LCD, one disc                      L  a phonosuper: record player and radio in one, a 45 to scale
+     Lohr      S  a pocket radio, upright: drilled speaker, LCD, one disc                      L  a radio phono: record player and radio in one, a 45 to scale
      Technix   S  a portable DAT: the tape in the glass, a cross of metal keys                 L  the cover and the display under one glass, a jog wheel, a metal strip
    Where everything lies is said once, here (strict JSON: player/3d/layout.py reads it too, and so does studio.js).
    win: the cassette's window, cas: its scale; rec: the record [x, y, r], arm: its pivot; wins: display windows; art, text, time, clock, line: what is
@@ -2909,7 +2909,7 @@ function dotLine(P, disp, L, w, prog, d, sc, fillC) {
   const row = (id, i, m, k = 0) => (m > 0 ? `<rect x="${r2(x0 + i * d)}" y="${r2(y0 - k * d)}" width="${r2(m * d)}" height="${r2((2 + 2 * k) * d)}" fill="url(#${id})"/>` : '');
   return dots(g + 'o', rgba(sc, lcd ? .16 : .17)) + dots(g + 'l', fillC) + dots(g + 'h', lcd ? `rgb(${LCD_INK})` : rgba(tintW(L, .4), 1)) + row(g + 'o', at + 2, n - at - 2) + row(g + 'l', 0, at) + row(g + 'h', at, 2, 1);
 }
-/* ---- the phonosuper: a turntable with a rubber mat, a 45 on it at the players' own scale (17.5 cm, 1.2 units per mm), the
+/* ---- the radio phono: a turntable with a rubber mat, a 45 on it at the players' own scale (17.5 cm, 1.2 units per mm), the
    song's cover as its label. The light on the grooves stands still while the record turns: only the label goes round */
 const REC_LAB = .513, REC_IN = .645, armGeo = (F) => { const [cx, cy, r] = F.rec, [px, py, l0] = F.arm, len = Math.hypot(l0 - 3.5, ARM_HEAD[1]), own = Math.atan2(ARM_HEAD[1], l0 - 3.5) * 180 / Math.PI, dx = cx - px, dy = cy - py, D = Math.hypot(dx, dy), base = Math.atan2(dy, dx) * 180 / Math.PI, at = (q) => r2(base - Math.acos(Math.max(-1, Math.min(1, (D * D + len * len - q * q) / (2 * D * len)))) * 180 / Math.PI - 90 - own); return { rest: 0, out: at(r * .955), end: at(r * (REC_IN + .012)) }; };
 const armAngle = (F, prog) => { const g = armGeo(F); return r2(g.out + (g.end - g.out) * Math.max(0, Math.min(1, prog || 0))); };

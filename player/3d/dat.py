@@ -1,4 +1,4 @@
-"""Technix DTR-90: one sheet of black glass with the tape transport behind it, a brushed strip with the keys below, and
+"""Technix DTX-89: one sheet of black glass with the tape transport behind it, a brushed strip with the keys below, and
 the DAT cassette (run by scene.py). What lies deep is placed so that its top is seen exactly where the engine puts it."""
 from layout import DAT, DAT_RECT, DAT_POST, DAT_CAP, DAT_DRUM, DT_KEYS, DT_WIN, BAY, bayR
 at=lambda x,y,z:(280+(x-280)*(1600-z)/1600,125+(y-125)*(1600-z)/1600)

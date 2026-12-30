@@ -7,10 +7,10 @@ FORMS = re.search(r"D3_FORMS = '(\w+)'", open(H + '/runtime.js').read()).group(1
 AT = json.loads(open(H + '/engine.js').read().split('/*FORMDEF*/')[1].split('/*END*/')[0])      # where everything lies on them
 # what differs from deck to deck: how many tapes it takes, where its lettering stands, what its colours measure
 SPEC = {
-    'black84': dict(tapes=12, ink={'TC-K84': [95, 17, 31, 9], 'LOGIC CONTROL': [140, 18, 59, 8], 'OPEN / CLOSE': [92, 219, 48, 8], 'VOLUME': [496, 144, 27, 8]}, cw=lambda c: c[1]['g'] > 1.7 * c[0]['g'] and c[2]['r'] > 1.12 * c[2]['b'] and c[3]['b'] > 1.12 * c[3]['r']),
+    'black84': dict(tapes=12, ink={'VT-K84': [95, 17, 31, 9], 'LOGIC CONTROL': [140, 18, 59, 8], 'OPEN / CLOSE': [92, 219, 48, 8], 'VOLUME': [496, 144, 27, 8]}, cw=lambda c: c[1]['g'] > 1.7 * c[0]['g'] and c[2]['r'] > 1.12 * c[2]['b'] and c[3]['b'] > 1.12 * c[3]['r']),
     'silver': dict(tapes=12, ink={'OZAKI': [22, 16, 42, 9], 'STEREO CASSETTE DECK': [80, 18, 164, 7], 'COUNTER': [474, 69, 46, 8], 'VOLUME': [480, 203, 39, 8], 'SHUFFLE': [257, 137, 43, 8], 'TAPE POSITION': [362, 231, 74, 8]}, cw=lambda c: c[1]['r'] > 1.12 * c[1]['b'] and c[2]['g'] < .6 * c[0]['g'] and 1.15 * c[3]['r'] < c[3]['b'] < 1.4 * c[3]['r']),
     'bauhaus': dict(tapes=12, ink={'LOHR': [24, 21, 34, 10], 'tc 600': [70, 22, 27, 9], 'cassette player': [102, 22, 62, 10], 'volume': [471, 132, 30, 8], 'level': [222, 194, 19, 8], 'repeat': [461, 196, 27, 9]}, cw=lambda c: c[1]['g'] < .65 * c[0]['g'] and c[2]['g'] > 1.02 * c[2]['r'] and c[3]['b'] > 1.03 * c[3]['r']),
-    'dat': dict(tapes=5, ink={'TECHNIX': [236, 19, 73, 10], 'DTR-90': [510, 20, 34, 9], 'ROTARY HEAD': [68, 161, 128, 9], 'POWER': [17, 212, 26, 8], 'PLAY': [217, 212, 19, 8], 'PHONES': [435, 212, 30, 8], 'OUTPUT': [503, 229, 30, 8]}, cw=lambda c: c[1]['r'] > 1.15 * c[1]['b'] and 1.15 * c[2]['b'] < c[2]['r'] < 1.3 * c[2]['b'] and c[2]['r'] < .75 * c[1]['r'] and c[3]['g'] < .8 * c[0]['g']),
+    'dat': dict(tapes=5, ink={'TECHNIX': [236, 19, 73, 10], 'DTX-89': [510, 20, 34, 9], 'ROTARY HEAD': [68, 161, 128, 9], 'POWER': [17, 212, 26, 8], 'PLAY': [217, 212, 19, 8], 'PHONES': [435, 212, 30, 8], 'OUTPUT': [503, 229, 30, 8]}, cw=lambda c: c[1]['r'] > 1.15 * c[1]['b'] and 1.15 * c[2]['b'] < c[2]['r'] < 1.3 * c[2]['b'] and c[2]['r'] < .75 * c[1]['r'] and c[3]['g'] < .8 * c[0]['g']),
 }
 KEYS = ('rew', 'play', 'pause', 'stop', 'ff', 'eject', 'heart', 'power')
 def check(n, ok, info=''): res.append(bool(ok)); print(('PASS ' if ok else 'FAIL ') + MD + ': ' + n + (f'  [{info}]' if info != '' else ''))

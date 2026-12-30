@@ -1,4 +1,4 @@
-"""Vectonic TC-K84 (run by scene.py)."""
+"""Vectonic VT-K84 (run by scene.py)."""
 # ------------------------------------------------ the deck
 if BODY:
     G=.35; TH=3.2
