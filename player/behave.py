@@ -188,8 +188,8 @@ async def names(p,md):
     r=await g.evaluate("(()=>{const t=trace(1500,()=>{const w=I.stage.parts.dialStrip.wrap,h=w.querySelector('.rp-ghost');if(!h)return null;const u=[...h.querySelectorAll('use')].map(e=>e.getAttribute('href').slice(1)),own=new Set([...h.querySelectorAll('[id]')].map(e=>e.id));return [u.length,u.filter(x=>!own.has(x)).length]});I.act('tune:+');return t})()"); s=[v for _,v in r if v]
     check(f'{md}: the names that go dark on the dial are the old ones',s and all(v[0]>0 and v[1]==0 for v in s),r[:6]); await g.done()
 async def small(p):
-    g=await page(p,'black84','Z',False); r=await g.evaluate("(()=>{const b=I.stage.D.layers.find(l=>l.name==='bars'),s=I.stage.D.layers.find(l=>l.name==='base').svg,x=[...s.matchAll(/<rect x=\"([\\d.]+)\" y=\"([\\d.]+)\" width=\"([\\d.]+)\" height=\"6\"/g)].map(m=>[+m[1],+m[2]]).filter(v=>v[1]===b.y);return [b.w/b.segs,x.map(v=>+(v[0]-b.x).toFixed(1))]})()")
-    check('Vectonic slim: the unlit bars lie where the lit ones shine',len(r[1])==8 and all(abs(v-i*r[0])<.06 for i,v in enumerate(r[1])),r); await g.done()
+    g=await page(p,'black84','Z',False); r=await g.evaluate("(()=>{const b=I.stage.D.layers.find(l=>l.name==='bars'),s=I.stage.D.layers.find(l=>l.name==='base').svg,x=[...s.matchAll(/<rect x=\"([\\d.]+)\" y=\"([\\d.]+)\" width=\"([\\d.]+)\" height=\"([\\d.]+)\"/g)].filter(m=>Math.abs(m[4]-b.h*6/17)<.02).map(m=>[+m[1],+m[2]]).filter(v=>v[1]===b.y);return [b.w/b.segs,x.map(v=>+(v[0]-b.x).toFixed(1))]})()")
+    check('Vectonic slim: the unlit bars lie where the lit ones shine',len(r[1])==10 and all(abs(v-i*r[0])<.06 for i,v in enumerate(r[1])),r); await g.done()
     # the needle's head along the groove: the angle between the tube and the head makes it so from the first groove to the last (the arm's geometry, worked out as the engine does)
     import math
     F=json.loads('{'+open(H+'/player/engine.js').read().split('/*FORMDEF*/')[1].split('/*END*/')[0].strip().strip('{}').rstrip(',')+'}')['bauhausL']; (cx,cy,R),(px,py,l)=F['rec'],F['arm']; L=math.hypot(l-3.5,2.74); D=math.hypot(cx-px,cy-py); e=[]
