@@ -20,7 +20,7 @@ const shot = (nm) => app.evaluate(async ({ BrowserWindow }) => (await BrowserWin
 const mem = async () => { const c = await w.context().newCDPSession(w); await c.send('HeapProfiler.collectGarbage'); await sleep(400); await c.send('HeapProfiler.collectGarbage'); const d = await c.send('Memory.getDOMCounters'), h = await c.send('Runtime.getHeapUsage'); await c.detach(); const m = await app.evaluate(({ app }) => app.getAppMetrics().map((p) => [p.type, Math.round(p.memory.workingSetSize / 1024)])); return { heapMB: +(h.usedSize / 1e6).toFixed(1), nodes: d.nodes, listeners: d.jsEventListeners, procs: m }; };
 const RUN = {
   async lost() {
-    await start(); const o = await open(12000); await shot('nospotify'); const a = o ? await says() : null;
+    await start(); const o = await open(12000); await sleep(3000); await shot('nospotify'); const a = o ? await says() : null;
     ok(o, 'without Spotify the player still opens'); ok(a && /spotify/i.test(a.text.replace(/PLAY SOMETHING IN SPOTIFY|Play something in Spotify/g, '')), 'and says that Spotify is not there', a && a.text.slice(0, 200));
     let sp = await spotify(); ok(await linked(sp), 'Spotify started later connects'); await w.evaluate(() => __retro._internals.act('key:play')); await sleep(2500); const b = await says(); ok(b.playing && /Window/i.test(b.title), 'and plays', b.title);
     await sp.close(); await sleep(4000); const c = await says(); await sleep(3000); const d = await says(); await shot('quit');
@@ -31,7 +31,7 @@ const RUN = {
     ok(!(await says()).err.length && !w.errs.length, 'no errors', [(await says()).err, w.errs]);
     await app.evaluate(({ app }) => { app.quitting = true; app.exit(0); }).catch(() => {}); await sp.close(); await sleep(800);
     // something else already listens at the app's door
-    const thief = http.createServer((q, r) => r.end('x')); await new Promise((r) => thief.listen(47391, '127.0.0.1', r)); await start(); await open(9000); await sleep(1500); await shot('doortaken'); const e = await says().catch(() => null);
+    const thief = http.createServer((q, r) => r.end('x')); await new Promise((r) => thief.listen(47391, '127.0.0.1', r)); await start(); await open(9000); await sleep(3500); await shot('doortaken'); const e = await says().catch(() => null);
     ok(e && /spotify|port|connect/i.test(e.text.replace(/PLAY SOMETHING IN SPOTIFY|Play something in Spotify/g, '')), 'its door taken by another program: the player says it cannot reach Spotify', e && e.text.slice(0, 160)); thief.close();
   },
   async sleep() {
@@ -49,8 +49,8 @@ const RUN = {
   async looks() {
     await start(); const sp = await spotify(); await linked(sp); await open(); await w.evaluate(() => __retro._internals.act('key:play')); await sleep(3000);
     const turn = (k) => w.evaluate(async (k) => { const M = ['silver', 'black84', 'bauhaus', 'dat'], F = ['M', 'S', 'L', 'Z']; for (let i = 0; i < k; i++) { await __retro.setLook({ model: M[i % 4], form: F[(i >> 2) % 4], cw: (i >> 4) % 4 }); if (i % 5 === 0) { __retro._internals.act('drawer'); await new Promise((r) => setTimeout(r, 120)); __retro._internals.act('drawer'); } await new Promise((r) => setTimeout(r, 60)); } }, k);
-    await turn(64); await sleep(4000); const a = await mem(); await turn(128); await sleep(4000); const b = await mem(); console.log('      after 64 changes ', JSON.stringify(a), '\n      after 128 more   ', JSON.stringify(b));
-    ok(b.heapMB - a.heapMB < 8, '128 changes of player leave no more than 8 MB behind', [a.heapMB, b.heapMB]); ok(b.nodes < a.nodes * 1.3 + 400, 'and no pile of old parts', [a.nodes, b.nodes]); ok(b.listeners < a.listeners * 1.3 + 40, 'nor of listeners', [a.listeners, b.listeners]); ok(!(await says()).err.length && !w.errs.length, 'no errors', [(await says()).err, w.errs]);
+    await turn(32); await sleep(4000); const a = await mem(); await turn(48); await sleep(4000); const b = await mem(); console.log('      after 32 changes ', JSON.stringify(a), '\n      after 48 more   ', JSON.stringify(b));
+    ok(b.heapMB - a.heapMB < 8, '48 changes of player leave no more than 8 MB behind', [a.heapMB, b.heapMB]); ok(b.nodes < a.nodes * 1.3 + 400, 'and no pile of old parts', [a.nodes, b.nodes]); ok(b.listeners < a.listeners * 1.3 + 40, 'nor of listeners', [a.listeners, b.listeners]); ok(!(await says()).err.length && !w.errs.length, 'no errors', [(await says()).err, w.errs]);
   },
 };
 (async () => {

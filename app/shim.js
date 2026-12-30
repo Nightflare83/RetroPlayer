@@ -7,7 +7,7 @@
   const A = window.rpApp;
   const st = { ps: null, pd: null, vol: 0.5, pvol: undefined, heart: false };
   const listeners = {};
-  let linked = false, nextId = 1;
+  let linked = false, nextId = 1, port = true, offT = null, off = '';
   const pending = new Map();
   const handlers = { hidden: [], toggle: [], show: [] };
 
@@ -105,16 +105,24 @@
     showNotification: fire('showNotification'),
   };
 
+  // without Spotify the deck must not play on: after a moment (it may only be starting anew) the song is taken out, and the
+  // player says what is the matter
+  function away() {
+    clearTimeout(offT); if (linked) { if (off) { off = ''; emit('songchange'); } return; }
+    offT = setTimeout(() => { if (linked) return; off = port ? 'spotify' : 'port'; st.ps = st.pd = null; st.heart = false; emit('songchange'); emit('onplaypause'); }, 2500);
+  }
+
   /* ---- what the app tells the page ---- */
   let hello = null, helloWait = null;
   A.on((m) => {
     if (m.t === 'bounds') { Object.assign(B, m.b); layout(); }
     else if (m.t === 'nohello') { if (helloWait) helloWait(); }
-    else if (m.t === 'link') { linked = !!m.on; if (!linked) for (const [id, q] of pending) { clearTimeout(q.t); q.rej(new Error('Spotify is not connected')); pending.delete(id); } }
+    else if (m.t === 'link') { linked = !!m.on; if (!linked) for (const [id, q] of pending) { clearTimeout(q.t); q.rej(new Error('Spotify is not connected')); pending.delete(id); } away(); }
+    else if (m.t === 'port') { port = !!m.on; if (off) away(); }
     else if (m.t === 'hidden' || m.t === 'toggle' || m.t === 'show') for (const f of handlers[m.t]) try { f(); } catch (e) {}
     else if (m.t === 'spotify') {
       const s = m.m || {};
-      linked = true;
+      if (!linked) { linked = true; away(); }
       if (s.t === 'state' && s.s) { Object.assign(st, s.s); }
       else if (s.t === 'ev') emit(s.n);
       else if (s.t === 'ret') { const q = pending.get(s.id); if (q) { pending.delete(s.id); clearTimeout(q.t); s.ok ? q.res(s.v) : q.rej(new Error(s.v)); } }
@@ -129,7 +137,7 @@
     onHidden: (f) => handlers.hidden.push(f), onToggle: (f) => handlers.toggle.push(f), onShow: (f) => handlers.show.push(f),
     shape: () => A.send({ t: 'shape' }),
     started: () => A.send({ t: 'started' }),
-    linked: () => linked,
+    linked: () => linked, off: () => off,
     log: (t) => A.send({ t: 'log', s: String(t) }),
   };
 

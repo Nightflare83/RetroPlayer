@@ -582,7 +582,12 @@ const G5 = {"A":".###.#...##...#######...##...##...#","B":"####.#...##...#####.#
 const G5S = {"a":"...........###.....#.#####...#.####..........","b":"#....#....#.##.##..##...##...#####...........","c":"...........###.#...##....#...#.###...........","d":"....#....#.##.##..###...##...#.####..........","e":"...........###.#...#######.....###...........","f":"..##..#..#.#...###...#....#....#.............","g":"...........#####...##...##...#.####....#.###.","h":"#....#....#.##.##..##...##...##...#..........","i":"..#........##....#....#....#...###...........","j":"...#........##....#....#....#....#.#..#..##..","k":"#....#....#..#.#.#..##...#.#..#..#...........","l":".##....#....#....#....#....#...###...........","m":"..........##.#.#.#.##.#.##.#.##.#.#..........","n":"..........#.##.##..##...##...##...#..........","o":"...........###.#...##...##...#.###...........","p":"..........####.#...##...##...#####.#....#....","q":"...........#####...##...##...#.####....#....#","r":"..........#.##.##..##....#....#..............","s":"...........#####.....###.....#####...........","t":".#....#...###...#....#....#..#..##...........","u":"..........#...##...##...##..##.##.#..........","v":"..........#...##...##...#.#.#...#............","w":"..........#...##.#.##.#.##.#.#.#.#...........","x":"..........#...#.#.#...#...#.#.#...#..........","y":"..........#...##...##...##...#.####....#.###.","z":"..........#####...#...#...#...#####.........."};
 G5['…'] = '.'.repeat(30) + '#.#.#';
 const DASHES = /[\u2010-\u2015\u2212]/g;
-const dotStr = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(DASHES, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u2066|\u2067|\u2069/g, '').toUpperCase();
+// letters that are not a plain one with a mark on it: a dot display writes them with the letters it has (Łódź: LODZ)
+const PLAIN = { 'Ł': 'L', 'ł': 'l', 'Ø': 'O', 'ø': 'o', 'Đ': 'D', 'đ': 'd', 'Ð': 'D', 'ð': 'd', 'Þ': 'TH', 'þ': 'th', 'Æ': 'AE', 'æ': 'ae', 'Œ': 'OE', 'œ': 'oe', 'ß': 'ss', 'ẞ': 'SS', 'ı': 'i', 'Ħ': 'H', 'ħ': 'h', 'Ŧ': 'T', 'ŧ': 't', 'Ŋ': 'NG', 'ŋ': 'ng', '«': '"', '»': '"', '№': 'No' };
+const plain = (t) => String(t).replace(/[ŁłØøĐđÐðÞþÆæŒœßẞıĦħŦŧŊŋ«»№]/g, (c) => PLAIN[c]);
+// Greek capitals carry no accent
+const upper = (t) => (/[\u0370-\u03ff]/.test(t) ? t.toLocaleUpperCase('el') : t.toUpperCase());
+const dotStr = (t) => plain(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(DASHES, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u2066|\u2067|\u2069/g, '').toUpperCase();
 const dotOK = (t) => !ARABIC.test(t) && [...dotStr(t)].every((c) => G5[c]);
 const dotP = (size) => size * .1;
 const dotW = (t, size) => { const n = [...dotStr(t)].length; return n ? n * 6 * dotP(size) - dotP(size) : 0; };
@@ -599,7 +604,7 @@ function dotText(P, L, x, y, t, size, op = 1, anchor = 'start') {
    the unlit ones just visible. amber: Ozaki's gas plasma panel, round glowing dots, capitals in cells of six columns.
    lcd: Lohr's liquid crystal, square dark dots a hair apart, small letters too, each as wide as it needs. PITCH: from dot to dot */
 const PITCH = { amber: 1.15, lcd: 1.05 };
-const panelStr = (k, t) => (k === 'lcd' ? [...String(t)].map((c) => (/[a-z]/i.test(c.normalize('NFD')[0]) && c !== c.toUpperCase() ? c.normalize('NFD')[0] : dotStr(c))).join('') : dotStr(t));
+const panelStr = (k, t) => (k === 'lcd' ? [...plain(t)].map((c) => (/[a-z]/i.test(c.normalize('NFD')[0]) && c !== c.toUpperCase() ? c.normalize('NFD')[0] : dotStr(c))).join('') : dotStr(t));
 const panelOK = (k, t) => !ARABIC.test(t) && [...panelStr(k, t)].every((c) => G5S[c] || G5[c]);
 function panelRun(k, t) {      // the columns of a line, each a list of the rows that are lit
   const cols = [];
@@ -901,8 +906,10 @@ function litText(P, L, x, y, t, size, weight, op = 1, anchor = 'start') {
   return `<text ${b} fill="${rgba(L, .7 * op)}" filter="url(#${P}b2)">${esc(t)}</text><text ${b} fill="${rgba(mix(L, [255, 248, 236], .42), op)}">${esc(t)}</text>`;
 }
 /* what a display shows: title and artist (with song facts), or the current and next lyric line */
+const idle = (st) => (st.off === 'port' ? ['No connection', 'Restart the Mac'] : st.off ? ['Spotify is off', 'Open Spotify'] : ['Nothing playing', 'Play a song']);      // two short lines: they must fit the smallest display whole
+const songLine = (st, sep) => st.title + (st.artist ? sep + st.artist : '');
 function lines(st) {
-  if (!st.title) return ['Nothing playing', 'Play something in Spotify'];
+  if (!st.title) return idle(st);
   if (st.lyrics) return [st.lyricNow || st.lyricMsg || '♪', st.lyricNext || ''];
   const iso = (t) => (ARABIC.test(t) ? '\u2067' + t + '\u2069' : '\u2066' + t + '\u2069');      // each piece keeps its own direction
   return [st.title, st.facts && ARABIC.test((st.artist || '') + st.facts) ? iso(st.artist || '') + '  ·  ' + iso(st.facts) : (st.artist || '') + (st.facts ? '  ·  ' + st.facts : '')];
@@ -1482,7 +1489,7 @@ function cas2Over(p, L, st, k = CAS_K) {
 }
 function casLine(t, row, ct, d, wt, col, x0 = ct.tx, y0 = ct.ty) {
   if (!t) return '';
-  const T = d.text.upper ? t.toUpperCase() : t, rtl = ARABIC.test(T);
+  const T = d.text.upper ? upper(t) : t, rtl = ARABIC.test(T);
   return `<text x="${rtl ? r2(x0 + ct.maxW) : x0}" y="${r2(y0 + .2 + ct.ts * .82 + row * ct.gap)}" font-family="${d.text.font}" font-size="${r2(ct.ts)}" font-weight="${wt}" fill="${col}"${rtl ? ' direction="rtl"' : ''}>${esc(T)}</text>`;
 }
 // where the label's title and artist go, in cassette units
@@ -1541,7 +1548,7 @@ function addCassette(add0, P, L, st, x, y, k, light, floor) {
     [['casTitle', st.title || 'No tape', d.text.w1, faded(pen[0]), 0], ['casArtist', st.artist || '', d.text.w2, faded(pen[1]), 1]].forEach(([name, t, wt, col, row]) => {
       if (!t) return;
       // the window the line scrolls in reaches a little past the text on both sides, so no letter's overhang is cut
-      const inset = r2(ct.ts * .3), T = d.text.upper ? t.toUpperCase() : t, rtl = ARABIC.test(T), w = (ct.maxW + 2 * inset) * k, h = ct.ts * 1.42 * k, y0 = y + (ct.ty - .2 + row * ct.gap) * k;
+      const inset = r2(ct.ts * .3), T = d.text.upper ? upper(t) : t, rtl = ARABIC.test(T), w = (ct.maxW + 2 * inset) * k, h = ct.ts * 1.42 * k, y0 = y + (ct.ty - .2 + row * ct.gap) * k;
       const line = (T) => `<g transform="scale(${k})"><text x="${rtl ? r2(ct.maxW + inset) : inset}" y="${r2(.2 + ct.ts * .82)}" font-family="${d.text.font}" font-size="${r2(ct.ts)}" font-weight="${wt}" fill="${col}"${rtl ? ' direction="rtl"' : ''}>${esc(T)}</text></g>`;
       add(name, 'part', x + (ct.tx - inset) * k, y0, w, h, line(T),
         { cut: standing(T, (v) => textW(v, ct.ts, wt, d.text.font), ct.maxW, line), clip: [0, 0, w, h], label: true, marquee: { textW: (textW(T, ct.ts, wt, d.text.font) + 2 * inset) * k, viewW: w, rtl } });
@@ -1553,7 +1560,7 @@ function addCassette(add0, P, L, st, x, y, k, light, floor) {
 
 /* ---------- shared small parts */
 function displayLine(st, fallback) {
-  if (st.lyrics) return st.title ? (st.lyricNow || st.lyricMsg || '♪') : 'Nothing playing';
+  if (st.lyrics) return st.title ? (st.lyricNow || st.lyricMsg || '♪') : idle(st)[0];
   return fallback;
 }
 // a polished, diamond-cut chamfer around an opening or a panel: bright where it faces the light, dark below
@@ -1641,7 +1648,7 @@ function silver(o) {
     add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
   });
   {
-    const [ix, iy, iw, ih] = info, t = displayLine(st, st.facts || (st.title ? `${st.title}  ·  ${st.artist || ''}` : 'Nothing playing'));
+    const [ix, iy, iw, ih] = info, t = displayLine(st, st.facts || (st.title ? songLine(st, '  ·  ') : idle(st)[0]));
     // 24 characters of six columns, as the plasma panels of the time had them; what they cannot write (Arabic) stays smooth type
     const d = r2((iw - 12) / 143), ok = panelOK('amber', t), by = r2((ih - 2) / 2 + 3.5 * d), line = (v) => (ok ? panelText(P, 'amber', L, 0, by, v, 1, 'start', d) : litText(P, L, 0, 12, v, 9, 600, 1)), wide = (v) => (ok ? panelW('amber', v, d) : textW(v, 9, 600, TFONT));
     add('matrix', 'still', ix + 6, iy + 1, iw - 12, ih - 2, ok ? panelOff(P, 'amber', L, 0, by, 143, d) : '');      // (always there, empty when not wanted: sync() adds and removes no layer)
@@ -1895,7 +1902,7 @@ function black84(o) {
   if (d3) add('vfdBack', 'still', vx, vy, vw, vh, `<g transform="translate(${-vx} ${-vy})">${face2}</g>`);
   // display contents
   const dm = dotMask(P, vw, 22);
-  const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
+  const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? songLine(st, '  —  ') : st.off ? idle(st).join('  —  ') : 'NO TAPE');
   const vfdLine = (title) => (dotOK(title) ? dotText(P, L, 0, 16, title, 15.5) : `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="${fz(15.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .2), 1)}">${esc(title.toUpperCase())}</text></g><g filter="url(#${P}b1)" opacity=".5" mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="${fz(15.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(L, 1)}">${esc(title.toUpperCase())}</text></g>`), vfdT = vfdLine(title), vfdW = (t) => (dotOK(t) ? dotW(t, 15.5) : textW(t, 15.5, 700) * 1.08);
   add('vfdTitle', 'part', vx + 8, vy + 22, vw - 16, 22, vfdT, { cut: standing(title, vfdW, vw - 30, vfdLine), clip: [0, 0, vw - 16, 22], label: true, marquee: { textW: dotOK(title) ? dotW(title, 15.5) : textW(title, 15.5, 700) * 1.08, viewW: vw - 16, step: dotOK(title) ? dotP(15.5) : 0 } });
   const legends = [['PLAY', !!st.playing], ['PAUSE', !st.playing && st.posS > 0], ['SHUFFLE', !!st.shuffle], ['SMART', st.shuffle === 2], ['REPEAT', !!st.repeat], ['ONE', st.repeat === 2]];
@@ -2378,7 +2385,7 @@ function dat(o) {
   add('vfdSeek', 'part', vx + 4, vy + 49, pw, 6, dotLine(P, 'vfd', L, pw, st.prog, dotP(13.5), L, rgba(tintW(L, .15), 1)), { label: true });
   add('hitSeek', 'hit', vx, vy + 45, vw, 14, '', { act: 'seek', seek: { x0: vx + 4, w: pw } });
   // the song, in dots
-  const title = st.volShow ? `LEVEL  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
+  const title = st.volShow ? `LEVEL  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? songLine(st, '  —  ') : st.off ? idle(st).join('  —  ') : 'NO TAPE');
   const dm = dotMask(P, vw - 8, 18);
   const vfdLine = (title) => (dotOK(title) ? dotText(P, L, 0, 14, title, 13.5) : `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="14" font-family="${FONT}" font-size="${fz(13.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .3), 1)}">${esc(title.toUpperCase())}</text></g>`), vfdT = vfdLine(title), vfdW = (t) => (dotOK(t) ? dotW(t, 13.5) : textW(t, 13.5, 700) * 1.08);
   add('vfdTitle', 'part', vx + 4, vy + 60, vw - 8, 18, vfdT, { cut: standing(title, vfdW, vw - 20, vfdLine), clip: [0, 0, vw - 8, 18], label: true, marquee: { textW: dotOK(title) ? dotW(title, 13.5) : textW(title, 13.5, 700) * 1.08, viewW: vw - 8, step: dotOK(title) ? dotP(13.5) : 0 } });
@@ -2682,7 +2689,7 @@ function skinWindowOver(sk, P, w, h) {
 }
 // one line of display text, in the display's own light; w and h: the part's box (for the dot mask)
 // how wide a display line will be drawn
-const skinW = (sk, t, size, weight) => (PITCH[sk.disp] && panelOK(sk.disp, t) ? panelW(sk.disp, t) : sk.disp === 'vfd' ? (size >= 9 && dotOK(t) ? dotW(t, size) : textW(t.toUpperCase(), size, 700) + (ARABIC.test(t) ? 0 : .5 * t.length)) : textW(t, size, weight, TFONT));
+const skinW = (sk, t, size, weight) => (PITCH[sk.disp] && panelOK(sk.disp, t) ? panelW(sk.disp, t) : sk.disp === 'vfd' ? (size >= 9 && dotOK(t) ? dotW(t, size) : textW(upper(t), size, 700) + (ARABIC.test(t) ? 0 : .5 * t.length)) : textW(t, size, weight, TFONT));
 const skinCut = (sk, t, size, weight, w) => { if (skinW(sk, t, size, weight) <= w) return t; let u = t; while (u.length > 3 && skinW(sk, u + '…', size, weight) > w) u = u.slice(0, -1); return u.trimEnd() + '…'; };
 function skinText(sk, P, x, y, t, size, weight, op = 1, anchor = 'start', w = 200, h = 20) {
   const L = sk.L;
@@ -2693,7 +2700,7 @@ function skinText(sk, P, x, y, t, size, weight, op = 1, anchor = 'start', w = 20
   // fluorescent: true dot-matrix characters; anything they cannot write as capitals seen through a dot mask
   if (size >= 9 && dotOK(t)) return dotText(P, L, x, y, t, size, op, anchor);
   // small text gets fatter dots, so it stays as bright as large text
-  const dm = dotMask(P, w, h, 1.1, .47), T = esc(t.toUpperCase()), b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(size)}" font-weight="700" letter-spacing="${ARABIC.test(t) ? 0 : .5}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
+  const dm = dotMask(P, w, h, 1.1, .47), T = esc(upper(t)), b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(size)}" font-weight="700" letter-spacing="${ARABIC.test(t) ? 0 : .5}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
   return `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text ${b} fill="${rgba(tintW(L, .35), Math.min(1, op + .15))}">${T}</text></g><g filter="url(#${P}b1)" opacity=".45" mask="url(#${dm.id})"><text ${b} fill="${rgba(L, 1)}">${T}</text></g>`;
 }
 function skinTime(sk, P, w, sec, neg, size, n = 4) {
@@ -2860,7 +2867,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned, STATION) {
       : `<line x1="${r2(x)}" y1="${i % 10 ? tickY + 4 : tickY}" x2="${r2(x)}" y2="${tickY + 10}" stroke="${rgba(glow, i % 10 ? .45 : .8)}" stroke-width="${i % 10 ? .55 : 1}"/>`;
   }
   stations.forEach((name, i) => {
-    const x = i * STATION, on = i === tuned, nm0 = vfd ? name.toUpperCase() : lcd ? name.toLowerCase() : name, nm = dialCut(nm0, STATION - 14, vfd);
+    const x = i * STATION, on = i === tuned, nm0 = vfd ? upper(name) : lcd ? name.toLowerCase() : name, nm = dialCut(nm0, STATION - 14, vfd);
     const y = low ? 28 : vfd ? 39 : 36, col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
     if (!vfd) s += `<line x1="${x}" y1="${y + 4}" x2="${x}" y2="${tickY - 2}" stroke="${rgba(glow, .3)}" stroke-width=".5"/>`;
     s += `<text x="${x}" y="${y}" font-family="${TFONT}" font-size="${fz(TS.read1)}" font-weight="${on ? 700 : 500}" letter-spacing="${vfd ? .6 : 0}" text-anchor="middle" fill="${col}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
@@ -2878,7 +2885,7 @@ function dialFields(sk, P, stations, vw, vh, tuned, at, step) {
   for (let i = 0; i < DIAL_DOTS; i++) s += `<circle cx="${r2(8 + i * (vw - 16) / (DIAL_DOTS - 1))}" cy="${tickY + 6}" r=".75" fill="${rgba(L, .3)}"/>`;
   [-1, 0, 1].forEach((k) => {
     const i = at + k, name = stations[i]; if (name == null) return;
-    const x = vw / 2 + k * step, on = i === tuned, T = name.toUpperCase(); let t = T; if (wOf(t) > step - 16) { while (t.length > 3 && wOf(t + '…') > step - 16) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
+    const x = vw / 2 + k * step, on = i === tuned, T = upper(name); let t = T; if (wOf(t) > step - 16) { while (t.length > 3 && wOf(t + '…') > step - 16) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
     s += `<g data-name="${on ? 'on' : 'off'}">${dotOK(t) ? dotText(P, L, x, y, t, FIELD_SZ, on ? 1 : .6, 'middle') : skinText(sk, P, x, y, t, FIELD_SZ, 700, on ? 1 : .7, 'middle', vw, vh)}</g>`;
     s += `<text data-scale="1" x="${x}" y="${numY}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" text-anchor="middle" fill="${rgba(mix(L, [255, 244, 220], .35), on ? .95 : .7)}">${i + 1}</text>`;
   });
@@ -3096,16 +3103,16 @@ function formOf(md, form) {
       add('artPane', 'still', ax, ay, as, as, artPane(P, as, md === 'dat'));
     }
     {
-      const [tx, ty, tw] = F.text, tm = F.time, beside = tm && tm[1] < ty + 24, [title, artist0] = form !== 'L' || st.lyrics ? lines(st) : [st.title || 'Nothing playing', st.title ? (st.artist || '') : 'Play something in Spotify'], artist = form !== 'L' && !st.lyrics && st.title ? st.artist || '' : artist0;
-      const tt = st.volShow && vf ? `VOL ${Math.round((st.vol || 0) * 100)}` : F.one && artist && st.title ? title + '  ·  ' + artist : title, t = sk.disp === 'vfd' ? tt.toUpperCase() : tt;
+      const [tx, ty, tw] = F.text, tm = F.time, beside = tm && tm[1] < ty + 24, [title, artist0] = form !== 'L' || st.lyrics ? lines(st) : st.title ? [st.title, st.artist || ''] : idle(st), artist = form !== 'L' && !st.lyrics && st.title ? st.artist || '' : artist0;
+      const tt = st.volShow && vf ? `VOL ${Math.round((st.vol || 0) * 100)}` : F.one && artist && st.title ? title + '  ·  ' + artist : title, t = sk.disp === 'vfd' ? upper(tt) : tt;
       const line = (v) => skinText(sk, P, ARABIC.test(t) ? tw - 1.2 : 1.2, 13.5, v, big, 600, 1, 'start', tw, 18), pan = PITCH[sk.disp], n = pan && Math.floor((tw - 1.2) / pan), ts = 8.6, dn = segN(st), tsw = SEGT_W(ts, dn);
       if (pan) add('matrix', 'still', tx, ty, tw, tm && !beside ? 52 : F.one ? 20 : 36, (panelOK(sk.disp, t) ? panelOff(P, sk.disp, L, 1.2, 13.5, n) : '') + (F.one || !panelOK(sk.disp, artist) ? '' : panelOff(P, sk.disp, L, 1.2, 29.5, beside && lcd ? Math.floor((tm[0] - tx + tm[2] - tsw - 10) / pan) : n)) + (tm && !beside && !lcd ? panelOff(P, sk.disp, L, 1.2, tm[1] - ty + 11.5, n) : ''));
       add('title', 'part', tx, ty, tw, 18, line(t), { cut: standing(t, (v) => skinW(sk, v, big, 600), tw - 6, line), clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, t, big, 600), viewW: tw, rtl: ARABIC.test(t), step: dotStep(sk, t, big) }, label: true });
-      const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, small = form !== 'L' ? fmtT(sec, st.counterLeft) : fmtT(st.posS || 0) + ' / ' + fmtT(st.durS || 0), aw = beside ? tm[0] - tx + tm[2] - Math.ceil(lcd ? tsw + 4 : skinW(sk, small, 9, 500)) - 8 : tw;      // the artist's line shares its row with the time on the small ones
+      const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, small = form !== 'L' ? fmtT(sec, st.counterLeft) : fmtT(st.posS || 0) + (st.durS ? ' / ' + fmtT(st.durS) : ''), aw = beside ? tm[0] - tx + tm[2] - Math.ceil(lcd ? tsw + 4 : skinW(sk, small, 9, 500)) - 8 : tw;      // the artist's line shares its row with the time on the small ones
       const ar = skinCut(sk, artist, 9, 500, aw - 2);
       if (!F.one) add('artist', 'part', tx, ty + 18, aw, 15, skinText(sk, P, ARABIC.test(ar) ? aw - 1.2 : 1.2, 11.5, ar, 9, 500, .8, 'start', aw, 15), { clip: [0, 0, aw, 15], label: true });
       add('hitInfo', 'hit', tx - 3, ty, aw, F.one ? 18 : 33, '', { act: 'info' });
-      if (tm && lcd) add('time', 'part', tm[0], tm[1], tm[2], 15, beside ? lcdTime(P, r2(tm[2] - tsw), 2.6, sec, ts, st.counterLeft, dn) : lcdTime(P, 1.2, 2.6, st.posS, ts, false, dn) + `<path d="M${r2(1.2 + tsw + 2.6)} ${2.6 + ts} l3.4 ${-ts}" stroke="rgb(${LCD_INK})" stroke-width=".95"/>` + lcdTime(P, r2(tsw + 8.2), 2.6, st.durS, ts, false, dn), { act: 'counter', label: true });
+      if (tm && lcd) add('time', 'part', tm[0], tm[1], tm[2], 15, beside ? lcdTime(P, r2(tm[2] - tsw), 2.6, sec, ts, st.counterLeft, dn) : lcdTime(P, 1.2, 2.6, st.posS, ts, false, dn) + (!st.durS ? '' : `<path d="M${r2(1.2 + tsw + 2.6)} ${2.6 + ts} l3.4 ${-ts}" stroke="rgb(${LCD_INK})" stroke-width=".95"/>` + lcdTime(P, r2(tsw + 8.2), 2.6, st.durS, ts, false, dn)), { act: 'counter', label: true });
       else if (tm) add('time', 'part', tm[0], tm[1], tm[2], 15, skinText(sk, P, beside ? r2(panelEnd(sk, tx + 1.2, tm[0] + tm[2] - .6) - tm[0]) : 1.2, 11.5, small, 9, 500, .95, beside ? 'end' : 'start', tm[2], 15), { act: 'counter', label: true });
       if (F.noled && (F.state || form === 'S')) add('stateWord', 'part', ...(F.state || [262, 65]), 50, 12, glowText(P, L, 48.6, 9, st.playing ? 'PLAY' : st.posS > 0 ? 'PAUSE' : 'STOP', 7.6, 700, .95, 'end', 1));      // (its keys have no lamps: the display says what it does)
       if (F.clock) { const [cx, cy, cwd, sz] = F.clock; add('time', 'part', cx, cy, cwd, Math.max(20, sz + 6), skinTime(sk, P, cwd, sec, st.counterLeft, sz, segN(st)), { act: 'counter', label: true }); }
@@ -3230,7 +3237,7 @@ function legs(model, cw, w, cond, from) {
   return { h, svg: `<defs>${defs}</defs>${floor}${xs.map((x) => contact(x + fw / 2, fw, fh + .2)).join('')}${xs.map((x, i) => (from ? `<g style="filter:brightness(${(model === 'silver' ? { L: [.66, .5], C: [.58, .58], R: [.5, .66] } : { L: [.86, .68], C: [.77, .77], R: [.68, .86] })[from][i]})">${foot(x)}</g><rect x="${r2(x - .3)}" y="0" width="${r2(fw + .6)}" height="4" fill="url(#${id}u)"/>` : foot(x))).join('')}${lip}` };
 }
 
-G.RPE = { datMouth, ARM_UP, TRAVEL, BAY, toBay, FORMDEF, grilleHoles, datGear, DG_LIDY: toBay([0, DG_LIDY])[1], NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech: (...a) => inBay(datMech(...a)), datPlaces(t, pin) { const p = datPlaces(t, pin), o = {}; for (const n of ['post0', 'post1', 'roller']) o[n] = toBay(p[n]); return o; }, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { idle, datMouth, ARM_UP, TRAVEL, BAY, toBay, FORMDEF, grilleHoles, datGear, DG_LIDY: toBay([0, DG_LIDY])[1], NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech: (...a) => inBay(datMech(...a)), datPlaces(t, pin) { const p = datPlaces(t, pin), o = {}; for (const n of ['post0', 'post1', 'roller']) o[n] = toBay(p[n]); return o; }, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* The studio: the players' 3D mode. The decks were modelled and rendered once, every lamp on its own (player/3d); here
@@ -3841,7 +3848,8 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
   // a new song). Read both and trust the one stamped most recently.
   function rawState() {
     const s = SP(); let best = null, bt = -1;
-    for (const c of [s && s.Platform && s.Platform.PlayerAPI && s.Platform.PlayerAPI._state, s && s.Player && s.Player.data]) {
+    for (const get of [() => s.Platform.PlayerAPI._state, () => s.Player.data]) {
+      const c = attempt(get);      // (each on its own: when one of the two breaks, the other still tells)
       if (!c || typeof c !== 'object' || !('isPaused' in c || 'item' in c)) continue;
       const t = typeof c.timestamp === 'number' ? c.timestamp : 0;
       if (t > bt) { best = c; bt = t; }
@@ -3878,13 +3886,15 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
     contextUri() { const s = rawState(); return (s && s.context && s.context.uri) || ''; },
     track() {
       const s = rawState(); const it = (s && s.item) || {}; const m = it.metadata || {};
-      const artist = (it.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') || m.artist_name || '';
+      const artist = (it.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') || m.artist_name || (it.show && it.show.name) || m.show_name || (/episode|chapter/.test(it.type || it.uri || '') && (m.album_title || (it.album && it.album.name))) || '';      // a podcast has a show, not an artist
       let img = m.image_xlarge_url || m.image_large_url || m.image_url || '';
       if (!img && it.images && it.images.length) img = (it.images.find((i) => /standard|small/i.test(i.label || '')) || it.images[0]).url || '';
       if (/^spotify:image:/.test(img)) img = 'https://i.scdn.co/image/' + img.split(':').pop();
       const uri = it.uri || '';
       const type = it.type || (uri.split(':')[1] || '');
-      return { title: it.name || m.title || '', artist, uri, img, type, albumName: m.album_title || (it.album && it.album.name) || '', album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
+      // what cannot be drawn is left out, and nobody reads the three hundredth letter: endless names would only cost time
+      const tidy = (t, n = 300) => { t = String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? [...t.slice(0, n)].slice(0, -1).join('').trimEnd() + '…' : t; };
+      return { title: tidy(it.name || m.title || '') || (uri ? 'Untitled' : ''), artist: tidy(artist), uri, img, type, albumName: tidy(m.album_title || (it.album && it.album.name) || ''), album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
     },
     restrictions() {
       const s = rawState(); const r = (s && s.restrictions) || {};
@@ -3919,8 +3929,15 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
       try { await timeout(API().PlayerAPI.play({ uri }, {}, {}), 5000); return true; } catch (e) {}
       return false;
     },
-    notify: (t) => attempt(() => (SP().showNotification(t), 1)),
+    notify: (t) => (APP && root ? note(String(t).replace(/^Retro Player:? /, (m) => (m.includes(':') ? '' : m))) : attempt(() => (SP().showNotification(t), 1))),
   };
+
+  // the app's window is not Spotify's: what there is to say is said on the player itself, for a few seconds
+  function note(t) {
+    const old = root.querySelector('.rp-note'); if (old) old.remove();
+    const el = (root.ownerDocument || document).createElement('div'); el.className = 'rp-note'; el.setAttribute('role', 'status'); el.textContent = t.charAt(0).toUpperCase() + t.slice(1); root.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 5200); setTimeout(() => el.remove(), 5600);
+  }
 
   /* ------------------------------------------------------------------ what this Spotify can do (found out as we go) */
   const caps = { lyrics: null, facts: null, speakers: null, floating: !!(APP || window.documentPictureInPicture), analysis: null, playlists: null, albums: null, liked: null, radio: null, smart: null };
@@ -4511,7 +4528,8 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
       source: S.source, noRadio: caps.radio === false, noSmart: caps.smart === false, lyrics: S.lyrics, nowLit: ui.nowLit, radioLit: ui.radioLit,
     };
     // Stop leaves the song at its very beginning: that is stopped, not paused, so no key and no word may say PAUSE
-    if (!st.playing && st.posS < .8 && !ui.wind && !ui.seek) st.posS = 0;
+    if (!st.playing && (st.posS < .8 || !t.title) && !ui.wind && !ui.seek) st.posS = 0;
+    st.off = !t.title && APP && APP.off ? APP.off() : '';      // in the app: Spotify is not there
     const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
     const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
     // the tape in the deck: the one made for this player and colour, or any of the twelve, a new one for each song
@@ -4534,6 +4552,11 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
   .rp-root *{box-sizing:border-box}
   .rp-l{position:absolute;pointer-events:none}
   .rp-l.clip{overflow:hidden}
+  .rp-note{position:absolute;left:50%;bottom:9px;translate:-50% 0;z-index:9;max-width:calc(100% - 18px);width:max-content;padding:6px 11px;border-radius:7px;background:rgb(24 24 25/.96);color:#eceae4;font:500 12px/1.3 'Hanken Grotesk',Jost,sans-serif;text-align:center;box-shadow:0 1px 5px rgb(0 0 0/.4);pointer-events:none;transition:opacity .35s}
+  .rp-note.out{opacity:0}
+  .rp-say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+  .rp-root [data-act]{outline:none}
+  .rp-root.keys [data-act]:focus{outline:2px solid #fff;outline-offset:1px;box-shadow:0 0 0 5px #1c6fe0;border-radius:4px;z-index:8;overflow:visible}
   .rp-flat>canvas{visibility:hidden}
   .rp-l>svg,.rp-l>canvas{position:absolute;left:0;top:0;overflow:visible;display:block}
   .rp-l[data-act],.rp-hit{pointer-events:auto}
@@ -4563,7 +4586,8 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
   .rp-dr.narrow{gap:.5em;padding:.7em 1.1em .9em}
   .rp-tabs{display:flex;gap:1.6em;height:1.75em;align-items:stretch;margin-bottom:.5em;box-shadow:inset 0 -.07em 0 rgba(255,255,255,.08),0 .07em 0 rgba(0,0,0,.45)}
   .rp-dr.narrow .rp-tabs{gap:1em}
-  .rp-tab{pointer-events:auto;cursor:pointer;display:flex;align-items:center;font-size:.7em;font-weight:600;letter-spacing:.14em;white-space:nowrap;color:var(--dr-label);border-bottom:.2em solid transparent;transition:color .15s}
+  .rp-tab{pointer-events:auto;cursor:pointer;position:relative;display:flex;align-items:center;font-size:.7em;font-weight:600;letter-spacing:.14em;white-space:nowrap;color:var(--dr-label);border-bottom:.2em solid transparent;transition:color .15s}
+  .rp-tab::after{content:'';position:absolute;inset:-.5em -.8em}
   .rp-tab:hover{color:var(--dr-text)}
   .rp-tab.on{color:var(--dr-text);border-bottom-color:var(--lit);text-shadow:0 0 .6em color-mix(in srgb,var(--lit) 45%,transparent)}
   .rp-root[data-tone="light"] .rp-tab.on{border-bottom-color:var(--accent,#e0771f);text-shadow:none}
@@ -4971,8 +4995,9 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
   }
   function tip(act) {
     if (/^preset:/.test(act)) return 'Tune to station ' + (+act.slice(7) + 1);
+    const sw = /^switch:(shuffle|repeat):(\d)$/.exec(act); if (sw) return (sw[1] === 'shuffle' ? 'Shuffle: ' + ['off', 'on', 'smart (Spotify adds songs that fit)'][+sw[2]] : 'Repeat: ' + ['off', 'all', 'one song'][+sw[2]]);
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
-      'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a mix from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
+      'form:S': 'Small: ' + ({ silver: 'the field recorder', black84: 'the personal stereo', bauhaus: 'the pocket radio', dat: 'the portable' })[S.model], info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a mix from what is playing', shade: 'Shrink to a slim strip', unshade: 'Back to full size', close: 'Put the player away (Spotify plays on)', seek: 'Song position (click or drag)', 'form:M': 'Medium: the tape deck', 'form:L': 'Large: ' + (S.model === 'bauhaus' ? 'the record player' : 'the tuner') + ', with your playlists on its dial', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
       'cw:next': 'Next colour (key C)',
       showroom: `Choose a player and its colour (keys 1 to ${MODEL_ORDER.length}, T, C)`,
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
@@ -5047,7 +5072,7 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
   /* The drawer in the 3D mode: under the living words and switches lies a picture of the player's own metal (or enamel)
      with a well and a key for each of them, worked out by the studio from where the words stand (D3.tray) */
   let trayT = null;
-  function fillDrawer() { if (!stage) return; stage.drawerEl.querySelector('.rp-in').innerHTML = drawerHTML(); safe('drawer', () => paintTray(stage)); }
+  function fillDrawer() { if (!stage) return; const at = byKeys && stage.drawerEl.contains(doc.activeElement) && doc.activeElement.dataset.act; stage.drawerEl.querySelector('.rp-in').innerHTML = drawerHTML(); safe('drawer', () => paintTray(stage)); safe('access', access); if (at) { const e = stage.drawerEl.querySelector(`[data-act="${at}"]`); if (e) e.focus({ preventScroll: true }); } }
   function paintTray(st, press) {
     const r = st.root, el = st.drawerEl, cv = el.querySelector('.rp-metal'), on = !!(st.look.d3 && D3 && D3.has(d3Id(st.look)) && D3.tray);
     if (!on) { r.classList.remove('d3'); return; } if (!S.drawer) return;
@@ -5265,7 +5290,7 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
       const F = st.floor = { cv: doc.createElement('canvas'), order: [], wrap: doc.createElement('div') }; F.wrap.className = 'rp-l rp-floor'; F.wrap.style.cssText = base.wrap.style.cssText; delete F.wrap.dataset.act;
       const b = floorBox(st, base); F.cv.width = b[2]; F.cv.height = b[3]; F.cv.style.width = b[2] / st.dpr + 'px'; F.cv.style.height = b[3] / st.dpr + 'px'; F.wrap.appendChild(F.cv); st.root.insertBefore(F.wrap, base.wrap);
       F.eye = new view_.MutationObserver((l) => { const seen = new Set(l.map((m) => m.target)); let any = false; for (const p of F.order) if (p.flat && (seen.has(p.wrap) || seen.has(p.el))) { floorLift(st, p); any = true; } F.eye.takeRecords(); if (any || l.length) floorSoon(st); });
-      for (const p of Object.values(st.parts)) if (p.el.tagName === 'CANVAS') F.eye.observe(p.wrap, { attributes: true, childList: true, subtree: true });
+      for (const p of Object.values(st.parts)) if (p.el.tagName === 'CANVAS') F.eye.observe(p.wrap, { attributes: true, attributeFilter: ['style', 'class', 'width', 'height'], childList: true, subtree: true });
     }
     const F = st.floor, live = [], of = new Map(Object.values(st.parts).map((p) => [p.wrap, p])), full = [0, 0, F.cv.width, F.cv.height]; F.order = []; let later_ = false;
     for (const w of st.root.children) {
@@ -5982,7 +6007,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   const drag = { active: false };
   function onDown(ev) {
     fitOnPress();
-    if (host && root && doc.activeElement !== root) try { root.focus({ preventScroll: true }); } catch (e) {}
+    if (ev.pointerId !== -7) { byKeys = false; if (root) root.classList.remove('keys'); }
+    if (ev.pointerId !== -7 && root && doc.activeElement !== root && (host || root.contains(doc.activeElement))) try { root.focus({ preventScroll: true }); } catch (e) {}
     if (ev.button !== 0 || !stage) return;
     ev.preventDefault();
     const el = ev.target.closest && ev.target.closest('[data-act]');
@@ -6104,7 +6130,47 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     const now = performance.now(); if (now - volT > 50) { volT = now; sp.setVolume(v); volPending = null; }
   }
   function flushVolume() { if (volPending != null) { sp.setVolume(volPending); volPending = null; } }
+  /* for the keyboard and for VoiceOver: every key says what it is and how it stands, Tab goes from key to key, and Return or
+     Space presses the one it is on with everything a finger does (its travel, its sound). With no key chosen, Space plays */
+  let byKeys = false;
+  function tapEl(el) {
+    const b = el.getBoundingClientRect(), ev = { button: 0, pointerId: -7, target: el, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2, preventDefault() {} };
+    const w = doc.defaultView || window; ev.screenX = w.screenX + ev.clientX; ev.screenY = w.screenY + ev.clientY;
+    const k = el.dataset.act; if (/^(seek|knob:vol|wheel:vol|dial|knob:tune)$/.test(k)) return;      // (these the arrows move)
+    const keep = root; onDown(ev); byKeys = true; later(() => { if (root === keep) onUp(ev); else drag.active = false; }, 90);
+  }
+  function access() {
+    if (!stage || !root) return; const st = viewState(), seen = new Set(), put = (e, k, v) => { if (v == null) { if (e.hasAttribute(k)) e.removeAttribute(k); } else if (e.getAttribute(k) !== String(v)) e.setAttribute(k, v); };
+    put(root, 'role', 'group'); put(root, 'aria-label', 'Retro Player, ' + MODELS[S.model].name);
+    const on = { 'key:play': st.playing, 'key:playpause': st.playing, 'key:pause': !st.playing && st.posS > 0, 'key:heart': !!st.liked, 'form:S': S.form === 'S', 'form:M': S.form === 'M', 'form:L': S.form === 'L', drawer: S.drawer && !ui.library };
+    for (const e of root.querySelectorAll('[data-act]')) {
+      const a = e.dataset.act, inDr = stage.drawerEl.contains(e), [k, w, v] = a.split(':'), twice = seen.has(a); seen.add(a);
+      if (twice && !inDr) { put(e, 'aria-hidden', 'true'); put(e, 'tabindex', -1); put(e, 'role', 'presentation'); continue; }
+      const slide = /^(seek|knob:vol|wheel:vol)$/.test(a); put(e, 'role', slide ? 'slider' : k === 'tab' ? 'tab' : 'button'); put(e, 'tabindex', 0);
+      const name = e.title || e.textContent.trim(); put(e, 'aria-label', k === 'switch' && v == null ? name.split(':')[0] + ': ' + (w === 'shuffle' ? ['off', 'on', 'smart'] : ['off', 'all', 'one'])[st[w] || 0] : name);
+      if (slide) { const vol = a !== 'seek', n = Math.round(100 * (vol ? st.vol : st.prog) || 0); put(e, 'aria-valuemin', 0); put(e, 'aria-valuemax', 100); put(e, 'aria-valuenow', n); put(e, 'aria-valuetext', vol ? n + ' %' : RPE.fmtT(st.posS) + (st.durS ? ' of ' + RPE.fmtT(st.durS) : '')); }
+      else if (k === 'tab') put(e, 'aria-selected', e.classList.contains('on'));
+      else if (k === 'switch' && v != null) put(e, 'aria-pressed', +v === (st[w] || 0));
+      else if (a in on) put(e, 'aria-pressed', !!on[a]);
+      else if (inDr && /^(model|cw|opt|look)$/.test(k) && !/tapepick/.test(a)) put(e, 'aria-pressed', e.classList.contains('on'));
+      put(e, 'aria-disabled', k === 'key' && (st.locked || []).includes(w) ? 'true' : null);
+    }
+    stage.drawerEl.inert = !S.drawer;
+    let say = root.querySelector('.rp-say'); if (!say) { say = doc.createElement('div'); say.className = 'rp-say'; say.setAttribute('aria-live', 'polite'); root.appendChild(say); }
+    const t = st.title ? st.title + (st.artist ? ', ' + st.artist : '') : RPE.idle(st).join('. '); if (say.textContent !== t) say.textContent = t;
+  }
+  // the arrows move what they stand on: the song's position by 5 s, the dial by a station, else the volume
+  function arrowOn(e) {
+    const f = byKeys && doc.activeElement && root.contains(doc.activeElement) && doc.activeElement.dataset.act, d = /Right|Up/.test(e.key) ? 1 : -1; if (!f) return false;
+    if (f === 'seek') { if (live.canSeek && live.durMs) { const p = clamp(posNow() + d * 5000, 0, live.durMs); opt.posMs = { v: p, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(p); refresh(true); } return true; }
+    if (/^(dial|knob:tune)$/.test(f)) { glideTo(nearest() + d); return true; }
+    if (/^(knob|wheel):vol$/.test(f) && /Left|Right/.test(e.key)) { const v = clamp(view('vol') + d * .05, 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; sp.setVolume(v); refresh(true); return true; }
+    return false;
+  }
   function onKey(e) {
+    if (e.key === 'Tab') { byKeys = true; if (root) root.classList.add('keys'); return; }
+    if (/^Arrow/.test(e.key) && !(e.metaKey || e.ctrlKey || e.altKey) && arrowOn(e)) { e.preventDefault(); return; }
+    if ((e.key === 'Enter' || e.key === ' ') && byKeys && !e.repeat && !(e.metaKey || e.ctrlKey || e.altKey)) { const f = doc.activeElement; if (f && f !== root && root.contains(f) && f.dataset.act) { e.preventDefault(); tapEl(f); return; } }
     if (e.key === 'D' && e.shiftKey) { ui.diag = !ui.diag; if (stage) stage.diagEl.style.display = ui.diag ? 'block' : 'none'; return; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !/^Arrow(Up|Down)$/.test(e.key)) return;      // (Cmd+C is not the player's C, and a key held down counts once)
     if (e.key === 'Escape' && ui.showroom) { closeShowroom(); return; }
@@ -6323,7 +6389,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     if (!visible) return;
     const [nw, nh] = dims(ns);
     const doSwap = () => {
-      const old = root, hadFocus = !!(old && old.contains(doc.activeElement));
+      const old = root, hadFocus = !old || old.contains(doc.activeElement), stood = byKeys && old && old.contains(doc.activeElement) && doc.activeElement.dataset.act;
       root = ns.root; stage = ns; attach(root); ui.showroom = null;      // a new look closes the showroom
       if (pip) paintBody();
       const fade = !calm() && old && old.parentNode && ui.fadeNext;
@@ -6342,7 +6408,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
         if (prev) cleanup(prev);
       }
       if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; host.style.borderRadius = ((stage.D.radius || 0) * stage.sc).toFixed(1) + 'px'; anchorHost(nw, nh); keepInside(); }      // the window is cut to the body's own corner
-      if (hadFocus) try { root.focus({ preventScroll: true }); } catch (e) {}       // the keys keep working after a change of look
+      if (hadFocus) try { access(); if (byKeys) root.classList.add('keys'); ((stood && root.querySelector(`[data-act="${stood}"][tabindex="0"]`)) || root).focus({ preventScroll: true }); } catch (e) {}       // the keys work from the start, and keep working after a change of look
       if (S.drawer) safe('drawer', () => paintTray(stage));      // in the same moment, or the words would stand on nothing
       startReels(); stage.drums = {}; refresh(true); updateMarquee(); updateDial(); safe('meters', () => frameMeters(performance.now(), 0)); kick(); prewarm();
     };
@@ -6563,8 +6629,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     const was = live.playing; safe('state', readLive);
     if (live.playing && !was && ui.doorOpen && ui.library && S.drawer && S.form === 'M' && view('playing')) safe('door', toggleDrawer);      // music started elsewhere (in Spotify, by a skip) shuts an open door: no deck plays with it open
     const st = viewState();
-    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas, S.condition]);
-    if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
+    const sig = JSON.stringify([S.model, st.off, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas, S.condition]);
+    if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); safe('access', access); }
     safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee); safe('mouth', mouthGo);
     if (ui.diag) safe('diag', drawDiag);
     kick();
@@ -6668,11 +6734,22 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
     + 'Platform.PlayerAPI.resume Platform.PlayerAPI.pause Platform.PlayerAPI.skipToNext Platform.PlayerAPI.skipToPrevious Platform.PlayerAPI.seekTo Platform.PlayerAPI.setShuffle Platform.PlayerAPI.setSmartShuffle Platform.PlayerAPI.setRepeat Platform.PlayerAPI.play '
     + 'Platform.PlaybackAPI.setVolume Platform.LibraryAPI.contains Platform.LibraryAPI.add Platform.LibraryAPI.remove Platform.LibraryAPI.getContents Platform.LibraryAPI.getTracks Platform.ConnectAPI.getState Platform.ConnectAPI.transferPlayback Platform.RootlistAPI.getContents '
     + 'CosmosAsync.get CosmosAsync.put getAudioData showNotification').split(' '));
+  // and of those calls only what the player itself sends: whole addresses, one song to like, never a playlist to change
+  const LINK_GET = /^(sp:\/\/core-collection\/unstable\/@\/list\/tracks\/all\?responseFormat=protobufJson|https:\/\/api\.spotify\.com\/v1\/me\/player\/devices|https:\/\/spclient\.wg\.spotify\.com\/(audio-attributes\/v1\/audio-(analysis|features)\/\w+\?format=json|color-lyrics\/v2\/track\/\w+\?format=json&vocalRemoval=false&market=from_token|inspiredby-mix\/v2\/seed_to_playlist\/spotify:(track|album|artist|playlist):\w+\?response-format=json))$/;
+  const LINK_URI = /^spotify:[\w:%.+-]+$/, LINK_SONG = /^spotify:(track|episode|chapter|show|local):[\w:%.+-]+$/, keysAre = (o, k) => !!o && typeof o === 'object' && Object.keys(o).sort().join() === k;
+  function linkAllowed(p, a) {
+    if (!LINK_CALLS.has(p)) return false;
+    if (p === 'CosmosAsync.get') return a.length === 1 && typeof a[0] === 'string' && LINK_GET.test(a[0]);
+    if (p === 'CosmosAsync.put') return a.length === 2 && a[0] === 'https://api.spotify.com/v1/me/player' && keysAre(a[1], 'device_ids,play') && Array.isArray(a[1].device_ids) && a[1].device_ids.length === 1 && typeof a[1].device_ids[0] === 'string' && typeof a[1].play === 'boolean';
+    if (/LibraryAPI\.(add|remove)$/.test(p)) return a.length === 1 && keysAre(a[0], 'uris') && Array.isArray(a[0].uris) && a[0].uris.length === 1 && LINK_SONG.test(String(a[0].uris[0]));
+    if (p === 'Player.playUri') return a.length === 1 && LINK_URI.test(String(a[0]));
+    if (p === 'Platform.PlayerAPI.play') return keysAre(a[0], 'uri') && LINK_URI.test(String(a[0].uri)) && a.slice(1).every((o) => keysAre(o, ''));
+    return JSON.stringify(a).length < 500;
+  }
   async function linkCall(m) {
     let ok = true, v;
     try {
-      if (!LINK_CALLS.has(m.p)) throw new Error('not allowed: ' + String(m.p).slice(0, 60));
-      if (/^Cosmos/.test(m.p) && !/^(sp:\/\/|https:\/\/(api|spclient\.wg)\.spotify\.com\/)/.test(String(m.a && m.a[0]))) throw new Error('not allowed: that address');
+      if (!linkAllowed(m.p, Array.isArray(m.a) ? m.a : [])) throw new Error('not allowed: ' + String(m.p).slice(0, 60));
       const s = SP(), path = String(m.p || '').split('.');
       if (m.p === 'Platform.ConnectAPI.getState') { const C = s.Platform.ConnectAPI; v = C.state || await C.getState(); }
       else {
@@ -6755,7 +6832,7 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
       toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) iconPress(); }, link: () => ({ ok: LINK.ok, want: LINK.want, seen: LINK.seen }),
       isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
       setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
-      _internals: { sound, pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxChain: async (id, md, take = 0, pan = 0) => { const c = new OfflineAudioContext(2, 48000 * 2, 48000), s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.36; s.buffer = id === 'wind' ? windLoop(c, md) : renderSfx(c, id, take); if (id === 'wind') { s.loop = true; g.gain.value = WIND[md][5] * 1.36; } s.connect(g).connect(panner(c, pan)).connect(soundPath(c, md, c.destination)); s.start(); const b = await c.startRendering(); return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]; }, sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; }, VIS,
+      _internals: { linkAllowed, viewState, sound, pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxChain: async (id, md, take = 0, pan = 0) => { const c = new OfflineAudioContext(2, 48000 * 2, 48000), s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.36; s.buffer = id === 'wind' ? windLoop(c, md) : renderSfx(c, id, take); if (id === 'wind') { s.loop = true; g.gain.value = WIND[md][5] * 1.36; } s.connect(g).connect(panner(c, pan)).connect(soundPath(c, md, c.destination)); s.start(); const b = await c.startRendering(); return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]; }, sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; }, VIS,
         where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
         turn(n) { const p = stage && stage.parts[n]; return p && (p.anim ? [p.anim.playState, +p.anim.playbackRate.toFixed(3)] : [p.el.style.transform]); },
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },

@@ -580,7 +580,12 @@ const G5 = {"A":".###.#...##...#######...##...##...#","B":"####.#...##...#####.#
 const G5S = {"a":"...........###.....#.#####...#.####..........","b":"#....#....#.##.##..##...##...#####...........","c":"...........###.#...##....#...#.###...........","d":"....#....#.##.##..###...##...#.####..........","e":"...........###.#...#######.....###...........","f":"..##..#..#.#...###...#....#....#.............","g":"...........#####...##...##...#.####....#.###.","h":"#....#....#.##.##..##...##...##...#..........","i":"..#........##....#....#....#...###...........","j":"...#........##....#....#....#....#.#..#..##..","k":"#....#....#..#.#.#..##...#.#..#..#...........","l":".##....#....#....#....#....#...###...........","m":"..........##.#.#.#.##.#.##.#.##.#.#..........","n":"..........#.##.##..##...##...##...#..........","o":"...........###.#...##...##...#.###...........","p":"..........####.#...##...##...#####.#....#....","q":"...........#####...##...##...#.####....#....#","r":"..........#.##.##..##....#....#..............","s":"...........#####.....###.....#####...........","t":".#....#...###...#....#....#..#..##...........","u":"..........#...##...##...##..##.##.#..........","v":"..........#...##...##...#.#.#...#............","w":"..........#...##.#.##.#.##.#.#.#.#...........","x":"..........#...#.#.#...#...#.#.#...#..........","y":"..........#...##...##...##...#.####....#.###.","z":"..........#####...#...#...#...#####.........."};
 G5['…'] = '.'.repeat(30) + '#.#.#';
 const DASHES = /[\u2010-\u2015\u2212]/g;
-const dotStr = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(DASHES, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u2066|\u2067|\u2069/g, '').toUpperCase();
+// letters that are not a plain one with a mark on it: a dot display writes them with the letters it has (Łódź: LODZ)
+const PLAIN = { 'Ł': 'L', 'ł': 'l', 'Ø': 'O', 'ø': 'o', 'Đ': 'D', 'đ': 'd', 'Ð': 'D', 'ð': 'd', 'Þ': 'TH', 'þ': 'th', 'Æ': 'AE', 'æ': 'ae', 'Œ': 'OE', 'œ': 'oe', 'ß': 'ss', 'ẞ': 'SS', 'ı': 'i', 'Ħ': 'H', 'ħ': 'h', 'Ŧ': 'T', 'ŧ': 't', 'Ŋ': 'NG', 'ŋ': 'ng', '«': '"', '»': '"', '№': 'No' };
+const plain = (t) => String(t).replace(/[ŁłØøĐđÐðÞþÆæŒœßẞıĦħŦŧŊŋ«»№]/g, (c) => PLAIN[c]);
+// Greek capitals carry no accent
+const upper = (t) => (/[\u0370-\u03ff]/.test(t) ? t.toLocaleUpperCase('el') : t.toUpperCase());
+const dotStr = (t) => plain(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(DASHES, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u2066|\u2067|\u2069/g, '').toUpperCase();
 const dotOK = (t) => !ARABIC.test(t) && [...dotStr(t)].every((c) => G5[c]);
 const dotP = (size) => size * .1;
 const dotW = (t, size) => { const n = [...dotStr(t)].length; return n ? n * 6 * dotP(size) - dotP(size) : 0; };
@@ -597,7 +602,7 @@ function dotText(P, L, x, y, t, size, op = 1, anchor = 'start') {
    the unlit ones just visible. amber: Ozaki's gas plasma panel, round glowing dots, capitals in cells of six columns.
    lcd: Lohr's liquid crystal, square dark dots a hair apart, small letters too, each as wide as it needs. PITCH: from dot to dot */
 const PITCH = { amber: 1.15, lcd: 1.05 };
-const panelStr = (k, t) => (k === 'lcd' ? [...String(t)].map((c) => (/[a-z]/i.test(c.normalize('NFD')[0]) && c !== c.toUpperCase() ? c.normalize('NFD')[0] : dotStr(c))).join('') : dotStr(t));
+const panelStr = (k, t) => (k === 'lcd' ? [...plain(t)].map((c) => (/[a-z]/i.test(c.normalize('NFD')[0]) && c !== c.toUpperCase() ? c.normalize('NFD')[0] : dotStr(c))).join('') : dotStr(t));
 const panelOK = (k, t) => !ARABIC.test(t) && [...panelStr(k, t)].every((c) => G5S[c] || G5[c]);
 function panelRun(k, t) {      // the columns of a line, each a list of the rows that are lit
   const cols = [];
@@ -899,8 +904,10 @@ function litText(P, L, x, y, t, size, weight, op = 1, anchor = 'start') {
   return `<text ${b} fill="${rgba(L, .7 * op)}" filter="url(#${P}b2)">${esc(t)}</text><text ${b} fill="${rgba(mix(L, [255, 248, 236], .42), op)}">${esc(t)}</text>`;
 }
 /* what a display shows: title and artist (with song facts), or the current and next lyric line */
+const idle = (st) => (st.off === 'port' ? ['No connection', 'Restart the Mac'] : st.off ? ['Spotify is off', 'Open Spotify'] : ['Nothing playing', 'Play a song']);      // two short lines: they must fit the smallest display whole
+const songLine = (st, sep) => st.title + (st.artist ? sep + st.artist : '');
 function lines(st) {
-  if (!st.title) return ['Nothing playing', 'Play something in Spotify'];
+  if (!st.title) return idle(st);
   if (st.lyrics) return [st.lyricNow || st.lyricMsg || '♪', st.lyricNext || ''];
   const iso = (t) => (ARABIC.test(t) ? '\u2067' + t + '\u2069' : '\u2066' + t + '\u2069');      // each piece keeps its own direction
   return [st.title, st.facts && ARABIC.test((st.artist || '') + st.facts) ? iso(st.artist || '') + '  ·  ' + iso(st.facts) : (st.artist || '') + (st.facts ? '  ·  ' + st.facts : '')];
@@ -1480,7 +1487,7 @@ function cas2Over(p, L, st, k = CAS_K) {
 }
 function casLine(t, row, ct, d, wt, col, x0 = ct.tx, y0 = ct.ty) {
   if (!t) return '';
-  const T = d.text.upper ? t.toUpperCase() : t, rtl = ARABIC.test(T);
+  const T = d.text.upper ? upper(t) : t, rtl = ARABIC.test(T);
   return `<text x="${rtl ? r2(x0 + ct.maxW) : x0}" y="${r2(y0 + .2 + ct.ts * .82 + row * ct.gap)}" font-family="${d.text.font}" font-size="${r2(ct.ts)}" font-weight="${wt}" fill="${col}"${rtl ? ' direction="rtl"' : ''}>${esc(T)}</text>`;
 }
 // where the label's title and artist go, in cassette units
@@ -1539,7 +1546,7 @@ function addCassette(add0, P, L, st, x, y, k, light, floor) {
     [['casTitle', st.title || 'No tape', d.text.w1, faded(pen[0]), 0], ['casArtist', st.artist || '', d.text.w2, faded(pen[1]), 1]].forEach(([name, t, wt, col, row]) => {
       if (!t) return;
       // the window the line scrolls in reaches a little past the text on both sides, so no letter's overhang is cut
-      const inset = r2(ct.ts * .3), T = d.text.upper ? t.toUpperCase() : t, rtl = ARABIC.test(T), w = (ct.maxW + 2 * inset) * k, h = ct.ts * 1.42 * k, y0 = y + (ct.ty - .2 + row * ct.gap) * k;
+      const inset = r2(ct.ts * .3), T = d.text.upper ? upper(t) : t, rtl = ARABIC.test(T), w = (ct.maxW + 2 * inset) * k, h = ct.ts * 1.42 * k, y0 = y + (ct.ty - .2 + row * ct.gap) * k;
       const line = (T) => `<g transform="scale(${k})"><text x="${rtl ? r2(ct.maxW + inset) : inset}" y="${r2(.2 + ct.ts * .82)}" font-family="${d.text.font}" font-size="${r2(ct.ts)}" font-weight="${wt}" fill="${col}"${rtl ? ' direction="rtl"' : ''}>${esc(T)}</text></g>`;
       add(name, 'part', x + (ct.tx - inset) * k, y0, w, h, line(T),
         { cut: standing(T, (v) => textW(v, ct.ts, wt, d.text.font), ct.maxW, line), clip: [0, 0, w, h], label: true, marquee: { textW: (textW(T, ct.ts, wt, d.text.font) + 2 * inset) * k, viewW: w, rtl } });
@@ -1551,7 +1558,7 @@ function addCassette(add0, P, L, st, x, y, k, light, floor) {
 
 /* ---------- shared small parts */
 function displayLine(st, fallback) {
-  if (st.lyrics) return st.title ? (st.lyricNow || st.lyricMsg || '♪') : 'Nothing playing';
+  if (st.lyrics) return st.title ? (st.lyricNow || st.lyricMsg || '♪') : idle(st)[0];
   return fallback;
 }
 // a polished, diamond-cut chamfer around an opening or a panel: bright where it faces the light, dark below
@@ -1639,7 +1646,7 @@ function silver(o) {
     add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
   });
   {
-    const [ix, iy, iw, ih] = info, t = displayLine(st, st.facts || (st.title ? `${st.title}  ·  ${st.artist || ''}` : 'Nothing playing'));
+    const [ix, iy, iw, ih] = info, t = displayLine(st, st.facts || (st.title ? songLine(st, '  ·  ') : idle(st)[0]));
     // 24 characters of six columns, as the plasma panels of the time had them; what they cannot write (Arabic) stays smooth type
     const d = r2((iw - 12) / 143), ok = panelOK('amber', t), by = r2((ih - 2) / 2 + 3.5 * d), line = (v) => (ok ? panelText(P, 'amber', L, 0, by, v, 1, 'start', d) : litText(P, L, 0, 12, v, 9, 600, 1)), wide = (v) => (ok ? panelW('amber', v, d) : textW(v, 9, 600, TFONT));
     add('matrix', 'still', ix + 6, iy + 1, iw - 12, ih - 2, ok ? panelOff(P, 'amber', L, 0, by, 143, d) : '');      // (always there, empty when not wanted: sync() adds and removes no layer)
@@ -1893,7 +1900,7 @@ function black84(o) {
   if (d3) add('vfdBack', 'still', vx, vy, vw, vh, `<g transform="translate(${-vx} ${-vy})">${face2}</g>`);
   // display contents
   const dm = dotMask(P, vw, 22);
-  const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
+  const title = st.volShow ? `VOLUME  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? songLine(st, '  —  ') : st.off ? idle(st).join('  —  ') : 'NO TAPE');
   const vfdLine = (title) => (dotOK(title) ? dotText(P, L, 0, 16, title, 15.5) : `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="${fz(15.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .2), 1)}">${esc(title.toUpperCase())}</text></g><g filter="url(#${P}b1)" opacity=".5" mask="url(#${dm.id})"><text x="0" y="16" font-family="${FONT}" font-size="${fz(15.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(L, 1)}">${esc(title.toUpperCase())}</text></g>`), vfdT = vfdLine(title), vfdW = (t) => (dotOK(t) ? dotW(t, 15.5) : textW(t, 15.5, 700) * 1.08);
   add('vfdTitle', 'part', vx + 8, vy + 22, vw - 16, 22, vfdT, { cut: standing(title, vfdW, vw - 30, vfdLine), clip: [0, 0, vw - 16, 22], label: true, marquee: { textW: dotOK(title) ? dotW(title, 15.5) : textW(title, 15.5, 700) * 1.08, viewW: vw - 16, step: dotOK(title) ? dotP(15.5) : 0 } });
   const legends = [['PLAY', !!st.playing], ['PAUSE', !st.playing && st.posS > 0], ['SHUFFLE', !!st.shuffle], ['SMART', st.shuffle === 2], ['REPEAT', !!st.repeat], ['ONE', st.repeat === 2]];
@@ -2376,7 +2383,7 @@ function dat(o) {
   add('vfdSeek', 'part', vx + 4, vy + 49, pw, 6, dotLine(P, 'vfd', L, pw, st.prog, dotP(13.5), L, rgba(tintW(L, .15), 1)), { label: true });
   add('hitSeek', 'hit', vx, vy + 45, vw, 14, '', { act: 'seek', seek: { x0: vx + 4, w: pw } });
   // the song, in dots
-  const title = st.volShow ? `LEVEL  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? `${st.title}  —  ${st.artist || ''}` : 'NO TAPE');
+  const title = st.volShow ? `LEVEL  ${'▮'.repeat(Math.round((st.vol || 0) * 20))}${'▯'.repeat(20 - Math.round((st.vol || 0) * 20))}` : displayLine(st, st.title ? songLine(st, '  —  ') : st.off ? idle(st).join('  —  ') : 'NO TAPE');
   const dm = dotMask(P, vw - 8, 18);
   const vfdLine = (title) => (dotOK(title) ? dotText(P, L, 0, 14, title, 13.5) : `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text x="0" y="14" font-family="${FONT}" font-size="${fz(13.5)}" font-weight="700" letter-spacing=".6" fill="${rgba(tintW(L, .3), 1)}">${esc(title.toUpperCase())}</text></g>`), vfdT = vfdLine(title), vfdW = (t) => (dotOK(t) ? dotW(t, 13.5) : textW(t, 13.5, 700) * 1.08);
   add('vfdTitle', 'part', vx + 4, vy + 60, vw - 8, 18, vfdT, { cut: standing(title, vfdW, vw - 20, vfdLine), clip: [0, 0, vw - 8, 18], label: true, marquee: { textW: dotOK(title) ? dotW(title, 13.5) : textW(title, 13.5, 700) * 1.08, viewW: vw - 8, step: dotOK(title) ? dotP(13.5) : 0 } });
@@ -2680,7 +2687,7 @@ function skinWindowOver(sk, P, w, h) {
 }
 // one line of display text, in the display's own light; w and h: the part's box (for the dot mask)
 // how wide a display line will be drawn
-const skinW = (sk, t, size, weight) => (PITCH[sk.disp] && panelOK(sk.disp, t) ? panelW(sk.disp, t) : sk.disp === 'vfd' ? (size >= 9 && dotOK(t) ? dotW(t, size) : textW(t.toUpperCase(), size, 700) + (ARABIC.test(t) ? 0 : .5 * t.length)) : textW(t, size, weight, TFONT));
+const skinW = (sk, t, size, weight) => (PITCH[sk.disp] && panelOK(sk.disp, t) ? panelW(sk.disp, t) : sk.disp === 'vfd' ? (size >= 9 && dotOK(t) ? dotW(t, size) : textW(upper(t), size, 700) + (ARABIC.test(t) ? 0 : .5 * t.length)) : textW(t, size, weight, TFONT));
 const skinCut = (sk, t, size, weight, w) => { if (skinW(sk, t, size, weight) <= w) return t; let u = t; while (u.length > 3 && skinW(sk, u + '…', size, weight) > w) u = u.slice(0, -1); return u.trimEnd() + '…'; };
 function skinText(sk, P, x, y, t, size, weight, op = 1, anchor = 'start', w = 200, h = 20) {
   const L = sk.L;
@@ -2691,7 +2698,7 @@ function skinText(sk, P, x, y, t, size, weight, op = 1, anchor = 'start', w = 20
   // fluorescent: true dot-matrix characters; anything they cannot write as capitals seen through a dot mask
   if (size >= 9 && dotOK(t)) return dotText(P, L, x, y, t, size, op, anchor);
   // small text gets fatter dots, so it stays as bright as large text
-  const dm = dotMask(P, w, h, 1.1, .47), T = esc(t.toUpperCase()), b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(size)}" font-weight="700" letter-spacing="${ARABIC.test(t) ? 0 : .5}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
+  const dm = dotMask(P, w, h, 1.1, .47), T = esc(upper(t)), b = `x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(size)}" font-weight="700" letter-spacing="${ARABIC.test(t) ? 0 : .5}" text-anchor="${anchor}"${ARABIC.test(t) ? ' direction="rtl"' : ''}`;
   return `<defs>${dm.def}</defs><g mask="url(#${dm.id})"><text ${b} fill="${rgba(tintW(L, .35), Math.min(1, op + .15))}">${T}</text></g><g filter="url(#${P}b1)" opacity=".45" mask="url(#${dm.id})"><text ${b} fill="${rgba(L, 1)}">${T}</text></g>`;
 }
 function skinTime(sk, P, w, sec, neg, size, n = 4) {
@@ -2858,7 +2865,7 @@ function dialStripOf(sk, P, stations, vw, vh, tuned, STATION) {
       : `<line x1="${r2(x)}" y1="${i % 10 ? tickY + 4 : tickY}" x2="${r2(x)}" y2="${tickY + 10}" stroke="${rgba(glow, i % 10 ? .45 : .8)}" stroke-width="${i % 10 ? .55 : 1}"/>`;
   }
   stations.forEach((name, i) => {
-    const x = i * STATION, on = i === tuned, nm0 = vfd ? name.toUpperCase() : lcd ? name.toLowerCase() : name, nm = dialCut(nm0, STATION - 14, vfd);
+    const x = i * STATION, on = i === tuned, nm0 = vfd ? upper(name) : lcd ? name.toLowerCase() : name, nm = dialCut(nm0, STATION - 14, vfd);
     const y = low ? 28 : vfd ? 39 : 36, col = on ? (lcd ? '#111' : rgba(tintW(vfd ? L : glow, .25), 1)) : rgba(glow, lcd ? .85 : .82);
     if (!vfd) s += `<line x1="${x}" y1="${y + 4}" x2="${x}" y2="${tickY - 2}" stroke="${rgba(glow, .3)}" stroke-width=".5"/>`;
     s += `<text x="${x}" y="${y}" font-family="${TFONT}" font-size="${fz(TS.read1)}" font-weight="${on ? 700 : 500}" letter-spacing="${vfd ? .6 : 0}" text-anchor="middle" fill="${col}"${ARABIC.test(nm) ? ' direction="rtl"' : ''}>${esc(nm)}</text>`;
@@ -2876,7 +2883,7 @@ function dialFields(sk, P, stations, vw, vh, tuned, at, step) {
   for (let i = 0; i < DIAL_DOTS; i++) s += `<circle cx="${r2(8 + i * (vw - 16) / (DIAL_DOTS - 1))}" cy="${tickY + 6}" r=".75" fill="${rgba(L, .3)}"/>`;
   [-1, 0, 1].forEach((k) => {
     const i = at + k, name = stations[i]; if (name == null) return;
-    const x = vw / 2 + k * step, on = i === tuned, T = name.toUpperCase(); let t = T; if (wOf(t) > step - 16) { while (t.length > 3 && wOf(t + '…') > step - 16) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
+    const x = vw / 2 + k * step, on = i === tuned, T = upper(name); let t = T; if (wOf(t) > step - 16) { while (t.length > 3 && wOf(t + '…') > step - 16) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
     s += `<g data-name="${on ? 'on' : 'off'}">${dotOK(t) ? dotText(P, L, x, y, t, FIELD_SZ, on ? 1 : .6, 'middle') : skinText(sk, P, x, y, t, FIELD_SZ, 700, on ? 1 : .7, 'middle', vw, vh)}</g>`;
     s += `<text data-scale="1" x="${x}" y="${numY}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="600" text-anchor="middle" fill="${rgba(mix(L, [255, 244, 220], .35), on ? .95 : .7)}">${i + 1}</text>`;
   });
@@ -3094,16 +3101,16 @@ function formOf(md, form) {
       add('artPane', 'still', ax, ay, as, as, artPane(P, as, md === 'dat'));
     }
     {
-      const [tx, ty, tw] = F.text, tm = F.time, beside = tm && tm[1] < ty + 24, [title, artist0] = form !== 'L' || st.lyrics ? lines(st) : [st.title || 'Nothing playing', st.title ? (st.artist || '') : 'Play something in Spotify'], artist = form !== 'L' && !st.lyrics && st.title ? st.artist || '' : artist0;
-      const tt = st.volShow && vf ? `VOL ${Math.round((st.vol || 0) * 100)}` : F.one && artist && st.title ? title + '  ·  ' + artist : title, t = sk.disp === 'vfd' ? tt.toUpperCase() : tt;
+      const [tx, ty, tw] = F.text, tm = F.time, beside = tm && tm[1] < ty + 24, [title, artist0] = form !== 'L' || st.lyrics ? lines(st) : st.title ? [st.title, st.artist || ''] : idle(st), artist = form !== 'L' && !st.lyrics && st.title ? st.artist || '' : artist0;
+      const tt = st.volShow && vf ? `VOL ${Math.round((st.vol || 0) * 100)}` : F.one && artist && st.title ? title + '  ·  ' + artist : title, t = sk.disp === 'vfd' ? upper(tt) : tt;
       const line = (v) => skinText(sk, P, ARABIC.test(t) ? tw - 1.2 : 1.2, 13.5, v, big, 600, 1, 'start', tw, 18), pan = PITCH[sk.disp], n = pan && Math.floor((tw - 1.2) / pan), ts = 8.6, dn = segN(st), tsw = SEGT_W(ts, dn);
       if (pan) add('matrix', 'still', tx, ty, tw, tm && !beside ? 52 : F.one ? 20 : 36, (panelOK(sk.disp, t) ? panelOff(P, sk.disp, L, 1.2, 13.5, n) : '') + (F.one || !panelOK(sk.disp, artist) ? '' : panelOff(P, sk.disp, L, 1.2, 29.5, beside && lcd ? Math.floor((tm[0] - tx + tm[2] - tsw - 10) / pan) : n)) + (tm && !beside && !lcd ? panelOff(P, sk.disp, L, 1.2, tm[1] - ty + 11.5, n) : ''));
       add('title', 'part', tx, ty, tw, 18, line(t), { cut: standing(t, (v) => skinW(sk, v, big, 600), tw - 6, line), clip: [0, 0, tw, 18], marquee: { textW: skinW(sk, t, big, 600), viewW: tw, rtl: ARABIC.test(t), step: dotStep(sk, t, big) }, label: true });
-      const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, small = form !== 'L' ? fmtT(sec, st.counterLeft) : fmtT(st.posS || 0) + ' / ' + fmtT(st.durS || 0), aw = beside ? tm[0] - tx + tm[2] - Math.ceil(lcd ? tsw + 4 : skinW(sk, small, 9, 500)) - 8 : tw;      // the artist's line shares its row with the time on the small ones
+      const sec = st.counterLeft ? (st.durS || 0) - (st.posS || 0) : st.posS || 0, small = form !== 'L' ? fmtT(sec, st.counterLeft) : fmtT(st.posS || 0) + (st.durS ? ' / ' + fmtT(st.durS) : ''), aw = beside ? tm[0] - tx + tm[2] - Math.ceil(lcd ? tsw + 4 : skinW(sk, small, 9, 500)) - 8 : tw;      // the artist's line shares its row with the time on the small ones
       const ar = skinCut(sk, artist, 9, 500, aw - 2);
       if (!F.one) add('artist', 'part', tx, ty + 18, aw, 15, skinText(sk, P, ARABIC.test(ar) ? aw - 1.2 : 1.2, 11.5, ar, 9, 500, .8, 'start', aw, 15), { clip: [0, 0, aw, 15], label: true });
       add('hitInfo', 'hit', tx - 3, ty, aw, F.one ? 18 : 33, '', { act: 'info' });
-      if (tm && lcd) add('time', 'part', tm[0], tm[1], tm[2], 15, beside ? lcdTime(P, r2(tm[2] - tsw), 2.6, sec, ts, st.counterLeft, dn) : lcdTime(P, 1.2, 2.6, st.posS, ts, false, dn) + `<path d="M${r2(1.2 + tsw + 2.6)} ${2.6 + ts} l3.4 ${-ts}" stroke="rgb(${LCD_INK})" stroke-width=".95"/>` + lcdTime(P, r2(tsw + 8.2), 2.6, st.durS, ts, false, dn), { act: 'counter', label: true });
+      if (tm && lcd) add('time', 'part', tm[0], tm[1], tm[2], 15, beside ? lcdTime(P, r2(tm[2] - tsw), 2.6, sec, ts, st.counterLeft, dn) : lcdTime(P, 1.2, 2.6, st.posS, ts, false, dn) + (!st.durS ? '' : `<path d="M${r2(1.2 + tsw + 2.6)} ${2.6 + ts} l3.4 ${-ts}" stroke="rgb(${LCD_INK})" stroke-width=".95"/>` + lcdTime(P, r2(tsw + 8.2), 2.6, st.durS, ts, false, dn)), { act: 'counter', label: true });
       else if (tm) add('time', 'part', tm[0], tm[1], tm[2], 15, skinText(sk, P, beside ? r2(panelEnd(sk, tx + 1.2, tm[0] + tm[2] - .6) - tm[0]) : 1.2, 11.5, small, 9, 500, .95, beside ? 'end' : 'start', tm[2], 15), { act: 'counter', label: true });
       if (F.noled && (F.state || form === 'S')) add('stateWord', 'part', ...(F.state || [262, 65]), 50, 12, glowText(P, L, 48.6, 9, st.playing ? 'PLAY' : st.posS > 0 ? 'PAUSE' : 'STOP', 7.6, 700, .95, 'end', 1));      // (its keys have no lamps: the display says what it does)
       if (F.clock) { const [cx, cy, cwd, sz] = F.clock; add('time', 'part', cx, cy, cwd, Math.max(20, sz + 6), skinTime(sk, P, cwd, sec, st.counterLeft, sz, segN(st)), { act: 'counter', label: true }); }
@@ -3228,5 +3235,5 @@ function legs(model, cw, w, cond, from) {
   return { h, svg: `<defs>${defs}</defs>${floor}${xs.map((x) => contact(x + fw / 2, fw, fh + .2)).join('')}${xs.map((x, i) => (from ? `<g style="filter:brightness(${(model === 'silver' ? { L: [.66, .5], C: [.58, .58], R: [.5, .66] } : { L: [.86, .68], C: [.77, .77], R: [.68, .86] })[from][i]})">${foot(x)}</g><rect x="${r2(x - .3)}" y="0" width="${r2(fw + .6)}" height="4" fill="url(#${id}u)"/>` : foot(x))).join('')}${lip}` };
 }
 
-G.RPE = { datMouth, ARM_UP, TRAVEL, BAY, toBay, FORMDEF, grilleHoles, datGear, DG_LIDY: toBay([0, DG_LIDY])[1], NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech: (...a) => inBay(datMech(...a)), datPlaces(t, pin) { const p = datPlaces(t, pin), o = {}; for (const n of ['post0', 'post1', 'roller']) o[n] = toBay(p[n]); return o; }, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
+G.RPE = { idle, datMouth, ARM_UP, TRAVEL, BAY, toBay, FORMDEF, grilleHoles, datGear, DG_LIDY: toBay([0, DG_LIDY])[1], NIP_REST, NIP_UP, NIP_PAD, legs, LEG_H, CW, CASD, CAS_FOR, CAS_LIST, DATD, DAT_FOR, DAT_LIST, DAT, DG, datMech: (...a) => inBay(datMech(...a)), datPlaces(t, pin) { const p = datPlaces(t, pin), o = {}; for (const n of ['post0', 'post1', 'roller']) o[n] = toBay(p[n]); return o; }, datTapeLen, SCREENS, legibilityList, silverS, black84S, bauhausS, datS, silverL, black84L, bauhausL, datL, silverZ, black84Z, bauhausZ, datZ, radiusOf, b84Bars, silver, black84, bauhaus, dat, SILVER, B84, BAU, DTR, STATION, SOURCES, fmtT, ARABIC, vuFrac, vuTurn, setTextW: (f) => { measureW = f; }, FACE, useFace, warmFonts, LIGHTS, MATS, CAS, composeSVG, defs, packRadii, setTextures: (t) => { TEX = t; }, setFontCSS: (c) => { FONTCSS = c; } };
 })(typeof window !== 'undefined' ? window : globalThis);

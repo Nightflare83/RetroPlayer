@@ -4,6 +4,7 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, screen, Menu, powerSaveBlocker } = require('electron');
 const http = require('http');
+const { execFile } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -108,7 +109,7 @@ ipcMain.on('rp-sync', (e, m) => {
 ipcMain.on('rp', (e, m) => {
   if (!win || e.sender !== win.webContents) return;
   if (m.t === 'hi') {
-    win.webContents.send('rp', { t: 'link', on: !!spotify });
+    win.webContents.send('rp', { t: 'port', on: portOk }); win.webContents.send('rp', { t: 'link', on: !!spotify });
     if (spotify) { if (lastHello) win.webContents.send('rp', { t: 'spotify', m: lastHello }); if (lastState) win.webContents.send('rp', { t: 'spotify', m: lastState }); }
     else win.webContents.send('rp', { t: 'nohello' });
   }
@@ -137,7 +138,7 @@ ipcMain.on('rp', (e, m) => {
 
 // ---- the link to Spotify: a WebSocket server on this computer only, for Spotify's own pages ----
 let spotify = null;
-const spotifyOrigin = (o) => { if (process.env.RETROPLAYER_TEST_ORIGIN && o === process.env.RETROPLAYER_TEST_ORIGIN) return true; try { const u = new URL(o); return (u.protocol === 'https:' && (u.hostname === 'spotify.com' || u.hostname.endsWith('.spotify.com'))) || u.protocol === 'sp:'; } catch (e) { return false; } };
+const spotifyOrigin = (o) => { if (process.env.RETROPLAYER_TEST_ORIGIN && o === process.env.RETROPLAYER_TEST_ORIGIN) return true; return o === 'https://xpui.app.spotify.com' || o === 'sp://xpui.app.spotify.com'; };
 function spotifySend(m) { if (spotify) wsSend(spotify, JSON.stringify(m)); }
 let lastHello = null, lastState = null;      // for a page that (re)loads while Spotify is already connected
 function fromSpotify(text) {
@@ -149,7 +150,19 @@ function fromSpotify(text) {
 }
 function onUpgrade(req, sock) {
   const origin = req.headers.origin || '';
-  if (!spotifyOrigin(origin) || req.url !== '/spotify' || !req.headers['sec-websocket-key']) { log('refused a connection from', JSON.stringify(origin)); sock.destroy(); return; }
+  if (!spotifyOrigin(origin) || req.url !== '/spotify' || !req.headers['sec-websocket-key']) { log('refused a connection from', JSON.stringify(origin.slice(0, 100))); sock.destroy(); return; }
+  sock.on('error', () => {}); mine(sock.remotePort, (yes) => { if (yes && !sock.destroyed) join(req, sock, origin); else { log('refused Spotify of another user of this Mac'); sock.destroy(); } });
+}
+// two people can be logged in on one Mac, and this address is the same for both. macOS shows a program only its own
+// user's connections: one that is not in the list belongs to somebody else
+function mine(port, then) {
+  if (process.platform !== 'darwin') return then(true);
+  execFile('/usr/sbin/lsof', ['-nP', '-a', '-u', String(process.getuid()), '-iTCP@localhost:' + PORT, '-sTCP:ESTABLISHED', '-Fn'], { timeout: 4000 }, (e, out) => {
+    if (e && e.code !== 1) { log('lsof', e.code || e.signal || e.message); return then(true); }      // (it could not be asked)
+    then(String(out).split('\n').some((l) => l.includes(':' + port + '->')));
+  });
+}
+function join(req, sock, origin) {
   const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   sock.setNoDelay(true);
@@ -157,7 +170,7 @@ function onUpgrade(req, sock) {
   spotify = sock; log('Spotify connected from', origin);
   if (win && !win.isDestroyed()) win.webContents.send('rp', { t: 'link', on: true });
   if (win && win.isVisible()) spotifySend({ t: 'want', on: true });
-  let buf = Buffer.alloc(0), parts = [];
+  let buf = Buffer.alloc(0), parts = [], held = 0;
   sock.on('data', (d) => {
     buf = Buffer.concat([buf, d]);
     for (;;) {
@@ -166,7 +179,7 @@ function onUpgrade(req, sock) {
       let len = buf[1] & 0x7f, off = 2;
       if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
       else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
-      if (len > 64 * 1024 * 1024) { sock.destroy(); return; }
+      if (held + len > 16 * 1024 * 1024) { log('refused a message of', held + len); sock.destroy(); return; }
       const mk = masked ? 4 : 0;
       if (buf.length < off + mk + len) return;
       let p = buf.subarray(off + mk, off + mk + len);
@@ -175,8 +188,8 @@ function onUpgrade(req, sock) {
       if (op === 8) { try { sock.end(Buffer.from([0x88, 0])); } catch (e) {} return; }
       if (op === 9) { wsFrame(sock, 10, p); continue; }
       if (op === 10) continue;
-      parts.push(p);
-      if (fin) { const text = Buffer.concat(parts).toString('utf8'); parts = []; fromSpotify(text); }
+      parts.push(p); held += p.length;
+      if (fin) { const text = Buffer.concat(parts).toString('utf8'); parts = []; held = 0; fromSpotify(text); }
     }
   });
   const gone = () => { if (spotify === sock) { spotify = null; log('Spotify disconnected'); if (win && !win.isDestroyed()) win.webContents.send('rp', { t: 'link', on: false }); } };
@@ -187,10 +200,13 @@ function wsFrame(sock, op, p) {
   try { sock.write(Buffer.concat([h, p])); } catch (e) {}
 }
 const wsSend = (sock, text) => wsFrame(sock, 1, Buffer.from(text, 'utf8'));
+let portOk = true; function portFree(on) { portOk = on; if (win && !win.isDestroyed()) win.webContents.send('rp', { t: 'port', on }); }
 function listen(host) {
   const srv = http.createServer((req, res) => { res.writeHead(404); res.end(); });
   srv.on('upgrade', onUpgrade);
-  srv.on('error', (e) => log('server', host, e.code || e.message));
+  // taken (another user's Retro Player, or some other program): say so, and look again now and then
+  srv.on('listening', () => { if (host === '127.0.0.1') portFree(true); });
+  srv.on('error', (e) => { if (srv.said !== e.code) log('server', host, srv.said = e.code || e.message); if (host === '127.0.0.1') portFree(false); if (e.code === 'EADDRINUSE') setTimeout(() => srv.listen(PORT, host), 5000); });
   srv.listen(PORT, host);
 }
 

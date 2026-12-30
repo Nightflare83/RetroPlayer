@@ -118,6 +118,27 @@ async def faults(p,md):
         rt=open(H+'/player/runtime.js').read(); sh=open(H+'/app/shim.js').read(); have=set(' '.join(re.findall(r"'([^']*)'",rt.split('LINK_CALLS = new Set(')[1].split(".split(' ')")[0])).split()); want=set(re.findall(r"(?:fire|asy)\('([\w.]+)'\)",sh))
         check('the app may ask of Spotify what its stand-in knows, no more and no less',have==want and len(want)>20,have^want); return
     check(f'{md}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
+async def launch(p,md):
+    # what the audits before the launch found, so that it stays mended
+    if md=='link':
+        g=await page(p,'silver','M',False); I2='0123456789ABCDEFGHIJKL'; S='https://spclient.wg.spotify.com/'
+        yes=[['CosmosAsync.get','sp://core-collection/unstable/@/list/tracks/all?responseFormat=protobufJson'],['CosmosAsync.get','https://api.spotify.com/v1/me/player/devices'],['CosmosAsync.get',S+f'audio-attributes/v1/audio-analysis/{I2}?format=json'],['CosmosAsync.get',S+f'audio-attributes/v1/audio-features/{I2}?format=json'],['CosmosAsync.get',S+f'color-lyrics/v2/track/{I2}?format=json&vocalRemoval=false&market=from_token'],['CosmosAsync.get',S+f'inspiredby-mix/v2/seed_to_playlist/spotify:album:{I2}?response-format=json'],
+          ['CosmosAsync.put','https://api.spotify.com/v1/me/player',{'device_ids':['d'],'play':True}],['Platform.LibraryAPI.add',{'uris':['spotify:track:'+I2]}],['Platform.LibraryAPI.remove',{'uris':['spotify:episode:'+I2]}],['Player.playUri','spotify:playlist:'+I2],['Platform.PlayerAPI.play',{'uri':'spotify:album:'+I2},{},{}],['Player.pause'],['Player.setVolume',.4]]
+        no=[['CosmosAsync.get','https://api.spotify.com/v1/me'],['CosmosAsync.get','sp://oauth/v2/token'],['CosmosAsync.get','https://api.spotify.com/v1/me/player/devices/../../playlists'],['CosmosAsync.put','https://api.spotify.com/v1/playlists/P/tracks',{'uris':[]}],['CosmosAsync.put','https://api.spotify.com/v1/me/player',{'device_ids':['d'],'play':True,'x':1}],['CosmosAsync.put','https://api.spotify.com/v1/me/player',{'device_ids':['d','e'],'play':True}],['CosmosAsync.post','https://api.spotify.com/v1/me/player'],
+          ['Platform.LibraryAPI.remove',{'uris':['spotify:playlist:'+I2]}],['Platform.LibraryAPI.remove',{'uris':['spotify:track:a','spotify:track:b']}],['Platform.LibraryAPI.add',{'uris':['spotify:user:me']}],['Player.playUri','https://x.example'],['Platform.PlayerAPI.play',{'uri':'spotify:track:a','x':1}],['constructor','x'],['Platform.UserAPI.getUser']]
+        r=await g.evaluate("([y,n])=>[y,n].map(L=>L.filter(([p,...a])=>I.linkAllowed(p,a)).map(x=>x.slice(0,2)))",[yes,no]); check('the app may ask what the player itself asks',len(r[0])==len(yes),[y for y in yes if y[:2] not in r[0]]); check('and nothing else',not r[1],r[1]); await g.done(); return
+    for f in 'MSLZ':
+        g=await page(p,md,f,False); T="""(()=>{const s=I.stage.parts;return ['vfdTitle','info','title','artist','casTitle'].filter(n=>s[n]).map(n=>[...s[n].svg.matchAll(/data-text="([^"]*)"/g)].map(m=>m[1])[0]||[...s[n].svg.matchAll(/<text[^>]*>([^<]*)</g)].map(m=>m[1])[0]||'')})()"""
+        async def look(js): await g.evaluate(js); await g.wait_for_timeout(1300); return await g.evaluate(T)
+        if md=='bauhaus' and f=='M': await g.done(); continue      # (its deck has no window for names)
+        r=await look("(()=>{const o=Spicetify.Player.data;window.__it=o.item;Object.defineProperty(Spicetify.Player,'data',{configurable:true,get:()=>({isPaused:true,item:null,timestamp:Date.now()+1e6,positionAsOfTimestamp:900})})})()")
+        check(f'{md} {f}: with nothing playing its lines are whole',r and not any('…' in x for x in r) and not any(x.lower().startswith('play s') for x in r),r); s=await g.evaluate("[I.viewState().posS,I.viewState().playing]"); check(f'{md} {f}: and it is stopped, not paused',s==[0,False],s)
+        st=lambda it:"Object.defineProperty(Spicetify.Player,'data',{configurable:true,get:()=>({isPaused:false,item:"+it+",timestamp:Date.now()+2e6,positionAsOfTimestamp:1000})})"
+        r=await look(st("{uri:'spotify:track:x',name:'',metadata:{}}")); check(f'{md} {f}: a song without a name is Untitled, with no stray dash',any('untitled' in x.lower() for x in r) and not any(x.rstrip().endswith(('—','-','·')) for x in r),r)
+        r=await look(st("{uri:'spotify:episode:x',type:'episode',name:'Part 1',show:{name:'Tape Talk'},metadata:{}}")); check(f'{md} {f}: a podcast names its show',any('tape talk' in x.lower() for x in r),r)
+        r=await look(st("{uri:'spotify:track:y',name:'\u0141\u00f3d\u017a \u00d8re',artists:[{name:'B\u0001 \u00c6 C'}],metadata:{}}"));
+        if md!='bauhaus': check(f'{md} {f}: letters like \u0141 and \u00d8 are written in dots',any('data-text' in x for x in await g.evaluate("['vfdTitle','title'].filter(n=>I.stage.parts[n]).map(n=>I.stage.parts[n].svg)")) or 'info' in await g.evaluate("Object.keys(I.stage.parts)"),r)
+        check(f'{md} {f}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
 SLIM={'silver':('needle0','hit_knob'),'black84':('bars','vol1'),'bauhaus':('songPointer','hit_knob'),'dat':('slotTape','stateWord')}
 async def slim(p,md,d3):
     g=await page(p,md,'Z',d3); nm=md+(' 3D' if d3 else '')
@@ -172,7 +193,7 @@ async def turns(p,md):
     s=await g.evaluate("(()=>{const s=I.stage.parts,w=(e)=>Math.max(0,...[...e.el.querySelectorAll('pattern')].map(q=>+q.getAttribute('width')));return [s.vfdSeek.el.querySelectorAll('pattern').length,w(s.vfdSeek)]})()")
     check(f'{md}: the deck\'s line of the song is made of dots as large as the title\'s',s[0]==3 and s[1]>1.3,s); check(f'{md}: no errors',not await g.evaluate("__retro.errors.length"),await g.evaluate("__retro.errors")); await g.done()
 async def main():
-    W=sys.argv[1:] or ['tune','meters','titles','arm','keys','colour','faults','slim','audit']; J=[]
+    W=sys.argv[1:] or ['tune','meters','titles','arm','keys','colour','faults','slim','audit','launch']; J=[]
     async with async_playwright() as p:
         if 'tune' in W: J+=[tune(p,m) for m in ('silver','black84','bauhaus','dat')]
         if 'meters' in W: J+=[meters(p,m,m=='silver') for m in ('silver','black84','bauhaus')]
@@ -183,6 +204,7 @@ async def main():
         if 'faults' in W: J+=[faults(p,m) for m in ('bauhausL','door','text','dat','link')]
         if 'slim' in W: J+=[slim(p,m,d) for m in ('silver','black84','bauhaus','dat') for d in (False,True)]+[wheels(p)]
         if 'audit' in W: J+=[stopped(p,m,f) for m in ('silver','black84','bauhaus','dat') for f in 'MLS']+[names(p,m) for m in ('black84','dat')]+[small(p)]+[turns(p,m) for m in ('dat','black84')]
+        if 'launch' in W: J+=[launch(p,m) for m in ('link','silver','black84','bauhaus','dat')]
         for i in range(0,len(J),3): await asyncio.gather(*J[i:i+3])
     print(f'{n-bad} of {n} pass'); sys.exit(1 if bad else 0)
 if __name__=='__main__': asyncio.run(main())

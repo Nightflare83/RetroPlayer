@@ -80,7 +80,8 @@
   // a new song). Read both and trust the one stamped most recently.
   function rawState() {
     const s = SP(); let best = null, bt = -1;
-    for (const c of [s && s.Platform && s.Platform.PlayerAPI && s.Platform.PlayerAPI._state, s && s.Player && s.Player.data]) {
+    for (const get of [() => s.Platform.PlayerAPI._state, () => s.Player.data]) {
+      const c = attempt(get);      // (each on its own: when one of the two breaks, the other still tells)
       if (!c || typeof c !== 'object' || !('isPaused' in c || 'item' in c)) continue;
       const t = typeof c.timestamp === 'number' ? c.timestamp : 0;
       if (t > bt) { best = c; bt = t; }
@@ -117,13 +118,15 @@
     contextUri() { const s = rawState(); return (s && s.context && s.context.uri) || ''; },
     track() {
       const s = rawState(); const it = (s && s.item) || {}; const m = it.metadata || {};
-      const artist = (it.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') || m.artist_name || '';
+      const artist = (it.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') || m.artist_name || (it.show && it.show.name) || m.show_name || (/episode|chapter/.test(it.type || it.uri || '') && (m.album_title || (it.album && it.album.name))) || '';      // a podcast has a show, not an artist
       let img = m.image_xlarge_url || m.image_large_url || m.image_url || '';
       if (!img && it.images && it.images.length) img = (it.images.find((i) => /standard|small/i.test(i.label || '')) || it.images[0]).url || '';
       if (/^spotify:image:/.test(img)) img = 'https://i.scdn.co/image/' + img.split(':').pop();
       const uri = it.uri || '';
       const type = it.type || (uri.split(':')[1] || '');
-      return { title: it.name || m.title || '', artist, uri, img, type, albumName: m.album_title || (it.album && it.album.name) || '', album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
+      // what cannot be drawn is left out, and nobody reads the three hundredth letter: endless names would only cost time
+      const tidy = (t, n = 300) => { t = String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? [...t.slice(0, n)].slice(0, -1).join('').trimEnd() + '…' : t; };
+      return { title: tidy(it.name || m.title || '') || (uri ? 'Untitled' : ''), artist: tidy(artist), uri, img, type, albumName: tidy(m.album_title || (it.album && it.album.name) || ''), album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
     },
     restrictions() {
       const s = rawState(); const r = (s && s.restrictions) || {};
@@ -158,8 +161,15 @@
       try { await timeout(API().PlayerAPI.play({ uri }, {}, {}), 5000); return true; } catch (e) {}
       return false;
     },
-    notify: (t) => attempt(() => (SP().showNotification(t), 1)),
+    notify: (t) => (APP && root ? note(String(t).replace(/^Retro Player:? /, (m) => (m.includes(':') ? '' : m))) : attempt(() => (SP().showNotification(t), 1))),
   };
+
+  // the app's window is not Spotify's: what there is to say is said on the player itself, for a few seconds
+  function note(t) {
+    const old = root.querySelector('.rp-note'); if (old) old.remove();
+    const el = (root.ownerDocument || document).createElement('div'); el.className = 'rp-note'; el.setAttribute('role', 'status'); el.textContent = t.charAt(0).toUpperCase() + t.slice(1); root.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 5200); setTimeout(() => el.remove(), 5600);
+  }
 
   /* ------------------------------------------------------------------ what this Spotify can do (found out as we go) */
   const caps = { lyrics: null, facts: null, speakers: null, floating: !!(APP || window.documentPictureInPicture), analysis: null, playlists: null, albums: null, liked: null, radio: null, smart: null };
@@ -750,7 +760,8 @@
       source: S.source, noRadio: caps.radio === false, noSmart: caps.smart === false, lyrics: S.lyrics, nowLit: ui.nowLit, radioLit: ui.radioLit,
     };
     // Stop leaves the song at its very beginning: that is stopped, not paused, so no key and no word may say PAUSE
-    if (!st.playing && st.posS < .8 && !ui.wind && !ui.seek) st.posS = 0;
+    if (!st.playing && (st.posS < .8 || !t.title) && !ui.wind && !ui.seek) st.posS = 0;
+    st.off = !t.title && APP && APP.off ? APP.off() : '';      // in the app: Spotify is not there
     const f = FACTS.get(t.uri); if (f) { st.facts = f.long; st.factsShort = f.short; }
     const pal = ART.get(t.img); if (pal && pal.palette) { st.art = pal.art; st.palette = pal.palette; } else { st.art = null; if (t.img && !pal) artPalette(t.img); }
     // the tape in the deck: the one made for this player and colour, or any of the twelve, a new one for each song
@@ -773,6 +784,11 @@
   .rp-root *{box-sizing:border-box}
   .rp-l{position:absolute;pointer-events:none}
   .rp-l.clip{overflow:hidden}
+  .rp-note{position:absolute;left:50%;bottom:9px;translate:-50% 0;z-index:9;max-width:calc(100% - 18px);width:max-content;padding:6px 11px;border-radius:7px;background:rgb(24 24 25/.96);color:#eceae4;font:500 12px/1.3 'Hanken Grotesk',Jost,sans-serif;text-align:center;box-shadow:0 1px 5px rgb(0 0 0/.4);pointer-events:none;transition:opacity .35s}
+  .rp-note.out{opacity:0}
+  .rp-say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+  .rp-root [data-act]{outline:none}
+  .rp-root.keys [data-act]:focus{outline:2px solid #fff;outline-offset:1px;box-shadow:0 0 0 5px #1c6fe0;border-radius:4px;z-index:8;overflow:visible}
   .rp-flat>canvas{visibility:hidden}
   .rp-l>svg,.rp-l>canvas{position:absolute;left:0;top:0;overflow:visible;display:block}
   .rp-l[data-act],.rp-hit{pointer-events:auto}
@@ -802,7 +818,8 @@
   .rp-dr.narrow{gap:.5em;padding:.7em 1.1em .9em}
   .rp-tabs{display:flex;gap:1.6em;height:1.75em;align-items:stretch;margin-bottom:.5em;box-shadow:inset 0 -.07em 0 rgba(255,255,255,.08),0 .07em 0 rgba(0,0,0,.45)}
   .rp-dr.narrow .rp-tabs{gap:1em}
-  .rp-tab{pointer-events:auto;cursor:pointer;display:flex;align-items:center;font-size:.7em;font-weight:600;letter-spacing:.14em;white-space:nowrap;color:var(--dr-label);border-bottom:.2em solid transparent;transition:color .15s}
+  .rp-tab{pointer-events:auto;cursor:pointer;position:relative;display:flex;align-items:center;font-size:.7em;font-weight:600;letter-spacing:.14em;white-space:nowrap;color:var(--dr-label);border-bottom:.2em solid transparent;transition:color .15s}
+  .rp-tab::after{content:'';position:absolute;inset:-.5em -.8em}
   .rp-tab:hover{color:var(--dr-text)}
   .rp-tab.on{color:var(--dr-text);border-bottom-color:var(--lit);text-shadow:0 0 .6em color-mix(in srgb,var(--lit) 45%,transparent)}
   .rp-root[data-tone="light"] .rp-tab.on{border-bottom-color:var(--accent,#e0771f);text-shadow:none}
@@ -1210,8 +1227,9 @@
   }
   function tip(act) {
     if (/^preset:/.test(act)) return 'Tune to station ' + (+act.slice(7) + 1);
+    const sw = /^switch:(shuffle|repeat):(\d)$/.exec(act); if (sw) return (sw[1] === 'shuffle' ? 'Shuffle: ' + ['off', 'on', 'smart (Spotify adds songs that fit)'][+sw[2]] : 'Repeat: ' + ['off', 'all', 'one song'][+sw[2]]);
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
-      'form:S': 'Pocket', info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a mix from what is playing', shade: 'Minimise to a slim strip', unshade: 'Restore', close: 'Close the player', seek: 'Song position (click or drag)', 'form:M': 'Cassette Deck', 'form:L': 'Tuner', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
+      'form:S': 'Small: ' + ({ silver: 'the field recorder', black84: 'the personal stereo', bauhaus: 'the pocket radio', dat: 'the portable' })[S.model], info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a mix from what is playing', shade: 'Shrink to a slim strip', unshade: 'Back to full size', close: 'Put the player away (Spotify plays on)', seek: 'Song position (click or drag)', 'form:M': 'Medium: the tape deck', 'form:L': 'Large: ' + (S.model === 'bauhaus' ? 'the record player' : 'the tuner') + ', with your playlists on its dial', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
       'cw:next': 'Next colour (key C)',
       showroom: `Choose a player and its colour (keys 1 to ${MODEL_ORDER.length}, T, C)`,
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
@@ -1286,7 +1304,7 @@
   /* The drawer in the 3D mode: under the living words and switches lies a picture of the player's own metal (or enamel)
      with a well and a key for each of them, worked out by the studio from where the words stand (D3.tray) */
   let trayT = null;
-  function fillDrawer() { if (!stage) return; stage.drawerEl.querySelector('.rp-in').innerHTML = drawerHTML(); safe('drawer', () => paintTray(stage)); }
+  function fillDrawer() { if (!stage) return; const at = byKeys && stage.drawerEl.contains(doc.activeElement) && doc.activeElement.dataset.act; stage.drawerEl.querySelector('.rp-in').innerHTML = drawerHTML(); safe('drawer', () => paintTray(stage)); safe('access', access); if (at) { const e = stage.drawerEl.querySelector(`[data-act="${at}"]`); if (e) e.focus({ preventScroll: true }); } }
   function paintTray(st, press) {
     const r = st.root, el = st.drawerEl, cv = el.querySelector('.rp-metal'), on = !!(st.look.d3 && D3 && D3.has(d3Id(st.look)) && D3.tray);
     if (!on) { r.classList.remove('d3'); return; } if (!S.drawer) return;
@@ -1504,7 +1522,7 @@
       const F = st.floor = { cv: doc.createElement('canvas'), order: [], wrap: doc.createElement('div') }; F.wrap.className = 'rp-l rp-floor'; F.wrap.style.cssText = base.wrap.style.cssText; delete F.wrap.dataset.act;
       const b = floorBox(st, base); F.cv.width = b[2]; F.cv.height = b[3]; F.cv.style.width = b[2] / st.dpr + 'px'; F.cv.style.height = b[3] / st.dpr + 'px'; F.wrap.appendChild(F.cv); st.root.insertBefore(F.wrap, base.wrap);
       F.eye = new view_.MutationObserver((l) => { const seen = new Set(l.map((m) => m.target)); let any = false; for (const p of F.order) if (p.flat && (seen.has(p.wrap) || seen.has(p.el))) { floorLift(st, p); any = true; } F.eye.takeRecords(); if (any || l.length) floorSoon(st); });
-      for (const p of Object.values(st.parts)) if (p.el.tagName === 'CANVAS') F.eye.observe(p.wrap, { attributes: true, childList: true, subtree: true });
+      for (const p of Object.values(st.parts)) if (p.el.tagName === 'CANVAS') F.eye.observe(p.wrap, { attributes: true, attributeFilter: ['style', 'class', 'width', 'height'], childList: true, subtree: true });
     }
     const F = st.floor, live = [], of = new Map(Object.values(st.parts).map((p) => [p.wrap, p])), full = [0, 0, F.cv.width, F.cv.height]; F.order = []; let later_ = false;
     for (const w of st.root.children) {
@@ -2221,7 +2239,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   const drag = { active: false };
   function onDown(ev) {
     fitOnPress();
-    if (host && root && doc.activeElement !== root) try { root.focus({ preventScroll: true }); } catch (e) {}
+    if (ev.pointerId !== -7) { byKeys = false; if (root) root.classList.remove('keys'); }
+    if (ev.pointerId !== -7 && root && doc.activeElement !== root && (host || root.contains(doc.activeElement))) try { root.focus({ preventScroll: true }); } catch (e) {}
     if (ev.button !== 0 || !stage) return;
     ev.preventDefault();
     const el = ev.target.closest && ev.target.closest('[data-act]');
@@ -2343,7 +2362,47 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     const now = performance.now(); if (now - volT > 50) { volT = now; sp.setVolume(v); volPending = null; }
   }
   function flushVolume() { if (volPending != null) { sp.setVolume(volPending); volPending = null; } }
+  /* for the keyboard and for VoiceOver: every key says what it is and how it stands, Tab goes from key to key, and Return or
+     Space presses the one it is on with everything a finger does (its travel, its sound). With no key chosen, Space plays */
+  let byKeys = false;
+  function tapEl(el) {
+    const b = el.getBoundingClientRect(), ev = { button: 0, pointerId: -7, target: el, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2, preventDefault() {} };
+    const w = doc.defaultView || window; ev.screenX = w.screenX + ev.clientX; ev.screenY = w.screenY + ev.clientY;
+    const k = el.dataset.act; if (/^(seek|knob:vol|wheel:vol|dial|knob:tune)$/.test(k)) return;      // (these the arrows move)
+    const keep = root; onDown(ev); byKeys = true; later(() => { if (root === keep) onUp(ev); else drag.active = false; }, 90);
+  }
+  function access() {
+    if (!stage || !root) return; const st = viewState(), seen = new Set(), put = (e, k, v) => { if (v == null) { if (e.hasAttribute(k)) e.removeAttribute(k); } else if (e.getAttribute(k) !== String(v)) e.setAttribute(k, v); };
+    put(root, 'role', 'group'); put(root, 'aria-label', 'Retro Player, ' + MODELS[S.model].name);
+    const on = { 'key:play': st.playing, 'key:playpause': st.playing, 'key:pause': !st.playing && st.posS > 0, 'key:heart': !!st.liked, 'form:S': S.form === 'S', 'form:M': S.form === 'M', 'form:L': S.form === 'L', drawer: S.drawer && !ui.library };
+    for (const e of root.querySelectorAll('[data-act]')) {
+      const a = e.dataset.act, inDr = stage.drawerEl.contains(e), [k, w, v] = a.split(':'), twice = seen.has(a); seen.add(a);
+      if (twice && !inDr) { put(e, 'aria-hidden', 'true'); put(e, 'tabindex', -1); put(e, 'role', 'presentation'); continue; }
+      const slide = /^(seek|knob:vol|wheel:vol)$/.test(a); put(e, 'role', slide ? 'slider' : k === 'tab' ? 'tab' : 'button'); put(e, 'tabindex', 0);
+      const name = e.title || e.textContent.trim(); put(e, 'aria-label', k === 'switch' && v == null ? name.split(':')[0] + ': ' + (w === 'shuffle' ? ['off', 'on', 'smart'] : ['off', 'all', 'one'])[st[w] || 0] : name);
+      if (slide) { const vol = a !== 'seek', n = Math.round(100 * (vol ? st.vol : st.prog) || 0); put(e, 'aria-valuemin', 0); put(e, 'aria-valuemax', 100); put(e, 'aria-valuenow', n); put(e, 'aria-valuetext', vol ? n + ' %' : RPE.fmtT(st.posS) + (st.durS ? ' of ' + RPE.fmtT(st.durS) : '')); }
+      else if (k === 'tab') put(e, 'aria-selected', e.classList.contains('on'));
+      else if (k === 'switch' && v != null) put(e, 'aria-pressed', +v === (st[w] || 0));
+      else if (a in on) put(e, 'aria-pressed', !!on[a]);
+      else if (inDr && /^(model|cw|opt|look)$/.test(k) && !/tapepick/.test(a)) put(e, 'aria-pressed', e.classList.contains('on'));
+      put(e, 'aria-disabled', k === 'key' && (st.locked || []).includes(w) ? 'true' : null);
+    }
+    stage.drawerEl.inert = !S.drawer;
+    let say = root.querySelector('.rp-say'); if (!say) { say = doc.createElement('div'); say.className = 'rp-say'; say.setAttribute('aria-live', 'polite'); root.appendChild(say); }
+    const t = st.title ? st.title + (st.artist ? ', ' + st.artist : '') : RPE.idle(st).join('. '); if (say.textContent !== t) say.textContent = t;
+  }
+  // the arrows move what they stand on: the song's position by 5 s, the dial by a station, else the volume
+  function arrowOn(e) {
+    const f = byKeys && doc.activeElement && root.contains(doc.activeElement) && doc.activeElement.dataset.act, d = /Right|Up/.test(e.key) ? 1 : -1; if (!f) return false;
+    if (f === 'seek') { if (live.canSeek && live.durMs) { const p = clamp(posNow() + d * 5000, 0, live.durMs); opt.posMs = { v: p, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(p); refresh(true); } return true; }
+    if (/^(dial|knob:tune)$/.test(f)) { glideTo(nearest() + d); return true; }
+    if (/^(knob|wheel):vol$/.test(f) && /Left|Right/.test(e.key)) { const v = clamp(view('vol') + d * .05, 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; sp.setVolume(v); refresh(true); return true; }
+    return false;
+  }
   function onKey(e) {
+    if (e.key === 'Tab') { byKeys = true; if (root) root.classList.add('keys'); return; }
+    if (/^Arrow/.test(e.key) && !(e.metaKey || e.ctrlKey || e.altKey) && arrowOn(e)) { e.preventDefault(); return; }
+    if ((e.key === 'Enter' || e.key === ' ') && byKeys && !e.repeat && !(e.metaKey || e.ctrlKey || e.altKey)) { const f = doc.activeElement; if (f && f !== root && root.contains(f) && f.dataset.act) { e.preventDefault(); tapEl(f); return; } }
     if (e.key === 'D' && e.shiftKey) { ui.diag = !ui.diag; if (stage) stage.diagEl.style.display = ui.diag ? 'block' : 'none'; return; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !/^Arrow(Up|Down)$/.test(e.key)) return;      // (Cmd+C is not the player's C, and a key held down counts once)
     if (e.key === 'Escape' && ui.showroom) { closeShowroom(); return; }
@@ -2562,7 +2621,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     if (!visible) return;
     const [nw, nh] = dims(ns);
     const doSwap = () => {
-      const old = root, hadFocus = !!(old && old.contains(doc.activeElement));
+      const old = root, hadFocus = !old || old.contains(doc.activeElement), stood = byKeys && old && old.contains(doc.activeElement) && doc.activeElement.dataset.act;
       root = ns.root; stage = ns; attach(root); ui.showroom = null;      // a new look closes the showroom
       if (pip) paintBody();
       const fade = !calm() && old && old.parentNode && ui.fadeNext;
@@ -2581,7 +2640,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
         if (prev) cleanup(prev);
       }
       if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; host.style.borderRadius = ((stage.D.radius || 0) * stage.sc).toFixed(1) + 'px'; anchorHost(nw, nh); keepInside(); }      // the window is cut to the body's own corner
-      if (hadFocus) try { root.focus({ preventScroll: true }); } catch (e) {}       // the keys keep working after a change of look
+      if (hadFocus) try { access(); if (byKeys) root.classList.add('keys'); ((stood && root.querySelector(`[data-act="${stood}"][tabindex="0"]`)) || root).focus({ preventScroll: true }); } catch (e) {}       // the keys work from the start, and keep working after a change of look
       if (S.drawer) safe('drawer', () => paintTray(stage));      // in the same moment, or the words would stand on nothing
       startReels(); stage.drums = {}; refresh(true); updateMarquee(); updateDial(); safe('meters', () => frameMeters(performance.now(), 0)); kick(); prewarm();
     };
@@ -2802,8 +2861,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     const was = live.playing; safe('state', readLive);
     if (live.playing && !was && ui.doorOpen && ui.library && S.drawer && S.form === 'M' && view('playing')) safe('door', toggleDrawer);      // music started elsewhere (in Spotify, by a skip) shuts an open door: no deck plays with it open
     const st = viewState();
-    const sig = JSON.stringify([S.model, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas, S.condition]);
-    if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); }
+    const sig = JSON.stringify([S.model, st.off, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas, S.condition]);
+    if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); safe('access', access); }
     safe('reels', updateReels); safe('drums', updateDrums); safe('marquee', updateMarquee); safe('mouth', mouthGo);
     if (ui.diag) safe('diag', drawDiag);
     kick();
@@ -2907,11 +2966,22 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
     + 'Platform.PlayerAPI.resume Platform.PlayerAPI.pause Platform.PlayerAPI.skipToNext Platform.PlayerAPI.skipToPrevious Platform.PlayerAPI.seekTo Platform.PlayerAPI.setShuffle Platform.PlayerAPI.setSmartShuffle Platform.PlayerAPI.setRepeat Platform.PlayerAPI.play '
     + 'Platform.PlaybackAPI.setVolume Platform.LibraryAPI.contains Platform.LibraryAPI.add Platform.LibraryAPI.remove Platform.LibraryAPI.getContents Platform.LibraryAPI.getTracks Platform.ConnectAPI.getState Platform.ConnectAPI.transferPlayback Platform.RootlistAPI.getContents '
     + 'CosmosAsync.get CosmosAsync.put getAudioData showNotification').split(' '));
+  // and of those calls only what the player itself sends: whole addresses, one song to like, never a playlist to change
+  const LINK_GET = /^(sp:\/\/core-collection\/unstable\/@\/list\/tracks\/all\?responseFormat=protobufJson|https:\/\/api\.spotify\.com\/v1\/me\/player\/devices|https:\/\/spclient\.wg\.spotify\.com\/(audio-attributes\/v1\/audio-(analysis|features)\/\w+\?format=json|color-lyrics\/v2\/track\/\w+\?format=json&vocalRemoval=false&market=from_token|inspiredby-mix\/v2\/seed_to_playlist\/spotify:(track|album|artist|playlist):\w+\?response-format=json))$/;
+  const LINK_URI = /^spotify:[\w:%.+-]+$/, LINK_SONG = /^spotify:(track|episode|chapter|show|local):[\w:%.+-]+$/, keysAre = (o, k) => !!o && typeof o === 'object' && Object.keys(o).sort().join() === k;
+  function linkAllowed(p, a) {
+    if (!LINK_CALLS.has(p)) return false;
+    if (p === 'CosmosAsync.get') return a.length === 1 && typeof a[0] === 'string' && LINK_GET.test(a[0]);
+    if (p === 'CosmosAsync.put') return a.length === 2 && a[0] === 'https://api.spotify.com/v1/me/player' && keysAre(a[1], 'device_ids,play') && Array.isArray(a[1].device_ids) && a[1].device_ids.length === 1 && typeof a[1].device_ids[0] === 'string' && typeof a[1].play === 'boolean';
+    if (/LibraryAPI\.(add|remove)$/.test(p)) return a.length === 1 && keysAre(a[0], 'uris') && Array.isArray(a[0].uris) && a[0].uris.length === 1 && LINK_SONG.test(String(a[0].uris[0]));
+    if (p === 'Player.playUri') return a.length === 1 && LINK_URI.test(String(a[0]));
+    if (p === 'Platform.PlayerAPI.play') return keysAre(a[0], 'uri') && LINK_URI.test(String(a[0].uri)) && a.slice(1).every((o) => keysAre(o, ''));
+    return JSON.stringify(a).length < 500;
+  }
   async function linkCall(m) {
     let ok = true, v;
     try {
-      if (!LINK_CALLS.has(m.p)) throw new Error('not allowed: ' + String(m.p).slice(0, 60));
-      if (/^Cosmos/.test(m.p) && !/^(sp:\/\/|https:\/\/(api|spclient\.wg)\.spotify\.com\/)/.test(String(m.a && m.a[0]))) throw new Error('not allowed: that address');
+      if (!linkAllowed(m.p, Array.isArray(m.a) ? m.a : [])) throw new Error('not allowed: ' + String(m.p).slice(0, 60));
       const s = SP(), path = String(m.p || '').split('.');
       if (m.p === 'Platform.ConnectAPI.getState') { const C = s.Platform.ConnectAPI; v = C.state || await C.getState(); }
       else {
@@ -2994,7 +3064,7 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
       toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) iconPress(); }, link: () => ({ ok: LINK.ok, want: LINK.want, seen: LINK.seen }),
       isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
       setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
-      _internals: { sound, pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxChain: async (id, md, take = 0, pan = 0) => { const c = new OfflineAudioContext(2, 48000 * 2, 48000), s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.36; s.buffer = id === 'wind' ? windLoop(c, md) : renderSfx(c, id, take); if (id === 'wind') { s.loop = true; g.gain.value = WIND[md][5] * 1.36; } s.connect(g).connect(panner(c, pan)).connect(soundPath(c, md, c.destination)); s.start(); const b = await c.startRendering(); return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]; }, sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; }, VIS,
+      _internals: { linkAllowed, viewState, sound, pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxChain: async (id, md, take = 0, pan = 0) => { const c = new OfflineAudioContext(2, 48000 * 2, 48000), s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.36; s.buffer = id === 'wind' ? windLoop(c, md) : renderSfx(c, id, take); if (id === 'wind') { s.loop = true; g.gain.value = WIND[md][5] * 1.36; } s.connect(g).connect(panner(c, pan)).connect(soundPath(c, md, c.destination)); s.start(); const b = await c.startRendering(); return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]; }, sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; }, VIS,
         where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
         turn(n) { const p = stage && stage.parts[n]; return p && (p.anim ? [p.anim.playState, +p.anim.playbackRate.toFixed(3)] : [p.el.style.transform]); },
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },

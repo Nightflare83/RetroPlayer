@@ -3,7 +3,7 @@
 import asyncio,sys
 from playwright.async_api import async_playwright
 from common import *
-Q="""(()=>{const R=document.querySelector('.rp-root'),o=[];for(const e of R.querySelectorAll('[data-act]')){const r=e.getBoundingClientRect(),c=getComputedStyle(e);if(r.width<1||c.display==='none'||c.visibility==='hidden')continue;
+Q="""(()=>{const R=document.querySelector('.rp-root'),o=[];for(const e of R.querySelectorAll('[data-act]')){if(e.closest('[inert]')||e.getAttribute('aria-hidden')==='true')continue;const a=getComputedStyle(e,'::after'),q=e.getBoundingClientRect(),z=a.content!=='none'&&a.position==='absolute'?[parseFloat(a.width)||0,parseFloat(a.height)||0]:[0,0],r={width:Math.max(q.width,z[0]),height:Math.max(q.height,z[1])},c=getComputedStyle(e);if(r.width<1||c.display==='none'||c.visibility==='hidden')continue;
  o.push({a:e.dataset.act,n:e.getAttribute('aria-label')||e.title||e.textContent.trim(),role:e.getAttribute('role')||'',tab:e.tabIndex,w:Math.round(r.width),h:Math.round(r.height),state:e.getAttribute('aria-pressed')||e.getAttribute('aria-checked')||e.getAttribute('aria-selected')||''})}return o})()"""
 async def one(b,t,md,f):
     ctx=await b.new_context(viewport={'width':1200,'height':900}); g=await open_page(ctx,harness('',f'ac_{md}{f}'),{'form':f,'model':md,'inPos':[10,10],'size':{f:1}}); await g.wait_for_function("window.__retro&&__retro._internals.stage"); await g.evaluate("__retro._internals.act('key:play')"); await g.wait_for_timeout(1200)
@@ -15,12 +15,13 @@ async def one(b,t,md,f):
         sm=[(x['a'],x['w'],x['h']) for x in L if min(x['w'],x['h'])<13]; t(f'{md} {f} {where}: none smaller than 13 points at 100 %',not sm,sm[:9])
     await g.evaluate("__retro._internals.act('drawer')"); await g.wait_for_timeout(900)
     # Tab walks over the keys, Enter presses the one it stands on
-    await g.evaluate("document.querySelector('.rp-root').focus()"); seen=[]
+    t(f'{md} {f}: the keyboard works from the start',await g.evaluate("document.activeElement===document.querySelector('.rp-root')")); seen=[]
     for _ in range(45):
         await g.keyboard.press('Tab'); a=await g.evaluate("(()=>{const e=document.activeElement;return e&&e.closest('.rp-root')?e.dataset.act||'':''})()")
         if a and a in seen: break
         if a: seen.append(a)
     t(f'{md} {f}: Tab reaches the keys',any(x.startswith('key:') for x in seen) and 'drawer' in seen,seen[:6])
+    await g.evaluate("document.querySelector('[data-act=drawer][tabindex=\"0\"]').focus()"); await g.keyboard.press('Enter'); await g.wait_for_timeout(1100); o=await g.evaluate('__retro.settings.drawer'); await g.keyboard.press('Escape'); await g.wait_for_timeout(900); t(f'{md} {f}: Return opens the settings, Escape shuts them',o and not await g.evaluate('__retro.settings.drawer'))
     live=await g.evaluate("[...document.querySelectorAll('.rp-root [aria-live],.rp-root[aria-label]')].map(e=>e.textContent||e.getAttribute('aria-label')).join(' ')"); t(f'{md} {f}: the song is told to VoiceOver','Windowlicker' in live,live)
     await ctx.close()
 async def calm(b,t):
