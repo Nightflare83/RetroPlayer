@@ -146,7 +146,7 @@ async def inside_deck(b):
         await p.click("model:" + m, 1100)
     rep("Every player can be chosen", await p.ev("__retro.settings.model") == "silver" and not [e for e in errs])
     await p.click("model:black84", 1100)
-    rep("Each player brings its own light", await p.ev("__retro.settings.light") == "mint")
+    rep("Each player brings its own light", (lambda c: c[1] > c[0] + 60 and c[1] >= c[2])([int(float(v)) for v in (await p.ev("getComputedStyle(document.querySelector('.rp-root')).getPropertyValue('--lit')")).strip()[4:-1].split(",")]))
     await p.click("model:silver", 1100)
     rep("Drawer stays open while choosing", await p.ev("document.querySelector('.rp-root').classList.contains('drawer-in')"))
     await p.click("size:+", 900)

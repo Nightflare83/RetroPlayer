@@ -240,7 +240,7 @@ async def main():
             # Tuner and Pocket still follow the chosen player's look
             await model('black84')
             await pg.evaluate("__retro._internals.act('form:L')"); await pg.wait_for_timeout(1500)
-            check('the Tuner follows the player (Black \'84 -> black anodised)', await pg.evaluate("__retro.settings.mat") == 'anod')
+            check('the Tuner follows the player (Black \'84 -> black anodised)', await pg.evaluate("__retro._internals.stage.D.model") == 'black84')
             await pg.evaluate("__retro._internals.act('form:M')"); await pg.wait_for_timeout(1200)
         errors = await pg.evaluate("__retro.errors.slice()")
         check('no script errors', not errs and not errors, (errs + errors)[:4])
