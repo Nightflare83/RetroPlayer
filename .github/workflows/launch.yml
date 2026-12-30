@@ -1,0 +1,27 @@
+# The launch audit on clean Macs (player/launch/mac.sh). Runs only when the audit itself or the kit changes on a working branch, or by hand.
+name: Launch audit on a clean Mac
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['kit/**', 'app/**', 'player/launch/mac.sh', '.github/workflows/launch.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash player/launch/mac.sh
+        env:
+          OUT: ${{ github.workspace }}/launch-out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-${{ matrix.os }}
+          path: launch-out
