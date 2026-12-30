@@ -3,7 +3,7 @@
 import os,re,shutil,subprocess,sys,time
 P=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T=os.environ.get('SAB_TMP') or '/tmp/rp-sabotage'
 E,R,S,A='engine.js','runtime.js','studio.js','../app/shim.js'
-Q=['behave.py keys','behave.py meters','behave.py faults','audit.py feat','collection_test.py 1','collection_test.py 2','collection_test.py 3','collection_test.py 4','collection_test.py 5','behave.py audit','behave.py launch','behave.py titles','behave.py tune','audit.py new','audit.py deck']      # (the quick ones first)
+Q=['launch/basics.py','behave.py keys','behave.py meters','behave.py faults','audit.py feat','collection_test.py 1','collection_test.py 2','collection_test.py 3','collection_test.py 4','collection_test.py 5','behave.py audit','behave.py launch','behave.py titles','behave.py tune','audit.py new','audit.py deck']      # (the quick ones first)
 B=[# keys and what they do
  ('Pause does not pause',R,"pause: () => attempt(() => (SP().Player.pause(), 1)","pause: () => attempt(() => 1"),
  ('Next goes back',R,"next: () => attempt(() => (SP().Player.next(), 1)","next: () => attempt(() => (SP().Player.back(), 1)"),
@@ -71,6 +71,7 @@ def main():
     d=os.path.join(T,(part or 'all').replace('/','of')); shutil.rmtree(d,ignore_errors=True); os.makedirs(d); held=0
     for x in('player','app','kit','dist'): shutil.copytree(os.path.join(P,'..',x),os.path.join(d,x),symlinks=True)
     shutil.copy(os.path.join(P,'..','CLAUDE.md'),d); w=os.path.join(d,'player')
+    if subprocess.run(['python3','launch/basics.py'],cwd=w,capture_output=True).returncode: sys.exit('the unbroken copy already fails launch/basics.py: nothing can be told')
     for b in L:
         n,f,old,new=b[:4]; p=os.path.join(w,f); keep=open(p).read()
         if old not in keep: print('GONE  ',n,'(the line it breaks has changed: adapt sabotage.py)',flush=True); continue

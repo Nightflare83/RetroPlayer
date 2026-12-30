@@ -127,6 +127,20 @@ async def launch(p,md):
         no=[['CosmosAsync.get','https://api.spotify.com/v1/me'],['CosmosAsync.get','sp://oauth/v2/token'],['CosmosAsync.get','https://api.spotify.com/v1/me/player/devices/../../playlists'],['CosmosAsync.put','https://api.spotify.com/v1/playlists/P/tracks',{'uris':[]}],['CosmosAsync.put','https://api.spotify.com/v1/me/player',{'device_ids':['d'],'play':True,'x':1}],['CosmosAsync.put','https://api.spotify.com/v1/me/player',{'device_ids':['d','e'],'play':True}],['CosmosAsync.post','https://api.spotify.com/v1/me/player'],
           ['Platform.LibraryAPI.remove',{'uris':['spotify:playlist:'+I2]}],['Platform.LibraryAPI.remove',{'uris':['spotify:track:a','spotify:track:b']}],['Platform.LibraryAPI.add',{'uris':['spotify:user:me']}],['Player.playUri','https://x.example'],['Platform.PlayerAPI.play',{'uri':'spotify:track:a','x':1}],['constructor','x'],['Platform.UserAPI.getUser']]
         r=await g.evaluate("([y,n])=>[y,n].map(L=>L.filter(([p,...a])=>I.linkAllowed(p,a)).map(x=>x.slice(0,2)))",[yes,no]); check('the app may ask what the player itself asks',len(r[0])==len(yes),[y for y in yes if y[:2] not in r[0]]); check('and nothing else',not r[1],r[1]); await g.done(); return
+    # a volume knob taken by its rim follows the finger round; taken in its middle, up is louder
+    for f in {'silver':'MSLZ','black84':'M','bauhaus':'MSLZ','dat':'ML'}[md]:
+        g=await page(p,md,f,False); import math
+        b=await g.evaluate("(()=>{const r=[...document.querySelectorAll('[data-act=\"knob:vol\"]')].map(e=>e.getBoundingClientRect()).sort((a,b)=>b.width-a.width)[0];return r&&[r.x+r.width/2,r.y+r.height/2,Math.min(r.width,r.height)/2]})()")
+        if not b: await g.done(); continue
+        V="Spicetify.Player.getVolume()"; x,y,r=b
+        async def turn(d0,d1,rad):
+            await g.evaluate("Spicetify.Player.setVolume(.5)"); await g.wait_for_timeout(700); at=lambda d:(x+rad*math.sin(math.radians(d)),y-rad*math.cos(math.radians(d))); await g.mouse.move(*at(d0)); await g.mouse.down()
+            for i in range(1,11): await g.mouse.move(*at(d0+(d1-d0)*i/10)); await g.wait_for_timeout(20)
+            await g.mouse.up(); await g.wait_for_timeout(500); return round(await g.evaluate(V),3)
+        sw=300 if (md,f)==('bauhaus','M') else 270
+        if r>=16:
+            u,d,over=await turn(150,210,r*.8),await turn(0,-60,r*.8),await turn(150,390,r*.8); check(f'{md} {f}: the volume knob turns with the finger',abs(u-.5-60/sw)<.03 and abs(d-.5+60/sw)<.03 and over>.99,(u,d,over,60/sw))
+        await g.evaluate("Spicetify.Player.setVolume(.5)"); await g.wait_for_timeout(700); await g.mouse.move(x,y); await g.mouse.down(); await g.mouse.move(x,y-20); await g.mouse.move(x,y-40); await g.mouse.up(); await g.wait_for_timeout(500); v=await g.evaluate(V); check(f'{md} {f}: dragged up from its middle it gets louder',abs(v-.75)<.03,v); await g.done()
     for f in 'MSLZ':
         g=await page(p,md,f,False); T="""(()=>{const s=I.stage.parts;return ['vfdTitle','info','title','artist','casTitle'].filter(n=>s[n]).map(n=>[...s[n].svg.matchAll(/data-text="([^"]*)"/g)].map(m=>m[1])[0]||[...s[n].svg.matchAll(/<text[^>]*>([^<]*)</g)].map(m=>m[1])[0]||'')})()"""
         async def look(js): await g.evaluate(js); await g.wait_for_timeout(1300); return await g.evaluate(T)
