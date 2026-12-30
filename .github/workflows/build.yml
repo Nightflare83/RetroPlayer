@@ -1,30 +1,62 @@
+# Every push to main: the checks a machine can do in minutes, a trial install on a clean Mac, the installer app, and then
+# builds/latest.txt, which names the commit that passed. Installs and updates take that commit, never an unchecked one.
 name: Build the installer
 on:
   push:
     branches: [main]
-    paths: ['kit/**', 'dist/**', 'spicetify/**', '.github/workflows/build.yml']
+    paths: ['kit/**', 'dist/**', 'spicetify/**', 'app/**', '.github/workflows/build.yml']
   workflow_dispatch: {}
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: build
   cancel-in-progress: true
 jobs:
-  build:
-    runs-on: macos-15
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - name: One version everywhere, and dist is what the source builds
+        run: |
+          v="$(cat kit/VERSION)"; [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -q "VERSION = '$v'" player/runtime.js
+          for f in player/engine.js player/runtime.js player/studio.js app/main.js app/preload.js app/shim.js; do node --check "$f"; done
+          cp dist/retroplayer.js /tmp/shipped.js; (cd player && python3 build.py); cmp /tmp/shipped.js dist/retroplayer.js
+      - name: The player in a real browser
+        run: |
+          pip install -q playwright && playwright install --with-deps chromium >/dev/null
+          cd player && python3 rules.py && python3 behave.py launch && python3 behave.py keys
+  build:
+    needs: check
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
       - name: Check the kit's scripts
         run: for f in kit/*.sh kit/retroplayer; do bash -n "$f"; done
+      - name: A trial install into empty folders, and out again
+        run: |
+          T="$(mktemp -d)"; mkdir "$T/spice"; printf '[AdditionalOptions]\nextensions  = other.js\ncustom_apps = \n' > "$T/spice/config-xpui.ini"
+          export RETROPLAYER_SPICE_DIR="$T/spice" RETROPLAYER_HOME="$T/home" RETROPLAYER_BIN_DIR="$T/bin"
+          bash kit/install.sh --no-apply; cmp dist/retroplayer.js "$T/spice/Extensions/retroplayer.js"; grep -q 'other.js|retroplayer.js' "$T/spice/config-xpui.ini"
+          bash kit/uninstall.sh --no-apply; ! grep -q retroplayer "$T/spice/config-xpui.ini"; grep -q other.js "$T/spice/config-xpui.ini"; test ! -e "$T/home"
       - name: Build Install Retro Player.app
         run: bash kit/build-installer.sh
       - name: Publish to the builds branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir out
           cp "build/Install Retro Player.zip" out/
           echo "Retro Player $(cat kit/VERSION), from ${GITHUB_SHA::7}" > out/build-info.txt
+          echo "$GITHUB_SHA $(cat kit/VERSION)" > out/latest.txt
           cd out
           git init -q -b builds
           git add .
           git -c user.name="build" -c user.email="build@users.noreply.github.com" commit -qm "Installer from ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" builds
+          git push -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" builds

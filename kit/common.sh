@@ -14,6 +14,20 @@ find_spicetify() {
 	[[ -n "$SPICETIFY" ]]
 }
 
+# Spicetify's own installer, run without a terminal: its last question (an extra shop for themes) is then left unanswered
+# and nothing more is installed. What counts is whether Spicetify is there afterwards.
+spice_install() {
+	local d; d="$(mktemp -d)"
+	echo "Installing Spicetify, with its own installer from github.com/spicetify"
+	curl -fsSL https://raw.githubusercontent.com/spicetify/cli/main/install.sh -o "$d/install.sh" || { rm -rf "$d"; echo "Spicetify could not be downloaded"; return 1; }
+	sh "$d/install.sh" </dev/null >"$d/log" 2>&1 || true
+	find_spicetify || { tail -5 "$d/log"; rm -rf "$d"; return 1; }
+	rm -rf "$d"
+}
+
+# a settings file may be a link to one kept elsewhere: the real one is edited, the link stays
+real() { perl -MCwd=realpath -e 'print realpath($ARGV[0]) || $ARGV[0]' "$1"; }
+
 # Spicetify's lists look like:  extensions = a.js|b.js   (edited in place, keeping everything else)
 list_has() {   # list_has INI key value
 	perl -ne 'BEGIN{($k,$v)=splice(@ARGV,0,2)} if (/^\Q$k\E[ \t]*=[ \t]*(.*?)[ \t]*\r?$/) { for (split /\|/, $1) { s/^\s+|\s+$//g; $f=1 if $_ eq $v } } END { exit($f ? 0 : 1) }' "$2" "$3" "$1"

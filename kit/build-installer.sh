@@ -13,6 +13,7 @@ mkdir -p "$P/dist" "$P/spicetify"
 cp -R "$ROOT/kit" "$P/kit"; rm -rf "$P/kit/installer"
 cp "$ROOT/dist/retroplayer.js" "$ROOT/dist/retroplayer-v2.js" "$P/dist/"
 cp -R "$ROOT/dist/3d" "$P/dist/3d"
+for f in THIRD_PARTY.txt LICENSE; do [[ -f "$ROOT/$f" ]] && cp "$ROOT/$f" "$P/"; done
 cp -R "$ROOT/spicetify/customapp" "$P/spicetify/customapp"
 cp -R "$ROOT/app" "$P/app"; mkdir -p "$P/kit/installer"; cp "$ROOT/kit/installer/icon.png" "$P/kit/installer/"
 # the cassette icon, in every size macOS asks for

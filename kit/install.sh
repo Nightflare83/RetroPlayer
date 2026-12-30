@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Retro Player installer.
 #
-#   kit/install.sh [--no-apply]
+#   kit/install.sh [--no-apply] [--with-spicetify]      (the second installs Spicetify too, if it is missing)
 #
 # Puts Retro Player into Spotify through Spicetify: the player (Extensions/retroplayer.js) and its
 # icon in Spotify (CustomApps/retroplayer). Keeps a copy of the kit in ~/.config/retroplayer, links the
@@ -16,8 +16,8 @@ set -euo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOME_DIR="${RETROPLAYER_HOME:-$HOME/.config/retroplayer}"
 BIN_DIR="${RETROPLAYER_BIN_DIR:-$HOME/.local/bin}"
-APPLY=1
-[[ "${1:-}" == "--no-apply" ]] && APPLY=0
+APPLY=1; WITH_SPICE=0
+for a in "$@"; do case "$a" in --no-apply) APPLY=0 ;; --with-spicetify) WITH_SPICE=1 ;; esac; done
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -31,9 +31,15 @@ VERSION="$(cat "$SRC/kit/VERSION" 2>/dev/null || echo dev)"
 if [[ -z "${RETROPLAYER_SPICE_DIR:-}" ]]; then
 	[[ "$(uname)" == "Darwin" ]] || die "macOS is needed"
 	find_spotify || die "Spotify is not installed. Install it from spotify.com/download, open it once, then run this again."
-	find_spicetify || die "Spicetify is not installed. Install it with:
-  curl -fsSL https://raw.githubusercontent.com/spicetify/cli/main/install.sh | sh
-then run this again."
+	[[ -f "$HOME/Library/Application Support/Spotify/prefs" ]] || die "Spotify has never been opened on this Mac. Open it, log in, then run this again."
+	if ! find_spicetify; then
+		if (( ! WITH_SPICE )) && { : </dev/tty; } 2>/dev/null; then
+			printf 'Retro Player needs Spicetify, a free tool that lets Spotify run add-ons. Install it now? (y/n) '
+			read -r a </dev/tty; [[ "$a" == [yY]* ]] && WITH_SPICE=1
+		fi
+		(( WITH_SPICE )) || die "Spicetify is not installed. Run this again with --with-spicetify, or get it from spicetify.app first."
+		spice_install || die "Spicetify could not be installed (see above). Get it from spicetify.app, then run this again."
+	fi
 	INI="$("$SPICETIFY" -c)"
 	SPICE_DIR="$(dirname "$INI")"
 	# (a Spicetify that has never run has no settings yet: its first config call writes them)
@@ -41,7 +47,8 @@ then run this again."
 else
 	SPICE_DIR="$RETROPLAYER_SPICE_DIR"; INI="$SPICE_DIR/config-xpui.ini"
 fi
-[[ -f "$INI" ]] || die "Spicetify's settings were not found ($INI)"
+[[ -f "$INI" ]] || die "Spicetify is there, but its settings are not ($INI). Open Terminal, type: spicetify backup apply - then run this again."
+INI="$(real "$INI")"
 
 # ---- the player and its icon ----
 say "Installing Retro Player $VERSION into $SPICE_DIR"
@@ -54,8 +61,8 @@ cp "$SRC/spicetify/customapp/index.js" "$SRC/spicetify/customapp/manifest.json" 
 [[ -f "$INI.retroplayer-backup" ]] || cp "$INI" "$INI.retroplayer-backup"
 list_add "$INI" extensions retroplayer.js
 list_add "$INI" custom_apps retroplayer
-list_has "$INI" extensions retroplayer.js || die "could not add retroplayer.js to Spicetify's extensions"
-list_has "$INI" custom_apps retroplayer || die "could not add retroplayer to Spicetify's custom apps"
+list_has "$INI" extensions retroplayer.js || die "Spicetify's settings file could not be changed ($INI). Nothing is broken; is the file locked?"
+list_has "$INI" custom_apps retroplayer || die "Spicetify's settings file could not be changed ($INI). Nothing is broken; is the file locked?"
 
 # ---- the kit, kept for the command (update, apply, uninstall) ----
 if [[ "$SRC" != "$HOME_DIR" ]]; then
@@ -69,6 +76,7 @@ if [[ "$SRC" != "$HOME_DIR" ]]; then
 	[[ -f "$SRC/dist/retroplayer-v2.js" ]] && cp "$SRC/dist/retroplayer-v2.js" "$HOME_DIR/dist/"
 	cp -R "$SRC/spicetify/customapp" "$HOME_DIR/spicetify/customapp"
 	[[ -d "$SRC/app" ]] && cp -R "$SRC/app" "$HOME_DIR/app"
+	for f in THIRD_PARTY.txt LICENSE; do [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$HOME_DIR/"; done
 fi
 chmod -R u+w "$HOME_DIR" "$SPICE_DIR/CustomApps/retroplayer"; chmod 644 "$SPICE_DIR/Extensions/retroplayer.js"
 chmod +x "$HOME_DIR/kit/"*.sh "$HOME_DIR/kit/retroplayer"
@@ -79,7 +87,7 @@ xattr -dr com.apple.quarantine "$HOME_DIR" 2>/dev/null || true
 mkdir -p "$BIN_DIR"
 ln -sf "$HOME_DIR/kit/retroplayer" "$BIN_DIR/retroplayer"
 say "Linked $BIN_DIR/retroplayer"
-CMD="retroplayer"
+CMD="$BIN_DIR/retroplayer"		# (the full path: it works in every Terminal window, new or old)
 case ":$PATH:" in
 	*":$BIN_DIR:"*) ;;
 	*)
@@ -88,7 +96,7 @@ case ":$PATH:" in
 			printf '\n# retroplayer: the command folder\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$HOME/.zshrc"
 			say "Added ~/.local/bin to your PATH in ~/.zshrc (new Terminal windows will know \"retroplayer\")"
 		fi
-		CMD="$BIN_DIR/retroplayer" ;;
+		;;
 esac
 
 # ---- the app: the player in a window of its own (any size, no frame), in ~/Applications ----
@@ -102,11 +110,11 @@ fi
 # ---- apply ----
 if (( APPLY )) && [[ -z "${RETROPLAYER_SPICE_DIR:-}" ]]; then
 	say "Applying Spicetify and reopening Spotify (Spotify closes for a few seconds)"
-	spice_apply || die "Spicetify could not be applied (see above). After fixing it, run: $CMD apply"
+	spice_apply || die "Spotify was not changed: Spicetify does not manage it (its reason is above). Your Spotify works as before. This mostly means Spotify is newer than Spicetify knows: in a few days run \"spicetify upgrade\", then \"$CMD apply\"."
 	say ""
 	if (( APP_OK )); then
 		say "Installed. Retro Player opens now; later, click the cassette icon in Spotify's top bar, or open Retro Player"
-		say "from Launchpad or Spotlight. Cmd+W hides it."
+		say "from Launchpad or Spotlight. Cmd+W hides it. It starts by itself when you log in, and waits out of sight."
 		app_open
 	else
 		say "Installed. Click the cassette icon in Spotify's top bar to open Retro Player."

@@ -20,13 +20,15 @@ t "nothing was installed" test ! -e "$HOME/.config/retroplayer"
 echo "== the real Spotify"
 brew install --cask spotify >"$OUT/brew.txt" 2>&1 || tail -3 "$OUT/brew.txt"
 SV="$(defaults read /Applications/Spotify.app/Contents/Info CFBundleShortVersionString 2>/dev/null)"; note "Spotify $SV"
-r="$(bash "$REPO/kit/install.sh" 2>&1)"; c=$?; note "$(tail -4 <<<"$r")"
+r="$(bash "$REPO/kit/install.sh" 2>&1 </dev/null)"; c=$?; note "$(tail -2 <<<"$r")"
+t "Spotify never opened: it stops and says so" bash -c "[[ $c -ne 0 ]] && grep -qi 'never been opened' <<<\"\$0\"" "$r"
+open /Applications/Spotify.app; sleep 25; shot 1-spotify; osascript -e 'quit app "Spotify"'; sleep 3
+r="$(bash "$REPO/kit/install.sh" 2>&1 </dev/null)"; c=$?; note "$(tail -4 <<<"$r")"
 t "without Spicetify it stops and names it" bash -c "[[ $c -ne 0 ]] && grep -qi 'spicetify is not installed' <<<\"\$0\"" "$r"
 
 echo "== the real Spicetify"
-I="$(mktemp -d)/s.sh"; curl -fsSL https://raw.githubusercontent.com/spicetify/cli/main/install.sh -o "$I"; sh "$I" >"$OUT/spicetify-install.txt" 2>&1 </dev/null; tail -4 "$OUT/spicetify-install.txt" | cut -c1-200 | sed 's/^/      /'
+(source "$REPO/kit/common.sh"; spice_install) >"$OUT/spicetify-install.txt" 2>&1; t "the kit can install Spicetify itself" test -x "$HOME/.spicetify/spicetify"; tail -4 "$OUT/spicetify-install.txt" | cut -c1-200 | sed 's/^/      /'
 note "Spicetify $("$HOME/.spicetify/spicetify" -v 2>&1 | head -1)"
-open /Applications/Spotify.app; sleep 25; shot 1-spotify; osascript -e 'quit app "Spotify"'; sleep 3
 snap > "$OUT/before.txt"; cp "$HOME/.zshrc" "$OUT/zshrc.before" 2>/dev/null
 
 echo "== a download cut short, and no internet"
@@ -46,6 +48,9 @@ t "the app runs" pgrep -f "Retro Player.app/Contents/MacOS/"
 t "Spotify runs again" pgrep -x Spotify
 L="$HOME/Library/Application Support/Retro Player/retroplayer.log"; cp "$L" "$OUT/app-log.txt" 2>/dev/null; tail -12 "$L" 2>/dev/null | cut -c1-200 | sed 's/^/      /'
 t "Spotify's side reached the app" grep -q "Spotify connected" "$L"
+t "nobody was turned away at the app's door" bash -c "! grep -qi 'refused' '$L'"
+t "the licences are in the app" bash -c "ls '$HOME/Applications/Retro Player.app/Contents/Resources' | grep -q THIRD_PARTY && ls '$HOME/Applications/Retro Player.app/Contents/Resources' | grep -q LICENSE.electron"
+t "the report names no home folder" bash -c "! '$HOME/.local/bin/retroplayer' report | grep -q '/Users/'"
 t "the app's signature is whole" codesign --verify --deep "$HOME/Applications/Retro Player.app"
 note "Gatekeeper on the app: $(spctl -a -vv "$HOME/Applications/Retro Player.app" 2>&1 | head -2 | tr '\n' ' ')"
 

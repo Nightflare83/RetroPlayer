@@ -18,6 +18,7 @@ INI="$SPICE_DIR/config-xpui.ini"
 rm -f "$SPICE_DIR/Extensions/retroplayer.js"
 rm -rf "$SPICE_DIR/CustomApps/retroplayer"
 if [[ -f "$INI" ]]; then
+	rm -f "$INI.retroplayer-backup"; INI="$(real "$INI")"
 	list_remove "$INI" extensions retroplayer.js
 	list_remove "$INI" custom_apps retroplayer
 	rm -f "$INI.retroplayer-backup"
@@ -27,7 +28,7 @@ say "Removed Retro Player from Spicetify ($SPICE_DIR)"
 f="$BIN_DIR/retroplayer"
 [[ -L "$f" ]] && rm -f "$f" && say "Removed $f"
 if [[ -z "${RETROPLAYER_BIN_DIR:-}" && -f "$HOME/.zshrc" ]] && grep -qs 'retroplayer: the command folder' "$HOME/.zshrc"; then
-	perl -0pi -e 's/\n# retroplayer: the command folder\nexport PATH="\$HOME\/.local\/bin:\$PATH"\n/\n/' "$HOME/.zshrc"
+	perl -0pi -e 's/\n# retroplayer: the command folder\nexport PATH="\$HOME\/.local\/bin:\$PATH"\n/\n/' "$(real "$HOME/.zshrc")"
 fi
 
 if (( APPLY )) && [[ -z "${RETROPLAYER_SPICE_DIR:-}" ]]; then
@@ -36,4 +37,4 @@ if (( APPLY )) && [[ -z "${RETROPLAYER_SPICE_DIR:-}" ]]; then
 fi
 # last, because this script may be running from there
 [[ -d "$HOME_DIR" ]] && rm -rf "$HOME_DIR"
-say "Retro Player is removed. Your other Spicetify extensions and apps are untouched."
+say "Retro Player is removed, its app too. Spicetify and your other add-ons are untouched."

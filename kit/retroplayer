@@ -19,7 +19,7 @@ case "${1:-help}" in
 		D="$(spice_dir)"; INI="$D/config-xpui.ini"
 		say "Retro Player $(cat "$HOME_DIR/installed-version" 2>/dev/null || echo '?')"
 		mark [ -f "$D/Extensions/retroplayer.js" ]; say "player file in Spicetify's Extensions"
-		mark cmp -s "$D/Extensions/retroplayer.js" "$HOME_DIR/dist/retroplayer.js"; say "it is this version (not version 2 or an older copy)"
+		mark cmp -s "$D/Extensions/retroplayer.js" "$HOME_DIR/dist/retroplayer.js"; say "it is this version, not an older copy"
 		mark [ -f "$D/CustomApps/retroplayer/index.js" ]; say "cassette icon app in Spicetify's CustomApps"
 		mark list_has "$INI" extensions retroplayer.js; say "listed in Spicetify's extensions"
 		mark list_has "$INI" custom_apps retroplayer; say "listed in Spicetify's custom apps"
@@ -28,19 +28,17 @@ case "${1:-help}" in
 		mark spotify_running; say "Spotify is running"
 		mark [ -d "${APP_PATH:-/nonexistent}" ]; say "the Retro Player app is in ~/Applications"
 		mark app_running; say "the app is running (it starts at login and waits out of sight)"
-		latest="$(curl -fsSL --max-time 4 "https://raw.githubusercontent.com/$REPO/main/kit/VERSION" 2>/dev/null || true)"
-		[[ -n "$latest" ]] && say "newest on GitHub: $latest"
+		latest="$(curl -fsSL --max-time 4 "https://raw.githubusercontent.com/$REPO/builds/latest.txt" 2>/dev/null || true)"; latest="${latest#* }"
+		[[ -n "$latest" ]] && say "newest version: $latest"
 		;;
 	apply)
 		say "Applying Spicetify and reopening Spotify"
 		spice_apply && say "Done." || { say "Spicetify could not be applied (see above)."; exit 1; }
 		;;
 	update)
-		branch="${2:-main}"
-		TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-		say "Downloading Retro Player ($branch) from GitHub"
-		curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/$branch" | tar -xz -C "$TMP" --strip-components 1 || { say "The download failed."; exit 1; }
-		bash "$TMP/kit/install.sh"
+		# (from a copy: the install puts a new kit in this one's place while it runs)
+		T="$(mktemp)"; trap 'rm -f "$T"' EXIT; cp "$KIT/get.sh" "$T"
+		RETROPLAYER_BRANCH="${2:-}" bash "$T"
 		;;
 	revert)
 		D="$(spice_dir)"
@@ -53,7 +51,7 @@ case "${1:-help}" in
 	report)
 		L="$HOME/Library/Application Support/Retro Player/retroplayer.log"
 		say "Retro Player $(cat "$HOME_DIR/installed-version" 2>/dev/null || echo '?'), macOS $(sw_vers -productVersion 2>/dev/null), $(uname -m)"
-		if [[ -f "$L" ]]; then say "The app's log, last 40 lines:"; tail -n 40 "$L"; else say "The app has written no log yet."; fi
+		if [[ -f "$L" ]]; then say "The app's log, last 40 lines:"; tail -n 40 "$L" | sed -E 's#/Users/[^/ ]+#~#g'; else say "The app has written no log yet."; fi
 		;;
 	uninstall)
 		bash "$KIT/uninstall.sh"
@@ -68,10 +66,9 @@ retroplayer <command>
   status       what is installed, and whether Spotify has it
   apply        put Retro Player back into Spotify, e.g. after a Spotify update
   update       install the newest version from GitHub
-  revert       go back to Retro Player version 2
-  uninstall    remove Retro Player from Spotify
+  uninstall    remove Retro Player, its app too
   version      the installed version
-  report       what the app noticed (paste it to Claude when something goes wrong)
+  report       what the app noticed: a short text to send along when you ask for help (no names, no songs)
 
 The Retro Player app (~/Applications) shows the player in a window of its own. Spotify's cassette icon opens and
 hides it; Cmd+W or Cmd+Q hides it (Option+Cmd+Q quits it); it starts by itself at login.

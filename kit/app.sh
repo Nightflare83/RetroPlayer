@@ -19,7 +19,8 @@ app_quit() {
 
 # app_install SRC KIT_HOME VERSION: SRC holds app/ and dist/retroplayer.js
 app_install() {
-	local src="$1" home="$2" version="$3"
+	local src="$1" home="$2" version="$3" mac; mac="$(sw_vers -productVersion 2>/dev/null || echo 99)"
+	(( ${mac%%.*} >= 13 )) || { say "The app needs macOS 13 or newer (this Mac has $mac)"; return 1; }
 	local arch; case "$(uname -m)" in arm64) arch=arm64 ;; *) arch=x64 ;; esac
 	local sha_var="APP_SHA_$arch" zip="$home/cache/electron-v$APP_ELECTRON-darwin-$arch.zip"
 	mkdir -p "$home/cache"
@@ -41,6 +42,7 @@ app_install() {
 		cp "$src/dist/retroplayer.js" "$R/app/" &&
 		{ [[ ! -d "$src/dist/3d" ]] || cp -R "$src/dist/3d" "$R/app/3d"; } ||		# (the pictures of the 3D mode)
 		{ rm -rf "$tmp"; say "The app's files could not be copied (is the disk full?)"; return 1; }
+	{ cp "$tmp/LICENSE" "$R/LICENSE.electron.txt"; cp "$tmp/LICENSES.chromium.html" "$src/THIRD_PARTY.txt" "$R/"; } 2>/dev/null || true		# (whose work the app stands on)
 	sed "s/\"version\": \"0.0.0\"/\"version\": \"$version\"/" "$src/app/package.json" > "$R/app/package.json"
 	# its name, its icon, and retroplayer:// (Spotify's cassette icon uses it to open the app)
 	local P="$A/Contents/Info.plist" PB="${RETROPLAYER_PLISTBUDDY:-/usr/libexec/PlistBuddy}"

@@ -1,48 +1,69 @@
 # Retro Player
 
-A physical-looking cassette deck, Walkman and tuner that plays Spotify on the Mac. It has its own
-Mac app: a window of exactly the player's shape, any size, above other windows. Spotify is reached through
-Spicetify; without the app the player opens in a floating window inside Spotify.
+Spotify on the Mac, played by a machine: four hi-fi makers that never existed, each with a cassette deck, a large
+set, a small portable and a slim strip. The keys travel, the tape winds, the needles swing. It is a window of its own, exactly the
+player's shape, any size, above your other windows.
+
+![The four decks: Ozaki, Vectonic, Lohr and Technix](docs/players.jpg)
+
+## Before you start
+
+> **Unofficial.** Not made, endorsed or supported by Spotify. It works through Spicetify, which modifies Spotify's app;
+> Spotify's User Guidelines forbid that and allow accounts to be suspended or closed. Some features use Spotify addresses
+> not meant for outside software and may stop working. Use at your own risk. All machine and tape brands shown are fictional.
+
+You need:
+- a Mac with macOS 13 or newer, Apple or Intel chip, and about 400 MB of room
+- Spotify from [spotify.com/download](https://www.spotify.com/download), opened once and logged in. Some keys (choosing any song, for one) need Premium
+- [Spicetify](https://spicetify.app), a free tool that lets Spotify run add-ons. If it is missing, the installer offers to get it
+
+It is free of charge.
 
 ## Install
 
-**With the installer:** download `Install Retro Player.zip` from the
-[builds branch](https://github.com/Nightflare83/RetroPlayer/tree/builds), open **Install Retro Player**
-and click Install. Opening it again offers Uninstall.
+1. Download [Install Retro Player.zip](https://github.com/Nightflare83/RetroPlayer/raw/builds/Install%20Retro%20Player.zip) and open it.
+2. Open **Install Retro Player**. macOS will say that it can't check who made it, because the installer isn't signed with a
+   paid Apple certificate. Click **Done**, then open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+3. Click **Install**. Spotify closes and reopens. It takes about a minute.
 
-**From Terminal:**
+Rather use Terminal? This does the same:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/Nightflare83/RetroPlayer/main/kit/get.sh | bash
 ```
 
-**From a clone:** `kit/install.sh`
+## Using it
 
-Each puts the player into Spicetify (`Extensions/retroplayer.js`) with its cassette icon
-(`CustomApps/retroplayer`), builds `~/Applications/Retro Player.app`, keeps the kit in `~/.config/retroplayer`, links the `retroplayer` command
-into `~/.local/bin`, then applies Spicetify and reopens Spotify. Running it again is safe.
+- Open it with the cassette icon at the top of Spotify, or like any app: **Retro Player**, in Launchpad or Spotlight.
+- It works like the real thing: play, stop, wind (hold the key), eject to choose another tape (your playlists).
+- **S**, **M** and **L** are three different machines of the same maker. **–** shrinks it to a slim strip, **✕** puts it away; Spotify plays on.
+- **•••** opens the settings: maker, colour, tape, sounds, 3D, size.
+- It starts by itself when you log in and waits out of sight. To stop that: System Settings > General > Login Items.
 
-Needs: Spotify from spotify.com, and [Spicetify](https://spicetify.app).
+## Gone after a Spotify update?
 
-## The command
+Spotify updates throw add-ons out. Open **Terminal** and paste:
 
 ```
-retroplayer status      what is installed, and whether Spotify has it
-retroplayer apply       put Retro Player back into Spotify, e.g. after a Spotify update
-retroplayer update      install the newest version from GitHub
-retroplayer revert      go back to Retro Player version 2
-retroplayer uninstall   remove Retro Player from Spotify
+~/.local/bin/retroplayer apply
 ```
 
-## The project
+If it says that Spotify is newer than Spicetify knows, your Spotify works as before; try again in a few days.
+For a new version of Retro Player: `~/.local/bin/retroplayer update`
 
-- `player/engine.js`: draws every player form and material as SVG
-- `player/runtime.js`: the player (controls, Spotify, animation, window)
-- `player/studio.js` + `player/3d/`: the 3D mode of all four decks (the lights, and the Blender models its pictures come from; packed in `dist/3d/`)
-- `app/`: the Mac app (Electron): its window and its link to Spotify, on this computer only
-- `player/tex/`: textures and fonts (Jost and IBM Plex Sans Arabic, SIL Open Font License 1.1)
-- `player/build.py`: bundles them into `dist/retroplayer.js`, the file Spicetify loads
-- `player/harness.html` + `player/audit.py`: a stand-in Spotify for testing, and the audit (the other checks are listed in `CLAUDE.md`)
-- `spicetify/customapp/`: the cassette icon in Spotify's top bar
-- `kit/`: installer, uninstaller, the `retroplayer` command, and the installer app (built on GitHub)
-- `dist/retroplayer-v2.js`: version 2, kept for `retroplayer revert` (also on the `version-2` branch)
+## Removing it
+
+Open **Install Retro Player** again and click **Uninstall**, or paste `~/.local/bin/retroplayer uninstall`.
+The player, its app and its settings on disk go; Spotify, Spicetify and your other add-ons stay.
+
+## Privacy
+
+Retro Player has no account, no statistics and no server of its own. It talks to Spotify, through your own Spotify login, and to
+GitHub when you install, update or check its status. On your Mac it keeps your settings, a small technical log, and copies of album
+covers and player pictures, which can show song titles. Uninstalling removes the app's files.
+
+## Help
+
+[Open an issue](https://github.com/Nightflare83/RetroPlayer/issues) and paste what `~/.local/bin/retroplayer report` prints. It holds no names and no songs.
+
+Whose work it stands on (Electron, the fonts): [THIRD_PARTY.txt](THIRD_PARTY.txt). How it is built: [docs/inside.md](docs/inside.md).
