@@ -32,8 +32,8 @@ B=[# keys and what they do
  ('Creeping parts glide all song long',R,"if (by < .34) return;\n      p.crept = [creep[0], sc]; jump = by > 1.5;","p.crept = [creep[0], sc]; jump = true;"),
  ('Titles stop scrolling',R,"if (x !== p.shown) { p.shown = x; p.el.style.transform = `translateX(${x}px)`; }",""),
  ('The dial dot stands still',R,"d.at = at; d.t = now; d.el.style.transform = `translateX(${(at * w * stage.sc).toFixed(2)}px)`;","d.at = at; d.t = now;"),
- ('Everything is drawn 60 times a second',R,"if (!(ts - shown < 28)) {","if (!(ts - shown < 2)) {",'behave.py audit'),
- ('The still pictures are never merged',R,"if (!visible) return; if (st.busy || ui.down || performance.now() - VIS.powerOn < 1500) return floorSoon(st);","return;",'behave.py audit'),
+ ('The screen is asked for 60 times a second',R,"if (wait > 4) w.setTimeout(","if (wait > 99) w.setTimeout("),
+ ('The still pictures are never merged',R,"if (!visible) return; if (st.busy || ui.down || performance.now() - VIS.powerOn < 1500) return floorSoon(st);","return;"),
  # drawing
  ('A long recording loses its hours',E,"((st.durS || 0) >= 6000 ? 5 : 4)","4"),
  ('The line of the song runs too fast',E,"at = Math.round((n - 2) * (prog || 0))","at = Math.round((n - 2) * Math.min(1, (prog || 0) * 1.3))"),

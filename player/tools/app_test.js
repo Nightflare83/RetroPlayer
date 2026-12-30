@@ -186,6 +186,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(r2.status === 0 && Date.now() - t2s < 15000 && await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), 'A second copy hands over to the running one and closes', { status: r2.status, ms: Date.now() - t2s });
   // the app is not running when Spotify's icon is pressed, and starts slowly: Spotify's floating window stands in,
   // then closes the moment the app answers. Never two players
+  // the app's door: Spotify's own pages come in, websites and look-alikes do not
+  const knock = (o) => new Promise((r) => { const q = http.request({ host: '127.0.0.1', port: 47391, path: '/spotify', headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': 13, 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==', ...(o ? { Origin: o } : {}) } }); q.on('upgrade', (a, s) => { s.destroy(); r(true); }); q.on('response', () => r(false)); q.on('error', () => r(false)); q.setTimeout(3000, () => { q.destroy(); r(false); }); q.end(); });
+  const door = []; for (const o of ['https://open.spotify.com', 'https://xpui.app.spotify.com.evil.com', 'https://evil.com/xpui.app.spotify.com', 'http://xpui.app.spotify.com', 'https://evilapp.spotify.com', 'https://a.b.app.spotify.com', 'null', '', 'https://xpui.app.spotify.com', 'sp://xpui.app.spotify.com']) door.push(await knock(o));
+  ok(door.slice(0, 8).every((x) => !x) && door[8] && door[9], "The app's door opens to Spotify's own pages only", door);
   await app.close(); await sleep(1500);
   await sp2.click('#fakeapp'); await sleep(5000);
   const stoodIn = await sp2.evaluate(() => window.__retro.isOpen());

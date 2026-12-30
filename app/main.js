@@ -138,7 +138,7 @@ ipcMain.on('rp', (e, m) => {
 
 // ---- the link to Spotify: a WebSocket server on this computer only, for Spotify's own pages ----
 let spotify = null;
-const spotifyOrigin = (o) => { if (process.env.RETROPLAYER_TEST_ORIGIN && o === process.env.RETROPLAYER_TEST_ORIGIN) return true; return o === 'https://xpui.app.spotify.com' || o === 'sp://xpui.app.spotify.com'; };
+const spotifyOrigin = (o) => { if (process.env.RETROPLAYER_TEST_ORIGIN && o === process.env.RETROPLAYER_TEST_ORIGIN) return true; return /^(https|sp):\/\/[a-z0-9-]+\.app\.spotify\.com$/.test(o); };      // the pages inside Spotify's own app (xpui.app, login.app...), never a website
 function spotifySend(m) { if (spotify) wsSend(spotify, JSON.stringify(m)); }
 let lastHello = null, lastState = null;      // for a page that (re)loads while Spotify is already connected
 function fromSpotify(text) {
