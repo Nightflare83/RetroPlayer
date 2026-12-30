@@ -24,9 +24,9 @@ r="$(bash "$REPO/kit/install.sh" 2>&1)"; c=$?; note "$(tail -4 <<<"$r")"
 t "without Spicetify it stops and names it" bash -c "[[ $c -ne 0 ]] && grep -qi 'spicetify is not installed' <<<\"\$0\"" "$r"
 
 echo "== the real Spicetify"
-curl -fsSL https://raw.githubusercontent.com/spicetify/cli/main/install.sh | sh >"$OUT/spicetify-install.txt" 2>&1 </dev/null
+I="$(mktemp -d)/s.sh"; curl -fsSL https://raw.githubusercontent.com/spicetify/cli/main/install.sh -o "$I"; sh "$I" >"$OUT/spicetify-install.txt" 2>&1 </dev/null; tail -4 "$OUT/spicetify-install.txt" | cut -c1-200 | sed 's/^/      /'
 note "Spicetify $("$HOME/.spicetify/spicetify" -v 2>&1 | head -1)"
-open -a Spotify; sleep 25; shot 1-spotify; osascript -e 'quit app "Spotify"'; sleep 3
+open /Applications/Spotify.app; sleep 25; shot 1-spotify; osascript -e 'quit app "Spotify"'; sleep 3
 snap > "$OUT/before.txt"; cp "$HOME/.zshrc" "$OUT/zshrc.before" 2>/dev/null
 
 echo "== a download cut short, and no internet"
