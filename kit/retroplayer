@@ -40,14 +40,6 @@ case "${1:-help}" in
 		T="$(mktemp)"; trap 'rm -f "$T"' EXIT; cp "$KIT/get.sh" "$T"
 		RETROPLAYER_BRANCH="${2:-}" bash "$T"
 		;;
-	revert)
-		D="$(spice_dir)"
-		[[ -f "$HOME_DIR/dist/retroplayer-v2.js" ]] || { say "Version 2 is not in this kit. Run: retroplayer update"; exit 1; }
-		cp "$HOME_DIR/dist/retroplayer-v2.js" "$D/Extensions/retroplayer.js"
-		echo "2 (reverted)" > "$HOME_DIR/installed-version"
-		say "Version 2 is back in place. \"retroplayer update\" returns to the newest."
-		spice_apply
-		;;
 	measure)
 		# what the player costs this Mac: 20 seconds with it, 20 without
 		secs="${2:-20}"; [[ "$secs" =~ ^[0-9]+$ && "$secs" -ge 1 ]] || secs=20

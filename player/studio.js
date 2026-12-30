@@ -421,7 +421,7 @@ function hubFrames(dr, n) {
 function hub(canvas, dr, i, deg, out) {
   const P = dr.hubs[i], n = P.n, H_ = hubFrames(dr, n), N = H_.f.length, a = ((deg % 360) + 360) % 360, f = H_.f[Math.round(a / 2) % N], A = H_.a, { la, lb } = H_, c = dr.col, [ar, ag, ab] = dr.LA.amb, [br_, bg_, bb_] = dr.LA.bay, room = dr.room, turns = dr.turns;
   if (canvas.width !== n) { canvas.width = canvas.height = n; canvas.im = null; }
-  const x = canvas.getContext('2d'), im = canvas.im || (canvas.im = x.createImageData(n, n)), d = im.data, u = P.u, t = P.t, ad = P.a, [mid, midy] = dr.mid, U = dr.u, hole = dr.hole * dr.hole, r2 = dr.rim * dr.rim;
+  const x = canvas.getContext('2d'), im = canvas.im || (canvas.im = x.createImageData(n, n)), d = im.data, u = P.u, t = P.t, ad = P.a, [mid, midy] = dr.mid, U = dr.u, hole = dr.hole * dr.hole;
   // the clamp that holds the tape's end, and two moulding marks: they show that it turns
   const th = a * Math.PI / 180, marks = [[-.27, .035], [.27, .035]], rin = 7.7 * U, rout = 10.2 * U, dots = turns ? [[2.1, 8.8], [4.2, 8.8]].map(([g, r]) => [mid + Math.sin(g + th) * r * U, midy - Math.cos(g + th) * r * U]) : [], dr_ = Math.pow(.62 * U, 2);
   for (let y = 0, k = 0, o = 0, j = 0; y < n; y++) for (let X = 0; X < n; X++, k++, o += 3, j += 4) {

@@ -143,6 +143,8 @@ in plain words, never assume he can read code, and never leave him a step he has
   `pack.py OUTDIR MODEL ../../dist/3d/MODEL.js` (needs numpy, scipy, OpenEXR, pyoidn, pillow). `dist/3d/` is committed,
   copied into the app by `kit/app.sh`, never sent to Spotify; read when first needed. The camera
   has perspective: what lies deeper is nearer the middle (`deep` in studio.js, `D3_TO` in engine.js).
+- Version 5.2.1 threw out what the first version left behind (materials, their textures, version 2 and the way back to it). `player/bake.py` made the
+  textures. Lines in `runtime.js` stay under 200 signs where the code allows.
 - `python3 player/build.py` writes `dist/retroplayer.js` and `dist/assets.js` (fonts in `player/tex`, OFL).
 
 - One clock draws everything 30 times a second (`kick`, `tick` in runtime.js). Nothing may keep the browser refreshing 60 times beside it: no running
@@ -194,7 +196,8 @@ Run from `player/`. The audit is long: run it in two halves.
 ## Shipping
 Once the checks pass, don't ask: bump `VERSION` in `player/runtime.js` and `kit/VERSION`, rebuild, commit, push to
 `main` (github.com/Nightflare83/RetroPlayer). The update command installs the commit named in `latest.txt` on the branch `builds`, which GitHub's
-run "Build the installer" writes after its own checks: wait until that run is green (and about 5 minutes more), then give him the update command:
+run "Build the installer" writes after its own checks: wait until its job `release` is green (and about 5 minutes more), then give him the update command. (The job `build` makes the installer app
+on a Mac of GitHub's; it can wait hours for one, and nothing waits for it.)
 
     ~/.local/bin/retroplayer update
 

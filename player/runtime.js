@@ -4,19 +4,17 @@
    the browser's own animation engine, so they cost no script time per frame. */
 (function retroPlayer() {
   'use strict';
-  const VERSION = '5.2.0';
+  const VERSION = '5.2.1';
   const LSK = 'retroplayer';
   const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2];      // 80 to 200 %, the same steps for every player and form
-  const SNAP = 24, GAP = 8, TOP_BAR = 72, DRAWER_H = 74;
+  const SNAP = 24, GAP = 8, TOP_BAR = 72;
   const FORM_FN = { S: 'pocket', M: 'deck', L: 'tuner', Z: 'shade' };
   const formFn = (form, model) => (form === 'M' ? model : model + form);      // each player has its own S, L and slim Z
-  const MAT_ORDER = ['alu', 'walnut', 'plastic', 'acrylic', 'anod', 'enamel'];
-  const LIGHT_ORDER = ['amber', 'ice', 'mint', 'rose', 'ember', 'pearl'];
   const MODELS = {
-    silver:  { name: 'Ozaki', mat: 'alu', light: 'amber', bg: '#c4c8cc', snd: 1 },
-    black84: { name: 'Vectonic', mat: 'anod', light: 'mint', bg: '#2c2e31', snd: .6, soft: true },
-    bauhaus: { name: 'Lohr', mat: 'enamel', light: 'pearl', bg: '#ecebe6', snd: .5, soft: true },
-    dat: { name: 'Technix', mat: 'anod', light: 'mint', bg: '#26272a', snd: .55, soft: true },
+    silver:  { name: 'Ozaki' },
+    black84: { name: 'Vectonic' },
+    bauhaus: { name: 'Lohr' },
+    dat: { name: 'Technix' },
   };
   const MODEL_ORDER = ['silver', 'black84', 'bauhaus', 'dat'];
   const TAPE_MM_S = 47.6;
@@ -24,12 +22,38 @@
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();       // compact cassette tape speed, mm per second
 
   /* ------------------------------------------------------------------ settings */
-  const DEF = { form: 'M', size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 }, shadeFrom: 'M', mat: 'alu', light: 'amber', counterLeft: false, pipPos: null, inPos: null, snap: [null, null], cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 }, source: 0, drawer: false, lyrics: false, sound: true, soundVol: 1, scroll: 'normal', motion: 'full', tape: 'matched', tapePick: {}, screen: 'own', condition: 'mint', legs: true, d3: false, lamp: {} };
+  const DEF = {
+    form: 'M',
+    size: { S: 1.2, M: 1.2, L: 1.2, Z: 1.2 },
+    shadeFrom: 'M',
+    counterLeft: false,
+    pipPos: null,
+    inPos: null,
+    snap: [null, null],
+    cw: { silver: 0, black84: 0, bauhaus: 0, dat: 0 },
+    source: 0,
+    drawer: false,
+    lyrics: false,
+    sound: true,
+    soundVol: 1,
+    scroll: 'normal',
+    motion: 'full',
+    tape: 'matched',
+    tapePick: {},
+    screen: 'own',
+    condition: 'mint',
+    legs: true,
+    d3: false,
+    lamp: {}
+  };
   let S = JSON.parse(JSON.stringify(DEF));
-  try { const j = JSON.parse(localStorage.getItem(LSK) || '{}'); Object.assign(S, j); S.size = Object.assign({}, DEF.size, j.size || {}); if (j.sound === false && j.soundVol == null) S.soundVol = 0; } catch (e) {}
+  try {
+    const j = JSON.parse(localStorage.getItem(LSK) || '{}');
+    Object.assign(S, j);
+    S.size = Object.assign({}, DEF.size, j.size || {});
+    if (j.sound === false && j.soundVol == null) S.soundVol = 0;
+  } catch (e) {}
   if (!FORM_FN[S.form]) S.form = 'M';
-  if (!MAT_ORDER.includes(S.mat)) S.mat = 'alu';
-  if (!LIGHT_ORDER.includes(S.light)) S.light = 'amber';
   for (const f of 'SMLZ') if (!SIZES.includes(S.size[f])) S.size[f] = S.size[f] > 2 ? 2 : DEF.size[f];
   delete S.maxSize;            // the old remembered limit (it could be set by a refused resize, not by the screen)
   if (!Array.isArray(S.snap) || S.snap.length !== 2) S.snap = [null, null];
@@ -46,14 +70,21 @@
   if (!['mint', 'lived'].includes(S.condition)) S.condition = 'mint';
   // the 3D mode's lamps: how strong the light is, where it comes from, how much of it the metal and glass mirror, its
   // warmth, the glow of the display and the key lamps, the lamp in the tape bay
-  const LAMP = { light: { dim: .62, normal: 1, bright: 1.4 }, from: { L: 'L', C: 'C', R: 'R' }, refl: { off: 0, soft: .45, medium: 1, strong: 1.7 }, warm: { cool: 'cool', neutral: 'neutral', warm: 'warm' }, glow: { soft: .45, normal: 1, strong: 1.8 }, bay: { off: 0, on: 1 } };
+  const LAMP = {
+    light: { dim: .62, normal: 1, bright: 1.4 },
+    from: { L: 'L', C: 'C', R: 'R' },
+    refl: { off: 0, soft: .45, medium: 1, strong: 1.7 },
+    warm: { cool: 'cool', neutral: 'neutral', warm: 'warm' },
+    glow: { soft: .45, normal: 1, strong: 1.8 },
+    bay: { off: 0, on: 1 }
+  };
   const LAMP0 = { light: 'normal', from: 'L', refl: 'medium', warm: 'neutral', glow: 'normal', bay: 'on' };
   S.d3 = S.d3 === true; S.lamp = Object.assign({}, LAMP0, typeof S.lamp === 'object' && S.lamp || {});
   for (const k in S.lamp) if (!LAMP[k]) delete S.lamp[k]; else if (!(S.lamp[k] in LAMP[k])) S.lamp[k] = LAMP0[k];
   if (![0, .45, 1].includes(S.soundVol)) S.soundVol = S.sound === false ? 0 : 1;
   if (!S.v3) { S.v3 = true; if (S.size.L < 1.2) S.size.L = 1.2; }      // 3.1: the Tuner is drawn for 1.2, its readable size
   if (!MODELS[S.model]) S.model = { anod: 'black84', plastic: 'black84', acrylic: 'black84', enamel: 'bauhaus' }[S.mat] || 'silver';      // Black glass (retired in 3.6) opens as Black '84
-  S.mat = MODELS[S.model].mat; S.light = MODELS[S.model].light;
+  delete S.mat; delete S.light;      // (what the first version kept)
   S.drawer = false;
   const save = () => { try { localStorage.setItem(LSK, JSON.stringify(S)); } catch (e) {} };
 
@@ -110,7 +141,14 @@
       if (typeof o.shuffling_context === 'boolean') return o.shuffling_context ? 1 : 0;
       return attempt(() => SP().Player.getShuffle()) ? 1 : 0;
     },
-    repeat() { const s = rawState(); if (s && typeof s.repeat === 'number') return s.repeat; const o = (s && s.options) || {}; if (typeof o.repeating_context === 'boolean') return o.repeating_track ? 2 : o.repeating_context ? 1 : 0; const v = attempt(() => SP().Player.getRepeat()); return typeof v === 'number' ? v : 0; },
+    repeat() {
+      const s = rawState();
+      if (s && typeof s.repeat === 'number') return s.repeat;
+      const o = (s && s.options) || {};
+      if (typeof o.repeating_context === 'boolean') return o.repeating_track ? 2 : o.repeating_context ? 1 : 0;
+      const v = attempt(() => SP().Player.getRepeat());
+      return typeof v === 'number' ? v : 0;
+    },
     volume() {
       const v = attempt(() => SP().Player.getVolume()); if (typeof v === 'number' && !isNaN(v)) return v;
       const w = attempt(() => API().PlaybackAPI._volume); return typeof w === 'number' ? w : 0.5;
@@ -118,15 +156,28 @@
     contextUri() { const s = rawState(); return (s && s.context && s.context.uri) || ''; },
     track() {
       const s = rawState(); const it = (s && s.item) || {}; const m = it.metadata || {};
-      const artist = (it.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') || m.artist_name || (it.show && it.show.name) || m.show_name || (/episode|chapter/.test(it.type || it.uri || '') && (m.album_title || (it.album && it.album.name))) || '';      // a podcast has a show, not an artist
+      // a podcast has a show, not an artist
+      const artist = (it.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') || m.artist_name || (it.show && it.show.name) || m.show_name || (/episode|chapter/.test(it.type || it.uri || '') && (m.album_title || (it.album && it.album.name))) || '';
       let img = m.image_xlarge_url || m.image_large_url || m.image_url || '';
       if (!img && it.images && it.images.length) img = (it.images.find((i) => /standard|small/i.test(i.label || '')) || it.images[0]).url || '';
       if (/^spotify:image:/.test(img)) img = 'https://i.scdn.co/image/' + img.split(':').pop();
       const uri = it.uri || '';
       const type = it.type || (uri.split(':')[1] || '');
       // what cannot be drawn is left out, and nobody reads the three hundredth letter: endless names would only cost time
-      const tidy = (t, n = 300) => { t = String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? [...t.slice(0, n)].slice(0, -1).join('').trimEnd() + '…' : t; };
-      return { title: tidy(it.name || m.title || '') || (uri ? 'Untitled' : ''), artist: tidy(artist), uri, img, type, albumName: tidy(m.album_title || (it.album && it.album.name) || ''), album: (it.album && it.album.uri) || m.album_uri || '', artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || '' };
+      const tidy = (t, n = 300) => {
+        t = String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '').replace(/\s+/g, ' ').trim();
+        return t.length > n ? [...t.slice(0, n)].slice(0, -1).join('').trimEnd() + '…' : t;
+      };
+      return {
+        title: tidy(it.name || m.title || '') || (uri ? 'Untitled' : ''),
+        artist: tidy(artist),
+        uri,
+        img,
+        type,
+        albumName: tidy(m.album_title || (it.album && it.album.name) || ''),
+        album: (it.album && it.album.uri) || m.album_uri || '',
+        artistUri: (it.artists && it.artists[0] && it.artists[0].uri) || m.artist_uri || ''
+      };
     },
     restrictions() {
       const s = rawState(); const r = (s && s.restrictions) || {};
@@ -167,12 +218,27 @@
   // the app's window is not Spotify's: what there is to say is said on the player itself, for a few seconds
   function note(t) {
     const old = root.querySelector('.rp-note'); if (old) old.remove();
-    const el = (root.ownerDocument || document).createElement('div'); el.className = 'rp-note'; el.setAttribute('role', 'status'); el.textContent = t.charAt(0).toUpperCase() + t.slice(1); root.appendChild(el);
+    const el = (root.ownerDocument || document).createElement('div');
+    el.className = 'rp-note';
+    el.setAttribute('role', 'status');
+    el.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+    root.appendChild(el);
     setTimeout(() => el.classList.add('out'), 5200); setTimeout(() => el.remove(), 5600);
   }
 
   /* ------------------------------------------------------------------ what this Spotify can do (found out as we go) */
-  const caps = { lyrics: null, facts: null, speakers: null, floating: !!(APP || window.documentPictureInPicture), analysis: null, playlists: null, albums: null, liked: null, radio: null, smart: null };
+  const caps = {
+    lyrics: null,
+    facts: null,
+    speakers: null,
+    floating: !!(APP || window.documentPictureInPicture),
+    analysis: null,
+    playlists: null,
+    albums: null,
+    liked: null,
+    radio: null,
+    smart: null
+  };
 
   /* ------------------------------------------------------------------ assets: textures and fonts */
   const A = window.__RETRO_ASSETS || { tex: {}, fonts: {} };
@@ -188,7 +254,10 @@
     }));
     // exact text widths in each player's own typeface, so long titles scroll by exactly their length
     const ctx = document.createElement('canvas').getContext('2d');
-    RPE.setTextW((t, size, weight = 500, family = "Jost, 'IBM Plex Sans Arabic', sans-serif", ls = 0) => { ctx.font = `${weight} ${size * 10}px ${family}`; return ctx.measureText(t).width / 10 + ls * t.length; });
+    RPE.setTextW((t, size, weight = 500, family = "Jost, 'IBM Plex Sans Arabic', sans-serif", ls = 0) => {
+      ctx.font = `${weight} ${size * 10}px ${family}`;
+      return ctx.measureText(t).width / 10 + ls * t.length;
+    });
     await RPE.warmFonts();
   }
   let assetsReady = null;
@@ -282,7 +351,12 @@
       if (!(d && d.segments && d.segments.length)) d = await timeout(SP().CosmosAsync.get(`https://spclient.wg.spotify.com/audio-attributes/v1/audio-analysis/${uri.split(':').pop()}?format=json`), 6000);
       if (!(d && d.segments && d.segments.length)) throw new Error('no analysis');
       if (d && d.track && !FACTS.has(uri) && setFacts(uri, d.track)) caps.facts = true;
-      if (d && d.segments && d.segments.length) { ANA.set(uri, { segments: d.segments }); if (ANA.size > 4) ANA.delete(ANA.keys().next().value); caps.analysis = true; if (VIS.uri === uri) VIS.analysis = ANA.get(uri); }
+      if (d && d.segments && d.segments.length) {
+        ANA.set(uri, { segments: d.segments });
+        if (ANA.size > 4) ANA.delete(ANA.keys().next().value);
+        caps.analysis = true;
+        if (VIS.uri === uri) VIS.analysis = ANA.get(uri);
+      }
     } catch (e) { VIS.fails = (VIS.fails || 0) + 1; if (caps.analysis !== true) caps.analysis = false; }
   }
   function segAt(t) {
@@ -391,7 +465,10 @@
       if (st && Array.isArray(st.devices)) list = st.devices.map((d) => ({ id: d.id, name: d.name, active: !!(d.isActive || d.is_active || (st.activeDevice && st.activeDevice.id === d.id)) }));
     } catch (e) {}
     if (!list) {
-      try { const r = await timeout(SP().CosmosAsync.get('https://api.spotify.com/v1/me/player/devices'), 5000); if (r && Array.isArray(r.devices)) list = r.devices.map((d) => ({ id: d.id, name: d.name, active: !!d.is_active })); } catch (e) {}
+      try {
+        const r = await timeout(SP().CosmosAsync.get('https://api.spotify.com/v1/me/player/devices'), 5000);
+        if (r && Array.isArray(r.devices)) list = r.devices.map((d) => ({ id: d.id, name: d.name, active: !!d.is_active }));
+      } catch (e) {}
     }
     const changed = JSON.stringify(list || []) !== JSON.stringify(DEV.list);
     caps.speakers = !!list; DEV.list = list || []; DEV.busy = false;
@@ -487,11 +564,46 @@
     drawerClose: [[0, 's', 560, .6, .205, .036, .06, 1], [.2, 'm', 130, .05, .09], [.2, 'n', 1500, 1, .012, .08]],
   };
   // level of each sound against the others, as they would be heard at arm's length
-  const LEVEL = { capDown: 1.6, capUp: 1.7, datSeat: 1.2, datPinch: 1.1, datUnpinch: 1.1, needleDown: .75, needleUp: 1.2, platter: 1, armRest: 1.5, flushDown: 1.9, doorOpen_bauhaus: 1.3, doorClose_bauhaus: 1.3, knob: 2.6, pianoHold: 1.4, pianoFree: 1.2, flushFree: 1.7, detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 2.4, doorOpen_black84: 1.7, small: .9, creak: .32 };
+  const LEVEL = {
+    capDown: 1.6,
+    capUp: 1.7,
+    datSeat: 1.2,
+    datPinch: 1.1,
+    datUnpinch: 1.1,
+    needleDown: .75,
+    needleUp: 1.2,
+    platter: 1,
+    armRest: 1.5,
+    flushDown: 1.9,
+    doorOpen_bauhaus: 1.3,
+    doorClose_bauhaus: 1.3,
+    knob: 2.6,
+    pianoHold: 1.4,
+    pianoFree: 1.2,
+    flushFree: 1.7,
+    detent: 3,
+    disc: 4,
+    dial: 3,
+    softDown: 1.7,
+    softUp: 1.8,
+    latch: 1.6,
+    slide: 1.7,
+    pianoUp: 1.5,
+    flushUp: 2.4,
+    doorOpen_black84: 1.7,
+    small: .9,
+    creak: .32
+  };
   function renderSfx(c, id, take = 0) {
     // no key lands twice in the same way: each take strikes a little higher or lower, a little earlier or later
     let sj = take * 7919 + 17; const jt = (a) => { sj = (sj * 16807) % 2147483647; return take ? 1 + (sj / 2147483647 - .5) * 2 * a : 1; };
-    const parts = take ? R[id].map((p) => { const q = p.slice(); if (q[0] < .06) q[0] *= jt(.16); if (q[1] === 'm') { q[2] *= jt(.012); q[3] *= jt(.12); q[4] *= jt(.2); } else if (q[1] === 'n') { q[2] *= jt(.06); q[5] *= jt(.16); } return q; }) : R[id], sr = c.sampleRate;
+    const parts = take ? R[id].map((p) => {
+      const q = p.slice();
+      if (q[0] < .06) q[0] *= jt(.16);
+      if (q[1] === 'm') { q[2] *= jt(.012); q[3] *= jt(.12); q[4] *= jt(.2); } else if (q[1] === 'n') { q[2] *= jt(.06); q[5] *= jt(.16); }
+      return q;
+    }) : R[id],
+      sr = c.sampleRate;
     let len = 0; for (const p of parts) len = Math.max(len, p[0] + (p[1] === 's' || p[1] === 'w' ? p[4] + .02 : p[1] === 'n' ? p[4] * 1.2 + (p[7] || 0) : p[3] * 1.1));
     const n = Math.ceil((len + .01) * sr), d = new Float32Array(n);
     let seed = id.length * 9301 + 49297 + take * 31337;
@@ -502,14 +614,26 @@
         // a motor's whine: a tone sliding from one pitch to another, eased, faded in and out
         const [, , f0, f1, dur, amp, at] = p, N = Math.floor(dur * sr), A = Math.max(1, Math.floor(at * sr));
         let ph = 0;
-        for (let i = 0; i < N && s0 + i < n; i++) { const x = i / N, f = f0 + (f1 - f0) * (1 - Math.pow(1 - x, 2)); ph += 2 * Math.PI * f / sr; d[s0 + i] += Math.sin(ph) * amp * Math.min(1, i / A) * Math.min(1, (1 - x) / .3); }
+        for (let i = 0; i < N && s0 + i < n; i++) {
+          const x = i / N, f = f0 + (f1 - f0) * (1 - Math.pow(1 - x, 2));
+          ph += 2 * Math.PI * f / sr;
+          d[s0 + i] += Math.sin(ph) * amp * Math.min(1, i / A) * Math.min(1, (1 - x) / .3);
+        }
       } else if (p[1] === 'm') {
         const [, , f, dec, amp] = p, w = 2 * Math.PI * f / sr, k = Math.exp(-6.9 / (dec * sr)), att = Math.max(1, Math.floor(.0004 * sr));
         let a = amp;
         for (let i = 0; s0 + i < n && a > 1e-5; i++) { d[s0 + i] += (i < att ? i / att : 1) * a * Math.sin(w * i); a *= k; }
       } else {
         // band-passed noise (biquad), with an exponential decay or a rise-and-fall scrape
-        const scrape = p[1] === 's', f = p[2], q = p[3], amp = scrape ? p[5] : p[5], dur = scrape ? p[4] : p[4] * 1.2 + (p[6] || 0), att = Math.max(1, Math.floor((scrape ? p[6] : p[6] || Math.min(.0005, .03 * p[4])) * sr)), hz = 13 + id.length * 5.3 % 11 + take * .7, wob = /^(needle|platter|arm)/.test(id) ? 0 : .13;      // (a click of a thousandth of a second needs a start shorter than itself)
+        // (a click of a thousandth of a second needs a start shorter than itself)
+        const scrape = p[1] === 's',
+          f = p[2],
+          q = p[3],
+          amp = scrape ? p[5] : p[5],
+          dur = scrape ? p[4] : p[4] * 1.2 + (p[6] || 0),
+          att = Math.max(1, Math.floor((scrape ? p[6] : p[6] || Math.min(.0005, .03 * p[4])) * sr)),
+          hz = 13 + id.length * 5.3 % 11 + take * .7,
+          wob = /^(needle|platter|arm)/.test(id) ? 0 : .13;
         const w0 = 2 * Math.PI * f / sr, al = Math.sin(w0) / (2 * q), a0 = 1 + al, b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w0) / a0, a2 = (1 - al) / a0;
         let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
         const N = Math.floor(dur * sr), k = scrape ? 0 : Math.exp(-6.9 / (p[4] * sr));
@@ -517,7 +641,12 @@
         for (let i = 0; i < N && s0 + i < n; i++) {
           const x = rnd(), y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
           let env;
-          if (scrape) { const t = i / N; const s = i / sr * 2 * Math.PI; env = (i < att ? i / att : 1) * (p[7] ? Math.min(1, (N - i) / (.015 * sr)) : Math.pow(1 - t, 1.6)) * (1 - 2 * wob + wob * (Math.sin(s * hz) + Math.sin(s * hz * 1.618 + 1))); }      // the runner's texture: an uneven wobble, each mechanism its own. What moves until it meets its stop (p[7]) is heard until it does
+          // the runner's texture: an uneven wobble, each mechanism its own. What moves until it meets its stop (p[7]) is heard until it does
+          if (scrape) {
+            const t = i / N;
+            const s = i / sr * 2 * Math.PI;
+            env = (i < att ? i / att : 1) * (p[7] ? Math.min(1, (N - i) / (.015 * sr)) : Math.pow(1 - t, 1.6)) * (1 - 2 * wob + wob * (Math.sin(s * hz) + Math.sin(s * hz * 1.618 + 1)));
+          }
           else { env = (i < att ? i / att : 1) * e; e *= k; }
           d[s0 + i] += y * env * amp * 2.2;
         }
@@ -539,10 +668,15 @@
     const B = BODY[md] || BODY.silver, sr = c.sampleRate, n = Math.ceil(.24 * sr), out = c.createBuffer(2, n, sr);
     for (let ch = 0; ch < 2; ch++) {
       const m = new Float32Array(n), r = new Float32Array(n); let seed = 4711 + ch * 977, lp = 0;
-      B.m.forEach(([f, dec, a], i) => { const w = 2 * Math.PI * f * (1 + (ch ? .004 : -.004) * (i % 2 ? 1 : -1)) / sr, k = Math.exp(-6.9 / (dec * sr)); let e = a; for (let j = 0; j < n && e > 1e-5; j++) { m[j] += e * Math.sin(w * j); e *= k; } });
+      B.m.forEach(([f, dec, a], i) => {
+        const w = 2 * Math.PI * f * (1 + (ch ? .004 : -.004) * (i % 2 ? 1 : -1)) / sr, k = Math.exp(-6.9 / (dec * sr));
+        let e = a;
+        for (let j = 0; j < n && e > 1e-5; j++) { m[j] += e * Math.sin(w * j); e *= k; }
+      });
       const kr = Math.exp(-6.9 / (.2 * sr));
       for (let j = Math.floor(.004 * sr), e = 1; j < n; j++) { seed = (seed * 16807) % 2147483647; lp += .16 * (seed / 2147483647 * 2 - 1 - lp); r[j] = lp * e; e *= kr; }
-      for (const [t, g] of ch ? [[.0031, .5], [.0083, .3], [.0137, .22]] : [[.0027, .5], [.0071, .32], [.0151, .2]]) r[Math.floor(t * sr)] += g * .6;      // the table top, the wall behind, the ceiling
+      // the table top, the wall behind, the ceiling
+      for (const [t, g] of ch ? [[.0031, .5], [.0083, .3], [.0137, .22]] : [[.0027, .5], [.0071, .32], [.0151, .2]]) r[Math.floor(t * sr)] += g * .6;
       const en = (q) => { let x = 0; for (const v of q) x += v * v; return Math.sqrt(x) || 1; }, em = en(m), er = en(r), d = out.getChannelData(ch);
       for (let j = 0; j < n; j++) d[j] = m[j] / em * B.body + r[j] / er * B.room;
     }
@@ -562,7 +696,8 @@
     const src = c.createBufferSource(); src.buffer = b;
     src.playbackRate.value = 1 + (Math.random() - .5) * .02;
     const g = c.createGain(); g.gain.value = gain * 1.36 * (.9 + Math.random() * .2);
-    src.connect(g).connect(panner(c, pan)).connect(/^datSpin/.test(id) ? SFX.lp : SFX.bus); src.start(c.currentTime + .004 + at);      // (the head drum is balanced: it does not shake the case, whose tones would swell as it runs through them)
+    // (the head drum is balanced: it does not shake the case, whose tones would swell as it runs through them)
+    src.connect(g).connect(panner(c, pan)).connect(/^datSpin/.test(id) ? SFX.lp : SFX.bus); src.start(c.currentTime + .004 + at);
   }
   function panner(c, x) { if (!c.createStereoPanner) return c.createGain(); const p = c.createStereoPanner(); p.pan.value = clamp(x || 0, -.4, .4); return p; }
   /* winding: the motor runs up, the reels whirr and the tape rushes past for as long as the key is held, and the brakes
@@ -570,13 +705,21 @@
   const WIND = { silver: [58, .5, 760, .8, .25, .11], black84: [96, .45, 1150, .6, .3, .085], bauhaus: [126, .8, 980, .5, .15, .1], dat: [210, .5, 1900, .5, .4, .06] };
   function windLoop(c, md) {
     const [f, fa, wf, wa, ta] = WIND[md] || WIND.silver, sr = c.sampleRate, n = Math.floor(1.5 * sr), x = Math.floor(.25 * sr), d = new Float32Array(n + x), tone = new Float32Array(n); let seed = 991;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 * 2 - 1; }, bp = (fr, q) => { const w0 = 2 * Math.PI * fr / sr, al = Math.sin(w0) / (2 * q), a0 = 1 + al, b0 = al / a0, a1 = -2 * Math.cos(w0) / a0, a2 = (1 - al) / a0; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; return (v) => { const y = b0 * (v - x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; return y; }; };
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 * 2 - 1; },
+      bp = (fr, q) => {
+        const w0 = 2 * Math.PI * fr / sr, al = Math.sin(w0) / (2 * q), a0 = 1 + al, b0 = al / a0, a1 = -2 * Math.cos(w0) / a0, a2 = (1 - al) / a0;
+        let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        return (v) => { const y = b0 * (v - x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; return y; };
+      };
     const whirr = bp(wf, 1.1), low = bp(wf * .42, 1.4), rush = bp(4200, .7), T = 2 * Math.PI / sr;
     for (let i = 0; i < n + x; i++) {
       const t = i / sr, hub = .7 + .3 * Math.sin(2 * Math.PI * 14 * t) * (.75 + .25 * Math.sin(2 * Math.PI * 2 * t)), nz = rnd();      // the hubs' six drive teeth beat in the whirr
-      tone[i % n] = fa * (.6 * Math.sin(T * f * (i % n)) + .3 * Math.sin(T * 2 * f * (i % n) + 1) + .14 * Math.sin(T * 5 * f * (i % n) + 2)) * .5; d[i] = wa * hub * (whirr(nz) * 2.2 + low(nz) * 1.6) + ta * rush(nz) * 1.3;
+      tone[i % n] = fa * (.6 * Math.sin(T * f * (i % n)) + .3 * Math.sin(T * 2 * f * (i % n) + 1) + .14 * Math.sin(T * 5 * f * (i % n) + 2)) * .5;
+      d[i] = wa * hub * (whirr(nz) * 2.2 + low(nz) * 1.6) + ta * rush(nz) * 1.3;
     }
-    const b = c.createBuffer(1, n, sr), o = b.getChannelData(0); for (let i = 0; i < n; i++) { const k = i < x ? i / x : 1; o[i] = d[i] * Math.sqrt(k) + (i < x ? d[n + i] * Math.sqrt(1 - k) : 0) + tone[i]; }      // (the motor's tone fits the loop a whole number of times: only the noise is cross-faded, or it would swell at every turn)
+    // (the motor's tone fits the loop a whole number of times: only the noise is cross-faded, or it would swell at every turn)
+    const b = c.createBuffer(1, n, sr), o = b.getChannelData(0);
+    for (let i = 0; i < n; i++) { const k = i < x ? i / x : 1; o[i] = d[i] * Math.sqrt(k) + (i < x ? d[n + i] * Math.sqrt(1 - k) : 0) + tone[i]; }
     return b;
   }
   function windSound(on) {
@@ -639,7 +782,10 @@
       else if (kind === 'switch') sfx(what === 'latch' ? 'latch' : md === 'bauhaus' ? 'slide' : md === 'dat' ? 'capDown' : soft ? 'softDown' : 'latch');
       else if (kind === 'detent') sfx(md === 'bauhaus' ? 'disc' : md === 'silver' ? 'detent' : 'knob');
       else if (kind === 'dat') sfx(what, 0, S.soundVol < .8 ? .7 : 1, doorPan());
-      else if (kind === 'door') { sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver'), what !== 'close' && md === 'dat' && S.form === 'M' ? trayDelay() : 0, 1, doorPan()); if (S.condition === 'lived' && !soft) sfx('creak', .01, .8, doorPan()); }
+      else if (kind === 'door') {
+        sfx((what === 'close' ? 'doorClose_' : 'doorOpen_') + (R['doorOpen_' + md] ? md : 'silver'), what !== 'close' && md === 'dat' && S.form === 'M' ? trayDelay() : 0, 1, doorPan());
+        if (S.condition === 'lived' && !soft) sfx('creak', .01, .8, doorPan());
+      }
       else if (kind === 'drawer') sfx(what === 'close' ? 'drawerClose' : 'drawerOpen', 0, 1, 0);
       else if (kind === 'dial') sfx('dial', 0, 1, 0);
       else sfx('small');
@@ -663,7 +809,12 @@
     }
     const dom = [r / n, g / n, b / n].map(Math.round);
     const sm = (k) => wt[(k + N - 1) % N] * .5 + wt[k] + wt[(k + 1) % N] * .5;      // neighbouring hues count a little
-    const mean = (k) => { const s = [0, 0, 0]; let w = 0; for (const j of [(k + N - 1) % N, k, (k + 1) % N]) { w += wt[j]; for (let c = 0; c < 3; c++) s[c] += sum[j][c]; } return s.map((v) => Math.round(v / w)); };
+    const mean = (k) => {
+      const s = [0, 0, 0];
+      let w = 0;
+      for (const j of [(k + N - 1) % N, k, (k + 1) % N]) { w += wt[j]; for (let c = 0; c < 3; c++) s[c] += sum[j][c]; }
+      return s.map((v) => Math.round(v / w));
+    };
     let top = -1; for (let k = 0; k < N; k++) if (top < 0 || sm(k) > sm(top)) top = k;
     if (top < 0 || total / n < .012) return { dom, vivid: null, second: null };
     let sec = -1; for (let k = 0; k < N; k++) { const dk = Math.min(Math.abs(k - top), N - Math.abs(k - top)); if (dk >= 3 && sm(k) > sm(top) * .18 && (sec < 0 || sm(k) > sm(sec))) sec = k; }
@@ -677,7 +828,12 @@
     img.onload = () => safe('art', () => {
       const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(img, 0, 0, 64, 64);
-      const b = document.createElement('canvas'), n = Math.min(400, Math.max(64, img.naturalWidth || 64)); b.width = b.height = n; const bg = b.getContext('2d'); bg.imageSmoothingQuality = 'high'; bg.drawImage(img, 0, 0, n, n);      // large enough for a record's label and the Technix's cover
+      // large enough for a record's label and the Technix's cover
+      const b = document.createElement('canvas'), n = Math.min(400, Math.max(64, img.naturalWidth || 64));
+      b.width = b.height = n;
+      const bg = b.getContext('2d');
+      bg.imageSmoothingQuality = 'high';
+      bg.drawImage(img, 0, 0, n, n);
       ART.set(url, { art: b.toDataURL('image/jpeg', .86), palette: coverPalette(g.getImageData(0, 0, 64, 64).data) });
       refresh(true);
     });
@@ -690,7 +846,10 @@
   const SOURCE_LOAD = [
     async () => {   // playlists, folders flattened
       const r = await timeout(API().RootlistAPI.getContents(), 6000);
-      const out = []; const walk = (items) => (items || []).forEach((i) => { if (i.type === 'playlist' && i.uri) out.push({ name: i.name || 'Playlist', uri: i.uri }); else if (i.items) walk(i.items); });
+      const out = [];
+      const walk = (items) => (items || []).forEach((i) => {
+        if (i.type === 'playlist' && i.uri) out.push({ name: i.name || 'Playlist', uri: i.uri }); else if (i.items) walk(i.items);
+      });
       walk(r && (r.items || r.rows)); if (!out.length) throw new Error('none'); caps.playlists = true; return out;
     },
     async () => {   // albums in your library
@@ -712,7 +871,6 @@
     },
     async () => {   // radio from what is playing
       const t = live.track; if (!t.uri || caps.radio === false) throw new Error('none');
-      const id = (u) => (u || '').split(':').pop();
       const out = [{ name: 'Song radio', uri: t.uri, radio: true }];
       if (t.artistUri) out.push({ name: 'Artist radio', uri: t.artistUri, radio: true });
       if (t.album) out.push({ name: 'Album radio', uri: t.album, radio: true });
@@ -724,13 +882,32 @@
   async function loadStations(i, force) {
     if (ST.lists[i] && !force) return ST.lists[i];
     if (ST.loading[i]) return ST.loading[i];
-    ST.loading[i] = SOURCE_LOAD[i]().then((l) => (ST.lists[i] = l)).catch(() => { if (i === 0) caps.playlists = false; if (i === 1) caps.albums = false; return (ST.lists[i] = []); }).finally(() => { ST.loading[i] = null; });
+    ST.loading[i] = SOURCE_LOAD[i]().then((l) => (ST.lists[i] = l)).catch(() => {
+      if (i === 0) caps.playlists = false;
+      if (i === 1) caps.albums = false;
+      return (ST.lists[i] = []);
+    }).finally(() => {
+      ST.loading[i] = null;
+    });
     return ST.loading[i];
   }
   const stations = () => ST.lists[S.source] || [];
-  const tunedIndex = () => { const L = stations(); const c = live.ctx; if (S.source === 3) return ST.radioCtx && ST.radioCtx === c ? L.findIndex((s) => s.uri === ST.radioSeed) : -1; let i = L.findIndex((s) => s.uri === c); if (i < 0 && S.source === 2) i = L.findIndex((s) => s.uri === live.track.uri); return i; };
+  const tunedIndex = () => {
+    const L = stations();
+    const c = live.ctx;
+    if (S.source === 3) return ST.radioCtx && ST.radioCtx === c ? L.findIndex((s) => s.uri === ST.radioSeed) : -1;
+    let i = L.findIndex((s) => s.uri === c);
+    if (i < 0 && S.source === 2) i = L.findIndex((s) => s.uri === live.track.uri);
+    return i;
+  };
   // the station just tuned to, until Spotify says that it plays it: the dial must not show the old one meanwhile
-  const pendingIndex = () => { const q = ST.pending; if (!q) return -1; const i = stations().findIndex((s) => s.uri === q.uri); if (i < 0 || i === tunedIndex()) { ST.pending = null; cancel(q.t); return -1; } return i; };
+  const pendingIndex = () => {
+    const q = ST.pending;
+    if (!q) return -1;
+    const i = stations().findIndex((s) => s.uri === q.uri);
+    if (i < 0 || i === tunedIndex()) { ST.pending = null; cancel(q.t); return -1; }
+    return i;
+  };
   // Spotify did not take it: the dial goes back to what is really playing
   function tuneGiveUp(q) { if (ST.pending !== q) return; ST.pending = null; const i = tunedIndex(); if (S.form === 'L' && ST.mode === 'rest' && i >= 0) glideTo(i); else refresh(true); }
   // the stations lie RPE.STATION apart in ST.x; a narrower dial draws them closer together
@@ -749,7 +926,12 @@
   }
   // the tapes this player takes, the one in it now, and its name for the drawer
   const tapeList = () => (S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST);
-  function tapeNow() { const k = S.tapePick[S.model]; if (S.tape === 'pick' && tapeList().includes(k)) return k; const c = stage && stage.D && viewState().cas; return c || (S.model === 'dat' ? RPE.DAT_FOR.dat : RPE.CAS_FOR[S.model])[S.cw[S.model] || 0]; }
+  function tapeNow() {
+    const k = S.tapePick[S.model];
+    if (S.tape === 'pick' && tapeList().includes(k)) return k;
+    const c = stage && stage.D && viewState().cas;
+    return c || (S.model === 'dat' ? RPE.DAT_FOR.dat : RPE.CAS_FOR[S.model])[S.cw[S.model] || 0];
+  }
   function tapeName() { const k = tapeNow(), d = (S.model === 'dat' ? RPE.DATD : RPE.CASD)[k]; return d ? d.name : k; }
   function viewState() {
     const t = live.track, dur = live.durMs / 1000, pos = posNow() / 1000;
@@ -767,13 +949,25 @@
     // the tape in the deck: the one made for this player and colour, or any of the twelve, a new one for each song
     // a tape chosen by hand, if it fits this player (a DAT in the DAT deck, a compact cassette in the others)
     if (S.tape === 'pick') { const k = S.tapePick[S.model]; if ((S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST).includes(k)) st.cas = k; }
-    if (S.tape === 'random') { const L = S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST, u = t.uri || t.title || ''; let h = 7; for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0; st.cas = L[h % L.length]; }
-    st.heads = !!st.playing && !ui.wind && !ui.cue && !ui.doorOpen && !((ST.pending || ui.seek) && S.form === 'L');      // the heads touch the tape only while it plays: they drop for winding and for the door (and Lohr's needle stays up while the song's position is dragged)
+    if (S.tape === 'random') {
+      const L = S.model === 'dat' ? RPE.DAT_LIST : RPE.CAS_LIST, u = t.uri || t.title || '';
+      let h = 7;
+      for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) >>> 0;
+      st.cas = L[h % L.length];
+    }
+    // the heads touch the tape only while it plays: they drop for winding and for the door (and Lohr's needle stays up while the song's position is dragged)
+    st.heads = !!st.playing && !ui.wind && !ui.cue && !ui.doorOpen && !((ST.pending || ui.seek) && S.form === 'L');
     if (S.model === 'dat') { st.mouth = easeIO(MOUTH.v); st.datLoad = easeIO(DATS.load); st.datPin = DATS.pin; }
     st.album = t.albumName || ''; st.volShow = performance.now() < (ui.volShowUntil || 0);
     if (S.lyrics && t.uri) { const ly = lyricAt(t.uri, posNow()); st.lyricNow = ly.now; st.lyricNext = ly.next; st.lyricMsg = ly.msg; st.lyricI = ly.i; }
     st.form = S.form;
-    if (S.form === 'L') { st.dialAt = nearest(); st.stations = stations().map((s) => s.name); const hold = ST.mode === 'rest' ? pendingIndex() : -1; st.tuned = ST.mode !== 'rest' ? nearest() : hold >= 0 ? hold : tunedIndex(); if (st.tuned < 0) st.tuned = null; }
+    if (S.form === 'L') {
+      st.dialAt = nearest();
+      st.stations = stations().map((s) => s.name);
+      const hold = ST.mode === 'rest' ? pendingIndex() : -1;
+      st.tuned = ST.mode !== 'rest' ? nearest() : hold >= 0 ? hold : tunedIndex();
+      if (st.tuned < 0) st.tuned = null;
+    }
     return st;
   }
 
@@ -946,7 +1140,17 @@
     // macOS rounds a floating window's corners itself (about 13 pt, measured on macOS 27) and draws its own border: there the
     // body runs to the window's edge with no edge of its own (two edges a pixel apart read as a double line), screws kept clear.
     // the app's window is clear and cut by nobody: there the body keeps its own edge and corners
-    return RPE[formFn(look.form, look.model)]({ mat: look.mat, light: look.light, cw: look.cw, state: st, px: look.sc * look.dpr, prefix: look.P, corner: pip && !APP ? PIP_CORNER / look.sc : null, bleed: !!pip && !APP, condition: S.condition, screen: S.screen, d3: !!look.d3 });
+    return RPE[formFn(look.form, look.model)]({
+      cw: look.cw,
+      state: st,
+      px: look.sc * look.dpr,
+      prefix: look.P,
+      corner: pip && !APP ? PIP_CORNER / look.sc : null,
+      bleed: !!pip && !APP,
+      condition: S.condition,
+      screen: S.screen,
+      d3: !!look.d3
+    });
   }
   /* ------------------------------------------------------------------ the 3D mode (studio.js): every player's deck, in the Mac app.
      Its pictures are a file of their own, read only when the mode is on */
@@ -956,7 +1160,10 @@
   const d3Want = () => d3Can() && S.d3 && D3_FORMS.includes(S.form);
   const LIGHT0 = { silver: 'amber', black84: 'mint', bauhaus: 'pearl', dat: 'ice' };
   // the light of a player's lamps and display: the screen colour that was picked, or its own
-  const lampL = (look) => { const md = look.model, c = RPE.CW[md][(typeof look.cw === 'number' ? look.cw : S.cw[md]) || 0], scr = RPE.SCREENS[S.screen] || {}; return (md !== 'bauhaus' && scr.L) || (md === 'dat' ? RPE.SCREENS.ice.L : c && c.L) || RPE.LIGHTS[LIGHT0[md]].c; };
+  const lampL = (look) => {
+    const md = look.model, c = RPE.CW[md][(typeof look.cw === 'number' ? look.cw : S.cw[md]) || 0], scr = RPE.SCREENS[S.screen] || {};
+    return (md !== 'bauhaus' && scr.L) || (md === 'dat' ? RPE.SCREENS.ice.L : c && c.L) || RPE.LIGHTS[LIGHT0[md]].c;
+  };
   const litCss = () => `rgb(${lampL(S).map(Math.round).join(',')})`;
   const lampsOf = (look) => {
     const md = look.model, o = { model: md, form: look.form, cw: look.cw, aged: S.condition === 'lived' }; for (const k in LAMP) o[k] = LAMP[k][S.lamp[k]];
@@ -980,7 +1187,10 @@
   /* the studio's finished pictures, kept (up to 120 MB, the longest unused go first): a player, a size or a colour that was
      shown before, or drawn ahead (prewarm), is there at once */
   const PICS = new Map(); let picsB = 0;
-  const picKey = (look, l, down) => { const { art, ...d } = l.d3; return hashStr(JSON.stringify([lampsOf(look), look.sc * look.dpr, l.x, l.y, l.w, l.h, d, +down, l.deg]) + ((art || '') + l.svg).split(look.P).join('§')); };
+  const picKey = (look, l, down) => {
+    const { art, ...d } = l.d3;
+    return hashStr(JSON.stringify([lampsOf(look), look.sc * look.dpr, l.x, l.y, l.w, l.h, d, +down, l.deg]) + ((art || '') + l.svg).split(look.P).join('§'));
+  };
   const PIC_KINDS = /^(body|door|dcas|heads|card|glass|pane|shade|sprite|cell|knob)$/;
   const keepPic = (key, r) => {
     const c = r.pic || r, b = c.width * c.height * 4; PICS.set(key, { r, b }); picsB += b;
@@ -996,7 +1206,13 @@
   }));
   const asked = (rq) => new Promise((ok, no) => { rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); });
   async function diskTidy() {
-    const db = await diskOpen(); if (!db) return; const T = db.transaction(['list', 'pics'], 'readwrite'), L = T.objectStore('list'), P = T.objectStore('pics'), [ks, vs] = await Promise.all([asked(L.getAllKeys()), asked(L.getAll())]); let sum = 0;
+    const db = await diskOpen();
+    if (!db) return;
+    const T = db.transaction(['list', 'pics'], 'readwrite'),
+      L = T.objectStore('list'),
+      P = T.objectStore('pics'),
+      [ks, vs] = await Promise.all([asked(L.getAllKeys()), asked(L.getAll())]);
+    let sum = 0;
     for (const [k, v] of ks.map((k, i) => [k, vs[i]]).sort((a, b) => b[1].t - a[1].t)) { sum += v.b; if (!k.startsWith(VERSION + ' ') || sum > 240e6) { L.delete(k); P.delete(k); } }
   }
   async function fromDisk(look, layers) {      // everything of a look that was kept, fetched in one go
@@ -1005,7 +1221,12 @@
     try {
       const T = db.transaction('pics'), S_ = T.objectStore('pics'), got = await Promise.all(want.map(([k]) => asked(S_.get(VERSION + ' ' + k)))), used = [];
       want.forEach(([k, kind], i) => {
-        const g = got[i]; if (!g || PICS.has(k)) return; const c = document.createElement('canvas'); c.width = g.w; c.height = g.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(g.d), g.w, g.h), 0, 0);
+        const g = got[i];
+        if (!g || PICS.has(k)) return;
+        const c = document.createElement('canvas');
+        c.width = g.w;
+        c.height = g.h;
+        c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(g.d), g.w, g.h), 0, 0);
         const r = g.more ? Object.assign(g.more, { pic: c }) : c; if (r.hubs) D3.revive(lampsOf(look), r, kind === 'dcas'); keepPic(k, r); used.push([VERSION + ' ' + k, g.d.byteLength]);
       });
       if (used.length) { const L = db.transaction('list', 'readwrite').objectStore('list'), t = Date.now(); for (const [k, b] of used) L.put({ t, b }, k); }
@@ -1018,7 +1239,11 @@
       for (const [k, { r, look }] of [...DISK.q]) {
         DISK.q.delete(k); if (S.size[look.form] !== look.sc) continue;
         try {
-          const c = r.pic || r, im = c.getContext('2d').getImageData(0, 0, c.width, c.height), { pic, V, LA, fr, ...more } = r.pic ? r : {}, T = db.transaction(['pics', 'list'], 'readwrite'), id = VERSION + ' ' + k;
+          const c = r.pic || r,
+            im = c.getContext('2d').getImageData(0, 0, c.width, c.height),
+            { pic, V, LA, fr, ...more } = r.pic ? r : {},
+            T = db.transaction(['pics', 'list'], 'readwrite'),
+            id = VERSION + ' ' + k;
           T.objectStore('pics').put({ w: c.width, h: c.height, d: im.data.buffer, more: r.pic ? more : null }, id); T.objectStore('list').put({ t: Date.now(), b: im.data.byteLength }, id);
           await new Promise((ok) => { T.oncomplete = T.onerror = T.onabort = ok; });
         } catch (e) { DISK.q.clear(); }
@@ -1033,10 +1258,13 @@
     const q = look.sc * look.dpr, o = lampsOf(look), d = l.d3, rect = [l.x, l.y, l.w, l.h]; let r = null;
     if (d.kind === 'body') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return null; r = await D3.body(o, q, ink, alive, d.cards); }
     else if (d.kind === 'door') {
-      const R = D3.CASR, art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${(D3.deep(D3.SZ) / (d.k || 1)).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], D3.casQ(o, q), look.P); if (!alive()) return null;
+      const R = D3.CASR,
+        art = await inkOf(`<g transform="translate(${(D3.at(D3.CX, 0, D3.SZ)[0] - R[0]).toFixed(3)} ${(D3.at(0, D3.CY, D3.SZ)[1] - R[1]).toFixed(3)}) scale(${(D3.deep(D3.SZ) / (d.k || 1)).toFixed(5)})">${d.art}</g>`, R[0], R[1], R[2], R[3], D3.casQ(o, q), look.P);
+      if (!alive()) return null;
       r = await D3.door(o, q, art, { id: d.id, d: d.d, radii: d.radii, runs: d.runs }, alive);
     } else if (d.kind === 'dcas') {      // the DAT cassette, open in the deck or (shut) as it looks outside it
-      const art = await inkOf(`<g transform="translate(${((d.at ? d.at[0] : 73.2) - l.x).toFixed(3)} ${((d.at ? d.at[1] : 20) - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P); if (!alive()) return null;
+      const art = await inkOf(`<g transform="translate(${((d.at ? d.at[0] : 73.2) - l.x).toFixed(3)} ${((d.at ? d.at[1] : 20) - l.y).toFixed(3)})">${d.art}</g>`, l.x, l.y, l.w, l.h, q, look.P);
+      if (!alive()) return null;
       r = D3.dcas(o, q, art, { d: d.d, radii: d.radii, runs: d.runs }, d.shut);
     } else if (d.kind === 'heads') r = D3.heads(o, q, d.n);
     else if (d.kind === 'card') { const ink = await inkOf(l.svg, 0, 0, l.w, l.h, q, look.P); if (!alive()) return null; r = D3.card(o, q, rect, ink); }
@@ -1054,7 +1282,14 @@
   /* paints one of the studio's layers. Slow ones (the front, the door) are worked out beside the old picture and swapped
      in when done; a newer request makes an older one give up */
   async function paint3d(st, p, l, fade, hold) {
-    const look = st.look, q = look.sc * look.dpr, d = l.d3, el = p.el, id = p.job = (p.job || 0) + 1, alive = () => p.job === id && D3.has(d3Id(look)), put = (f) => (hold ? hold.push(() => { if (p.job === id) f(); }) : f()), rect = [l.x, l.y, l.w, l.h];
+    const look = st.look,
+      q = look.sc * look.dpr,
+      d = l.d3,
+      el = p.el,
+      id = p.job = (p.job || 0) + 1,
+      alive = () => p.job === id && D3.has(d3Id(look)),
+      put = (f) => (hold ? hold.push(() => { if (p.job === id) f(); }) : f()),
+      rect = [l.x, l.y, l.w, l.h];
     if (!D3.has(d3Id(look))) return;
     if (d.kind === 'gears' || d.kind === 'motor') {
       const m = d.kind === 'motor', n = m ? (p.at3 = p.at3 || 0) : (p.gt = l.turn || 0); if (m) p.mk = null;
@@ -1085,7 +1320,9 @@
   async function paintAll(st, still) {
     const L = st.look, id = st.lit = (st.lit || 0) + 1, on = () => st.lit === id && still() && D3.has(d3Id(L)), hold = [];
     if (!on()) return; st.busy = id; await fromDisk(L, Object.values(st.parts).map((p) => p.l)); if (!on()) { if (st.busy === id) st.busy = 0; return; }
-    if (Object.values(st.parts).some((p) => p.l.d3 && PIC_KINDS.test(p.l.d3.kind) && !PICS.has(picKey(L, p.l, p.l.d3.kind === 'cell' && cellDown(p))))) { try { await D3.all(d3Id(L)); await D3.warm(lampsOf(L), L.sc * L.dpr, on); } catch (e) { errors.push('3D: ' + e.message); } }
+    if (Object.values(st.parts).some((p) => p.l.d3 && PIC_KINDS.test(p.l.d3.kind) && !PICS.has(picKey(L, p.l, p.l.d3.kind === 'cell' && cellDown(p))))) {
+      try { await D3.all(d3Id(L)); await D3.warm(lampsOf(L), L.sc * L.dpr, on); } catch (e) { errors.push('3D: ' + e.message); }
+    }
     for (const p of Object.values(st.parts)) {
       if (!p.l.d3 || p.l.d3.kind === 'hub') continue; if (!on()) { if (st.busy === id) st.busy = 0; return; }
       try { await paint3d(st, p, p.l, 0, hold); } catch (e) { errors.push('3D ' + p.l.name + ': ' + e.message); }
@@ -1099,10 +1336,13 @@
      this size and this player in the other sizes; otherwise the next player's panels. A little at a time, never in the way of
      the music, and once per look (AHEAD) */
   let prewarmT = null, aheadId = 0; const AHEAD = new Set();
-  const lookFor = (form, model, d3) => ({ form, model, cw: S.cw[model] || 0, mat: MODELS[model].mat, light: MODELS[model].light, sc: S.size[form], dpr: dprOf(), P: 'rp' + ((gen + 1) % 2), d3 });
+  const lookFor = (form, model, d3) => ({ form, model, cw: S.cw[model] || 0, sc: S.size[form], dpr: dprOf(), P: 'rp' + ((gen + 1) % 2), d3 });
   function prewarm() {
     const d3 = !!(stage && stage.look.d3);
-    cancel(prewarmT); const id = ++aheadId, on = () => id === aheadId && !!stage && stage.look.form === S.form && !!stage.look.d3 === d3 && visible && !drag.active, rest = (ms = 40) => new Promise((r) => later(r, ms));
+    cancel(prewarmT);
+    const id = ++aheadId,
+      on = () => id === aheadId && !!stage && stage.look.form === S.form && !!stage.look.d3 === d3 && visible && !drag.active,
+      rest = (ms = 40) => new Promise((r) => later(r, ms));
     prewarmT = later(() => safe('prewarm', async () => {
       if (!on() || !d3 && S.drawer || d3 && !d3Want()) return;
       const next = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length], i = MODEL_ORDER.indexOf(S.model), others = MODEL_ORDER.map((_, k) => MODEL_ORDER[(i + k) % 4]).slice(1);
@@ -1118,7 +1358,11 @@
         for (const l of D.layers) {
           if (!on()) return;
           if (l.d3) { if (!PIC_KINDS.test(l.d3.kind)) continue; await pictureOf(look, l, !!l.d3.down, on); }
-          else if (l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name)) { const c = doc.createElement('canvas'); await bakeInto(c, l, look.sc, look.dpr, P, look.sc * look.dpr); c.width = c.height = 0; }
+          else if (l.kind === 'still' || l.kind === 'label' && !/^(title|artist|time|art|dialSource)$/.test(l.name)) {
+            const c = doc.createElement('canvas');
+            await bakeInto(c, l, look.sc, look.dpr, P, look.sc * look.dpr);
+            c.width = c.height = 0;
+          }
           else continue;
           await rest(l.d3 && l.d3.kind === 'cell' ? 8 : 40);
         }
@@ -1127,14 +1371,17 @@
       }
     }), d3 ? 1500 : 10000);
   }
-  function trayAhead(look, W, on) { const s = look.sc, w = Math.round(W * s * look.dpr), h = Math.round(drawerH(look.form, look.model) * s * look.dpr); return D3.trayAhead(lampsOf(look), w / W, w, h, on); }
+  function trayAhead(look, W, on) {
+    const s = look.sc, w = Math.round(W * s * look.dpr), h = Math.round(drawerH(look.form, look.model) * s * look.dpr);
+    return D3.trayAhead(lampsOf(look), w / W, w, h, on);
+  }
   /* build a whole new stage off-screen, then swap it in at once */
   async function buildStage() {
     await ensureAssets();
     if (!DEV.asked) { DEV.asked = true; later(() => safe('speakers', loadDevices), 1500); }      // the drawer's speakers list is ready before it is first opened
     gen++;
     const d3 = d3Want() && await d3Load() && d3Want();
-    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, mat: S.mat, light: S.light, sc, dpr, P, d3 }, D = describe(look);
+    const sc = scale(), dpr = dprOf(), P = 'rp' + (gen % 2), look = { form: S.form, model: S.model, cw: S.cw[S.model] || 0, sc, dpr, P, d3 }, D = describe(look);
     const r = doc.createElement('div'); r.className = 'rp-root' + (calm() ? ' calm' : ''); r.dataset.form = S.form; r.tabIndex = -1; r.style.outline = 'none';
     r.style.width = D.w * sc + 'px'; r.style.height = fullH(D) * sc + 'px';
     // the body's colour behind the player and the drawer, cut to the body's own corners. Never behind the feet, nor outside
@@ -1147,14 +1394,22 @@
     // the drawer takes the player's own material: light or dark from the colourway, texture from the panel
     const bgc = cwNow().bg, lum = (h) => { const n = parseInt(h.slice(1), 16); return .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255); };
     r.dataset.model = S.model; r.dataset.tone = lum(bgc) > 140 ? 'light' : 'dark';
-    r.style.setProperty('--accent', S.model === 'bauhaus' ? '#e8562a' : S.model === 'silver' && S.screen === 'own' && lampL(S)[0] > lampL(S)[2] ? '#e0771f' : litCss());      // the drawer's lamps are the player's own lamps
+    // the drawer's lamps are the player's own lamps
+    r.style.setProperty('--accent', S.model === 'bauhaus' ? '#e8562a' : S.model === 'silver' && S.screen === 'own' && lampL(S)[0] > lampL(S)[2] ? '#e0771f' : litCss());
     // shared filters and patterns for the live vector parts
     const defsSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     defsSvg.setAttribute('width', '0'); defsSvg.setAttribute('height', '0'); defsSvg.style.position = 'absolute';
     defsSvg.innerHTML = defsFor(P, sc * dpr, D.layers.filter((l) => l.kind === 'part').map((l) => l.svg).join(''));
     r.appendChild(defsSvg);
     // a picture lies on whole pixels of the screen, one of its own to each: a fraction off, and the browser would draw it soft
-    const sharp = (el, b, l, own) => { if (l.clip) return; const q = sc * dpr, X = Math.round(b.x * q), Y = Math.round(b.y * q); el.style.left = X / dpr - b.x * sc + 'px'; el.style.top = Y / dpr - b.y * sc + 'px'; el.style.width = (own ? Math.max(1, Math.round(l.w * q)) : Math.round((b.x + l.w) * q) - X) / dpr + 'px'; el.style.height = (own ? Math.max(1, Math.round(l.h * q)) : Math.round((b.y + l.h) * q) - Y) / dpr + 'px'; };
+    const sharp = (el, b, l, own) => {
+      if (l.clip) return;
+      const q = sc * dpr, X = Math.round(b.x * q), Y = Math.round(b.y * q);
+      el.style.left = X / dpr - b.x * sc + 'px';
+      el.style.top = Y / dpr - b.y * sc + 'px';
+      el.style.width = (own ? Math.max(1, Math.round(l.w * q)) : Math.round((b.x + l.w) * q) - X) / dpr + 'px';
+      el.style.height = (own ? Math.max(1, Math.round(l.h * q)) : Math.round((b.y + l.h) * q) - Y) / dpr + 'px';
+    };
     const parts = {}, bakes = [], st3 = { parts, look, sc, dpr };
     for (const l of D.layers) {
       if (l.kind === 'hit') {
@@ -1165,12 +1420,15 @@
       const box = l.clip ? { x: l.x + l.clip[0], y: l.y + l.clip[1], w: l.clip[2], h: l.clip[3] } : { x: l.x, y: l.y, w: l.w, h: l.h };
       const wrap = doc.createElement('div'); wrap.className = 'rp-l' + (l.clip || l.name === 'record' || GLASS.test(l.name) && !l.d3 ? ' clip' : '');
       Object.assign(wrap.style, { left: box.x * sc + 'px', top: box.y * sc + 'px', width: box.w * sc + 'px', height: box.h * sc + 'px' });
-      if (rad && box.x <= 0 && box.y <= 0 && box.w >= D.w && box.h >= D.h) { wrap.style.borderRadius = rad + 'px'; wrap.style.overflow = 'hidden'; }      // a layer over the whole body keeps to its corners
-      if (l.fade) wrap.style.maskImage = wrap.style.webkitMaskImage = ((f) => `linear-gradient(90deg,transparent ${f * .1}%,rgba(0,0,0,.7) ${f * .55}%,#000 ${f}%,#000 ${100 - f}%,rgba(0,0,0,.7) ${100 - f * .55}%,transparent ${100 - f * .1}%)`)(l.fade);      // the dial's scale goes out of the light at both ends
+      // a layer over the whole body keeps to its corners
+      if (rad && box.x <= 0 && box.y <= 0 && box.w >= D.w && box.h >= D.h) { wrap.style.borderRadius = rad + 'px'; wrap.style.overflow = 'hidden'; }
+      // the dial's scale goes out of the light at both ends
+      if (l.fade) wrap.style.maskImage = wrap.style.webkitMaskImage = ((f) => `linear-gradient(90deg,transparent ${f * .1}%,rgba(0,0,0,.7) ${f * .55}%,#000 ${f}%,#000 ${100 - f}%,rgba(0,0,0,.7) ${100 - f * .55}%,transparent ${100 - f * .1}%)`)(l.fade);
       if (l.behind) wrap.style.clipPath = `path('${l.behind.replace(/[\d.]+/g, (n) => (n * sc).toFixed(2))}')`;      // it disappears behind something: the needle behind the meter's dark foot
       if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
       let el;
-      const shut = l.clip && (l.clip[0] || l.clip[1]) ? (e) => { e.style.left = -l.clip[0] * sc + 'px'; e.style.top = -l.clip[1] * sc + 'px'; } : () => {};      // cut on its left or upper side: what is inside stays where it was
+      // cut on its left or upper side: what is inside stays where it was
+      const shut = l.clip && (l.clip[0] || l.clip[1]) ? (e) => { e.style.left = -l.clip[0] * sc + 'px'; e.style.top = -l.clip[1] * sc + 'px'; } : () => {};
       if (l.veil) wrap.style.maskImage = wrap.style.webkitMaskImage = `linear-gradient(rgba(0,0,0,.45) ${l.veil * sc}px,#000 ${l.veil * sc}px)`;
       if (l.d3) {      // a picture of the 3D mode
         el = doc.createElement('canvas'); el.style.width = l.w * sc + 'px'; el.style.height = l.h * sc + 'px'; if (!/^(hub|motor)$/.test(l.d3.kind)) plain(el); sharp(el, box, l, false); shut(el);
@@ -1193,18 +1451,39 @@
     }
     let shade = null;
     if (S.form === 'M' && S.model !== 'dat' && parts.door) {      // lies over the door and everything in it; dark only while that is open (doorAnim)
-      const w = doc.createElement('div'), last = Math.max(...['door', ...DOOR_PARTS].map((n) => (parts[n] ? [...r.children].indexOf(parts[n].wrap) : -1))), u = d3 && D3.DECK[S.model].out || [parts.door.l.x, parts.door.l.y, parts.door.l.w, parts.door.l.h, 5]; w.className = 'rp-l rp-shade';
-      Object.assign(w.style, { left: u[0] * sc + 'px', top: u[1] * sc + 'px', width: u[2] * sc + 'px', height: u[3] * sc + 'px', borderRadius: u[4] * sc + 'px', background: '#000', opacity: '0', pointerEvents: 'none' });
+      const w = doc.createElement('div'),
+        last = Math.max(...['door', ...DOOR_PARTS].map((n) => (parts[n] ? [...r.children].indexOf(parts[n].wrap) : -1))),
+        u = d3 && D3.DECK[S.model].out || [parts.door.l.x, parts.door.l.y, parts.door.l.w, parts.door.l.h, 5];
+      w.className = 'rp-l rp-shade';
+      Object.assign(w.style, {
+        left: u[0] * sc + 'px',
+        top: u[1] * sc + 'px',
+        width: u[2] * sc + 'px',
+        height: u[3] * sc + 'px',
+        borderRadius: u[4] * sc + 'px',
+        background: '#000',
+        opacity: '0',
+        pointerEvents: 'none'
+      });
       r.insertBefore(w, r.children[last].nextSibling); shade = { wrap: w };
     }
     // the drawer: material, light, size, close
     const dr = doc.createElement('div'); dr.className = 'rp-drawer';
-    Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 12 * sc + 'px', display: 'block' });      // always laid out (hidden below the player), so it opens complete
+    // always laid out (hidden below the player), so it opens complete
+    Object.assign(dr.style, { top: D.h * sc + 'px', height: drawerH() * sc + 'px', fontSize: 12 * sc + 'px', display: 'block' });
     const tray = doc.createElement('div'); tray.className = 'rp-tray';
     {
       const light = r.dataset.tone === 'light', tan = /^(bronze|onyx)$/.test(cwNow().id), tex = S.model === 'bauhaus' ? null : light || tan ? A.tex.alu : A.tex.anod;
-      tray.style.backgroundColor = ({ bronze: '#534539', onyx: '#303134', cobalt: '#3a4a64', silver84: '#ebe9e5', champagne: S.model === 'dat' ? '#cfc1a3' : '#cabca4' })[cwNow().id] || cwNow().bg;      // under the texture, so that it comes out as the panel's own colour
-      tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,${light ? .3 : .06}),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,${light ? .18 : .35}))` + (tex ? `,linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,${tan ? .1 : .05}) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,${tan ? .055 : .03}) 76%,rgba(255,255,255,0)),url(${tex})` : '');      // (the sheen across belongs to metal; on enamel it only bands)
+      // under the texture, so that it comes out as the panel's own colour
+      tray.style.backgroundColor = ({
+        bronze: '#534539',
+        onyx: '#303134',
+        cobalt: '#3a4a64',
+        silver84: '#ebe9e5',
+        champagne: S.model === 'dat' ? '#cfc1a3' : '#cabca4'
+      })[cwNow().id] || cwNow().bg;
+      // (the sheen across belongs to metal; on enamel it only bands)
+      tray.style.backgroundImage = `linear-gradient(rgba(255,255,255,${light ? .3 : .06}),rgba(0,0,0,0) 10%,rgba(0,0,0,0) 82%,rgba(0,0,0,${light ? .18 : .35}))` + (tex ? `,linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,${tan ? .1 : .05}) 22%,rgba(255,255,255,0) 40%,rgba(255,255,255,${tan ? .055 : .03}) 76%,rgba(255,255,255,0)),url(${tex})` : '');
       // the panel's own texture, taking the colourway's colour (lighter metals and bronze multiply, dark ones lighten: that would make bronze look like wood)
       tray.style.backgroundBlendMode = tex ? `normal,normal,${light || tan ? 'multiply' : 'luminosity'}` : 'normal';
     }
@@ -1228,9 +1507,15 @@
   }
   function tip(act) {
     if (/^preset:/.test(act)) return 'Tune to station ' + (+act.slice(7) + 1);
-    const sw = /^switch:(shuffle|repeat):(\d)$/.exec(act); if (sw) return (sw[1] === 'shuffle' ? 'Shuffle: ' + ['off', 'on', 'smart (Spotify adds songs that fit)'][+sw[2]] : 'Repeat: ' + ['off', 'all', 'one song'][+sw[2]]);
+    const sw = /^switch:(shuffle|repeat):(\d)$/.exec(act);
+    if (sw) return (sw[1] === 'shuffle' ? 'Shuffle: ' + ['off', 'on', 'smart (Spotify adds songs that fit)'][+sw[2]] : 'Repeat: ' + ['off', 'all', 'one song'][+sw[2]]);
     return ({ 'key:rew': 'Previous (hold to rewind)', 'key:ff': 'Next (hold to fast-forward)', 'key:stop': 'Stop', 'key:play': 'Play', 'key:pause': 'Pause', 'key:playpause': 'Play or pause', 'key:heart': 'Like this song',
-      'form:S': 'Small: ' + ({ silver: 'the field recorder', black84: 'the personal stereo', bauhaus: 'the pocket radio', dat: 'the portable' })[S.model], info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a mix from what is playing', shade: 'Shrink to a slim strip', unshade: 'Back to full size', close: 'Put the player away (Spotify plays on)', seek: 'Song position (click or drag)', 'form:M': 'Medium: the tape deck', 'form:L': 'Large: ' + (S.model === 'bauhaus' ? 'the record player' : 'the tuner') + ', with your playlists on its dial', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
+      'form:S': 'Small: ' + ({
+        silver: 'the field recorder',
+        black84: 'the personal stereo',
+        bauhaus: 'the pocket radio',
+        dat: 'the portable'
+      })[S.model], info: 'Click: lyrics or song info', now: 'Put the needle on what is playing', radio: 'Start a mix from what is playing', shade: 'Shrink to a slim strip', unshade: 'Back to full size', close: 'Put the player away (Spotify plays on)', seek: 'Song position (click or drag)', 'form:M': 'Medium: the tape deck', 'form:L': 'Large: ' + (S.model === 'bauhaus' ? 'the record player' : 'the tuner') + ', with your playlists on its dial', drawer: 'Settings: player, size, title scrolling, display, counter, sounds, motion, speakers', counter: 'Time played or time left', 'switch:shuffle': 'Shuffle: off, on, smart', 'switch:repeat': 'Repeat: off, all, one',
       'cw:next': 'Next colour (key C)',
       showroom: `Choose a player and its colour (keys 1 to ${MODEL_ORDER.length}, T, C)`,
       'player:next': `Player: ${MODELS[S.model].name}. Click for ${MODELS[MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]].name} (keys 1 to ${MODEL_ORDER.length}, or T)`,
@@ -1261,7 +1546,8 @@
           ['LIGHT FROM', lamp('from', 'The light comes from', [['L', 'Left'], ['C', 'Above'], ['R', 'Right']])],
           ['WARMTH', lamp('warm', 'Colour of the light', [['cool', 'Cool'], ['neutral', 'Neutral'], ['warm', 'Warm']])],
           ['GLOW', lamp('glow', 'Glow of the display and the key lamps', [['soft', 'Soft'], ['normal', 'Normal'], ['strong', 'Strong']])],
-          ...(S.model === 'bauhaus' ? [] : [['TAPE LAMP', lamp('bay', S.model === 'dat' ? 'The lamp over the transport' : 'The lamp behind the door', [['off', 'Off'], ['on', 'On']])]]),      // Lohr has none: its lid is lit by the room
+          // Lohr has none: its lid is lit by the room
+          ...(S.model === 'bauhaus' ? [] : [['TAPE LAMP', lamp('bay', S.model === 'dat' ? 'The lamp over the transport' : 'The lamp behind the door', [['off', 'Off'], ['on', 'On']])]]),
         ] : []),
       ];
     }
@@ -1290,11 +1576,17 @@
     const seg = (opts, cur, tip) => `<div class="rp-seg">${opts.map(([v, t, act]) => `<div class="rp-btn${v === cur ? ' on' : ''}" data-act="${act}" title="${esc(tip + ': ' + t)}">${esc(t)}</div>`).join('')}</div>`;
     const narrow = S.form === 'S' || S.form === 'Z', tab = drTabs().some(([k]) => k === ui.drTab) ? ui.drTab : 'look';
     // on a narrow player colours are shown, not named: four swatches, six lamps, and beside them the name of the chosen one
-    const cwi = S.cw[S.model] || 0, colours = RPE.CW[S.model].map((c, i) => `<div class="rp-chip rp-lamp${i === cwi ? ' on' : ''}" data-act="cw:${i}" title="Colour: ${esc(c.name)}" style="background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%,rgba(0,0,0,.16)),${c.bg}"></div>`).join('') + `<span class="rp-val" style="min-width:0;text-align:left">${esc(RPE.CW[S.model][cwi].name)}</span>`;
-    const own = LIGHT0[S.model], screens = Object.entries(RPE.SCREENS).map(([v, o]) => `<div class="rp-chip rp-lamp${v === S.screen ? ' on' : ''}" data-act="opt:screen:${v}" title="Display and lamp colour: ${o.name}" style="background:radial-gradient(circle at 50% 50%,rgb(${(o.L || (RPE.CW[S.model][S.cw[S.model] || 0].L) || RPE.LIGHTS[own].c).map(Math.round)}) 0 ${v === 'own' ? 26 : 40}%,#101113 ${v === 'own' ? 32 : 46}%)"></div>`).join('') + `<span class="rp-val" style="min-width:0;text-align:left">${(RPE.SCREENS[S.screen] || RPE.SCREENS.own).name}</span>`;
+    const cwi = S.cw[S.model] || 0,
+      colours = RPE.CW[S.model].map((c, i) => `<div class="rp-chip rp-lamp${i === cwi ? ' on' : ''}" data-act="cw:${i}" title="Colour: ${esc(c.name)}" style="background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%,rgba(0,0,0,.16)),${c.bg}"></div>`).join('') + `<span class="rp-val" style="min-width:0;text-align:left">${esc(RPE.CW[S.model][cwi].name)}</span>`;
+    const own = LIGHT0[S.model],
+      screens = Object.entries(RPE.SCREENS).map(([v, o]) => `<div class="rp-chip rp-lamp${v === S.screen ? ' on' : ''}" data-act="opt:screen:${v}" title="Display and lamp colour: ${o.name}" style="background:radial-gradient(circle at 50% 50%,rgb(${(o.L || (RPE.CW[S.model][S.cw[S.model] || 0].L) || RPE.LIGHTS[own].c).map(Math.round)}) 0 ${v === 'own' ? 26 : 40}%,#101113 ${v === 'own' ? 32 : 46}%)"></div>`).join('') + `<span class="rp-val" style="min-width:0;text-align:left">${(RPE.SCREENS[S.screen] || RPE.SCREENS.own).name}</span>`;
     const rows = drawerRows(tab, { seg, esc, chips, colours, screens, devs, narrow });
     // every tab has the same height: a tab with fewer rows lets them stand further apart, within reason
-    const count = (k) => (twoCols(S.form) ? colRows(k) : drawerRows(k).length), n = count(tab), gap = narrow ? .5 : .62, more = Math.min(narrow ? .9 : 1.3, (Math.max(...drTabs().map(([k]) => count(k))) - n) * ((narrow ? 2.8 : 1.75) + gap) / (n + 1)), air = `margin-top:${more.toFixed(3)}em;row-gap:${(gap + more).toFixed(3)}em`;
+    const count = (k) => (twoCols(S.form) ? colRows(k) : drawerRows(k).length),
+      n = count(tab),
+      gap = narrow ? .5 : .62,
+      more = Math.min(narrow ? .9 : 1.3, (Math.max(...drTabs().map(([k]) => count(k))) - n) * ((narrow ? 2.8 : 1.75) + gap) / (n + 1)),
+      air = `margin-top:${more.toFixed(3)}em;row-gap:${(gap + more).toFixed(3)}em`;
     const row = ([label, html], i) => `<div class="rp-g${label === 'SPEAKERS' ? ' wide' : (tab === 'sound' ? i === 1 : i >= n) ? ' r' : ''}"><b>${label}</b>${html}</div>`;
     return `<div class="rp-dr${narrow ? ' narrow' : ''}${twoCols(S.form) ? '' : ' slim'}">
       <div class="rp-tabs">${drTabs().map(([k, t]) => `<div class="rp-tab${k === tab ? ' on' : ''}" data-act="tab:${k}" title="${t}">${t}</div>`).join('')}</div>
@@ -1305,28 +1597,59 @@
   /* The drawer in the 3D mode: under the living words and switches lies a picture of the player's own metal (or enamel)
      with a well and a key for each of them, worked out by the studio from where the words stand (D3.tray) */
   let trayT = null;
-  function fillDrawer() { if (!stage) return; const at = byKeys && stage.drawerEl.contains(doc.activeElement) && doc.activeElement.dataset.act; stage.drawerEl.querySelector('.rp-in').innerHTML = drawerHTML(); safe('drawer', () => paintTray(stage)); safe('access', access); if (at) { const e = stage.drawerEl.querySelector(`[data-act="${at}"]`); if (e) e.focus({ preventScroll: true }); } }
+  function fillDrawer() {
+    if (!stage) return;
+    const at = byKeys && stage.drawerEl.contains(doc.activeElement) && doc.activeElement.dataset.act;
+    stage.drawerEl.querySelector('.rp-in').innerHTML = drawerHTML();
+    safe('drawer', () => paintTray(stage));
+    safe('access', access);
+    if (at) { const e = stage.drawerEl.querySelector(`[data-act="${at}"]`); if (e) e.focus({ preventScroll: true }); }
+  }
   function paintTray(st, press) {
     const r = st.root, el = st.drawerEl, cv = el.querySelector('.rp-metal'), on = !!(st.look.d3 && D3 && D3.has(d3Id(st.look)) && D3.tray);
     if (!on) { r.classList.remove('d3'); return; } if (!S.drawer) return;
     const sc = st.sc, dpr = st.dpr, w = Math.round(st.D.w * sc * dpr), h = Math.round(drawerH() * sc * dpr); if (!(w > 0 && h > 0)) return;
     const lk = lampsOf(st.look); if (!D3.trayReady(lk, w / st.D.w, w, h)) {      // its bare metal is worked out beside what is shown, without holding anything up
-      const id = ui.trayId = (ui.trayId || 0) + 1; D3.trayAhead(lk, w / st.D.w, w, h, () => ui.trayId === id && stage === st).then(() => { if (ui.trayId === id && stage === st && S.drawer) safe('drawer', () => paintTray(st)); }); return;
+      const id = ui.trayId = (ui.trayId || 0) + 1;
+      D3.trayAhead(lk, w / st.D.w, w, h, () => ui.trayId === id && stage === st).then(() => {
+        if (ui.trayId === id && stage === st && S.drawer) safe('drawer', () => paintTray(st));
+      });
+      return;
     }
     r.classList.add('d3');      // (only now: until its picture is there the drawer's plain metal shows, never words on nothing)
-    const o = el.getBoundingClientRect(), box = (e) => { const b = e.getBoundingClientRect(); return { x: (b.left - o.left) / sc, y: (b.top - o.top) / sc, w: b.width / sc, h: b.height / sc }; }, items = [], P = 1.5;
+    const o = el.getBoundingClientRect(),
+      box = (e) => { const b = e.getBoundingClientRect(); return { x: (b.left - o.left) / sc, y: (b.top - o.top) / sc, w: b.width / sc, h: b.height / sc }; },
+      items = [],
+      P = 1.5;
     for (const g of el.querySelectorAll('.rp-seg, .rp-btn, .rp-chip')) {
-      if (g.classList.contains('rp-btn')) { const b = box(g); if (!g.parentElement.classList.contains('rp-seg')) items.push({ kind: 'well', x: b.x - P, y: b.y - P, w: b.w + 2 * P, h: b.h + 2 * P }); items.push(Object.assign(b, { kind: g.classList.contains('on') || g === press ? 'down' : 'up' })); }
+      if (g.classList.contains('rp-btn')) {
+        const b = box(g);
+        if (!g.parentElement.classList.contains('rp-seg')) items.push({ kind: 'well', x: b.x - P, y: b.y - P, w: b.w + 2 * P, h: b.h + 2 * P });
+        items.push(Object.assign(b, { kind: g.classList.contains('on') || g === press ? 'down' : 'up' }));
+      }
       else items.push(Object.assign(box(g), { kind: 'well' }));
     }
     const res = D3.tray(lk, w / st.D.w, w, h, items);
     cv.width = w; cv.height = h; cv.style.width = w / dpr + 'px'; cv.style.height = h / dpr + 'px'; cv.getContext('2d').drawImage(res.cv, 0, 0);
     // the lettering in the ink that reads best on what the light makes of the metal
-    const con = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05), lum = (c) => { const v = c.map((x) => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
-    const ink = (range, set) => { const l = Array.isArray(range) ? range : [range, range]; return set.map((c) => [Math.min(con(lum(c), l[0]), con(lum(c), l[1])), c]).sort((a, b) => b[0] - a[0])[0]; }, css = (c) => `rgb(${c.join(',')})`, set = (k, v) => r.style.setProperty(k, v);
+    const con = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05),
+      lum = (c) => {
+        const v = c.map((x) => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; });
+        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
+      };
+    const ink = (range, set) => {
+      const l = Array.isArray(range) ? range : [range, range];
+      return set.map((c) => [Math.min(con(lum(c), l[0]), con(lum(c), l[1])), c]).sort((a, b) => b[0] - a[0])[0];
+    },
+      css = (c) => `rgb(${c.join(',')})`,
+      set = (k, v) => r.style.setProperty(k, v);
     const LT = [240, 238, 232], DK = [24, 25, 27];
     set('--d3-text', css(ink(res.panel, [LT, DK])[1])); if (res.up) set('--d3-key', css(ink(res.up, [LT, DK])[1]));
-    if (res.down) { const L = lampL(st.look).map(Math.round), lit = ink(res.down, [L]); set('--d3-on', css(lit[0] >= 4.6 ? L : ink(res.down, [LT, DK])[1])); r.classList.toggle('d3lit', lit[0] >= 4.6); }
+    if (res.down) {
+      const L = lampL(st.look).map(Math.round), lit = ink(res.down, [L]);
+      set('--d3-on', css(lit[0] >= 4.6 ? L : ink(res.down, [LT, DK])[1]));
+      r.classList.toggle('d3lit', lit[0] >= 4.6);
+    }
     st.trayInfo = res;
   }
   const repaintTray = (ms = 0) => { cancel(trayT); trayT = later(() => { if (stage && S.drawer) paintTray(stage); }, ms); };
@@ -1338,7 +1661,11 @@
       const p = stage.parts[l.name]; if (!p || p.cv) continue;      // a meter drawn live keeps its own canvas
       if (l.svg !== p.svg) {
         const was = p.svg; p.svg = l.svg;
-        if (l.d3) { if (l.d3.kind !== 'hub') paint3d(stage, p, l, l.d3.kind !== 'cell' ? 0 : S.model === 'silver' && /lamp/.test(l.name) ? 190 : 70).catch((e) => errors.push('3D ' + l.name + ': ' + e.message)); p.l = l; if (l.d3.kind !== 'heads') continue; }
+        if (l.d3) {
+          if (l.d3.kind !== 'hub') paint3d(stage, p, l, l.d3.kind !== 'cell' ? 0 : S.model === 'silver' && /lamp/.test(l.name) ? 190 : 70).catch((e) => errors.push('3D ' + l.name + ': ' + e.message));
+          p.l = l;
+          if (l.d3.kind !== 'heads') continue;
+        }
         if (!calm()) cooling(p, l);
         if (p.el.tagName.toLowerCase() === 'canvas') bakeInto(p.el, l, stage.sc, stage.dpr, P, stage.sc * stage.dpr).catch((e) => errors.push('bake ' + l.name + ': ' + e.message));
         else {
@@ -1361,7 +1688,11 @@
   const depthOf = (t) => { const m = /<g transform="translate\(0 ([\d.]+)\)">/.exec(t || ''); return m ? +m[1] : 0; };
   function pressPart(el) {
     if (!stage || !el) return;
-    if (el.classList.contains('rp-btn') && stage.drawerEl.contains(el)) { if (root.classList.contains('d3')) { ui.trayDown = true; safe('drawer', () => paintTray(stage, el)); } return; }      // a key of the drawer
+    // a key of the drawer
+    if (el.classList.contains('rp-btn') && stage.drawerEl.contains(el)) {
+      if (root.classList.contains('d3')) { ui.trayDown = true; safe('drawer', () => paintTray(stage, el)); }
+      return;
+    }
     const name = Object.keys(stage.parts).find((n) => stage.parts[n].wrap === el); let p = name && stage.parts[name], node = p && p.el;
     if (!p) {      // one button of a latching bank: the button itself, inside the bank's drawing
       const m = /^switch:(\w+):(\d)$/.exec(el.dataset.act || ''), bank = m && (stage.parts['latch_' + m[1]] || stage.parts['cell_latch_' + m[1] + '_0']); if (!bank) return;
@@ -1373,7 +1704,11 @@
     if (c3) {      // in 3D the pressed picture, and its printed symbol goes down with it
       ui.down = { p, c3 }; c3.held = true; paint3d(stage, c3, c3.l, 50); sinkInk(p); return;
     }
-    const T = TRAVEL[S.model] || TRAVEL.silver, small = /^btn/.test(name || ''), latched = p.el === node && depthOf(p.svg) > 0, d = (small ? .9 : latched ? T.d * .3 : T.d) * (p.el === node ? stage.sc : 1);      // a key already down has only its overtravel left
+    // a key already down has only its overtravel left
+    const T = TRAVEL[S.model] || TRAVEL.silver,
+      small = /^btn/.test(name || ''),
+      latched = p.el === node && depthOf(p.svg) > 0,
+      d = (small ? .9 : latched ? T.d * .3 : T.d) * (p.el === node ? stage.sc : 1);
     ui.down = { p, node, svg: p.svg, T };
     node.style.transition = calm() ? 'none' : `translate ${T.dn}ms cubic-bezier(.3,0,.6,1), filter ${T.dn}ms`;
     node.style.translate = `0 ${d.toFixed(2)}px`; node.style.filter = 'brightness(.93)';
@@ -1382,7 +1717,9 @@
   function sinkInk(p) {
     const c = stage.parts['cell_' + p.l.name]; if (!c || p.l.d3 || !c.l.d3.go) return;
     const n = cellDown(c), y = c.l.d3.go * [0, 1, 1.35][n], was = p.sunk; if (y === was) return; p.sunk = y;
-    const T = TRAVEL[S.model] || TRAVEL.silver; p.el.style.transition = was == null || calm() ? 'none' : `translate ${y > was ? T.dn + 'ms cubic-bezier(.3,0,.6,1)' : T.up}`; p.el.style.translate = y ? `0 ${(y * stage.sc).toFixed(2)}px` : '';
+    const T = TRAVEL[S.model] || TRAVEL.silver;
+    p.el.style.transition = was == null || calm() ? 'none' : `translate ${y > was ? T.dn + 'ms cubic-bezier(.3,0,.6,1)' : T.up}`;
+    p.el.style.translate = y ? `0 ${(y * stage.sc).toFixed(2)}px` : '';
   }
   function liftPart() {
     if (ui.trayDown) { ui.trayDown = false; repaintTray(60); }
@@ -1395,8 +1732,14 @@
   function settleKey(p, was, l) {
     const T = TRAVEL[S.model] || TRAVEL.silver, ms = parseInt(T.up, 10) || 130, ease = T.up.replace(/^\d+ms /, '');
     if (/^latch_/.test(l.name)) {      // the bank's bar moves over: the button that was down pops up as the new one goes in
-      const ds = (t) => (t || '').split(/(?=<g transform="translate\([\d.]+ 0\)">)/).filter((q) => q.startsWith('<g')).map(depthOf), A = ds(was), B = ds(l.svg), G = p.el.querySelectorAll(':scope > g');
-      B.forEach((b, i) => { const q = G[i] && [...G[i].children].find((e) => e.tagName === 'g'); if (q && A[i] > b) q.animate([{ translate: `0 ${A[i] - b}px` }, { translate: '0 0' }], { duration: ms, easing: ease }); });
+      const ds = (t) => (t || '').split(/(?=<g transform="translate\([\d.]+ 0\)">)/).filter((q) => q.startsWith('<g')).map(depthOf),
+        A = ds(was),
+        B = ds(l.svg),
+        G = p.el.querySelectorAll(':scope > g');
+      B.forEach((b, i) => {
+        const q = G[i] && [...G[i].children].find((e) => e.tagName === 'g');
+        if (q && A[i] > b) q.animate([{ translate: `0 ${A[i] - b}px` }, { translate: '0 0' }], { duration: ms, easing: ease });
+      });
       if (ui.down && ui.down.p === p) ui.down = null; return;
     }
     if (!/^(key_(play|pause)|fkey\d)$/.test(l.name)) return;
@@ -1408,7 +1751,10 @@
   /* light and crystal have their own pace. A bulb's filament takes a moment to glow and a moment to die (Ozaki); liquid
      crystal turns slowly, so the last digit lingers for a blink (Lohr). LEDs and fluorescent displays switch at once */
   function cooling(p, l) {
-    const bulb = S.model === 'silver' && /^lamp(Play|Left)$/.test(l.name), lcd = S.model === 'bauhaus' && l.name === 'time', dial = l.digital && l.digital !== p.l.digital;      // (on a fluorescent dial the old names go dark for a moment before the new ones are there)
+    // (on a fluorescent dial the old names go dark for a moment before the new ones are there)
+    const bulb = S.model === 'silver' && /^lamp(Play|Left)$/.test(l.name),
+      lcd = S.model === 'bauhaus' && l.name === 'time',
+      dial = l.digital && l.digital !== p.l.digital;
     if (!bulb && !lcd && !dial || p.el.tagName.toLowerCase() !== 'svg') return;
     for (const g of p.wrap.querySelectorAll('.rp-ghost')) g.remove();
     const g = p.el.cloneNode(true);
@@ -1428,7 +1774,10 @@
     const a = stage.parts.arm, b = stage.parts.armShade, U = RPE.ARM_UP, sc = stage.sc, px = (x, y) => `${(x * sc).toFixed(2)}px ${(y * sc).toFixed(2)}px`; if (!a || !b) return;
     const side = stage.look.d3 ? { L: 1, C: 0, R: -1 }[lampsOf(stage.look).from] : 1, [ax, ay, k] = U.arm, [x0, y0, x1, y1, o] = U.shade;
     for (const [p, t, z, op] of [[a, up ? px(ax, ay) : '', up ? k : '', ''], [b, up ? px(x1 * side, y1) : px(x0 * side, y0), up ? k : '', up ? o : '']]) {
-      if (still || calm()) p.el.style.transition = 'none'; else { const m = /^transform.*?(?=, translate|$)/.exec(p.el.style.transition); p.el.style.transition = (m ? m[0] : 'transform 0s') + ', ' + (up ? ARM_EASE : ARM_DOWN); }
+      if (still || calm()) p.el.style.transition = 'none'; else {
+        const m = /^transform.*?(?=, translate|$)/.exec(p.el.style.transition);
+        p.el.style.transition = (m ? m[0] : 'transform 0s') + ', ' + (up ? ARM_EASE : ARM_DOWN);
+      }
       p.el.style.translate = t; p.el.style.scale = z; p.el.style.opacity = op;
     }
   }
@@ -1439,14 +1788,30 @@
     const jump = Math.abs(at[2] - was[2]) > 1, still = at[0] === was[0] && at[1] === was[1] && !jump; if (still) return;
     cancel(p.armT); if (!p.raised && !(was[0] && !was[1])) say('needleUp'); p.raised = true; armSet(true);
     if (at[0] && !at[1]) return;      // lifted, and it stays so
-    p.armT = later(() => { if (stage !== st) return; p.raised = false; armSet(false); later(() => { if (stage === st && (at[1] ? p.go[1] : !p.go[0])) say(at[1] ? 'armRest' : 'needleDown'); }, at[1] ? 260 : 380); }, jump ? 1050 : 380);
+    p.armT = later(() => {
+      if (stage !== st) return;
+      p.raised = false;
+      armSet(false);
+      later(() => { if (stage === st && (at[1] ? p.go[1] : !p.go[0])) say(at[1] ? 'armRest' : 'needleDown'); }, at[1] ? 260 : 380);
+    }, jump ? 1050 : 380);
   }
   function placePart(p, l) {
     const sc = stage.sc; let t = '';
-    if (l.at) { p.el.style.transform = `translate(${(l.at[0] * sc).toFixed(2)}px, ${(l.at[1] * sc).toFixed(2)}px)`; const cut = RPE.DG_LIDY - l.at[1] - l.y; p.el.style.clipPath = cut > 0 ? `inset(${(cut * sc).toFixed(1)}px 0 0 0)` : ''; return; }      // the Technix's posts and roller
+    // the Technix's posts and roller
+    if (l.at) {
+      p.el.style.transform = `translate(${(l.at[0] * sc).toFixed(2)}px, ${(l.at[1] * sc).toFixed(2)}px)`;
+      const cut = RPE.DG_LIDY - l.at[1] - l.y;
+      p.el.style.clipPath = cut > 0 ? `inset(${(cut * sc).toFixed(1)}px 0 0 0)` : '';
+      return;
+    }
     if (l.name === 'nip') { p.el.classList.toggle('rp-up', !!l.up); return; }      // the tape and its felt pad give way as the heads come up
     if (l.name === 'datLid' && l.d3) { p.el.style.opacity = ui.doorOpen ? '1' : '0'; return; }
-    if (l.name === 'datLid') { p.el.style.transformOrigin = '50% 0'; p.el.style.transform = ui.doorOpen ? 'none' : `translateY(${(-1 * (l.k || RPE.DG.casK) * sc).toFixed(2)}px) scaleY(${l.scaleY})`; return; }      // open in the deck, shut outside it
+    // open in the deck, shut outside it
+    if (l.name === 'datLid') {
+      p.el.style.transformOrigin = '50% 0';
+      p.el.style.transform = ui.doorOpen ? 'none' : `translateY(${(-1 * (l.k || RPE.DG.casK) * sc).toFixed(2)}px) scaleY(${l.scaleY})`;
+      return;
+    }
     if (l.shiftX) t += `translateX(${(l.shiftX * sc).toFixed(2)}px) `;
     if (l.shiftY) t += `translateY(${(l.shiftY * sc).toFixed(2)}px) `;
     if (l.rotate) t += `rotate(${l.rotate.toFixed(2)}deg) `;
@@ -1460,7 +1825,8 @@
       p.crept = [creep[0], sc]; jump = by > 1.5;
     }
     if (/reel[LR]Pack/.test(l.name)) p.el.style.transition = jump ? 'transform 1.2s linear' : 'none';
-    else if (/^arm/.test(l.name)) p.el.style.transition = calm() ? 'none' : `transform ${jump ? (ui.seek ? '.3s' : '1.1s') + ' cubic-bezier(.45,.05,.35,1)' : '0s'}, ${ARM_EASE}`;      // the tonearm swings over unhurried
+    // the tonearm swings over unhurried
+    else if (/^arm/.test(l.name)) p.el.style.transition = calm() ? 'none' : `transform ${jump ? (ui.seek ? '.3s' : '1.1s') + ' cubic-bezier(.45,.05,.35,1)' : '0s'}, ${ARM_EASE}`;
     else if (/^sw\d$/.test(l.name)) p.el.style.transition = 'transform .14s cubic-bezier(.3,.7,.4,1)';
     else if (/(vol|knob)(Skirt|Pointer)$/.test(l.name) || l.name === 'disc') p.el.style.transition = ui.knob ? 'none' : 'transform .12s ease-out';
     else if (/^mode(Skirt|Pointer)$/.test(l.name)) p.el.style.transition = 'transform .18s cubic-bezier(.3,1.5,.5,1)';
@@ -1477,7 +1843,12 @@
   function clockwork(at) {
     let t0 = performance.now(), rate = 1, on = false;
     const now = () => (on ? at + (performance.now() - t0) * rate : at), hold = () => { at = now(); t0 = performance.now(); };
-    return { get currentTime() { return now(); }, set currentTime(v) { at = v; t0 = performance.now(); }, get playState() { return on ? 'running' : 'paused'; }, get playbackRate() { return rate; }, set playbackRate(r) { hold(); rate = r; },
+    return { get currentTime() {
+      return now();
+    }, set currentTime(v) {
+      at = v;
+      t0 = performance.now();
+    }, get playState() { return on ? 'running' : 'paused'; }, get playbackRate() { return rate; }, set playbackRate(r) { hold(); rate = r; },
       updatePlaybackRate(r) { hold(); rate = r; }, play() { hold(); on = true; }, pause() { hold(); on = false; }, cancel() { hold(); on = false; } };
   }
   function startReels() {
@@ -1502,7 +1873,11 @@
      opened, drawn anew) shows it again by itself in the same frame and takes it out of the floor; a moment later it lies back in */
   const FLOOR_NOT = /^(hub|motor|gears)$/;
   function floorBox(st, p) {      // where the browser puts it: on whole pixels of the screen
-    const q = st.dpr, x = (parseFloat(p.wrap.style.left) + (parseFloat(p.el.style.left) || 0)) * q, y = (parseFloat(p.wrap.style.top) + (parseFloat(p.el.style.top) || 0)) * q, w = (parseFloat(p.el.style.width) || p.el.width / q) * q, h = (parseFloat(p.el.style.height) || p.el.height / q) * q;
+    const q = st.dpr,
+      x = (parseFloat(p.wrap.style.left) + (parseFloat(p.el.style.left) || 0)) * q,
+      y = (parseFloat(p.wrap.style.top) + (parseFloat(p.el.style.top) || 0)) * q,
+      w = (parseFloat(p.el.style.width) || p.el.width / q) * q,
+      h = (parseFloat(p.el.style.height) || p.el.height / q) * q;
     const X = Math.round(x), Y = Math.round(y); return [X, Y, Math.round(x + w) - X, Math.round(y + h) - Y];
   }
   const meets = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
@@ -1520,15 +1895,40 @@
     if (!visible) return; if (st.busy || ui.down || performance.now() - VIS.powerOn < 1500) return floorSoon(st);
     const base = st.parts.base, view_ = doc.defaultView || window; if (!base || base.el.tagName !== 'CANVAS') return;
     if (!st.floor) {
-      const F = st.floor = { cv: doc.createElement('canvas'), order: [], wrap: doc.createElement('div') }; F.wrap.className = 'rp-l rp-floor'; F.wrap.style.cssText = base.wrap.style.cssText; delete F.wrap.dataset.act;
-      const b = floorBox(st, base); F.cv.width = b[2]; F.cv.height = b[3]; F.cv.style.width = b[2] / st.dpr + 'px'; F.cv.style.height = b[3] / st.dpr + 'px'; F.wrap.appendChild(F.cv); st.root.insertBefore(F.wrap, base.wrap);
-      F.eye = new view_.MutationObserver((l) => { const seen = new Set(l.map((m) => m.target)); let any = false; for (const p of F.order) if (p.flat && (seen.has(p.wrap) || seen.has(p.el))) { floorLift(st, p); any = true; } F.eye.takeRecords(); if (any || l.length) floorSoon(st); });
-      for (const p of Object.values(st.parts)) if (p.el.tagName === 'CANVAS') F.eye.observe(p.wrap, { attributes: true, attributeFilter: ['style', 'class', 'width', 'height'], childList: true, subtree: true });
+      const F = st.floor = { cv: doc.createElement('canvas'), order: [], wrap: doc.createElement('div') };
+      F.wrap.className = 'rp-l rp-floor';
+      F.wrap.style.cssText = base.wrap.style.cssText;
+      delete F.wrap.dataset.act;
+      const b = floorBox(st, base);
+      F.cv.width = b[2];
+      F.cv.height = b[3];
+      F.cv.style.width = b[2] / st.dpr + 'px';
+      F.cv.style.height = b[3] / st.dpr + 'px';
+      F.wrap.appendChild(F.cv);
+      st.root.insertBefore(F.wrap, base.wrap);
+      F.eye = new view_.MutationObserver((l) => {
+        const seen = new Set(l.map((m) => m.target));
+        let any = false;
+        for (const p of F.order) if (p.flat && (seen.has(p.wrap) || seen.has(p.el))) { floorLift(st, p); any = true; }
+        F.eye.takeRecords();
+        if (any || l.length) floorSoon(st);
+      });
+      for (const p of Object.values(st.parts)) if (p.el.tagName === 'CANVAS') F.eye.observe(p.wrap, {
+        attributes: true,
+        attributeFilter: ['style', 'class', 'width', 'height'],
+        childList: true,
+        subtree: true
+      });
     }
     const F = st.floor, live = [], of = new Map(Object.values(st.parts).map((p) => [p.wrap, p])), full = [0, 0, F.cv.width, F.cv.height]; F.order = []; let later_ = false;
     for (const w of st.root.children) {
-      const p = of.get(w); if (!p) { if (w.classList.contains('rp-shade')) live.push([parseFloat(w.style.left) * st.dpr, parseFloat(w.style.top) * st.dpr, parseFloat(w.style.width) * st.dpr, parseFloat(w.style.height) * st.dpr]); continue; }
-      const c = p.el, cs = view_.getComputedStyle(c), ws = view_.getComputedStyle(w); let ok = c.tagName === 'CANVAS' && c.width > 0 && c !== p.cv && !(p.l.d3 && FLOOR_NOT.test(p.l.d3.kind)) && !p.l.clip && (p.lifts || 0) < 4 && w.children.length === 1;
+      const p = of.get(w);
+      if (!p) {
+        if (w.classList.contains('rp-shade')) live.push([parseFloat(w.style.left) * st.dpr, parseFloat(w.style.top) * st.dpr, parseFloat(w.style.width) * st.dpr, parseFloat(w.style.height) * st.dpr]);
+        continue;
+      }
+      const c = p.el, cs = view_.getComputedStyle(c), ws = view_.getComputedStyle(w);
+      let ok = c.tagName === 'CANVAS' && c.width > 0 && c !== p.cv && !(p.l.d3 && FLOOR_NOT.test(p.l.d3.kind)) && !p.l.clip && (p.lifts || 0) < 4 && w.children.length === 1;
       if (!ok && (cs.display === 'none' || c.tagName !== 'CANVAS' && !(c.innerHTML || '').trim())) continue;      // nothing to see
       const b = c.tagName === 'CANVAS' && c.width > 0 ? floorBox(st, p) : [parseFloat(w.style.left) * st.dpr, parseFloat(w.style.top) * st.dpr, parseFloat(w.style.width) * st.dpr, parseFloat(w.style.height) * st.dpr];
       for (const q of ok ? [cs, ws] : []) if (q.opacity !== '1' || q.transform !== 'none' || q.translate !== 'none' || q.scale !== 'none' || q.rotate !== 'none' || q.filter !== 'none' || q.mixBlendMode !== 'normal' || q.clipPath !== 'none' || (q.maskImage || 'none') !== 'none' || q.display === 'none') ok = false;
@@ -1547,20 +1947,36 @@
      own would have the whole player put together anew at every refresh of the screen: 60 times a second, on a MacBook Pro 120 */
   const frac = (t) => ((t % 1000) + 1000) % 1000 / 1000;
   function turnAll() {
-    for (const n of ['record', 'reelLHub', 'reelRHub']) { const p = stage.parts[n]; if (!p || !p.spin || !p.anim) continue; const a = (frac(p.anim.currentTime) * p.spin).toFixed(1); if (a !== p.shown) { p.shown = a; p.el.style.transform = `rotate(${a}deg)`; } }
+    for (const n of ['record', 'reelLHub', 'reelRHub']) {
+      const p = stage.parts[n];
+      if (!p || !p.spin || !p.anim) continue;
+      const a = (frac(p.anim.currentTime) * p.spin).toFixed(1);
+      if (a !== p.shown) { p.shown = a; p.el.style.transform = `rotate(${a}deg)`; }
+    }
   }
-  const ease = (k) => { let a = 0, b = 1, u = k; for (let i = 0; i < 18; i++) { u = (a + b) / 2; const x = 3 * u * (1 - u) * (1 - u) * .42 + 3 * u * u * (1 - u) * .58 + u * u * u; if (x < k) a = u; else b = u; } return u * u * (3 - 2 * u); };      // CSS's ease-in-out
+  // CSS's ease-in-out
+  const ease = (k) => {
+    let a = 0, b = 1, u = k;
+    for (let i = 0; i < 18; i++) { u = (a + b) / 2; const x = 3 * u * (1 - u) * (1 - u) * .42 + 3 * u * u * (1 - u) * .58 + u * u * u; if (x < k) a = u; else b = u; }
+    return u * u * (3 - 2 * u);
+  };
   function scrollAll() {
     for (const n of MARQUEES) {
       const p = stage.parts[n], m = p && p.anim && p.run; if (!m) continue;
-      const t = p.anim.currentTime / 1000 % m.T; if (t < m.hold && p.anim.currentTime > m.T * 1000 && p.anim.playState === 'running' && !view('playing')) p.anim.pause();      // with the music paused a line runs to its end once more, then stands at its start
+      // with the music paused a line runs to its end once more, then stands at its start
+      const t = p.anim.currentTime / 1000 % m.T; if (t < m.hold && p.anim.currentTime > m.T * 1000 && p.anim.playState === 'running' && !view('playing')) p.anim.pause();
       const k = t < m.hold ? 0 : t < m.hold + m.scroll ? ease((t - m.hold) / m.scroll) : t < m.T - m.back ? 1 : 1 - ease((t - m.T + m.back) / m.back);
-      const st = (p.l.marquee.step || 0) * stage.sc, x0 = m.a + (m.b - m.a) * k, x = Math.round((st ? Math.round(x0 / st) * st : x0) * stage.dpr) / stage.dpr; stand(p, !k);      // (dots stand still: a line on them goes from column to column)
+      // (dots stand still: a line on them goes from column to column)
+      const st = (p.l.marquee.step || 0) * stage.sc, x0 = m.a + (m.b - m.a) * k, x = Math.round((st ? Math.round(x0 / st) * st : x0) * stage.dpr) / stage.dpr;
+      stand(p, !k);
        if (x !== p.shown) { p.shown = x; p.el.style.transform = `translateX(${x}px)`; }
     }
   }
   const scrollOn = () => { if (view('playing')) for (const n of MARQUEES) { const p = stage.parts[n]; if (p && p.run && p.anim && p.anim.playState !== 'running') { p.anim.play(); kick(); } } };
-  const turning = () => { for (const n of ['record', 'reelLHub', 'reelRHub', ...MARQUEES]) { const p = stage.parts[n]; if (p && p.anim && p.anim.playState === 'running') return true; } return false; };
+  const turning = () => {
+    for (const n of ['record', 'reelLHub', 'reelRHub', ...MARQUEES]) { const p = stage.parts[n]; if (p && p.anim && p.anim.playState === 'running') return true; }
+    return false;
+  };
   // Lohr's record player: 45 turns a minute. The platter is heavy: it takes a second to come up to speed, and to come to rest
   function spinRecord() {
     const p = stage.parts.record, on = view('playing') || !!ui.wind; if (!p.anim) return;
@@ -1585,9 +2001,14 @@
       if (ui.wind) rate *= ui.wind.dir * (dat ? 40 : 9);
       else if (ui.cue && !thread) rate *= ui.cue.dir * (dat ? 40 : 9);
       else if (search) rate *= DATS.sdir * 40;
-      if (playing && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, rate, ui.wind ? 180 : S.condition === 'lived' ? 560 : 380);      // (a tired belt slips a little longer)      // the motor and flywheel take a moment to bring it up to speed
+      // (a tired belt slips a little longer)      // the motor and flywheel take a moment to bring it up to speed
+      if (playing && (p.anim.playState !== 'running' || p.goal === 0)) rampReel(p, rate, ui.wind ? 180 : S.condition === 'lived' ? 560 : 380);
       else if (!playing && p.anim.playState === 'running' && p.goal !== 0) rampReel(p, 0, 240);                      // the brake stops it a little faster
-      else if (playing && !p.ramping && Math.abs(rate - p.rate) / Math.max(0.01, Math.abs(p.rate)) > 0.03) { p.rate = rate; p.goal = rate; try { p.anim.updatePlaybackRate(rate); } catch (e) { p.anim.playbackRate = rate; } }
+      else if (playing && !p.ramping && Math.abs(rate - p.rate) / Math.max(0.01, Math.abs(p.rate)) > 0.03) {
+        p.rate = rate;
+        p.goal = rate;
+        try { p.anim.updatePlaybackRate(rate); } catch (e) { p.anim.playbackRate = rate; }
+      }
     });
   }
   // lived-in: wow. An old belt and capstan never hold speed quite steady; both reels drift a little faster and slower together
@@ -1636,7 +2057,13 @@
   }
   // while music plays the drums move on the one clock, so that they never ask the screen for pictures of their own
   function rollDrums(now) {
-    for (let i = 0; i < 5; i++) { const p = stage.parts['drum' + i], m = p && p.roll; if (!m) continue; const u = Math.min(1, (now - m.t) / 300), k = 1 - (1 - u) ** 3 * (1 + .6 * u); if (u >= 1) p.roll = null; p.el.style.transform = `translateY(${(-(m.a + (m.b - m.a) * k) * m.dh * stage.sc).toFixed(2)}px)`; }
+    for (let i = 0; i < 5; i++) {
+      const p = stage.parts['drum' + i], m = p && p.roll;
+      if (!m) continue;
+      const u = Math.min(1, (now - m.t) / 300), k = 1 - (1 - u) ** 3 * (1 + .6 * u);
+      if (u >= 1) p.roll = null;
+      p.el.style.transform = `translateY(${(-(m.a + (m.b - m.a) * k) * m.dh * stage.sc).toFixed(2)}px)`;
+    }
   }
   /* long titles scroll: pause, glide to the end, pause, glide back (the browser runs it) */
   function updateMarquee() {
@@ -1654,7 +2081,11 @@
     p.el.style.transform = p.el.style.willChange = '';
     // measure the line as it is drawn (fonts, capitals, letter spacing all included) against the window it shows through
     let tl = Infinity, tr = -Infinity;
-    for (const t of p.el.querySelectorAll('text, use')) { if (t.closest('[filter]')) continue; const r = t.getBoundingClientRect(); if (r.width) { tl = Math.min(tl, r.left); tr = Math.max(tr, r.right); } }
+    for (const t of p.el.querySelectorAll('text, use')) {
+      if (t.closest('[filter]')) continue;
+      const r = t.getBoundingClientRect();
+      if (r.width) { tl = Math.min(tl, r.left); tr = Math.max(tr, r.right); }
+    }
     const wr = p.wrap.getBoundingClientRect();
     if (!isFinite(tl) || !wr.width) return;           // not drawn yet: try again on the next refresh
     p.mq = key;
@@ -1677,12 +2108,21 @@
     if (p.l.digital) dialDot(); else p.el.style.transform = `translateX(${(-ST.x * dialK() * stage.sc).toFixed(2)}px)`;
     const fly = ['flySkirt', 'flyPointer'].map((n) => stage.parts[n]);
     const ang = 20 + ST.x / RPE.STATION * 120;
-    fly.forEach((f) => { if (f) { f.el.style.transition = 'none'; f.el.style.transformOrigin = `${f.l.origin[0] * stage.sc}px ${f.l.origin[1] * stage.sc}px`; f.el.style.transform = `rotate(${ang.toFixed(2)}deg)`; } });
+    fly.forEach((f) => {
+      if (f) {
+        f.el.style.transition = 'none';
+        f.el.style.transformOrigin = `${f.l.origin[0] * stage.sc}px ${f.l.origin[1] * stage.sc}px`;
+        f.el.style.transform = `rotate(${ang.toFixed(2)}deg)`;
+      }
+    });
   }
 
   // a fluorescent dial has no moving parts: the bright dot in its row goes from dot to dot, at most twelve times a second
   function dialDot() {
-    const d = stage.parts.dialDot; if (!d) return; const [n, w, step] = d.l.steps, at = Math.round((n - 1) / 2 + (ST.x / RPE.STATION - nearest()) * step / w), now = performance.now(); if (at === d.at) return;
+    const d = stage.parts.dialDot;
+    if (!d) return;
+    const [n, w, step] = d.l.steps, at = Math.round((n - 1) / 2 + (ST.x / RPE.STATION - nearest()) * step / w), now = performance.now();
+    if (at === d.at) return;
     if (now - (d.t || 0) < 82) { cancel(d.late); d.late = later(() => { if (stage && stage.parts.dialDot === d) dialDot(); }, 90); return; }
     d.at = at; d.t = now; d.el.style.transform = `translateX(${(at * w * stage.sc).toFixed(2)}px)`;
   }
@@ -1690,7 +2130,9 @@
   /* one frame loop, run only while something needs it */
   let rafOn = false, lastFrame = 0, fps = 0, frames = 0, fpsT = 0;
   const metered = () => S.form === 'M' || S.form === 'L' || !!(stage && (stage.parts.needle0 || stage.parts.bars));      // is there a meter to move (some of the small ones have one too)
-  function wantFrames() { return !!stage && visible && (metered() && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy() || turning()); }
+  function wantFrames() {
+    return !!stage && visible && (metered() && (performance.now() - VIS.powerOn < 1600 || view('playing') || !!(VIS.df && VIS.df.some((v) => v > .008)) || !!(VIS.dl && VIS.dl.some((v) => v > -36)) || !!(VIS.pk && stage.parts.bars && VIS.pk.some((v) => v > -36))) || ST.mode !== 'rest' || !!ui.wind || datBusy() || turning());
+  }
   /* the frame loop runs in the window the player is shown in. If the player moves to the floating window, or the window
      it was running in stops giving frames (hidden behind other windows), a new loop starts in the right one */
   let loopWin = null, loopId = 0, lastTick = 0;
@@ -1744,7 +2186,13 @@
       // the needle: integrate in small steps so a slow frame does not make it jump
       let x = VIS.df[i], v = VIS.v[i];
       const goal = live0 ? RPE.vuFrac(tg[i]) : 0, n = Math.max(1, Math.ceil(dt / .004)), h = dt / n;
-      for (let k = 0; k < n; k++) { const a = VU_W * VU_W * (goal - x) - 2 * VU_Z * VU_W * v; v += a * h; x += v * h; if (x < 0) { x = 0; v = Math.abs(v) * .25; } if (x > 1.04) { x = 1.04; v = -Math.abs(v) * .3; } }
+      for (let k = 0; k < n; k++) {
+        const a = VU_W * VU_W * (goal - x) - 2 * VU_Z * VU_W * v;
+        v += a * h;
+        x += v * h;
+        if (x < 0) { x = 0; v = Math.abs(v) * .25; }
+        if (x > 1.04) { x = 1.04; v = -Math.abs(v) * .3; }
+      }
       VIS.df[i] = x; VIS.v[i] = v; VIS.lv[i] = x > .004 ? 20 * Math.log10(x) + 3 : -45;
       // the bar meter's own reading: instant rise, steady fall
       const tb = live0 ? tg[i] : -40;      // silence lights nothing
@@ -1752,13 +2200,21 @@
       if (VIS.dl[i] >= VIS.pk[i]) { VIS.pk[i] = VIS.dl[i]; VIS.pkT[i] = now; } else if (now - VIS.pkT[i] > 1200) VIS.pk[i] -= dt * 14;
     }
     // Vectonic's deck: its display is electronic and is renewed on every second frame, between two turns of the reels on the other side
-    if (bars) { bars.dt = (bars.dt || 0) + dt; if (frames % 2 === 0 || bars.dt > .09 || !stage.parts.reelLHub || !view('playing') || now - VIS.powerOn < 900) { drawBars(bars, bars.dt); bars.dt = 0; } }
-    const sp = stage.parts.spec; if (sp) { sp.dt = (sp.dt || 0) + dt; if (frames % 2 === 0 || sp.dt > .09) { drawSpec(sp, now, sp.dt); sp.dt = 0; } }      // an analyser's display is renewed 15 times a second, between the reels' own turns
+    if (bars) {
+      bars.dt = (bars.dt || 0) + dt;
+      if (frames % 2 === 0 || bars.dt > .09 || !stage.parts.reelLHub || !view('playing') || now - VIS.powerOn < 900) { drawBars(bars, bars.dt); bars.dt = 0; }
+    }
+    // an analyser's display is renewed 15 times a second, between the reels' own turns
+    const sp = stage.parts.spec; if (sp) { sp.dt = (sp.dt || 0) + dt; if (frames % 2 === 0 || sp.dt > .09) { drawSpec(sp, now, sp.dt); sp.dt = 0; } }
     // (beside Lohr's turning record, a whole player's width away, on every second frame, and then one refresh of the screen after the record:
     // whatever changes in the same frame has everything between it drawn anew too)
     if (ptr && ptr.l.pointer && !(stage.parts.record && frames % 2 && view('playing'))) {      // from the meter's own stop at the left to +3
       const f = clamp(Math.max(VIS.df[0], VIS.df[1]), 0, 1.02), x = (f * ptr.l.pointer.span * stage.sc).toFixed(1);
-      if (ptr.x !== x) { ptr.x = x; const put = () => { ptr.el.style.transform = `translateX(${x}px)`; }; if (stage.parts.record && view('playing')) (doc.defaultView || window).requestAnimationFrame(put); else put(); }
+      if (ptr.x !== x) {
+        ptr.x = x;
+        const put = () => { ptr.el.style.transform = `translateX(${x}px)`; };
+        if (stage.parts.record && view('playing')) (doc.defaultView || window).requestAnimationFrame(put); else put();
+      }
     }
     for (let i = 0; i < 2; i++) {
       const p = stage.parts['needle' + i]; if (!p) continue;
@@ -1820,7 +2276,10 @@
     const p = stage && S.model === 'dat' && stage.parts.mouthTape, goal = view('playing') ? 1 : 0; if (MOUTH.t || !p || MOUTH.v === goal) return;
     const step = () => {
       MOUTH.t = null; const q = stage && stage.parts.mouthTape; if (!q) return; const to = view('playing') ? 1 : 0, d = calm() ? 1 : .07;
-      MOUTH.v = to > MOUTH.v ? Math.min(1, MOUTH.v + d) : Math.max(0, MOUTH.v - d); const [y, k, d3] = q.l.mouth, s = `<g transform="translate(0 ${y}) scale(${k})">${RPE.datMouth(easeIO(MOUTH.v), d3)}</g>`; q.el.innerHTML = s; q.svg = s;
+      MOUTH.v = to > MOUTH.v ? Math.min(1, MOUTH.v + d) : Math.max(0, MOUTH.v - d);
+      const [y, k, d3] = q.l.mouth, s = `<g transform="translate(0 ${y}) scale(${k})">${RPE.datMouth(easeIO(MOUTH.v), d3)}</g>`;
+      q.el.innerHTML = s;
+      q.svg = s;
       if (MOUTH.v !== to) MOUTH.t = setTimeout(() => safe('mouth', step), 34);
     }; step();
   }
@@ -1857,12 +2316,16 @@
   }
   function frameDat(now, dt, even) {
     if (!datOn()) return;
-    const p = stage.parts, g = datGoal(), heard = now - (SFX.pressAt || 0) < 1500, was = [DATS.load, DATS.spin, DATS.pin], search = datSearch();
+    const p = stage.parts, g = datGoal(), heard = now - (SFX.pressAt || 0) < 1500, search = datSearch();
     if (view('playing') || ui.doorOpen) DATS.idleAt = now;
     if (calm()) { const on = g.playing || g.hold; DATS.load = DATS.spin = on ? 1 : 0; DATS.pin = g.playing && !search ? 1 : 0; }
     else if (g.playing) {
       if (DATS.spin < 1) { if (DATS.spin === 0 && heard) sound('dat', 'datSpinUp'); DATS.spin = Math.min(1, DATS.spin + dt / 1.2); }
-      if (DATS.spin > .55 && DATS.load < 1 && now >= (DATS.seatAt || 0)) { if (DATS.load === 0 && heard) sound('dat', 'datLoad'); DATS.load = Math.min(1, DATS.load + dt / 1.4); if (DATS.load === 1 && heard) sound('dat', 'datSeat'); }
+      if (DATS.spin > .55 && DATS.load < 1 && now >= (DATS.seatAt || 0)) {
+        if (DATS.load === 0 && heard) sound('dat', 'datLoad');
+        DATS.load = Math.min(1, DATS.load + dt / 1.4);
+        if (DATS.load === 1 && heard) sound('dat', 'datSeat');
+      }
       if (DATS.load >= 1 && DATS.spin >= 1 && !search) { if (DATS.pin === 0 && heard) sound('dat', 'datPinch'); DATS.pin = Math.min(1, DATS.pin + dt / .22); }
       else { if (DATS.pin === 1 && heard) sound('dat', 'datUnpinch'); DATS.pin = Math.max(0, DATS.pin - dt / .12); }
     } else {
@@ -1875,7 +2338,9 @@
       }
     }
     // the tape, the posts and the roller
-    const ld = easeIO(DATS.load), prog = live.durMs ? Math.round(clamp(posNow() / live.durMs, 0, 1) * 100) / 100 : 0, key = (Math.round(ld * 400) * 100 + Math.round(DATS.pin * 40)) * 1000 + prog * 100;
+    const ld = easeIO(DATS.load),
+      prog = live.durMs ? Math.round(clamp(posNow() / live.durMs, 0, 1) * 100) / 100 : 0,
+      key = (Math.round(ld * 400) * 100 + Math.round(DATS.pin * 40)) * 1000 + prog * 100;
     if (p.datMech && key !== DATS.lastLoad) { DATS.lastLoad = key; const svg = RPE.datMech(ld, DATS.pin, prog, !!p.post0); p.datMech.el.innerHTML = svg; p.datMech.svg = svg;
       if (p.post0) { const at = RPE.datPlaces(ld, DATS.pin); for (const n in at) { const q = p[n]; if (q) { q.l.at = at[n]; placePart(q, q.l); } }
         const g = p.gears, n = RPE.datGear(ld); if (g && g.gt !== n && !stage.busy) { g.l.turn = n; paint3d(stage, g, g.l); } } }
@@ -1902,7 +2367,11 @@
     if (bl) { const o = (1 - vis).toFixed(2); if (bl.el.style.opacity !== o) bl.el.style.opacity = o; }
     // switched on: every segment lights for a moment
     const t = p.datTest && p.datTest.el.querySelector('[data-test]');
-    if (t) { const on = !calm() && now - VIS.powerOn < 900; if (t.on3 !== on) { t.on3 = on; t.setAttribute('opacity', on ? '1' : '0'); p.datTest.el.style.display = on ? '' : 'none'; } }      // (hidden outright: unseen, it would still be laid over the screen in every frame)
+    // (hidden outright: unseen, it would still be laid over the screen in every frame)
+    if (t) {
+      const on = !calm() && now - VIS.powerOn < 900;
+      if (t.on3 !== on) { t.on3 = on; t.setAttribute('opacity', on ? '1' : '0'); p.datTest.el.style.display = on ? '' : 'none'; }
+    }
     // the lamps and words that follow the transport (LOAD, LOADING), and the reels, change only at the steps between
     const cat = DATS.load <= 0 ? 0 : DATS.load < 1 ? 1 : DATS.pin < 1 ? 2 : 3;
     if (cat !== DATS.cat || search !== !!DATS.wasSearch) { DATS.cat = cat; DATS.wasSearch = search; sync(); updateReels(); }
@@ -1973,8 +2442,19 @@
       if (s.uri === live.ctx || (S.source === 2 && s.uri === live.track.uri)) return;
       if (S.source === 3 && ST.radioSeed === s.uri && ST.radioCtx === live.ctx) return;
       ST.lastPlayed = s.uri; const q = ST.pending;
-      (s.radio ? startRadio(s.uri).then((u) => { if (u) { ST.radioSeed = s.uri; later(() => { ST.radioCtx = sp.contextUri(); refresh(true); }, 1200); } return !!u; }) : sp.playUri(s.uri)).then((ok) => {
-        if (!ok && S.source === 3) { caps.radio = false; S.source = 0; save(); sp.notify('Retro Player: this Spotify does not offer radio here, so the Radio position is taken off'); ST.mode = 'rest'; ensureStations().then(() => buildAndSwap(false)); return; }
+      (s.radio ? startRadio(s.uri).then((u) => {
+        if (u) { ST.radioSeed = s.uri; later(() => { ST.radioCtx = sp.contextUri(); refresh(true); }, 1200); }
+        return !!u;
+      }) : sp.playUri(s.uri)).then((ok) => {
+        if (!ok && S.source === 3) {
+          caps.radio = false;
+          S.source = 0;
+          save();
+          sp.notify('Retro Player: this Spotify does not offer radio here, so the Radio position is taken off');
+          ST.mode = 'rest';
+          ensureStations().then(() => buildAndSwap(false));
+          return;
+        }
         if (!ok) { sp.notify('Retro Player: Spotify did not start ' + s.name); if (q) tuneGiveUp(q); return; }
         if (q) q.t = later(() => safe('tune', () => tuneGiveUp(q)), 4000);
       });
@@ -1985,7 +2465,10 @@
     if (S.form !== 'L') return;
     if (!sourceOk(S.source)) S.source = 0;
     await loadStations(S.source, force);
-    if (ST.mode === 'rest') { const h = pendingIndex(), i = h >= 0 ? h : tunedIndex();      /* a station just tuned holds, also when the player is changed before Spotify confirms */ ST.x = (i >= 0 ? i : nearest()) * RPE.STATION; }
+    if (ST.mode === 'rest') {
+      const h = pendingIndex(), i = h >= 0 ? h : tunedIndex();      /* a station just tuned holds, also when the player is changed before Spotify confirms */
+      ST.x = (i >= 0 ? i : nearest()) * RPE.STATION;
+    }
     sync(); updateDial();
   }
 
@@ -2015,7 +2498,13 @@
         else if (what === 'tapepick') { const L = tapeList(); let i = L.indexOf(tapeNow()); i = (i + +val + L.length) % L.length; S.tapePick[S.model] = L[i]; S.tape = 'pick'; refresh(true); }
         else if (what === 'screen') { S.screen = val; save(); setLook({}); }
         else if (what === 'condition') { S.condition = val; save(); setLook({}); }
-        else if (what === 'd3') { S.d3 = val === 'on'; if (!S.d3) later(() => { if (!S.d3 && D3) { D3.drop(); PICS.clear(); picsB = 0; AHEAD.clear(); } }, 3000); ui.fadeNext = true; save(); setLook({}); }
+        else if (what === 'd3') {
+          S.d3 = val === 'on';
+          if (!S.d3) later(() => { if (!S.d3 && D3) { D3.drop(); PICS.clear(); picsB = 0; AHEAD.clear(); } }, 3000);
+          ui.fadeNext = true;
+          save();
+          setLook({});
+        }
         else if (what === 'legs') { S.legs = val === 'on'; save(); setLook({}, true); }      // the window grows or shrinks by the feet      // wear is its own layer: the player is rebuilt
         save(); sound('small');
         if (stage && S.drawer) fillDrawer();
@@ -2024,22 +2513,50 @@
       case 'lamp': { const val = a.split(':')[2]; if (!LAMP[v] || !(val in LAMP[v])) return; S.lamp[v] = val; save(); sound('small'); relight(); if (stage && S.drawer) fillDrawer(); return; }
       case 'tab': ui.drTab = v; if (stage && S.drawer) fillDrawer(); return;
       case 'switch': { const pv = a.split(':')[2]; return switchAct(v, ev, pv != null ? +pv : null); }      // a latching button names its position
-      case 'mat': return setLook({ mat: v });
       case 'model': if (!MODELS[v] || v === S.model) { closeShowroom(); return; } return setLook({ model: v }, true);
       case 'look': { const [, md, i] = a.split(':'); if (!MODELS[md]) return; if (md === S.model && +i === (S.cw[md] || 0)) { closeShowroom(); return; } return setLook({ model: md, cw: +i }, true); }
       case 'showroom': return S.form === 'M' || S.form === 'L' ? toggleShowroom() : toggleDrawer();
       case 'cw': { const n = v === 'next' ? ((S.cw[S.model] || 0) + 1) % RPE.CW[S.model].length : +v; if (n === (S.cw[S.model] || 0)) return; sound('small'); return setLook({ cw: n }, true); }
       case 'player': { const n = MODEL_ORDER[(MODEL_ORDER.indexOf(S.model) + 1) % MODEL_ORDER.length]; sound('small'); return setLook({ model: n }, true); }
-      case 'vol': { const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1); live.vol = nv; ui.volHoldUntil = performance.now() + 900; ui.volShowUntil = performance.now() + 1600; sp.setVolume(nv); later(() => refresh(true), 1650); return refresh(true); }
-      case 'tape': { const st = stations()[+v]; if (!st) return; sound('door', 'close'); ui.library = false; doorAnim(false); if (S.drawer) toggleDrawer(); startMusic(() => sp.playUri(st.uri)); return; }
-      case 'light': return setLook({ light: v });
+      case 'vol': {
+        const nv = clamp(view('vol') + (v === '+' ? 0.05 : -0.05), 0, 1);
+        live.vol = nv;
+        ui.volHoldUntil = performance.now() + 900;
+        ui.volShowUntil = performance.now() + 1600;
+        sp.setVolume(nv);
+        later(() => refresh(true), 1650);
+        return refresh(true);
+      }
+      case 'tape': {
+        const st = stations()[+v];
+        if (!st) return;
+        sound('door', 'close');
+        ui.library = false;
+        doorAnim(false);
+        if (S.drawer) toggleDrawer();
+        startMusic(() => sp.playUri(st.uri));
+        return;
+      }
       case 'size': {
         const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1);
         if (v === '+' && SIZES[j] > maxSize()) { sp.notify('Retro Player: that is the largest size this screen allows'); return; }
         if (j === i) return;
         // in the app the button stays under the pointer while the player grows or shrinks round it, so it can be pressed again and again
-        const at = () => { const e = APP && root && root.querySelector(`[data-act="size:${v}"]`), b = e && e.getBoundingClientRect(); return b && b.width ? [pip.screenX + b.x + b.width / 2, pip.screenY + b.y + b.height / 2] : null; }, was = S.drawer && !looking ? at() : null;
-        setLook({ size: SIZES[j] }).then(() => { const now = was && S.drawer && at(); if (now) try { const dx = Math.round(was[0] - now[0]), dy = Math.round(was[1] - now[1]), f = ui.drawerFrom; pip.moveTo(pip.screenX + dx, pip.screenY + dy); if (f) ui.drawerFrom = [f[0] + dx, f[1] + dy]; keepOnScreen(); } catch (e) {} }); return;
+        const at = () => {
+          const e = APP && root && root.querySelector(`[data-act="size:${v}"]`), b = e && e.getBoundingClientRect();
+          return b && b.width ? [pip.screenX + b.x + b.width / 2, pip.screenY + b.y + b.height / 2] : null;
+        },
+          was = S.drawer && !looking ? at() : null;
+        setLook({ size: SIZES[j] }).then(() => {
+          const now = was && S.drawer && at();
+          if (now) try {
+            const dx = Math.round(was[0] - now[0]), dy = Math.round(was[1] - now[1]), f = ui.drawerFrom;
+            pip.moveTo(pip.screenX + dx, pip.screenY + dy);
+            if (f) ui.drawerFrom = [f[0] + dx, f[1] + dy];
+            keepOnScreen();
+          } catch (e) {}
+        });
+        return;
       }
       case 'close': return hide();
       case 'shade': if (S.form !== 'Z') { S.shadeFrom = S.form; } return setLook({ form: 'Z' });
@@ -2053,7 +2570,14 @@
       case 'preset': if (+v < stations().length) glideTo(+v); return;
       case 'tune': return glideTo(nearest() + (v === '+' ? 1 : -1));
       case 'radio': return radioAct();
-      case 'dev': { const d = (DEV.list || []).find((x) => x.id === a.slice(4)); if (!d || d.active) return; transferTo(d.id).then((ok) => { if (!ok) sp.notify('Retro Player: Spotify did not switch to ' + d.name); later(loadDevices, 900); }); DEV.list.forEach((x) => (x.active = x.id === d.id)); if (stage) fillDrawer(); return; }
+      case 'dev': {
+        const d = (DEV.list || []).find((x) => x.id === a.slice(4));
+        if (!d || d.active) return;
+        transferTo(d.id).then((ok) => { if (!ok) sp.notify('Retro Player: Spotify did not switch to ' + d.name); later(loadDevices, 900); });
+        DEV.list.forEach((x) => (x.active = x.id === d.id));
+        if (stage) fillDrawer();
+        return;
+      }
     }
   }
   // Technix: a skip is a search at speed for the next start mark, heard and seen as a short whirr of the reels
@@ -2120,12 +2644,18 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     if (which === 'shuffle') {
       if (live.locked.includes('shuffle')) return;
       if (pos == null) pos = (view('shuffle') + 1) % 3;
-      if (pos === 2 && caps.smart === false) { pos = posIn == null && cur === 1 ? 0 : 1; if (!ui.smartNoted) { ui.smartNoted = true; sp.notify('Retro Player: Spotify does not let the player switch on smart shuffle here'); } }
+      if (pos === 2 && caps.smart === false) {
+        pos = posIn == null && cur === 1 ? 0 : 1;
+        if (!ui.smartNoted) { ui.smartNoted = true; sp.notify('Retro Player: Spotify does not let the player switch on smart shuffle here'); }
+      }
       if (pos === cur) return;
       setOpt('shuffle', pos, 2600); let ok = sp.setShuffleMode(pos);
       if (pos === 2 && !ok) { caps.smart = false; buildAndSwap(false); pos = 1; setOpt('shuffle', 1, 2600); ok = sp.setShuffleMode(1); }
       const tok = ui.shufTok = (ui.shufTok || 0) + 1;      // a newer choice cancels this check
-      if (pos === 2) later(() => { if (ui.shufTok !== tok) return; if (sp.shuffleMode() !== 2) { caps.smart = false; delete opt.shuffle; if (sp.shuffleMode() === 0) sp.setShuffleMode(1); refresh(true); } else caps.smart = true; }, 2200);
+      if (pos === 2) later(() => {
+        if (ui.shufTok !== tok) return;
+        if (sp.shuffleMode() !== 2) { caps.smart = false; delete opt.shuffle; if (sp.shuffleMode() === 0) sp.setShuffleMode(1); refresh(true); } else caps.smart = true;
+      }, 2200);
       else if (!ok) delete opt.shuffle;
     } else {
       if (pos === cur) return;
@@ -2168,8 +2698,14 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       const lid = p.datLid, mech2 = p.datMech;
       if (lid) { lid.el.style.transition = fast ? 'none' : `${lid.l.d3 ? 'opacity' : 'transform'} .32s cubic-bezier(.4,0,.4,1) ${open ? delay + .12 : .36}s`; placePart(lid, lid.l); }
       // brought forward, the cassette hides the posts that stand in its mouth
-      if (mech2) { mech2.el.style.transition = fast ? 'none' : `clip-path .01s linear ${open ? delay + .3 : .7}s`; mech2.el.style.clipPath = open ? `inset(${((RPE.DG.casY + RPE.DAT.H * RPE.DG.casK + .6 - RPE.DG.win[1]) * RPE.BAY[0] * sc).toFixed(1)}px 0 0 0)` : 'inset(0 0 0 0)'; }
-      for (const n of ['post0', 'post1', 'roller']) { const q = p[n]; if (q) { q.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? delay + .3 : .66}s`; q.wrap.style.opacity = open ? '0' : '1'; } }
+      if (mech2) {
+        mech2.el.style.transition = fast ? 'none' : `clip-path .01s linear ${open ? delay + .3 : .7}s`;
+        mech2.el.style.clipPath = open ? `inset(${((RPE.DG.casY + RPE.DAT.H * RPE.DG.casK + .6 - RPE.DG.win[1]) * RPE.BAY[0] * sc).toFixed(1)}px 0 0 0)` : 'inset(0 0 0 0)';
+      }
+      for (const n of ['post0', 'post1', 'roller']) {
+        const q = p[n];
+        if (q) { q.wrap.style.transition = fast ? 'none' : `opacity .08s linear ${open ? delay + .3 : .66}s`; q.wrap.style.opacity = open ? '0' : '1'; }
+      }
       if (st.d3door) drawHubs(st, true);
       if (!open && !fast) DATS.seatAt = performance.now() + 800;      // the posts wait until the tray is down and the lid is up
       kick(); return;
@@ -2186,7 +2722,13 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     for (const n of DOOR_PARTS) { const q = p[n]; if (q) swing(q); }
     // what is cut to its frame would be drawn coarsely once tilted: while the door is open the line of text stands at its start, cut by its own drawing instead
     const cut = Object.values(p).filter((q) => q.wrap.classList.contains('clip') && (q === door || DOOR_PARTS.includes(q.l.name)));
-    cancel(st.tiltT); if (open) for (const q of cut) { q.tilt = true; if (q.anim && q.l.marquee) { q.anim.cancel(); q.anim = null; q.el.style.transform = ''; stand(q, true); } q.wrap.style.overflow = 'visible'; if (q !== door) q.el.style.overflow = 'hidden'; }
+    cancel(st.tiltT);
+    if (open) for (const q of cut) {
+      q.tilt = true;
+      if (q.anim && q.l.marquee) { q.anim.cancel(); q.anim = null; q.el.style.transform = ''; stand(q, true); }
+      q.wrap.style.overflow = 'visible';
+      if (q !== door) q.el.style.overflow = 'hidden';
+    }
     else st.tiltT = later(() => { for (const q of cut) { q.tilt = false; q.mq = null; q.wrap.style.overflow = q.el.style.overflow = ''; marqueeOf(q); } }, fast ? 0 : 420);
     // tilted forward, the door's face turns down from the light above: a shade over all of it. (A filter would do it too, but makes the browser redraw what is tilted in coarse steps)
     const sh = st.shade; if (sh) { swing(sh); sh.wrap.style.transition = fast ? 'none' : `${tr}, opacity ${open ? mech.open : mech.close}`; sh.wrap.style.opacity = open ? '.2' : '0'; }
@@ -2263,7 +2805,13 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     if (k === 'knob' && v === 'vol' || k === 'wheel') { drag.kind = 'vol'; ui.knob = { active: true, v: view('vol'), v0: view('vol') };
       // taken by its rim, a knob turns with the finger, as a real one does; taken near its middle, up or right is louder
       const b = el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, rr = Math.min(b.width, b.height) / 2;
-      drag.turn = k === 'knob' && rr >= 16 && Math.hypot(ev.clientX - cx, ev.clientY - cy) > rr * .5 ? { cx, cy, a: Math.atan2(ev.clientY - cy, ev.clientX - cx), sum: 0, sweep: (S.model === 'bauhaus' && S.form === 'M' ? 300 : 270) / 180 * Math.PI } : null;
+      drag.turn = k === 'knob' && rr >= 16 && Math.hypot(ev.clientX - cx, ev.clientY - cy) > rr * .5 ? {
+        cx,
+        cy,
+        a: Math.atan2(ev.clientY - cy, ev.clientX - cx),
+        sum: 0,
+        sweep: (S.model === 'bauhaus' && S.form === 'M' ? 300 : 270) / 180 * Math.PI
+      } : null;
       return; }
     if (k === 'knob' && v === 'tune' || k === 'dial') {
       drag.kind = 'tune'; drag.x0 = ST.x; drag.lastX = ev.clientX; drag.lastY = ev.clientY; drag.lastT = performance.now(); drag.vel = 0; ST.mode = 'drag';
@@ -2281,7 +2829,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       return;
     }
     if (k === 'key') { if (live.locked.includes(v)) return; drag.kind = 'key'; ui.pressed = v; sync(); sound('press', v); return; }
-    drag.kind = 'button'; sound(k === 'vol' && (S.model === 'black84' || S.model === 'dat') ? 'press' : 'small', v);      // the window and drawer buttons are small tactile switches; Vectonic's volume keys are soft keys
+    // the window and drawer buttons are small tactile switches; Vectonic's volume keys are soft keys
+    drag.kind = 'button'; sound(k === 'vol' && (S.model === 'black84' || S.model === 'dat') ? 'press' : 'small', v);
   }
   function onMove(ev) {
     if (!drag.active || ev.pointerId !== drag.id) return;
@@ -2291,7 +2840,16 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     else if (drag.kind === 'seek') seekPreview(ev);
     else if (drag.kind === 'vol') {
       const q = drag.turn; let v = ui.knob.v0 + (dx - dy) / 160;
-      if (q) { const a = Math.atan2(ev.clientY - q.cy, ev.clientX - q.cx); if (Math.hypot(ev.clientX - q.cx, ev.clientY - q.cy) > 5) { let d = a - q.a; d -= Math.round(d / 2 / Math.PI) * 2 * Math.PI; q.sum = clamp(q.sum + d, -ui.knob.v0 * q.sweep, (1 - ui.knob.v0) * q.sweep); q.a = a; } v = ui.knob.v0 + q.sum / q.sweep; }
+      if (q) {
+        const a = Math.atan2(ev.clientY - q.cy, ev.clientX - q.cx);
+        if (Math.hypot(ev.clientX - q.cx, ev.clientY - q.cy) > 5) {
+          let d = a - q.a;
+          d -= Math.round(d / 2 / Math.PI) * 2 * Math.PI;
+          q.sum = clamp(q.sum + d, -ui.knob.v0 * q.sweep, (1 - ui.knob.v0) * q.sweep);
+          q.a = a;
+        }
+        v = ui.knob.v0 + q.sum / q.sweep;
+      }
       v = clamp(v, 0, 1);
       setVolumeThrottled(v);
     } else if (drag.kind === 'tune') {
@@ -2319,7 +2877,12 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     try { root.releasePointerCapture(ev.pointerId); } catch (e) {}
     const k = drag.kind; drag.kind = null;
     if (k === 'window') return WIN.dragEnd(ev);
-    if (k === 'switch') { if (drag.swPos != null) { switchAct(drag.sw, ev, +drag.swPos); return; } const p = switchPos(drag.sw, ev); switchAct(drag.sw, ev, p != null && drag.moved ? p : null); return; }
+    if (k === 'switch') {
+      if (drag.swPos != null) { switchAct(drag.sw, ev, +drag.swPos); return; }
+      const p = switchPos(drag.sw, ev);
+      switchAct(drag.sw, ev, p != null && drag.moved ? p : null);
+      return;
+    }
     if (k === 'seek') {
       if (!ui.seek) return;
       const pos = ui.seek.pos; ui.seek = null;
@@ -2344,7 +2907,14 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       cancel(drag.holdTimer);
       const n = drag.act.split(':')[1];
       ui.pressed = null; sound('release', n);
-      if (drag.wound && ui.wind) { const pos = ui.wind.pos; ui.wind = null; opt.posMs = { v: pos, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(pos); drag.wound = false; return refresh(true); }
+      if (drag.wound && ui.wind) {
+        const pos = ui.wind.pos;
+        ui.wind = null;
+        opt.posMs = { v: pos, t0: performance.now(), until: performance.now() + 1500 };
+        sp.seek(pos);
+        drag.wound = false;
+        return refresh(true);
+      }
       if (drag.el.contains(hitTest(ev))) keyAct(n); else sync();
       return;
     }
@@ -2360,9 +2930,28 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   function onWheel(ev) {
     const el = ev.target.closest && ev.target.closest('[data-act]'); if (!el || ev.ctrlKey) return;
     const a = el.dataset.act;
-    if (a === 'knob:vol' || a === 'wheel:vol') { ev.preventDefault(); const v = clamp(view('vol') + (ev.deltaY < 0 ? 0.04 : -0.04), 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; setVolumeThrottled(v); flushVolume(); refresh(true); }
-    else if (a === 'seek' && live.canSeek && live.durMs) { ev.preventDefault(); const pos = clamp(posNow() + (ev.deltaY + ev.deltaX > 0 ? -5000 : 5000), 0, live.durMs - 500); opt.posMs = { v: pos, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(pos); refresh(true); }
-    else if (a === 'dial' || a === 'knob:tune') { ev.preventDefault(); ST.mode = 'settle'; ST.target = clamp(nearest() + (ev.deltaY + ev.deltaX > 0 ? 1 : -1), 0, Math.max(0, stations().length - 1)) * RPE.STATION; kick(); }
+    if (a === 'knob:vol' || a === 'wheel:vol') {
+      ev.preventDefault();
+      const v = clamp(view('vol') + (ev.deltaY < 0 ? 0.04 : -0.04), 0, 1);
+      live.vol = v;
+      ui.volHoldUntil = performance.now() + 900;
+      setVolumeThrottled(v);
+      flushVolume();
+      refresh(true);
+    }
+    else if (a === 'seek' && live.canSeek && live.durMs) {
+      ev.preventDefault();
+      const pos = clamp(posNow() + (ev.deltaY + ev.deltaX > 0 ? -5000 : 5000), 0, live.durMs - 500);
+      opt.posMs = { v: pos, t0: performance.now(), until: performance.now() + 1500 };
+      sp.seek(pos);
+      refresh(true);
+    }
+    else if (a === 'dial' || a === 'knob:tune') {
+      ev.preventDefault();
+      ST.mode = 'settle';
+      ST.target = clamp(nearest() + (ev.deltaY + ev.deltaX > 0 ? 1 : -1), 0, Math.max(0, stations().length - 1)) * RPE.STATION;
+      kick();
+    }
   }
   let volT = 0, volPending = null;
   function setVolumeThrottled(v) {
@@ -2382,15 +2971,34 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     const keep = root; onDown(ev); byKeys = true; later(() => { if (root === keep) onUp(ev); else drag.active = false; }, 90);
   }
   function access() {
-    if (!stage || !root) return; const st = viewState(), seen = new Set(), put = (e, k, v) => { if (v == null) { if (e.hasAttribute(k)) e.removeAttribute(k); } else if (e.getAttribute(k) !== String(v)) e.setAttribute(k, v); };
+    if (!stage || !root) return;
+    const st = viewState(),
+      seen = new Set(),
+      put = (e, k, v) => { if (v == null) { if (e.hasAttribute(k)) e.removeAttribute(k); } else if (e.getAttribute(k) !== String(v)) e.setAttribute(k, v); };
     put(root, 'role', 'group'); put(root, 'aria-label', 'Retro Player, ' + MODELS[S.model].name);
-    const on = { 'key:play': st.playing, 'key:playpause': st.playing, 'key:pause': !st.playing && st.posS > 0, 'key:heart': !!st.liked, 'form:S': S.form === 'S', 'form:M': S.form === 'M', 'form:L': S.form === 'L', drawer: S.drawer && !ui.library };
+    const on = {
+      'key:play': st.playing,
+      'key:playpause': st.playing,
+      'key:pause': !st.playing && st.posS > 0,
+      'key:heart': !!st.liked,
+      'form:S': S.form === 'S',
+      'form:M': S.form === 'M',
+      'form:L': S.form === 'L',
+      drawer: S.drawer && !ui.library
+    };
     for (const e of root.querySelectorAll('[data-act]')) {
       const a = e.dataset.act, inDr = stage.drawerEl.contains(e), [k, w, v] = a.split(':'), twice = seen.has(a); seen.add(a);
       if (twice && !inDr) { put(e, 'aria-hidden', 'true'); put(e, 'tabindex', -1); put(e, 'role', 'presentation'); continue; }
       const slide = /^(seek|knob:vol|wheel:vol)$/.test(a); put(e, 'role', slide ? 'slider' : k === 'tab' ? 'tab' : 'button'); put(e, 'tabindex', 0);
-      const name = e.title || e.textContent.trim(); put(e, 'aria-label', k === 'switch' && v == null ? name.split(':')[0] + ': ' + (w === 'shuffle' ? ['off', 'on', 'smart'] : ['off', 'all', 'one'])[st[w] || 0] : name);
-      if (slide) { const vol = a !== 'seek', n = Math.round(100 * (vol ? st.vol : st.prog) || 0); put(e, 'aria-valuemin', 0); put(e, 'aria-valuemax', 100); put(e, 'aria-valuenow', n); put(e, 'aria-valuetext', vol ? n + ' %' : RPE.fmtT(st.posS) + (st.durS ? ' of ' + RPE.fmtT(st.durS) : '')); }
+      const name = e.title || e.textContent.trim();
+      put(e, 'aria-label', k === 'switch' && v == null ? name.split(':')[0] + ': ' + (w === 'shuffle' ? ['off', 'on', 'smart'] : ['off', 'all', 'one'])[st[w] || 0] : name);
+      if (slide) {
+        const vol = a !== 'seek', n = Math.round(100 * (vol ? st.vol : st.prog) || 0);
+        put(e, 'aria-valuemin', 0);
+        put(e, 'aria-valuemax', 100);
+        put(e, 'aria-valuenow', n);
+        put(e, 'aria-valuetext', vol ? n + ' %' : RPE.fmtT(st.posS) + (st.durS ? ' of ' + RPE.fmtT(st.durS) : ''));
+      }
       else if (k === 'tab') put(e, 'aria-selected', e.classList.contains('on'));
       else if (k === 'switch' && v != null) put(e, 'aria-pressed', +v === (st[w] || 0));
       else if (a in on) put(e, 'aria-pressed', !!on[a]);
@@ -2404,15 +3012,33 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   // the arrows move what they stand on: the song's position by 5 s, the dial by a station, else the volume
   function arrowOn(e) {
     const f = byKeys && doc.activeElement && root.contains(doc.activeElement) && doc.activeElement.dataset.act, d = /Right|Up/.test(e.key) ? 1 : -1; if (!f) return false;
-    if (f === 'seek') { if (live.canSeek && live.durMs) { const p = clamp(posNow() + d * 5000, 0, live.durMs); opt.posMs = { v: p, t0: performance.now(), until: performance.now() + 1500 }; sp.seek(p); refresh(true); } return true; }
+    if (f === 'seek') {
+      if (live.canSeek && live.durMs) {
+        const p = clamp(posNow() + d * 5000, 0, live.durMs);
+        opt.posMs = { v: p, t0: performance.now(), until: performance.now() + 1500 };
+        sp.seek(p);
+        refresh(true);
+      }
+      return true;
+    }
     if (/^(dial|knob:tune)$/.test(f)) { glideTo(nearest() + d); return true; }
-    if (/^(knob|wheel):vol$/.test(f) && /Left|Right/.test(e.key)) { const v = clamp(view('vol') + d * .05, 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; sp.setVolume(v); refresh(true); return true; }
+    if (/^(knob|wheel):vol$/.test(f) && /Left|Right/.test(e.key)) {
+      const v = clamp(view('vol') + d * .05, 0, 1);
+      live.vol = v;
+      ui.volHoldUntil = performance.now() + 900;
+      sp.setVolume(v);
+      refresh(true);
+      return true;
+    }
     return false;
   }
   function onKey(e) {
     if (e.key === 'Tab') { byKeys = true; if (root) root.classList.add('keys'); return; }
     if (/^Arrow/.test(e.key) && !(e.metaKey || e.ctrlKey || e.altKey) && arrowOn(e)) { e.preventDefault(); return; }
-    if ((e.key === 'Enter' || e.key === ' ') && byKeys && !e.repeat && !(e.metaKey || e.ctrlKey || e.altKey)) { const f = doc.activeElement; if (f && f !== root && root.contains(f) && f.dataset.act) { e.preventDefault(); tapEl(f); return; } }
+    if ((e.key === 'Enter' || e.key === ' ') && byKeys && !e.repeat && !(e.metaKey || e.ctrlKey || e.altKey)) {
+      const f = doc.activeElement;
+      if (f && f !== root && root.contains(f) && f.dataset.act) { e.preventDefault(); tapEl(f); return; }
+    }
     if (e.key === 'D' && e.shiftKey) { ui.diag = !ui.diag; if (stage) stage.diagEl.style.display = ui.diag ? 'block' : 'none'; return; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !/^Arrow(Up|Down)$/.test(e.key)) return;      // (Cmd+C is not the player's C, and a key held down counts once)
     if (e.key === 'Escape' && ui.showroom) { closeShowroom(); return; }
@@ -2423,7 +3049,13 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     else if (/^[1-9]$/.test(e.key) && MODEL_ORDER[+e.key - 1]) act('model:' + MODEL_ORDER[+e.key - 1]);
     else if (e.key === 'ArrowRight') keyAct('ff');
     else if (e.key === 'ArrowLeft') keyAct('rew');
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const v = clamp(view('vol') + (e.key === 'ArrowUp' ? 0.05 : -0.05), 0, 1); live.vol = v; ui.volHoldUntil = performance.now() + 900; sp.setVolume(v); refresh(true); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const v = clamp(view('vol') + (e.key === 'ArrowUp' ? 0.05 : -0.05), 0, 1);
+      live.vol = v;
+      ui.volHoldUntil = performance.now() + 900;
+      sp.setVolume(v);
+      refresh(true);
+    }
   }
   function attach(r) {
     r.addEventListener('pointerdown', (e) => safe('press', () => onDown(e)));
@@ -2521,7 +3153,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   const DIM1 = new Map();
   function baseDims(form, model) {
     const k = form + model;
-    if (!DIM1.has(k)) { const D = RPE[formFn(form, model)]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'm' }); DIM1.set(k, [D.w, D.h]); }
+    if (!DIM1.has(k)) { const D = RPE[formFn(form, model)]({ state: {}, px: 1, prefix: 'm' }); DIM1.set(k, [D.w, D.h]); }
     return DIM1.get(k);
   }
   function maxSize(form = S.form) {
@@ -2566,7 +3198,15 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     afterResizeTimer = later(runAfterResize, 450);
     if (!tryResize(w, h)) runAfterResize();
   }
-  function runAfterResize() { cancel(afterResizeTimer); const f = afterResizeFn; afterResizeFn = null; safe('snap', snapPip); if (f) safe('after resize', f); later(fitCheck, 60); later(() => safe('snap', snapPip), 160); }
+  function runAfterResize() {
+    cancel(afterResizeTimer);
+    const f = afterResizeFn;
+    afterResizeFn = null;
+    safe('snap', snapPip);
+    if (f) safe('after resize', f);
+    later(fitCheck, 60);
+    later(() => safe('snap', snapPip), 160);
+  }
   function fitCheck() {
     if (!pip || !stage || looking) return;
     const D = stage.D, sc = stage.sc, w = Math.round(D.w * sc), h = Math.round((D.h + legsH()) * sc);
@@ -2588,7 +3228,12 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       setLook({ size: cap }).finally(() => { ui.fitStepping = false; later(fitCheck, 120); });
     } else pendingFit = true;
   }
-  function fitOnPress() { if (pip && pendingFit && stage) { const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 1 || Math.abs(pip.innerHeight - h) > 1) tryResize(w, h); else pendingFit = false; } }
+  function fitOnPress() {
+    if (pip && pendingFit && stage) {
+      const [w, h] = dims();
+      if (Math.abs(pip.innerWidth - w) > 1 || Math.abs(pip.innerHeight - h) > 1) tryResize(w, h); else pendingFit = false;
+    }
+  }
   /* floating: put the window back in the corner it is snapped to, from the size it actually has now
      (a change of player can make it wider and shorter at once, and the system may hold the old position) */
   function snapPip() {
@@ -2651,8 +3296,20 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
         if (old && old.parentNode) old.parentNode.replaceChild(root, old); else mount();
         if (prev) cleanup(prev);
       }
-      if (host) { host.style.width = nw + 'px'; host.style.height = nh + 'px'; host.style.borderRadius = ((stage.D.radius || 0) * stage.sc).toFixed(1) + 'px'; anchorHost(nw, nh); keepInside(); }      // the window is cut to the body's own corner
-      if (hadFocus) try { access(); if (byKeys) root.classList.add('keys'); ((stood && root.querySelector(`[data-act="${stood}"][tabindex="0"]`)) || root).focus({ preventScroll: true }); } catch (e) {}       // the keys work from the start, and keep working after a change of look
+      // the window is cut to the body's own corner
+      if (host) {
+        host.style.width = nw + 'px';
+        host.style.height = nh + 'px';
+        host.style.borderRadius = ((stage.D.radius || 0) * stage.sc).toFixed(1) + 'px';
+        anchorHost(nw, nh);
+        keepInside();
+      }
+      // the keys work from the start, and keep working after a change of look
+      if (hadFocus) try {
+        access();
+        if (byKeys) root.classList.add('keys');
+        ((stood && root.querySelector(`[data-act="${stood}"][tabindex="0"]`)) || root).focus({ preventScroll: true });
+      } catch (e) {}
       if (S.drawer) safe('drawer', () => paintTray(stage));      // in the same moment, or the words would stand on nothing
       startReels(); stage.drums = {}; refresh(true); updateMarquee(); updateDial(); safe('meters', () => frameMeters(performance.now(), 0)); kick(); prewarm();
     };
@@ -2684,9 +3341,15 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   const looked = async () => { while (looking) await new Promise((r) => { const f = lookEnd; lookEnd = () => { if (f) f(); r(); }; }); };      // when the change of player under way is done
   // a chosen colour or player takes a moment to be drawn: its swatch or key shows at once that it was understood
   function marked(ch) {
-    if (!root) return false; const a = ch.model != null && ch.cw != null ? `look:${ch.model}:${ch.cw}` : ch.cw != null ? 'cw:' + ch.cw : ch.model != null ? 'model:' + ch.model : null, el = a && root.querySelector(`.rp-btn[data-act="${a}"],.rp-chip[data-act="${a}"],.rp-sw[data-act="${a}"]`); if (!el) return false;
+    if (!root) return false;
+    const a = ch.model != null && ch.cw != null ? `look:${ch.model}:${ch.cw}` : ch.cw != null ? 'cw:' + ch.cw : ch.model != null ? 'model:' + ch.model : null,
+      el = a && root.querySelector(`.rp-btn[data-act="${a}"],.rp-chip[data-act="${a}"],.rp-sw[data-act="${a}"]`);
+    if (!el) return false;
     for (const o of (el.classList.contains('rp-sw') ? root : el.parentElement).querySelectorAll('.on')) if (o.dataset.act && o.dataset.act.split(':')[0] === a.split(':')[0]) o.classList.remove('on');
-    el.classList.add('on'); if (stage && S.drawer && !el.classList.contains('rp-sw')) safe('drawer', () => paintTray(stage)); return !!(S.drawer || el.classList.contains('rp-sw'));      // (out of sight nobody waits for an answer)
+    // (out of sight nobody waits for an answer)
+    el.classList.add('on');
+    if (stage && S.drawer && !el.classList.contains('rp-sw')) safe('drawer', () => paintTray(stage));
+    return !!(S.drawer || el.classList.contains('rp-sw'));
   }
   async function setLook(ch, fromUser) {
     if (looking) { lookQueued = Object.assign(lookQueued || {}, ch); marked(ch); return; }
@@ -2694,15 +3357,14 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     looking = true; aheadId++;      // (what is being drawn ahead stops)
     try {
       if (ch.form) { S.form = ch.form; }
-      if (ch.model) { S.model = ch.model; S.mat = MODELS[ch.model].mat; S.light = MODELS[ch.model].light; ui.fadeNext = true; }
+      if (ch.model) { S.model = ch.model; ui.fadeNext = true; }
       if (ch.cw != null) { S.cw[S.model] = ch.cw; ui.fadeNext = true; }
       if (ch.form) ui.fadeNext = true;
-      if (ch.mat) S.mat = ch.mat;
-      if (ch.light) S.light = ch.light;
       if (ch.size) S.size[S.form] = ch.size;
       save();
       if (S.form === 'L') ensureStations();
-      if (seen) await new Promise((r) => { const w = doc.defaultView || window; w.requestAnimationFrame(() => w.setTimeout(r)); later(r, 60); });      // the answer is on the screen before the work begins
+      // the answer is on the screen before the work begins
+      if (seen) await new Promise((r) => { const w = doc.defaultView || window; w.requestAnimationFrame(() => w.setTimeout(r)); later(r, 60); });
       await buildAndSwap(fromUser ? 'user' : true);
       // a second try only if the window isn't the right size yet: each resize uses up the click that allowed it
       if (fromUser && pip) { root.style.transform = ''; const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 1 || Math.abs(pip.innerHeight - h) > 1) tryResize(w, h); else pendingFit = false; }
@@ -2718,7 +3380,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     const key = md + cw + (live.track.uri || '');
     if (THUMB.has(key)) return THUMB.get(key);
     const st = viewState(); st.form = 'M';
-    const D = RPE[md]({ mat: MODELS[md].mat, light: MODELS[md].light, cw, state: st, px: 1, prefix: 'sr' + md + cw });
+    const D = RPE[md]({ cw, state: st, px: 1, prefix: 'sr' + md + cw });
     const url = URL.createObjectURL(new Blob([RPE.composeSVG(D)], { type: 'image/svg+xml' }));
     if (THUMB.size > 12) { const [k0, u0] = THUMB.entries().next().value; URL.revokeObjectURL(u0); THUMB.delete(k0); }
     THUMB.set(key, url); return url;
@@ -2737,7 +3399,13 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       </div>`; }).join('')}</div>`;
     root.appendChild(el); ui.showroom = el;
     // a colour chosen on hover shows on that card before it is clicked
-    el.addEventListener('pointerover', (ev) => { const sw = ev.target.closest && ev.target.closest('.rp-sw'); if (!sw) return; const [, md, i] = sw.dataset.act.split(':'); const img = sw.closest('.rp-card').querySelector('img'); safe('thumb', () => { img.src = thumbFor(md, +i); }); });
+    el.addEventListener('pointerover', (ev) => {
+      const sw = ev.target.closest && ev.target.closest('.rp-sw');
+      if (!sw) return;
+      const [, md, i] = sw.dataset.act.split(':');
+      const img = sw.closest('.rp-card').querySelector('img');
+      safe('thumb', () => { img.src = thumbFor(md, +i); });
+    });
     (doc.defaultView || window).requestAnimationFrame(() => el.classList.add('in'));
   }
   function closeShowroom() {
@@ -2746,7 +3414,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   }
   async function toggleDrawer() {
     if (looking) await looked();      // the settings belong to the player that is coming, not to the one that goes
-    if (!S.drawer && stage.look.d3 && D3.has(d3Id(stage.look))) { const st = stage; await trayAhead(st.look, st.D.w, () => stage === st); if (stage !== st) return; }      // (its metal is ready before it slides out)
+    // (its metal is ready before it slides out)
+    if (!S.drawer && stage.look.d3 && D3.has(d3Id(stage.look))) { const st = stage; await trayAhead(st.look, st.D.w, () => stage === st); if (stage !== st) return; }
     S.drawer = !S.drawer;
     if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('door', 'close'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
     const [w, h] = (() => { const D = stage.D, sc = stage.sc; return [Math.round(D.w * sc), Math.round(fullH(D) * sc)]; })();
@@ -2778,7 +3447,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   }
 
   async function openFloating() {
-    const D = RPE[formFn(S.form, S.model)]({ mat: S.mat, light: S.light, state: {}, px: 1, prefix: 'x' });
+    const D = RPE[formFn(S.form, S.model)]({ state: {}, px: 1, prefix: 'x' });
     const sc = scale(), w = Math.round(D.w * sc), h = Math.round(fullH(D) * sc);
     const pw = APP ? window : await window.documentPictureInPicture.requestWindow({ width: w, height: h, disallowReturnToOpener: true });
     if (APP) APP.showWindow(w, h, S.pipPos);
@@ -2800,17 +3469,34 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     pw.addEventListener('resize', () => safe('window resize', onPipResize));
     pollWatch(pw);
     pw.addEventListener('keydown', (e) => safe('key', () => onKey(e)));
-    const watchDpr = () => { try { pw.matchMedia(`(resolution: ${pw.devicePixelRatio}dppx)`).addEventListener('change', () => { safe('screen change', () => visible && pip === pw && setLook({})); watchDpr(); }, { once: true }); } catch (e) {} };
+    const watchDpr = () => {
+      try {
+        pw.matchMedia(`(resolution: ${pw.devicePixelRatio}dppx)`).addEventListener('change', () => {
+          safe('screen change', () => visible && pip === pw && setLook({}));
+          watchDpr();
+        }, { once: true });
+      } catch (e) {}
+    };
     watchDpr();
     pw.addEventListener('pagehide', () => {
       try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {}
       if (pip === pw) { pip = null; visible = false; S.drawer = false; doc = document; if (stage) cleanup(stage); stage = null; root = null; }
     });
-    if (APP) APP.onHidden(() => { if (pip === pw) { try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {} pip = null; visible = false; S.drawer = false; if (stage) cleanup(stage); stage = null; root = null; } });
+    if (APP) APP.onHidden(() => {
+      if (pip === pw) {
+        try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {}
+        pip = null;
+        visible = false;
+        S.drawer = false;
+        if (stage) cleanup(stage);
+        stage = null;
+        root = null;
+      }
+    });
   }
   function keepInside() {
     if (!host) return;
-    const [w, h] = dims(); let x = parseFloat(host.style.left) || 0, y = parseFloat(host.style.top) || 0;
+    const [w] = dims(); let x = parseFloat(host.style.left) || 0, y = parseFloat(host.style.top) || 0;
     x = clamp(x, 40 - w, innerWidth - 40); y = clamp(y, TOP_BAR, innerHeight - 40);
     host.style.left = x + 'px'; host.style.top = y + 'px';
   }
@@ -2850,12 +3536,20 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     for (const [n, p] of Object.entries(stage.parts)) {
       if (stage.floor) { floorLift(stage, p); floorSoon(stage, 1600); }
       if (/^lamp/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-in' });
-      else if (S.model === 'black84' && /^(vfd(Title|Legends|Time|Seek)|bars|title|artist|time|seekLine|dialStrip|dialSource)$/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: .5, offset: .5 }, { opacity: 1 }], { duration: 520, easing: 'linear' });      // the tube's filaments warm for a moment, then the whole display is there
+      // the tube's filaments warm for a moment, then the whole display is there
+      else if (S.model === 'black84' && /^(vfd(Title|Legends|Time|Seek)|bars|title|artist|time|seekLine|dialStrip|dialSource)$/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: .5, offset: .5 }, { opacity: 1 }], { duration: 520, easing: 'linear' });
       else if (S.model === 'silver' && /^(info|title|artist|time|seekLine|dialStrip|dialSource)$/.test(n)) p.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'ease-in' });
     }
     // the output relay closes half a second later, once the supply is steady (only if the speaker is awake already: a click
     // that waits for the first press would come out of nowhere)
-    if ((S.model === 'black84' || S.model === 'dat') && !calm()) later(() => { try { if (!soundReady()) return; const c = SFX.ctx, t = performance.now(); if (c.state === 'running') return sfx('relay', 0, .8, .2); c.resume().then(() => { if (performance.now() - t < 200 && c === SFX.ctx) sfx('relay', 0, .8, .2); }).catch(() => {}); } catch (e) {} }, 430);
+    if ((S.model === 'black84' || S.model === 'dat') && !calm()) later(() => {
+      try {
+        if (!soundReady()) return;
+        const c = SFX.ctx, t = performance.now();
+        if (c.state === 'running') return sfx('relay', 0, .8, .2);
+        c.resume().then(() => { if (performance.now() - t < 200 && c === SFX.ctx) sfx('relay', 0, .8, .2); }).catch(() => {});
+      } catch (e) {}
+    }, 430);
     kick();
   }
   function hide() {
@@ -2863,7 +3557,15 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     windSound(false);
     if (SFX.ctx) { if (SFX.ctx.state !== 'closed') SFX.ctx.close().catch(() => {}); SFX.ctx = null; }
     visible = false; S.drawer = false;
-    if (pip) { const pw = pip; try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {} pip = null; if (stage) cleanup(stage); stage = null; root = null; try { if (APP) APP.hideWindow(); else pw.close(); } catch (e) {} }
+    if (pip) {
+      const pw = pip;
+      try { S.pipPos = [pw.screenX, pw.screenY]; save(); } catch (e) {}
+      pip = null;
+      if (stage) cleanup(stage);
+      stage = null;
+      root = null;
+      try { if (APP) APP.hideWindow(); else pw.close(); } catch (e) {}
+    }
     if (host) { if (stage) cleanup(stage); stage = null; root = null; host.remove(); host = null; document.removeEventListener('keydown', insideKeys, true); }
     doc = document;
   }
@@ -2874,7 +3576,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   function refresh(force) {
     if (!stage) return;
     const was = live.playing; safe('state', readLive);
-    if (live.playing && !was && ui.doorOpen && ui.library && S.drawer && S.form === 'M' && view('playing')) safe('door', toggleDrawer);      // music started elsewhere (in Spotify, by a skip) shuts an open door: no deck plays with it open
+    // music started elsewhere (in Spotify, by a skip) shuts an open door: no deck plays with it open
+    if (live.playing && !was && ui.doorOpen && ui.library && S.drawer && S.form === 'M' && view('playing')) safe('door', toggleDrawer);
     const st = viewState();
     const sig = JSON.stringify([S.model, st.off, !!st.palette, st.volShow, st.title, st.artist, Math.floor(st.posS), Math.floor(st.durS), st.playing, st.shuffle, st.repeat, st.liked, st.locked, st.counterLeft, st.pressed, st.drawer, st.source, st.tuned, (st.stations || []).length, st.art, Math.round(st.vol * 200), S.form, st.lyrics, st.lyricI, st.lyricMsg, st.facts, st.nowLit, st.radioLit, st.cas, S.condition]);
     if (force || sig !== lastSig) { lastSig = sig; safe('sync', sync); safe('access', access); }
@@ -2914,7 +3617,10 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       const p = stage.parts[n];
       if (p && p.anim && view('playing') && p.anim.playState !== 'running') { why.push('scroll ' + n + ' ' + p.anim.playState); p.mq = null; marqueeOf(p); }
     }
-    if (why.length && APP && now - FWATCH.last > 5000) { FWATCH.last = now; APP.log('rescued: ' + why.join(', ') + ' | form ' + S.form + ' size ' + scale() + ' model ' + S.model + ' visibility ' + doc.visibilityState + ' errors ' + errors.slice(-3).join(' / ')); }
+    if (why.length && APP && now - FWATCH.last > 5000) {
+      FWATCH.last = now;
+      APP.log('rescued: ' + why.join(', ') + ' | form ' + S.form + ' size ' + scale() + ' model ' + S.model + ' visibility ' + doc.visibilityState + ' errors ' + errors.slice(-3).join(' / '));
+    }
   }
   /* frame watch, shown in the diagnostics (Shift+D): every screen frame of the player's window is timed while it is open */
   const FW = { on: false, last: 0, dropped: 0, worst: 0, since: 0, asked: 0, fps: 0, cnt: 0, t0: 0 };
@@ -2958,7 +3664,14 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
     seen.add(v);
     let out;
     if (Array.isArray(v)) out = v.slice(0, 400).map((x) => { const c = linkClone(x, depth + 1, seen); return c === undefined ? null : c; });
-    else { out = {}; for (const k of Object.keys(v)) { if (k === 'nextItems' || k === 'prevItems' || k[0] === '_' && depth > 0) continue; const c = linkClone(v[k], depth + 1, seen); if (c !== undefined) out[k] = c; } }
+    else {
+      out = {};
+      for (const k of Object.keys(v)) {
+        if (k === 'nextItems' || k === 'prevItems' || k[0] === '_' && depth > 0) continue;
+        const c = linkClone(v[k], depth + 1, seen);
+        if (c !== undefined) out[k] = c;
+      }
+    }
     seen.delete(v);
     return out;
   }
@@ -2983,7 +3696,9 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
     + 'CosmosAsync.get CosmosAsync.put getAudioData showNotification').split(' '));
   // and of those calls only what the player itself sends: whole addresses, one song to like, never a playlist to change
   const LINK_GET = /^(sp:\/\/core-collection\/unstable\/@\/list\/tracks\/all\?responseFormat=protobufJson|https:\/\/api\.spotify\.com\/v1\/me\/player\/devices|https:\/\/spclient\.wg\.spotify\.com\/(audio-attributes\/v1\/audio-(analysis|features)\/\w+\?format=json|color-lyrics\/v2\/track\/\w+\?format=json&vocalRemoval=false&market=from_token|inspiredby-mix\/v2\/seed_to_playlist\/spotify:(track|album|artist|playlist):\w+\?response-format=json))$/;
-  const LINK_URI = /^spotify:[\w:%.+-]+$/, LINK_SONG = /^spotify:(track|episode|chapter|show|local):[\w:%.+-]+$/, keysAre = (o, k) => !!o && typeof o === 'object' && Object.keys(o).sort().join() === k;
+  const LINK_URI = /^spotify:[\w:%.+-]+$/,
+    LINK_SONG = /^spotify:(track|episode|chapter|show|local):[\w:%.+-]+$/,
+    keysAre = (o, k) => !!o && typeof o === 'object' && Object.keys(o).sort().join() === k;
   function linkAllowed(p, a) {
     if (!LINK_CALLS.has(p)) return false;
     if (p === 'CosmosAsync.get') return a.length === 1 && typeof a[0] === 'string' && LINK_GET.test(a[0]);
@@ -3078,9 +3793,46 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
     window.__retro = {
       toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) iconPress(); }, link: () => ({ ok: LINK.ok, want: LINK.want, seen: LINK.seen }),
       isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
-      setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
-      _internals: { linkAllowed, viewState, sound, pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxChain: async (id, md, take = 0, pan = 0) => { const c = new OfflineAudioContext(2, 48000 * 2, 48000), s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.36; s.buffer = id === 'wind' ? windLoop(c, md) : renderSfx(c, id, take); if (id === 'wind') { s.loop = true; g.gain.value = WIND[md][5] * 1.36; } s.connect(g).connect(panner(c, pan)).connect(/^datSpin/.test(id) ? c.destination : soundPath(c, md, c.destination)); s.start(); const b = await c.startRendering(); return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]; }, sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; }, VIS,
-        where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
+      setLook, diag() {
+        return {
+          fps,
+          caps: Object.assign({}, caps),
+          errors: errors.slice(),
+          form: S.form,
+          size: scale(),
+          floating: !!pip,
+          rafOn,
+          stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null
+        };
+      },
+      _internals: { linkAllowed, viewState, sound, pollInfo: () => ({
+        age: Math.round(performance.now() - lastPoll),
+        gen: pollGen,
+        on: pollOn,
+        visible,
+        pip: !!pip,
+        playing: view('playing'),
+        pos: Math.round(posNow())
+      }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxChain: async (id, md, take = 0, pan = 0) => {
+        const c = new OfflineAudioContext(2, 48000 * 2, 48000), s = c.createBufferSource(), g = c.createGain();
+        g.gain.value = 1.36;
+        s.buffer = id === 'wind' ? windLoop(c, md) : renderSfx(c, id, take);
+        if (id === 'wind') { s.loop = true; g.gain.value = WIND[md][5] * 1.36; }
+        s.connect(g).connect(panner(c, pan)).connect(/^datSpin/.test(id) ? c.destination : soundPath(c, md, c.destination));
+        s.start();
+        const b = await c.startRendering();
+        return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))];
+      }, sfxList: () => Object.keys(R), sfxRender: (id) => {
+        const c = new OfflineAudioContext(1, 4800, 48000);
+        return Array.from(renderSfx(c, id).getChannelData(0));
+      }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; }, VIS,
+        where(a) {
+          if (!root) return null;
+          const el = root.querySelector(`[data-act="${a}"]`);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height];
+        },
         turn(n) { const p = stage && stage.parts[n]; return p && (p.anim ? [p.anim.playState, +p.anim.playbackRate.toFixed(3)] : [p.el.style.transform]); },
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },
     };

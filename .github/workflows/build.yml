@@ -1,5 +1,6 @@
-# Every push to main: the checks a machine can do in minutes, a trial install on a clean Mac, the installer app, and then
-# builds/latest.txt, which names the commit that passed. Installs and updates take that commit, never an unchecked one.
+# Every push to main: the checks a machine can do in minutes and a trial install, then "release" writes builds/latest.txt,
+# which names the commit that passed. Installs and updates take that commit, never an unchecked one. Only the installer app
+# needs a Mac: it follows when GitHub has one free, and nothing waits for it.
 name: Build the installer
 on:
   push:
@@ -28,8 +29,37 @@ jobs:
         run: |
           pip install -q playwright && playwright install --with-deps chromium >/dev/null
           cd player && python3 rules.py && python3 behave.py launch && python3 behave.py keys
-  build:
+      - name: Check the kit's scripts
+        run: for f in kit/*.sh kit/retroplayer; do bash -n "$f"; done
+      - name: A trial install into empty folders, and out again
+        run: |
+          T="$(mktemp -d)"; mkdir "$T/spice"; printf '[AdditionalOptions]\nextensions  = other.js\ncustom_apps = \n' > "$T/spice/config-xpui.ini"
+          export RETROPLAYER_SPICE_DIR="$T/spice" RETROPLAYER_HOME="$T/home" RETROPLAYER_BIN_DIR="$T/bin"
+          bash kit/install.sh --no-apply; cmp dist/retroplayer.js "$T/spice/Extensions/retroplayer.js"; grep -q 'other.js|retroplayer.js' "$T/spice/config-xpui.ini"
+          bash kit/uninstall.sh --no-apply; if grep -q retroplayer "$T/spice/config-xpui.ini"; then exit 1; fi; grep -q other.js "$T/spice/config-xpui.ini"; test ! -e "$T/home"
+  release:
     needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - name: Name the commit that passed (the installer that is there stays until the new one is built)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone -q --depth 1 -b builds "https://github.com/$GITHUB_REPOSITORY.git" out || mkdir out
+          rm -rf out/.git
+          echo "$GITHUB_SHA $(cat kit/VERSION)" > out/latest.txt
+          cd out
+          git init -q -b builds
+          git add .
+          git -c user.name="build" -c user.email="build@users.noreply.github.com" commit -qm "Version $(cut -d" " -f2 latest.txt)"
+          git push -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" builds
+  build:
+    needs: release
     runs-on: macos-15
     timeout-minutes: 20
     permissions:
@@ -44,17 +74,17 @@ jobs:
           T="$(mktemp -d)"; mkdir "$T/spice"; printf '[AdditionalOptions]\nextensions  = other.js\ncustom_apps = \n' > "$T/spice/config-xpui.ini"
           export RETROPLAYER_SPICE_DIR="$T/spice" RETROPLAYER_HOME="$T/home" RETROPLAYER_BIN_DIR="$T/bin"
           bash kit/install.sh --no-apply; cmp dist/retroplayer.js "$T/spice/Extensions/retroplayer.js"; grep -q 'other.js|retroplayer.js' "$T/spice/config-xpui.ini"
-          bash kit/uninstall.sh --no-apply; ! grep -q retroplayer "$T/spice/config-xpui.ini"; grep -q other.js "$T/spice/config-xpui.ini"; test ! -e "$T/home"
+          bash kit/uninstall.sh --no-apply; if grep -q retroplayer "$T/spice/config-xpui.ini"; then exit 1; fi; grep -q other.js "$T/spice/config-xpui.ini"; test ! -e "$T/home"
       - name: Build Install Retro Player.app
         run: bash kit/build-installer.sh
       - name: Publish to the builds branch
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir out
+          git clone -q --depth 1 -b builds "https://github.com/$GITHUB_REPOSITORY.git" out || mkdir out
+          rm -rf out/.git
           cp "build/Install Retro Player.zip" out/
           echo "Retro Player $(cat kit/VERSION), from ${GITHUB_SHA::7}" > out/build-info.txt
-          echo "$GITHUB_SHA $(cat kit/VERSION)" > out/latest.txt
           cd out
           git init -q -b builds
           git add .

@@ -37,5 +37,7 @@ if __name__ == "__main__":
     B.spun(120, name="spun")
     B.spun(120, name="spun_brass", brass=True)
     B.spun(120, name="spun_dark", base=(92, 95, 100))
+    for f in ("champ", "plastic_dark", "walnut", "enamel", "spun_brass"):      # no player uses these any more; they are drawn all the same, so that
+        os.remove(os.path.join(B.OUT, f + ".webp"))                            # the chance in the others falls as it did
     for f in sorted(os.listdir(B.OUT)):
         print(f, os.path.getsize(os.path.join(B.OUT, f)))

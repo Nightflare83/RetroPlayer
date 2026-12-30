@@ -11,7 +11,7 @@ osacompile -o "$OUT" "$ROOT/kit/installer/$NAME.applescript"
 P="$OUT/Contents/Resources/retroplayer"
 mkdir -p "$P/dist" "$P/spicetify"
 cp -R "$ROOT/kit" "$P/kit"; rm -rf "$P/kit/installer"
-cp "$ROOT/dist/retroplayer.js" "$ROOT/dist/retroplayer-v2.js" "$P/dist/"
+cp "$ROOT/dist/retroplayer.js" "$P/dist/"
 cp -R "$ROOT/dist/3d" "$P/dist/3d"
 for f in THIRD_PARTY.txt LICENSE; do [[ -f "$ROOT/$f" ]] && cp "$ROOT/$f" "$P/"; done
 cp -R "$ROOT/spicetify/customapp" "$P/spicetify/customapp"

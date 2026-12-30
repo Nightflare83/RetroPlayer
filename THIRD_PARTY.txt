@@ -9,7 +9,7 @@ The lettering uses these fonts, each reduced to the letters needed:
 
   Jost: Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
   Archivo: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
-  Barlow Condensed, Barlow Semi Condensed: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+  Barlow Condensed: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
   Hanken Grotesk: Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
   Krona One: Copyright (c) 2011, Sorkin Type Co (www.sorkintype.com) with Reserved Font Name "Krona".
   Courier Prime: Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime)
