@@ -54,6 +54,10 @@ t "the report names no home folder" bash -c "! '$HOME/.local/bin/retroplayer' re
 t "the app's signature is whole" codesign --verify --deep "$HOME/Applications/Retro Player.app"
 note "Gatekeeper on the app: $(spctl -a -vv "$HOME/Applications/Retro Player.app" 2>&1 | head -2 | tr '\n' ' ')"
 
+"$HOME/.local/bin/retroplayer" measure 4 >"$OUT/measure.txt" 2>&1 </dev/null; c=$?; sed 's/^/      /' "$OUT/measure.txt"
+t "the measuring works" bash -c "[[ $c -eq 0 ]] && grep -q 'processor, the player' '$OUT/measure.txt'"
+sleep 4; t "and the app is back afterwards" pgrep -f "Retro Player.app/Contents/MacOS/"
+
 echo "== once more, and an update"
 bash "$REPO/kit/install.sh" >"$OUT/install2.txt" 2>&1 </dev/null; t "installing twice is safe" test $? -eq 0
 t "the PATH line stands once at most" bash -c "[[ \$(grep -c 'retroplayer: the command folder' '$HOME/.zshrc' 2>/dev/null || true) -le 1 ]]"

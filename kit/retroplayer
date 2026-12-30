@@ -48,6 +48,28 @@ case "${1:-help}" in
 		say "Version 2 is back in place. \"retroplayer update\" returns to the newest."
 		spice_apply
 		;;
+	measure)
+		# what the player costs this Mac: 20 seconds with it, 20 without
+		secs="${2:-20}"; [[ "$secs" =~ ^[0-9]+$ && "$secs" -ge 1 ]] || secs=20
+		used() { ps -axo time=,command= | awk -v w="$1" 'index($0, w) && !/awk/ { n = split($1, a, /[-:]/); s = 0; for (i = 1; i <= n; i++) s = s * 60 + a[i]; t += s } END { printf "%.2f", t }'; }
+		gpu_now() { ioreg -r -d 1 -w 0 -c IOAccelerator 2>/dev/null | sed -n 's/.*"Device Utilization %"=\([0-9]*\).*/\1/p' | sort -n | tail -1; }
+		look() {
+			local g=0 k=0 v i a0 s0 a1 s1; a0="$(used "/Retro Player.app/")"; s0="$(used "/Spotify.app/")"
+			for ((i = 0; i < secs; i++)); do v="$(gpu_now)"; [[ -n "$v" ]] && { g=$((g + v)); k=$((k + 1)); }; sleep 1; done
+			a1="$(used "/Retro Player.app/")"; s1="$(used "/Spotify.app/")"
+			GPU="?"; [[ $k -gt 0 ]] && GPU="$((g / k))"
+			CPU="$(awk -v a="$a0" -v b="$a1" -v s="$secs" 'BEGIN { printf "%.0f", (b - a) / s * 100 }')"; SPO="$(awk -v a="$s0" -v b="$s1" -v s="$secs" 'BEGIN { printf "%.0f", (b - a) / s * 100 }')"
+		}
+		app_running || { say "The Retro Player app is not running. Open the player, play a song, then run this again."; exit 1; }
+		say "Keep the player in view, let a song play, and leave the Mac alone for about $((secs * 2 + 10)) seconds."
+		look; g1="$GPU"; c1="$CPU"; p1="$SPO"
+		say "Half done. The player closes now and comes back at the end."
+		app_quit; sleep 5; look; open "$APP_PATH" 2>/dev/null || true
+		say "Retro Player $(cat "$HOME_DIR/installed-version" 2>/dev/null || echo '?'), macOS $(sw_vers -productVersion 2>/dev/null), $(sysctl -n machdep.cpu.brand_string 2>/dev/null)"
+		say "  graphics chip, whole Mac:  $g1 % with the player, $GPU % without"
+		say "  processor, the player:     $c1 % of one core"
+		say "  processor, Spotify:        $p1 % with the player, $SPO % without"
+		;;
 	report)
 		L="$HOME/Library/Application Support/Retro Player/retroplayer.log"
 		say "Retro Player $(cat "$HOME_DIR/installed-version" 2>/dev/null || echo '?'), macOS $(sw_vers -productVersion 2>/dev/null), $(uname -m)"
@@ -69,6 +91,7 @@ retroplayer <command>
   uninstall    remove Retro Player, its app too
   version      the installed version
   report       what the app noticed: a short text to send along when you ask for help (no names, no songs)
+  measure      what the player costs this Mac: 20 seconds with it, 20 without
 
 The Retro Player app (~/Applications) shows the player in a window of its own. Spotify's cassette icon opens and
 hides it; Cmd+W or Cmd+Q hides it (Option+Cmd+Q quits it); it starts by itself at login.
