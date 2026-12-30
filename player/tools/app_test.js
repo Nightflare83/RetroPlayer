@@ -62,6 +62,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sp.evaluate(() => Spicetify.Player.next()); await sleep(600);
   const t2 = await w.evaluate(() => window.__retro._internals.live.track.title);
   ok(/Teardrop/.test(t2 || ''), 'A new song in Spotify shows in the app', t2);
+  // the size button stays under the pointer, three presses one after the other
+  const sb = await w.evaluate(async () => { const I = window.__retro._internals, z = (ms) => new Promise((r) => setTimeout(r, ms)), at = () => { const b = document.querySelector('.rp-root [data-act="size:+"]').getBoundingClientRect(); return [Math.round(screenX + b.x + b.width / 2), Math.round(screenY + b.y + b.height / 2)]; };
+    await window.__retro.setLook({ size: 1 }); window.moveTo(300, 200); await z(700); I.act('drawer'); await z(1200); const o = [at()]; for (let i = 0; i < 3; i++) { I.act('size:+'); await z(1100); o.push(at()); } const s = I.stage.sc; I.act('drawer'); await z(900); return { o, s }; });
+  ok(sb.s > 1.25 && sb.o.every((p) => Math.abs(p[0] - sb.o[0][0]) <= 3 && Math.abs(p[1] - sb.o[0][1]) <= 3), 'The size button stays under the pointer while the player grows', sb);
   // size 200 %
   const big = await w.evaluate(async () => { await window.__retro.setLook({ size: 2 }); await new Promise((r) => setTimeout(r, 900)); const s = window.__retro._internals.stage; return { sc: s.sc, inner: [innerWidth, innerHeight], want: [Math.round(s.D.w * s.sc), Math.round(s.D.h * s.sc)], scr: [screen.availWidth, screen.availHeight] }; });
   ok(Math.abs(big.inner[0] - big.want[0]) <= 1, 'Grows past 140 % (to 200 % where the screen allows)', big);
@@ -86,7 +90,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const alive = () => w.evaluate(async () => {
     const st = window.__retro._internals.stage;
     const sig = () => Object.entries(st.parts).filter(([n]) => /bars|needle|levelPointer|^spec$/.test(n)).map(([n, p]) => { if (p.el.tagName === 'CANVAS') { const d = p.el.getContext('2d').getImageData(0, 0, p.el.width, p.el.height).data; let t = 0; for (let i = 3; i < d.length; i += 4) t += d[i]; return t; } return p.el.style.transform; }).join(';');
-    const a = sig(); let moved = false; for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r, 190)); if (sig() !== a) moved = true; }      // two moments alone can show the same bars by chance
+    const a = sig(); let moved = false; for (let i = 0; i < 12 && !moved; i++) { await new Promise((r) => setTimeout(r, 190)); if (sig() !== a) moved = true; }      // two moments alone can show the same bars by chance
     const mq = Object.values(st.parts).filter((p) => p.anim && p.l && p.l.marquee);
     return { meters: st.D && window.__retro.settings.form !== 'S' ? moved && a !== '' : true, scroll: mq.length > 0 && mq.every((p) => p.anim.playState === 'running') };
   });

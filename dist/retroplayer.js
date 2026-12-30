@@ -5816,7 +5816,10 @@ G.RP3D = { load, all, revive, drop, trayAhead, trayReady, casQ: (o, q) => seat(D
       case 'size': {
         const i = SIZES.indexOf(scale()), j = clamp(i + (v === '+' ? 1 : -1), 0, SIZES.length - 1);
         if (v === '+' && SIZES[j] > maxSize()) { sp.notify('Retro Player: that is the largest size this screen allows'); return; }
-        if (j !== i) setLook({ size: SIZES[j] }); return;
+        if (j === i) return;
+        // in the app the button stays under the pointer while the player grows or shrinks round it, so it can be pressed again and again
+        const at = () => { const e = APP && root && root.querySelector(`[data-act="size:${v}"]`), b = e && e.getBoundingClientRect(); return b && b.width ? [pip.screenX + b.x + b.width / 2, pip.screenY + b.y + b.height / 2] : null; }, was = S.drawer && !looking ? at() : null;
+        setLook({ size: SIZES[j] }).then(() => { const now = was && S.drawer && at(); if (now) try { const dx = Math.round(was[0] - now[0]), dy = Math.round(was[1] - now[1]), f = ui.drawerFrom; pip.moveTo(pip.screenX + dx, pip.screenY + dy); if (f) ui.drawerFrom = [f[0] + dx, f[1] + dy]; keepOnScreen(); } catch (e) {} }); return;
       }
       case 'close': return hide();
       case 'shade': if (S.form !== 'Z') { S.shadeFrom = S.form; } return setLook({ form: 'Z' });

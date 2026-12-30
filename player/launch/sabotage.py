@@ -29,7 +29,7 @@ B=[# keys and what they do
  ('Needles swing by decibels, not volts',E,"Math.pow(10, (Math.min(db, 4) - 3) / 20)","clamp01((db + 39) / 43)"),
  ('The needles rest too far right',E,"VU_SWING * (f - .5)","VU_SWING * (f - .4)"),
  ('Calm motion is ignored',R,"const calm = () => RM || S.motion === 'calm';","const calm = () => false;"),
- ('Creeping parts glide all song long',R,"if (by < .34) return;",""),
+ ('Creeping parts glide all song long',R,"if (by < .34) return;\n      p.crept = [creep[0], sc]; jump = by > 1.5;","p.crept = [creep[0], sc]; jump = true;"),
  ('Titles stop scrolling',R,"if (x !== p.shown) { p.shown = x; p.el.style.transform = `translateX(${x}px)`; }",""),
  ('The dial dot stands still',R,"d.at = at; d.t = now; d.el.style.transform = `translateX(${(at * w * stage.sc).toFixed(2)}px)`;","d.at = at; d.t = now;"),
  ('Everything is drawn 60 times a second',R,"if (!(ts - shown < 28)) {","if (!(ts - shown < 2)) {"),

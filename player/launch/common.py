@@ -1,7 +1,7 @@
 """Shared by the launch audits: a stand-in Spotify that can be broken on purpose, or fed any kind of music."""
-import json,os
+import json,os,zlib
 H=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT=os.environ.get('OUT') or '/tmp/rp-launch'; os.makedirs(OUT,exist_ok=True)
+OUT=os.environ.get('OUT') or '/tmp/rp-launch-%08x'%zlib.crc32(H.encode()); os.makedirs(OUT,exist_ok=True)
 def harness(patch='',name='h'):
     """the harness with a script of our own between the stand-in Spotify and the player"""
     t=open(H+'/player/harness.html').read(); a='<script src="../dist/retroplayer.js"></script>'; assert a in t
