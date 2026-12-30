@@ -49,7 +49,12 @@ t "the app is in place" test -d "$HOME/Applications/Retro Player.app"
 t "the app runs" pgrep -f "Retro Player.app/Contents/MacOS/"
 t "Spotify runs again" pgrep -x Spotify
 L="$HOME/Library/Application Support/Retro Player/retroplayer.log"; cp "$L" "$OUT/app-log.txt" 2>/dev/null; tail -12 "$L" 2>/dev/null | cut -c1-200 | sed 's/^/      /'
-t "Spotify's side reached the app" grep -q "Spotify connected" "$L"
+# (nobody is logged in here, and before the login Spotify runs no add-ons: the connection itself only shows on a Mac with an account. What can be told is the address
+# Spotify's own page lives at, which is the only one the app lets in)
+if grep -q "Spotify connected" "$L"; then t "Spotify's side reached the app" true; else note "Spotify's side did not reach the app (it stands at its login)"; fi
+lim 20 osascript -e 'quit app "Spotify"'; sleep 4; pkill -x Spotify; (/Applications/Spotify.app/Contents/MacOS/Spotify --remote-debugging-port=9222 >/dev/null 2>&1 &); sleep 20
+curl -s -m 5 http://127.0.0.1:9222/json >"$OUT/pages.json"; grep '"url"\|"type"' "$OUT/pages.json" | cut -c1-160 | sed 's/^/      /'
+t "Spotify's page has the address the app lets in" grep -q '"url": "https://xpui.app.spotify.com' "$OUT/pages.json"
 t "nobody was turned away at the app's door" bash -c "! grep -qi 'refused' '$L'"
 t "the licences are in the app" bash -c "ls '$HOME/Applications/Retro Player.app/Contents/Resources' | grep -q THIRD_PARTY && ls '$HOME/Applications/Retro Player.app/Contents/Resources' | grep -q LICENSE.electron"
 t "the report names no home folder" bash -c "! '$HOME/.local/bin/retroplayer' report | grep -q '/Users/'"
