@@ -1642,7 +1642,7 @@ function silver(o) {
   met.forEach(([x, y, w, h], i) => {
     if (FLAT) add('lampVu' + i, 'still', x, y, w, h, vuStatic(P, m, L, 0, 0, w, h, i ? 'R' : 'L', .2, true), { d3: { kind: 'card' } });      // in 3D: the whole card, lit
     else add('lampVu' + i, 'still', x, y, w, h, vuLamps(P, L, 0, 0, w, h, i ? 'R' : 'L', .2, COND === 'lived' && i === 1));      // its own layer, so the lamps warm up when the deck is switched on
-    add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h] });
+    add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h], behind: `M0 0H${w}V${h - 6}Q${w / 2} ${h - 10} 0 ${h - 6}Z` });
     add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
   });
   {
@@ -1724,7 +1724,7 @@ const D3D = {
     return T ? [[T[0], 156.6, T[1], 33], on, on] : n === 'key_eject' ? [[18, 213.6, 68, 18.6]] : /^fkey/.test(n) ? [[l.x - 2, 209.4, l.w + 4, 22.4], on, on] : null; } },
   silver: { cas: [11, 0], floor: 181.4, door: [18, 38, 226, 156], bt: [14, 0], knob: [462, 126, 76, 76, 33], cell(n, l, on, st) {
     return /^key_/.test(n) ? [[l.x - 1.5, 202.5, l.w + 3, 36], on && n !== 'key_heart'] : /^lamp(Play|Left)$/.test(n) ? [[470.5, l.y, 12, 12], false, n === 'lampPlay' ? !!st.playing : !!st.counterLeft] : n === 'lamp_heart' ? [[l.x, l.y, 8, 8], false, !!st.liked] : null; } },
-  bauhaus: { lamp: [232, 86, 40], cas: [198, -15], floor: 160.6, door: [218, 34, 200, 138], bt: [0, 0], knob: [459, 56, 72, 72, 31.6], cell(n, l, on, st) {
+  bauhaus: { lamp: [232, 86, 40], cas: [198, -15], floor: 159.8, door: [218, 34, 200, 138], bt: [0, 0], knob: [459, 56, 72, 72, 31.6], cell(n, l, on, st) {
     return /^key_/.test(n) ? [[l.x - 1.5, 207.5, 28, 28], on && n !== 'key_heart'] : n === 'lampPlay' ? [[180, 18, 16, 16], false, !!st.playing, [232, 86, 40]] : n === 'lamp_heart' ? [[l.x, l.y, 8, 8], false, !!st.liked, [232, 86, 40]] : null; } },
   dat: { bt: [-114, DG_ROW - 14], cell(n, l, on) {
     const c = { key_power: [255, 96, 72], key_play: [96, 255, 150], key_pause: [255, 176, 84], key_heart: [255, 128, 64] }[n];
@@ -1837,12 +1837,12 @@ const datAt = (st) => { const t = st.datLoad == null ? (st.playing ? 1 : 0) : st
 /* ================================================================== BLACK '84: the logic-control deck */
 const B84L = [94, 238, 208], B84HOT = [255, 128, 64], B84SEG = 30, B84SW = 196 / 30;
 const b84Seg = (db, N = B84SEG) => Math.max(0, Math.min(N, Math.round((db + 33) / 39 * N)));
-function b84Bars(P, lv, pk, Lc = B84L, N = B84SEG) {
-  let bars = ''; const hot = Math.round(N * 5 / 6);
+function b84Bars(P, lv, pk, Lc = B84L, N = B84SEG, sw = B84SW, h = 17) {      // two rows: of 17 units, 6 are a row and 5 the gap
+  const B84SW = sw, bh = r2(h * 6 / 17), at = r2(h * 11 / 17); let bars = ''; const hot = Math.round(N * 5 / 6);
   [0, 1].forEach((r) => {
     const n = b84Seg(lv[r], N), p = b84Seg(pk[r], N);
-    for (let i = 0; i < n; i++) bars += `<rect x="${r2(i * B84SW)}" y="${r * 11}" width="${r2(B84SW - 1.3)}" height="6" fill="${rgba(i >= hot ? B84HOT : tintW(Lc, .35), 1)}"/>`;
-    if (p > n) bars += `<rect x="${r2((p - 1) * B84SW)}" y="${r * 11}" width="${r2(B84SW - 1.3)}" height="6" fill="${rgba(p > hot ? B84HOT : tintW(Lc, .35), 1)}"/>`;
+    for (let i = 0; i < n; i++) bars += `<rect x="${r2(i * B84SW)}" y="${r * at}" width="${r2(B84SW - 1.3)}" height="${bh}" fill="${rgba(i >= hot ? B84HOT : tintW(Lc, .35), 1)}"/>`;
+    if (p > n) bars += `<rect x="${r2((p - 1) * B84SW)}" y="${r * at}" width="${r2(B84SW - 1.3)}" height="${bh}" fill="${rgba(p > hot ? B84HOT : tintW(Lc, .35), 1)}"/>`;
   });
   return `<g filter="url(#${P}b2)" opacity=".4">${bars}</g><g filter="url(#${P}b1)" opacity=".55">${bars}</g>${bars}`;
 }
@@ -2473,8 +2473,8 @@ function bauhaus(o) {
   { const back = addCassette(add, P, L, st, cx, cy, k, null, win[1] + win[3]); s += solid(() => back); }
   // a small level scale with a moving pointer; elapsed time on a liquid crystal display
   s += edgeMeter(P, ...lvl, 7, 6.4);
-  s += `<text x="${lvl[0] - 1}" y="${lvl[1] + 28}" font-family="${FONT}" font-size="${fz(TS.labelLC)}" font-weight="500" fill="#5f5d58">level</text>`;
-  s += lcdWindow(P, m, ...tm) + `<text x="${tm[0] - 2}" y="${lvl[1] + 28}" font-family="${FONT}" font-size="${fz(TS.labelLC)}" font-weight="500" fill="#5f5d58">time</text>`;
+  s += `<text x="${lvl[0] - 1}" y="${lvl[1] + 27}" font-family="${FONT}" font-size="${fz(TS.labelLC)}" font-weight="500" fill="#5f5d58">level</text>`;
+  s += lcdWindow(P, m, ...tm) + `<text x="${tm[0] - 2}" y="${lvl[1] + 27}" font-family="${FONT}" font-size="${fz(TS.labelLC)}" font-weight="500" fill="#5f5d58">time</text>`;
   // volume: a flat ribbed disc set into the body
   const [dx, dy, dr] = disc;
   if (!FLAT) s += `<circle cx="${dx}" cy="${dy}" r="${dr + 3}" fill="#c9c7c1"/><circle cx="${dx}" cy="${dy + .8}" r="${dr + 1}" fill="#000" opacity=".25" filter="url(#${P}b1)"/>`;
@@ -2482,7 +2482,7 @@ function bauhaus(o) {
   // the ends of its travel, and the middle
   s += [-150, -75, 0, 75, 150].map((a) => { const q = (a - 90) * Math.PI / 180, r = dr + 6.4; return `<circle cx="${r2(dx + r * Math.cos(q))}" cy="${r2(dy + r * Math.sin(q))}" r="${a % 150 ? .8 : 1.1}" fill="#5f5d58"/>`; }).join('');
   [['shuffle', ['off', 'on', 'smart']], ['repeat', ['off', 'all', 'one']]].forEach(([t, names], i) => { const y = SY[i], word = (x, y, t, a, sz = 8.8) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fz(sz)}" font-weight="500" text-anchor="${a}" fill="#5f5d58">${t}</text>`;
-    s += solid(() => `<rect x="${SX}" y="${y}" width="${SW}" height="8" rx="4" fill="#c9c7c1"/><rect x="${SX + 1}" y="${y + 1}" width="${SW - 2}" height="6" rx="3" fill="#8f8d87"/>`) + word(SX, y - 6.4, t, 'start') + names.map((n, j) => word(j ? SX + 10 + SGO * j : SX, y + 20.2, n, j ? 'middle' : 'start')).join('')      /* each word under the place where the slider stops */; });
+    s += solid(() => `<rect x="${SX}" y="${y}" width="${SW}" height="8" rx="4" fill="#c9c7c1"/><rect x="${SX + 1}" y="${y + 1}" width="${SW - 2}" height="6" rx="3" fill="#8f8d87"/>`) + word(SX, y - 6.4, t, 'start') + names.map((n, j) => word(SX + 10 + SGO * j, y + 20.2, n, 'middle')).join('')      /* each word under the place where the slider stops */; });
   add('base', 'still', 0, 0, W, H, s, { d3: { kind: 'body', cards: [lvl, tm] } });
   // lived-in: scuffs where it was set down and slid along tables, a little dust caught in the speaker's holes
   if (COND === 'lived') { const R = rnd(SEED.bauhaus + 5); let w = ''; for (let i = 0; i < 9; i++) { const x = 30 + R() * (W - 60), y = H - 3 - R() * 7; w += `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(8 + R() * 26)}" height="${r2(.4 + R() * .7)}" rx=".4" fill="#000" opacity="${r2(.03 + R() * .05)}" transform="rotate(${r2((R() - .5) * 4)} ${r2(x)} ${r2(y)})" filter="url(#${P}b1)"/>`; } 
@@ -2637,7 +2637,7 @@ const enamelOf = (m, cw) => Object.assign({}, MATS.enamel, { key: m.key }, cw &&
 const BAUM = { ink: '#3b3b3a', hi: null, engraved: false, lip: 'rgba(255,255,255,.9)', lipDark: 'rgba(0,0,0,.18)', key: { fill: ['#f1f0ec', '#dcdad4'], icon: '#3b3b3a' }, knob: { skirtC: ['#d9d7d1', '#bdbab3'] } };
 const SKIN = {
   silver: { id: 'silver', m: MATS.alu, L: LIGHTS.amber.c, name: 'RS-780', pocket: 'FIELD RECORDER  RQ-78', tuner: 'STEREO RECEIVER  SR-780', disp: 'amber', keys: 'piano', knob: 'metal', meters: 'vu', tint: .2, upper: true },
-  black84: { id: 'black84', m: MATS.anod, L: [94, 238, 208], name: 'TC-K84', pocket: '', tuner: 'SYNTHESIZER  ST-S84', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
+  black84: { id: 'black84', m: MATS.anod, L: [94, 238, 208], name: 'TC-K84', pocket: '', tuner: 'SYNTHESIZER TUNER  ST-S84', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
   bauhaus: { id: 'bauhaus', m: BAUM, L: [244, 238, 226], name: 'tc 600', pocket: '', tuner: 'ps 600  phonosuper', disp: 'lcd', keys: 'flush', knob: 'disc', meters: 'pointer', upper: false },
   dat: { id: 'dat', m: DATM, L: [190, 226, 255], name: 'DTR-90', pocket: 'DT-P9', tuner: 'DIGITAL TUNER  ST-D90', disp: 'vfd', keys: 'soft', knob: 'metal', meters: 'bars', upper: true },
 };
@@ -2796,7 +2796,7 @@ const FORMDEF = /*FORMDEF*/{
 "datS": {"W":440,"H":106,"logo":[134,27],"tools":[303,14],"bare":1,"noled":1,"win":[12,12,108,80],"cas":1.36,"wins":[[134,36,178,56]],"text":[134,37,96],"clock":[234,40,78,22],"line":[134,84,176],"keys":[["rew",322,53,31,24],["playpause",356,53,38,24],["ff",397,53,31,24]],"vol":[["vol1",356,35,38,15],["vol0",356,80,38,15]],"beds":[],"knobs":[]},
 "datL": {"W":664,"H":207,"logo":[152,27],"tools":[527,14],"tune":[414,14],"bare":1,"strip":152,"wins":[[152,38,372,106]],"art":[14,14,124],"text":[152,37,169],"spec":[332,40,96,30],"clock":[440,40,84,22],"line":[153,79,370],"dial":[152,86,372,60],"srcRow":[153,89],"keys":[["rew",16,169,40,26],["stop",60,169,40,26],["play",104,169,56,26],["pause",164,169,40,26],["ff",208,169,40,26],["heart",252,169,36,26]],"pads":[["p1",320,169,30,26,"1"],["p2",354,169,30,26,"2"],["p3",388,169,30,26,"3"],["p4",422,169,30,26,"4"],["p5",456,169,30,26,"5"],["p6",490,169,30,26,"6"]],"beds":[],"knobs":[[594,179,28],[594,97,94]],"labels":[[572,183,"VOLUME","end",1],[594,42.5,"TUNING","middle"]]},
 "silverZ": {"W":462,"H":56,"logo":[14,19.4],"tools":[390,10],"mini":1,"met":[[124,8,80,40]],"wins":[[214,8,163,40]],"text":[223,10,145],"time":[318,28,50],"keys":[["rew",14,26.5,30,19],["playpause",47,26.5,38,19],["ff",88,26.5,24,19]],"beds":[[11,23.5,104,25,2.5]],"lamps":[["playpause",105,15]],"knobs":[[441,40.5,17]],"noticks":1,"labels":[[387,43.3,"VOLUME","start",0,0.8]]},
-"black84Z": {"W":462,"H":56,"logo":[13,20.5],"tools":[391,9],"mini":1,"noled":1,"wins":[[92,7,242,42]],"text":[101,8.5,162],"clock":[269,11,58,13],"line":[101,43.8,162],"bars":[275,29,40,17,8],"keys":[["rew",344,31,31,17],["playpause",379,31,38,17],["ff",421,31,28,17]],"vol":[["vol0",15,31,30,17],["vol1",49,31,30,17]],"beds":[[341,28,111,22,3],[12,28,70,22,3]],"knobs":[],"noscale":1},
+"black84Z": {"W":462,"H":56,"logo":[13,20.5],"tools":[391,9],"mini":1,"noled":1,"wins":[[92,7,242,42]],"text":[101,8.5,162],"clock":[269,11,58,13],"line":[101,43.8,162],"bars":[277,30.5,50,12,10],"keys":[["rew",344,31,31,17],["playpause",379,31,38,17],["ff",421,31,28,17]],"vol":[["vol0",15,31,30,17],["vol1",49,31,30,17]],"beds":[[341,28,111,22,3],[12,28,70,22,3]],"knobs":[],"noscale":1},
 "bauhausZ": {"W":462,"H":56,"logo":[346,20.4],"tools":[390,10],"mini":1,"grille":{"kind":"dots","x":16,"y":13.6,"nx":6,"ny":5,"step":7.2,"r":1.9},"wins":[[120,8,212,23]],"text":[128,10.6,153],"one":1,"time":[274,12.4,50],"song":[120,36,212,13],"keys":[["playpause",347,30,42,19],["rew",393,30,27,19],["ff",424,30,27,19]],"lamps":[["playpause",340.2,39.5]],"beds":[],"knobs":[[87,28,40]]},
 "datZ": {"W":462,"H":56,"logo":[14,45],"tools":[390,9],"mini":1,"bare":1,"noled":1,"slot":[13,8,103,18.4],"wins":[[128,6,206,44]],"text":[130,8,132],"clock":[266,10,66,17],"state":[282,32],"line":[130,46.4,200],"keys":[["rew",343,31,31,18],["playpause",377,31,40,18],["ff",420,31,31,18]],"beds":[],"knobs":[]}
 }/*END*/;
@@ -2836,12 +2836,12 @@ function padKey(sk, P, w, h, face, lit, state = 'up') {
   return softKey(P, sk.m, sk.L, w, h, 'blank', state, false) + T('rgba(0,0,0,.7)', 1.1, 'data-fx="1" ') + T('#cfd2d6');
 }
 /* the level bars of a fluorescent display: what is printed round them (r: [x, y, w, h, how many segments]) */
-function barsFace(P, L, [x, y, bw, , n], scale, bare) {
+function barsFace(P, L, [x, y, bw, bh, n], scale, bare) {
   const B84SW = bw / n;      // as wide as the runtime draws the lit ones
   const hot = Math.round(n * 5 / 6); let s = '';
   [0, 1].forEach((r) => {
     if (scale) s += `<text x="${x - 11}" y="${r2(y + 6.4 + r * 11)}" font-family="${FONT}" font-size="${fz(7.6)}" font-weight="700" fill="${rgba(L, .8)}">${r ? 'R' : 'L'}</text>`;
-    for (let i = 0; i < n; i++) s += `<rect x="${r2(x + i * B84SW)}" y="${r2(y + r * 11)}" width="${r2(B84SW - 1.3)}" height="6" fill="${rgba(i >= hot ? B84HOT2 : L, .07)}"/>`;
+    for (let i = 0; i < n; i++) s += `<rect x="${r2(x + i * B84SW)}" y="${r2(y + r * bh * 11 / 17)}" width="${r2(B84SW - 1.3)}" height="${r2(bh * 6 / 17)}" fill="${rgba(i >= hot ? B84HOT2 : L, .07)}"/>`;
   });
   if (scale && !bare) (n > 18 ? [-30, -20, -10, -3, 0, 3] : [-20, -10, 0]).forEach((d) => { s += `<text data-scale="1" x="${r2(x + (d + 33) / 39 * n * B84SW - .65)}" y="${r2(y + 32.4)}" font-family="${FONT}" font-size="${fz(6.4)}" font-weight="600" text-anchor="middle" fill="${rgba(d > 0 ? B84HOT2 : L, .78)}">${d > 0 ? '+' + d : d}</text>`; });
   return s;
@@ -3008,6 +3008,7 @@ function formOf(md, form) {
     if (!FLAT) met.forEach(([x, y, w, h], i) => { s += vuStatic(P, m, L, x, y, w, h, met.length < 2 ? '' : i ? 'R' : 'L', sk.tint) + chamfer(P, x, y, w, h, 3, 1.6); });
     if (!F.bare) wins.forEach((w) => { s += skinWindow(sk, P, ...w); });
     if (F.card && !FLAT) s += cardSlot(P, m, ...F.card, md === 'silver');
+    if (FLAT && sk.id === 'black84' && form === 'L') wins.forEach(([x, y, w, h]) => add('winShade', 'still', x, y, w, h, `<rect x=".4" y=".4" width="${w - .8}" height="${h - .8}" rx="3.8" opacity=".4"/>`));      // the wide pane mirrors the room too strongly: behind the clock it must be at its blackest
     if (bars) { const t = barsFace(P, L, bars, form === 'L', F.noscale), bx = [bars[0] - 14, bars[1] - 3, bars[2] + 22, 40]; if (FLAT) add('barFace', 'still', ...bx, `<g transform="translate(${-bx[0]} ${-bx[1]})">${t}</g>`); else s += t; }      // it is light, not print
     if (F.rules) F.rules.forEach((x) => { const w = wins[0], l = `<rect x="${x}" y="${w[1] + 8}" width=".7" height="${w[3] - 16}" fill="${rgba(L, .3)}"/>`; if (FLAT) add('rule' + x, 'still', x - 1, w[1], 3, w[3], `<g transform="translate(${1 - x} ${-w[1]})">${l}</g>`); else s += l; });
     if (edge) s += edgeMeter(P, ...edge, edge[2] < 160 ? 8 : 10, 6.4);
@@ -3053,7 +3054,7 @@ function formOf(md, form) {
     if (inWell) add(...inWell);      // in 3D the well's floor is in deep shadow: its lettering catches the light of the front, so it lies above the picture
     if (cw) {
       (md === 'dat' ? addDat : addCassette).pending();
-      if (md === 'dat') { const k = F.cas, x = r2(cw[0] + (cw[2] - DAT.W * k) / 2), y = r2(cw[1] + (cw[3] - DAT.H * k) / 2), y0 = y + 47 * k; add('mouthTape', 'part', x, y0, DAT.W * k, cw[1] + cw[3] - .6 - y0, `<g transform="translate(0 ${r2(y - y0)}) scale(${k})">${datMouth(st.mouth == null ? (st.playing ? 1 : 0) : st.mouth, FLAT)}</g>`, { clip: [0, 0, DAT.W * k, r2(cw[1] + cw[3] - .6 - y0)], mouth: [r2(y - y0), k, FLAT] }); }
+      if (md === 'dat') { const k = F.cas, x = r2(cw[0] + (cw[2] - DAT.W * k) / 2), y = r2(cw[1] + (cw[3] - DAT.H * k) / 2), y0 = y + 47 * k; add('mouthTape', 'part', x, y0, DAT.W * k, cw[1] + cw[3] - y0, `<g transform="translate(0 ${r2(y - y0)}) scale(${k})">${datMouth(st.mouth == null ? (st.playing ? 1 : 0) : st.mouth, FLAT)}</g>`, { clip: [0, 0, DAT.W * k, r2(cw[1] + cw[3] - y0)], mouth: [r2(y - y0), k, FLAT] }); }
       const d = WIN_DOOR[md];
       if (!FLAT) add('casWin', 'still', ...(d ? [cw[0] + .8, cw[1] + .8, cw[2] - 1.6, cw[3] - 1.6] : cw), d ? doorPanel(P, cw[2] - 1.6, cw[3] - 1.6, Object.assign({}, d, { frame: d.frame - .8, over: (cw[3] - CAS.H * F.cas) / 2 - .8, frameTex: `url(#${P}${md === 'silver' ? 't_' + m.face.tex : d.tex})` }, md === 'silver' && m.edge <= .5 ? { frameTexOp: .72, edgeHi: .4 } : null)) : glassOver(P, cw[2], cw[3], 4, 1.1) + `<rect x=".5" y=".5" width="${cw[2] - 1}" height="${cw[3] - 1}" rx="4" fill="none" stroke="#000" stroke-opacity=".6"/>`);
     }
@@ -3076,10 +3077,10 @@ function formOf(md, form) {
     }
     /* ---- the meters */
     met.forEach(([x, y, w, h], i) => {
-      add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h] });
+      add('needle' + i, 'part', x, y, w, h + 26, vuNeedle(P, w, h), { origin: [w / 2, h + 26], rotate: vuAngle((st.levels || [-8, -9])[i]), clip: [0, 0, w, h], behind: `M0 0H${w}V${h - 6}Q${w / 2} ${h - 10} 0 ${h - 6}Z` });
       add('vuglass' + i, 'still', x, y, w, h, glassOver(P, w, h));
     });
-    if (bars) { const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3]; add('bars', 'part', bars[0], bars[1], bars[2], bars[3], b84Bars(P, lv, pk, L, bars[4]), { bars: L, segs: bars[4] }); }
+    if (bars) { const lv = st.levels || [-8, -9], pk = st.peaks || [lv[0] + 3, lv[1] + 3]; add('bars', 'part', bars[0], bars[1], bars[2], bars[3], b84Bars(P, lv, pk, L, bars[4], bars[2] / bars[4], bars[3]), { bars: L, segs: bars[4] }); }
     if (F.spec) { const SC = o.screen && SCREENS[o.screen] && SCREENS[o.screen].L ? SCREENS[o.screen] : SCREENS.ice; add('spec', 'part', ...F.spec, specSvg(P, SC, F.spec[2], F.spec[3], specStill(st.levels || [-8, -9])), { spec: SC }); }
     if (edge) {
       const pad = edge[2] < 160 ? 8 : 10, lv = Math.max(...(st.levels || [-8, -9])), span = edge[2] - 2 * pad;

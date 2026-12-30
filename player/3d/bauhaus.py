@@ -19,8 +19,9 @@ for b,t in boxes: lips('lipb',[b],t,3.0,enam,n=7)
 lips('lipb',[(x-hr,y-hr,2*hr,2*hr,hr-.001) for x,y in holes_g],ht,1.5,enam,n=4)
 lips('lipb',[(hl[0]-2.35,hl[1]-2.35,4.7,4.7,2.349)],.4,2,enam,n=5)
 lips('lipb',[(lampP[0]-3.4,lampP[1]-3.4,6.8,6.8,3.399),(disc[0]-33.2,disc[1]-33.2,66.4,66.4,33.199)],.7,3,enam,n=7)
-# the loudspeaker behind the holes: a dark cloth, the paper cone under it
-lathe('cone',*gc,[(76,-3.6),(70,-4.2),(56,-7),(24,-12),(18,-12.4),(12,-10.4),(.4,-8.6)],satin('cone',(.030,.029,.027),.9,.2),96,60)
+# the loudspeaker's cloth, close behind the holes, as in the pocket radio: seen straight on, it is what shows that they go in
+# (light falls through each hole onto one side of it)
+lathe('cone',*gc,[(76,-3.6),(74,-4.3),(.1,-4.3)],satin('cone',(.052,.051,.047),.9,.2),96,60)
 box('chassis',4,4,W-8,H-8,-60,-34,wellM,.5,8)
 def well(w,d,m=None,t=0): recess('well',*grow(w,t),-d,-1.2,m or wellM)
 [well(w,3.4,enam) for w in wells]; [well(k,9) for k in keys_]; [well(s_,4.2,greyM) for s_ in slots]

@@ -160,6 +160,17 @@ function bytes(V, n, x0, y0, w, h, q, at) {
   c.drawImage(m.i, r[0] * q - x0, r[1] * q - y0, r[2] * q, r[3] * q);
   const d = c.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h); for (let i = 0, j = 1; i < o.length; i++, j += 4) o[i] = d[j]; return { d: o, l: m.lut };
 }
+/* light print on a dark ground. Its soft edge is blended here in real light, where half covered already looks nearly full: the letters
+   would come out fat, with a spur under every round one. So a light letter's edge is thinned (never its middle, nor a print that is faint as a whole) */
+function fine(p, w, h) {
+  const src = new Uint8Array(w * h); let any = 0; for (let i = 0, k = 3; i < src.length; i++, k += 4) any |= src[i] = p[k]; if (!any) return p;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const a = src[i]; if (!a || a > 250) continue; const k = i * 4; if (.3 * p[k] + .59 * p[k + 1] + .11 * p[k + 2] < 130) continue;
+    let m = a; for (let v = y ? -1 : 0; v <= (y < h - 1 ? 1 : 0); v++) for (let u = x ? -1 : 0; u <= (x < w - 1 ? 1 : 0); u++) { const n = src[i + v * w + u]; if (n > m) m = n; }
+    if (m > a) p[k + 3] = m * Math.pow(a / m, 1.8);
+  }
+  return p;
+}
 function pixels(c, x, y, w, h) { return c.getContext('2d', { willReadFrequently: true }).getImageData(x, y, w, h).data; }
 /* brushing: hairlines of three lengths laid along the metal, worked out line by line */
 const hash = (y) => { let t = Math.imul(y ^ 0x5bd1e995, 0x27d4eb2d); t ^= t >>> 15; t = Math.imul(t, 0x85ebca6b); return (t ^ t >>> 13) >>> 0 || 1; };
@@ -263,7 +274,7 @@ const behind = (LA) => { const t = LA.dk.smoke && LA.dk.smoke[5], m = (v) => v.m
 async function body(o, q, ink, alive, cards) {
   const V = view(o), LA = lamps(o), w = Math.round(V.W * q), h = Math.round(V.H * q), out = cvs(w, h), cx = out.getContext('2d'), BAND = Math.max(12, Math.round(5e4 / w));
   for (let y0 = 0; y0 < h; y0 += BAND) {
-    const bh = Math.min(BAND, h - y0); cx.putImageData(area(V, o, q, LA, 0, y0, w, bh, { ink: ink ? pixels(ink, 0, y0, w, bh) : null, cards }), 0, y0);
+    const bh = Math.min(BAND, h - y0); cx.putImageData(area(V, o, q, LA, 0, y0, w, bh, { ink: ink ? fine(pixels(ink, 0, y0, w, bh), w, bh) : null, cards }), 0, y0);
     if (alive) { await breathe(); if (!alive()) return null; }
   }
   return out;
@@ -365,7 +376,7 @@ async function door(o, q, art, t, alive) {
   const wind = pixels(mk, 0, 0, cw, ch); let runs = null;
   if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(K * z * deep(RZ), 0, 0, K * z * deep(RZ), px_(CX, RZ) * z - c0, py_(CY, RZ) * z - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .62; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, cw, ch); }
   const pr = V.img.pack_amb.r, packs = HUBS.map(([x]) => { const r = [pr[0] + (x - HUBS[0][0]) * K * deep(PZ), pr[1], pr[2], pr[3]]; return [at('pack_amb', r), at('pack_bay', r)]; });
-  const hr = V.img.hub_a.r, tw = WOUND[d.tape] || WOUND.ferric, tr = RUN[d.tape] || RUN.ferric, sh = (d.shell || [200, 200, 200]).map((v) => SRGB[v]), tint = C.tint, met = C.cls === 'C3', ap = art ? pixels(art, 0, 0, cw, ch) : null;
+  const hr = V.img.hub_a.r, tw = WOUND[d.tape] || WOUND.ferric, tr = RUN[d.tape] || RUN.ferric, sh = (d.shell || [200, 200, 200]).map((v) => SRGB[v]), tint = C.tint, met = C.cls === 'C3', ap = art ? fine(pixels(art, 0, 0, cw, ch), cw, ch) : null;
   const half = (hubAt[0][0] + hubAt[1][0]) / 2, under = new Float32Array(cw * ch * 3), Tr = new Float32Array(cw * ch * 3), Ad = new Float32Array(cw * ch * 3), tmp = [0, 0, 0], paneT = dk.pane;
   const cEdge = 2.6 * z;
   for (let y = 0, i = 0, k = 0; y < ch; y++) { if (alive && y && !(y & 31)) { await breathe(); if (!alive()) return null; } for (let x = 0; x < cw; x++, i++, k += 3) {
@@ -433,7 +444,7 @@ function dcas(o, q, art, t, shut) {
   const mk = cvs(w, h), mx = mk.getContext('2d', { willReadFrequently: true }); mx.fillStyle = '#f00'; at.forEach(([x, y], i) => { mx.beginPath(); mx.arc(x, y, t.radii[i] * z0, 0, 7); mx.fill(); }); const wind = pixels(mk, 0, 0, w, h); let runs = null;
   if (cl && t.runs) { mx.globalCompositeOperation = 'copy'; mx.setTransform(DK * z0, 0, 0, DK * z0, DX * z0 - c0, DY * z0 - r0); mx.strokeStyle = '#f00'; mx.lineWidth = .5; mx.lineJoin = 'round'; mx.stroke(new Path2D(t.runs)); mx.setTransform(1, 0, 0, 1, 0, 0); runs = pixels(mk, 0, 0, w, h); }
   const pr = V.img.dpack_amb.r, step = (DH[1][0] - DH[0][0]) * DK, packs = [0, 1].map((i) => { const r = [pr[0] + i * step, pr[1], pr[2], pr[3]]; return [bytes(V, 'dpack_amb', c0, r0, w, h, z0, r), bytes(V, 'dpack_bay', c0, r0, w, h, z0, r)]; });
-  const tw = WOUND[d.tape] || WOUND.metal, sh = d.shell.map((v) => SRGB[v]), hi = Math.max(...sh), tint = cl ? sh.map((v) => .22 + .70 * v / hi) : null, dens = cl ? .62 : 1, ap = art ? pixels(art, 0, 0, w, h) : null, half = (at[0][0] + at[1][0]) / 2, under = new Float32Array(N3), Tr = new Float32Array(N3), Ad = new Float32Array(N3), out = cvs(w, h), cx = out.getContext('2d'), im = cx.createImageData(w, h), dd = im.data;
+  const tw = WOUND[d.tape] || WOUND.metal, sh = d.shell.map((v) => SRGB[v]), hi = Math.max(...sh), tint = cl ? sh.map((v) => .22 + .70 * v / hi) : null, dens = cl ? .62 : 1, ap = art ? fine(pixels(art, 0, 0, w, h), w, h) : null, half = (at[0][0] + at[1][0]) / 2, under = new Float32Array(N3), Tr = new Float32Array(N3), Ad = new Float32Array(N3), out = cvs(w, h), cx = out.getContext('2d'), im = cx.createImageData(w, h), dd = im.data;
   for (let y = 0, i = 0, k = 0, j = 0; y < h; y++) for (let x = 0; x < w; x++, i++, k += 3, j += 4) {
     const al = Al.d[i]; if (!al) continue; const z = cl ? 1 : 255 / al, ea = Ea.l[Ea.d[i]], eb = Eb.l[Eb.d[i]], fl = cl ? .055 : .012; let r = fl * (ea * ar + eb * b0), g = fl * (ea * ag + eb * b1), b = fl * (ea * ab + eb * b2);
     if (runs && runs[j + 3]) { const m = runs[j + 3] / 255; r += m * (tw[0] * .8 * (ea * ar + eb * b0) - r); g += m * (tw[1] * .8 * (ea * ag + eb * b1) - g); b += m * (tw[2] * .8 * (ea * ab + eb * b2) - b); }

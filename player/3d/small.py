@@ -160,6 +160,17 @@ if JOB=='cap':
     else:
         cap('cap',cx_,cy_,13.6,10.2,1.8,0,4.6,capM if not te else keyT,.9,.2)
         for j in range(4): box('capg',cx_+3.2+2.2*j,cy_+2.2,.75,5.6,4.0,4.66,black0,.05,.3)
+def hood(ax,yb):
+    # the head's upper half is moulded round, not cut from a sheet: it catches the light along one flank and falls off on the other
+    o=[(-2.6,-12),(2.6,-12),(4.3,-7),(4.3,6.4),(2.8,8),(-2.8,8),(-4.3,6.4),(-4.3,-7)]; q=[]
+    for i,(x,y) in enumerate(o):
+        a,b=o[i-1],o[(i+1)%8]; c=.32
+        for k in range(6): s=k/5; p0=(x+(a[0]-x)*c,y+(a[1]-y)*c*.4); p1=(x+(b[0]-x)*c,y+(b[1]-y)*c*.4); q.append(((1-s)**2*p0[0]+2*s*(1-s)*x+s*s*p1[0],(1-s)**2*p0[1]+2*s*(1-s)*y+s*s*p1[1]))
+    v=[];f=[];n=len(q); R=[(1,11.6)]+[(1-.56*(1-cos(pi/2*i/9)),12.2+3.2*sin(pi/2*i/9)) for i in range(10)]
+    for s,z in R: v+=[P(ax+x*s,yb-2+(y+2)*(1-(1-s)*.42),z) for x,y in q]
+    for r in range(len(R)-1):
+        for i in range(n): j=(i+1)%n; f.append((r*n+i,r*n+j,(r+1)*n+j,(r+1)*n+i))
+    f.append(tuple((len(R)-1)*n+i for i in range(n))); return mesh('arm',v,f,pl,80)
 if JOB=='arm':
     # the tonearm alone, hanging straight down at rest: a counterweight, a slim tube, the head with its finger lift
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -167,7 +178,7 @@ if JOB=='arm':
     ylathe('arm',ax,z,[(ay-15,5.2),(ay-14.6,6.1),(ay-13.6,6.5),(ay-3.4,6.5),(ay-2.4,6.1),(ay-2,5.2)],satin('cw',(.045,.045,.044),.38,.5)); ylathe('arm',ax,z,[(ay-9.4,6.62),(ay-8.6,6.62)],tubeM)
     ylathe('arm',ax,z,[(ay-3,1.7),(yb-10.5,1.7)],tubeM); lathe('arm',ax,ay,[(5.6,6),(5.6,13.4),(5.1,14.3),(4.1,14.7),(.2,14.7)],pl,64,40); lathe('arm',ax,ay,[(1.5,14.6),(1.4,15.2),(.1,15.3)],steel,32)
     keep=set(col.objects)
-    plate('arm',[(ax-2.6,yb-12),(ax+2.6,yb-12),(ax+4.3,yb-7),(ax+4.3,yb+6.4),(ax+2.8,yb+8),(ax-2.8,yb+8),(ax-4.3,yb+6.4),(ax-4.3,yb-7)],[],8.4,14,pl,.8,4); box('arm',ax-2.6,yb-4.6,5.2,1.2,13.9,14.15,darkP,.05,.4)
+    plate('arm',[(ax-2.6,yb-12),(ax+2.6,yb-12),(ax+4.3,yb-7),(ax+4.3,yb+6.4),(ax+2.8,yb+8),(ax-2.8,yb+8),(ax-4.3,yb+6.4),(ax-4.3,yb-7)],[],8.4,12.2,pl,.6,4); hood(ax,yb); box('arm',ax-1.75,yb-4.6,3.5,1.1,14.9,15.55,darkP,.05,.4)
     ribbon('arm',[(ax+4,yb-6),(ax+7,yb-7.6),(ax+10,yb-8.4)],11.4,12.4,1.3,tubeM)
     # the head stands along the groove: turned 20 degrees round its needle, and moved in, so that the tube ends in the middle of its back (ARM_HEAD in engine.js)
     from mathutils import Matrix,Vector

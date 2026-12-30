@@ -429,8 +429,8 @@
     needleDown: [[0, 'm', 92, .06, .2], [0, 'n', 700, .7, .02, .12], [.004, 'n', 2600, 1, .006, .1], [.05, 's', 3600, .7, .75, .02, .04], [.13, 'n', 4800, 2, .001, .2], [.21, 'n', 3900, 2, .001, .12], [.34, 'n', 5200, 2, .001, .17], [.39, 'n', 3300, 2, .0012, .09], [.55, 'n', 4600, 2, .001, .11], [.71, 'n', 5000, 2, .001, .06]],
     needleUp: [[0, 'n', 1700, 1, .006, .1], [0, 'm', 140, .03, .07], [.012, 'm', 900, .01, .04]],
     armRest: [[0, 'n', 1300, .9, .008, .13], [0, 'm', 410, .02, .1], [.002, 'm', 1150, .01, .04]],
-    // Vectonic: the logic-control mechanism answers a moment later: a solenoid pulls in, the head block slides up
-    solenoid: [[0, 'm', 98, .055, .13], [0, 'm', 315, .035, .1], [0, 'n', 1150, .8, .03, .2], [0, 'm', 1850, .03, .06], [.034, 'n', 2400, 1.2, .012, .13], [.034, 'm', 640, .025, .05]],
+    // Vectonic: the logic-control mechanism answers a moment later: a solenoid pulls in softly and is loudest when it seats
+    solenoid: [[0, 'm', 640, .025, .035], [0, 'n', 1150, .8, .02, .06], [.034, 'm', 98, .055, .13], [.034, 'm', 315, .035, .1], [.034, 'n', 2400, 1.2, .012, .17], [.034, 'm', 1850, .03, .06]],
     // Ozaki: a metal-capped piano key; the cap is touched, the latch catches on spring steel, the key bottoms on the chassis
     pianoDown: [[0, 'n', 2200, 1, .006, .1], [.012, 'n', 3600, 3, .008, .3], [.012, 'm', 3150, .05, .045], [.012, 'm', 4770, .03, .03], [.012, 'm', 1180, .03, .05], [.018, 'm', 145, .045, .19], [.018, 'm', 430, .032, .13], [.018, 'm', 690, .022, .07], [.018, 'n', 720, .7, .02, .14]],
     // ...the big PLAY key also drags the pinch roller and capstan into the tape
@@ -463,28 +463,28 @@
     dial: [[0, 'n', 2800, 2, .003, .07], [0, 'm', 1900, .006, .02]],
     // cassette doors: Ozaki springs open and stops; Vectonic glides on a damper; Lohr's plastic lid pops
     // (timed to the door's swing: the latch lets go at once, the spring throws it to its stop at 0.13 s, it settles back against the spring)
-    doorOpen_silver: [[0, 'n', 3000, 2, .006, .25], [.01, 'm', 600, .08, .05], [.01, 's', 900, .6, .12, .08, .02], [.13, 'm', 180, .04, .2], [.13, 'n', 1400, 1, .01, .1], [.29, 'm', 210, .025, .06]],
+    doorOpen_silver: [[0, 'n', 3000, 2, .006, .25], [.01, 'm', 600, .08, .05], [.01, 's', 900, .6, .125, .055, .02, 1], [.13, 'm', 180, .04, .2], [.13, 'n', 1400, 1, .01, .1], [.29, 'm', 210, .025, .06]],
     // (the oil damper lets the door down over a second: a soft hiss all the way, a gentle stop at the end)
-    doorOpen_black84: [[0, 'n', 2600, 2, .005, .16], [.03, 's', 650, .5, .92, .05, .18], [.98, 'm', 150, .05, .08], [.98, 'n', 900, 1, .01, .04]],
+    doorOpen_black84: [[0, 'n', 2600, 2, .005, .16], [.03, 's', 650, .5, .955, .028, .18, 1], [.98, 'm', 150, .05, .08], [.98, 'n', 900, 1, .01, .04]],
     doorOpen_bauhaus: [[0, 'n', 1800, 1, .01, .25], [0, 'm', 520, .03, .12], [.075, 'n', 2400, 2, .006, .08], [.075, 'm', 760, .012, .05], [.2, 'n', 2100, 2, .004, .03]],
     // closing is a push by hand: a faint hinge swish, then the latch catches as the door arrives
-    doorClose_silver: [[0, 's', 1100, .6, .2, .025, .05], [.235, 'm', 160, .05, .28], [.235, 'n', 1100, .9, .015, .2], [.243, 'n', 3400, 3, .006, .22], [.243, 'm', 3000, .04, .04]],
-    doorClose_black84: [[0, 's', 700, .5, .3, .045, .08], [.33, 'm', 140, .05, .14], [.33, 'n', 2800, 2.5, .005, .14]],
+    doorClose_silver: [[0, 's', 1100, .6, .24, .016, .05, 1], [.235, 'm', 160, .05, .28], [.235, 'n', 1100, .9, .015, .2], [.243, 'n', 3400, 3, .006, .22], [.243, 'm', 3000, .04, .04]],
+    doorClose_black84: [[0, 's', 700, .5, .335, .027, .08, 1], [.33, 'm', 140, .05, .14], [.33, 'n', 2800, 2.5, .005, .14]],
     // Technix: the flap is lowered and raised by a small motor through a gear train: a thin whine over a low grind, a soft stop
-    doorOpen_dat: [[0, 'n', 3000, 2, .004, .1], [.02, 's', 340, 1.2, .74, .07, .05], [.02, 's', 960, 7, .74, .035, .06], [.78, 'm', 150, .04, .08], [.78, 'n', 1200, 1, .01, .05]],
-    doorClose_dat: [[0, 's', 340, 1.2, .7, .065, .05], [0, 's', 900, 7, .7, .032, .06], [.72, 'm', 130, .05, .11], [.72, 'n', 2600, 2.5, .005, .11]],
+    doorOpen_dat: [[0, 'n', 3000, 2, .004, .1], [.02, 's', 340, 1.2, .765, .04, .05, 1], [.02, 's', 960, 7, .765, .024, .06, 1], [.78, 'm', 150, .04, .08], [.78, 'n', 1200, 1, .01, .05]],
+    doorClose_dat: [[0, 's', 340, 1.2, .725, .038, .05, 1], [0, 's', 900, 7, .725, .022, .06, 1], [.72, 'm', 130, .05, .11], [.72, 'n', 2600, 2.5, .005, .11]],
     // Technix's transport: the loading motor threads the tape round the drum (a low grind, a thin gear whine, a soft stop),
     // then the head drum runs up to speed with a rising whine, and runs down again on Stop
-    datLoad: [[0, 's', 300, 1.4, 1.3, .055, .08], [0, 's', 1150, 8, 1.3, .026, .1], [0, 'w', 92, 118, 1.3, .02, .1], [1.32, 'm', 140, .05, .07]],
+    datLoad: [[0, 's', 300, 1.4, 1.325, .03, .08, 1], [0, 's', 1150, 8, 1.325, .05, .1, 1], [0, 'w', 430, 560, 1.325, .006, .1], [0, 'w', 118, 130, 1.325, .0025, .1], [1.32, 'm', 140, .05, .07]],
     datSpinUp: [[0, 'w', 140, 1250, 1.25, .011, .25], [0, 'w', 70, 625, 1.25, .008, .25]],
     datSpinDown: [[0, 'w', 1250, 110, 1.5, .01, .02], [0, 'w', 625, 55, 1.5, .007, .02]],
-    doorClose_bauhaus: [[0, 's', 1300, .6, .16, .02, .04], [.19, 'n', 1500, 1, .012, .28], [.19, 'm', 480, .03, .14], [.194, 'm', 1300, .015, .06]],
+    doorClose_bauhaus: [[0, 's', 1300, .6, .195, .013, .04, 1], [.19, 'n', 1500, 1, .012, .28], [.19, 'm', 480, .03, .14], [.194, 'm', 1300, .015, .06]],
     // the settings drawer: runners slide, then it meets its stop
     // lived-in: an old key's looser fit rattles once as it lands; a dry hinge creaks as the door swings
     rattle: [[0, 'n', 5200, 3, .003, .3], [.012, 'n', 4600, 3, .003, .22], [.012, 'm', 2300, .008, .05]],
     creak: [[0, 's', 1650, 9, .24, .5, .05], [.05, 's', 1900, 11, .14, .35, .03]],
-    drawerOpen: [[0, 's', 520, .6, .28, .07, .1], [.3, 'm', 120, .05, .17], [.3, 'n', 1200, 1, .01, .06]],
-    drawerClose: [[0, 's', 560, .6, .2, .07, .06], [.2, 'm', 130, .05, .2], [.2, 'n', 1500, 1, .012, .08]],
+    drawerOpen: [[0, 's', 520, .6, .305, .036, .1, 1], [.3, 'm', 120, .05, .08], [.3, 'n', 1200, 1, .01, .06]],
+    drawerClose: [[0, 's', 560, .6, .205, .036, .06, 1], [.2, 'm', 130, .05, .09], [.2, 'n', 1500, 1, .012, .08]],
   };
   // level of each sound against the others, as they would be heard at arm's length
   const LEVEL = { capDown: 1.6, capUp: 1.7, datSeat: 1.2, datPinch: 1.1, datUnpinch: 1.1, needleDown: .75, needleUp: 1.2, platter: 1, armRest: 1.5, flushDown: 1.9, doorOpen_bauhaus: 1.3, doorClose_bauhaus: 1.3, knob: 2.6, pianoHold: 1.4, pianoFree: 1.2, flushFree: 1.7, detent: 3, disc: 4, dial: 3, softDown: 1.7, softUp: 1.8, latch: 1.6, slide: 1.7, pianoUp: 1.5, flushUp: 2.4, doorOpen_black84: 1.7, small: .9, creak: .32 };
@@ -509,7 +509,7 @@
         for (let i = 0; s0 + i < n && a > 1e-5; i++) { d[s0 + i] += (i < att ? i / att : 1) * a * Math.sin(w * i); a *= k; }
       } else {
         // band-passed noise (biquad), with an exponential decay or a rise-and-fall scrape
-        const scrape = p[1] === 's', f = p[2], q = p[3], amp = scrape ? p[5] : p[5], dur = scrape ? p[4] : p[4] * 1.2 + (p[6] || 0), att = Math.max(1, Math.floor((scrape ? p[6] : p[6] || .0005) * sr));
+        const scrape = p[1] === 's', f = p[2], q = p[3], amp = scrape ? p[5] : p[5], dur = scrape ? p[4] : p[4] * 1.2 + (p[6] || 0), att = Math.max(1, Math.floor((scrape ? p[6] : p[6] || Math.min(.0005, .03 * p[4])) * sr)), hz = 13 + id.length * 5.3 % 11 + take * .7, wob = /^(needle|platter|arm)/.test(id) ? 0 : .13;      // (a click of a thousandth of a second needs a start shorter than itself)
         const w0 = 2 * Math.PI * f / sr, al = Math.sin(w0) / (2 * q), a0 = 1 + al, b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w0) / a0, a2 = (1 - al) / a0;
         let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
         const N = Math.floor(dur * sr), k = scrape ? 0 : Math.exp(-6.9 / (p[4] * sr));
@@ -517,7 +517,7 @@
         for (let i = 0; i < N && s0 + i < n; i++) {
           const x = rnd(), y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
           let env;
-          if (scrape) { const t = i / N; env = (i < att ? i / att : 1) * Math.pow(1 - t, 1.6) * (.75 + .25 * Math.sin(i / sr * 2 * Math.PI * 23)); }      // the runner's texture: a slow wobble
+          if (scrape) { const t = i / N; const s = i / sr * 2 * Math.PI; env = (i < att ? i / att : 1) * (p[7] ? Math.min(1, (N - i) / (.015 * sr)) : Math.pow(1 - t, 1.6)) * (1 - 2 * wob + wob * (Math.sin(s * hz) + Math.sin(s * hz * 1.618 + 1))); }      // the runner's texture: an uneven wobble, each mechanism its own. What moves until it meets its stop (p[7]) is heard until it does
           else { env = (i < att ? i / att : 1) * e; e *= k; }
           d[s0 + i] += y * env * amp * 2.2;
         }
@@ -562,21 +562,21 @@
     const src = c.createBufferSource(); src.buffer = b;
     src.playbackRate.value = 1 + (Math.random() - .5) * .02;
     const g = c.createGain(); g.gain.value = gain * 1.36 * (.9 + Math.random() * .2);
-    src.connect(g).connect(panner(c, pan)).connect(SFX.bus); src.start(c.currentTime + .004 + at);
+    src.connect(g).connect(panner(c, pan)).connect(/^datSpin/.test(id) ? SFX.lp : SFX.bus); src.start(c.currentTime + .004 + at);      // (the head drum is balanced: it does not shake the case, whose tones would swell as it runs through them)
   }
   function panner(c, x) { if (!c.createStereoPanner) return c.createGain(); const p = c.createStereoPanner(); p.pan.value = clamp(x || 0, -.4, .4); return p; }
   /* winding: the motor runs up, the reels whirr and the tape rushes past for as long as the key is held, and the brakes
      catch it when the key is let go. One seamless loop per player. [motor Hz, its share, whirr band Hz, share, tape rush, level] */
   const WIND = { silver: [58, .5, 760, .8, .25, .11], black84: [96, .45, 1150, .6, .3, .085], bauhaus: [126, .8, 980, .5, .15, .1], dat: [210, .5, 1900, .5, .4, .06] };
   function windLoop(c, md) {
-    const [f, fa, wf, wa, ta] = WIND[md] || WIND.silver, sr = c.sampleRate, n = Math.floor(1.5 * sr), x = Math.floor(.25 * sr), d = new Float32Array(n + x); let seed = 991;
+    const [f, fa, wf, wa, ta] = WIND[md] || WIND.silver, sr = c.sampleRate, n = Math.floor(1.5 * sr), x = Math.floor(.25 * sr), d = new Float32Array(n + x), tone = new Float32Array(n); let seed = 991;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 * 2 - 1; }, bp = (fr, q) => { const w0 = 2 * Math.PI * fr / sr, al = Math.sin(w0) / (2 * q), a0 = 1 + al, b0 = al / a0, a1 = -2 * Math.cos(w0) / a0, a2 = (1 - al) / a0; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; return (v) => { const y = b0 * (v - x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; return y; }; };
     const whirr = bp(wf, 1.1), low = bp(wf * .42, 1.4), rush = bp(4200, .7), T = 2 * Math.PI / sr;
     for (let i = 0; i < n + x; i++) {
       const t = i / sr, hub = .7 + .3 * Math.sin(2 * Math.PI * 14 * t) * (.75 + .25 * Math.sin(2 * Math.PI * 2 * t)), nz = rnd();      // the hubs' six drive teeth beat in the whirr
-      d[i] = fa * (.6 * Math.sin(T * f * i) + .3 * Math.sin(T * 2 * f * i + 1) + .14 * Math.sin(T * 5 * f * i + 2)) * .5 + wa * hub * (whirr(nz) * 2.2 + low(nz) * 1.6) + ta * rush(nz) * 1.3;
+      tone[i % n] = fa * (.6 * Math.sin(T * f * (i % n)) + .3 * Math.sin(T * 2 * f * (i % n) + 1) + .14 * Math.sin(T * 5 * f * (i % n) + 2)) * .5; d[i] = wa * hub * (whirr(nz) * 2.2 + low(nz) * 1.6) + ta * rush(nz) * 1.3;
     }
-    const b = c.createBuffer(1, n, sr), o = b.getChannelData(0); for (let i = 0; i < n; i++) { const k = i < x ? i / x : 1; o[i] = d[i] * Math.sqrt(k) + (i < x ? d[n + i] * Math.sqrt(1 - k) : 0); }
+    const b = c.createBuffer(1, n, sr), o = b.getChannelData(0); for (let i = 0; i < n; i++) { const k = i < x ? i / x : 1; o[i] = d[i] * Math.sqrt(k) + (i < x ? d[n + i] * Math.sqrt(1 - k) : 0) + tone[i]; }      // (the motor's tone fits the loop a whole number of times: only the noise is cross-faded, or it would swell at every turn)
     return b;
   }
   function windSound(on) {
@@ -1167,6 +1167,7 @@
       Object.assign(wrap.style, { left: box.x * sc + 'px', top: box.y * sc + 'px', width: box.w * sc + 'px', height: box.h * sc + 'px' });
       if (rad && box.x <= 0 && box.y <= 0 && box.w >= D.w && box.h >= D.h) { wrap.style.borderRadius = rad + 'px'; wrap.style.overflow = 'hidden'; }      // a layer over the whole body keeps to its corners
       if (l.fade) wrap.style.maskImage = wrap.style.webkitMaskImage = ((f) => `linear-gradient(90deg,transparent ${f * .1}%,rgba(0,0,0,.7) ${f * .55}%,#000 ${f}%,#000 ${100 - f}%,rgba(0,0,0,.7) ${100 - f * .55}%,transparent ${100 - f * .1}%)`)(l.fade);      // the dial's scale goes out of the light at both ends
+      if (l.behind) wrap.style.clipPath = `path('${l.behind.replace(/[\d.]+/g, (n) => (n * sc).toFixed(2))}')`;      // it disappears behind something: the needle behind the meter's dark foot
       if (l.act) { wrap.dataset.act = l.act; wrap.title = tip(l.act); }
       let el;
       const shut = l.clip && (l.clip[0] || l.clip[1]) ? (e) => { e.style.left = -l.clip[0] * sc + 'px'; e.style.top = -l.clip[1] * sc + 'px'; } : () => {};      // cut on its left or upper side: what is inside stays where it was
@@ -1801,7 +1802,7 @@
         lum[i] = want ? 1 : lum[i] * fade;
         if (lum[i] < .02) continue;
         const c = i >= BAR_HOT ? HOT : Lc, a = lum[i];
-        const x = i * sw * k, y = r * 11 * k, w = (sw - 1.3) * k, h = 6 * k;
+        const x = i * sw * k, y = r * l.h * 11 / 17 * k, w = (sw - 1.3) * k, h = l.h * 6 / 17 * k;
         const q = segSprite(c, w, h, 2.2 * k); g.globalAlpha = a; g.drawImage(q.cv, x - q.pad, y - q.pad);
       }
     }
@@ -2256,7 +2257,11 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       if (!live.canSeek || !live.durMs) { drag.kind = null; return; }
       drag.kind = 'seek'; drag.seek = (stage.D.layers.find((l) => l.act === 'seek') || {}).seek; seekPreview(ev); return;
     }
-    if (k === 'knob' && v === 'vol' || k === 'wheel') { drag.kind = 'vol'; ui.knob = { active: true, v: view('vol'), v0: view('vol') }; return; }
+    if (k === 'knob' && v === 'vol' || k === 'wheel') { drag.kind = 'vol'; ui.knob = { active: true, v: view('vol'), v0: view('vol') };
+      // taken by its rim, a knob turns with the finger, as a real one does; taken near its middle, up or right is louder
+      const b = el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, rr = Math.min(b.width, b.height) / 2;
+      drag.turn = k === 'knob' && rr >= 16 && Math.hypot(ev.clientX - cx, ev.clientY - cy) > rr * .5 ? { cx, cy, a: Math.atan2(ev.clientY - cy, ev.clientX - cx), sum: 0, sweep: (S.model === 'bauhaus' && S.form === 'M' ? 300 : 270) / 180 * Math.PI } : null;
+      return; }
     if (k === 'knob' && v === 'tune' || k === 'dial') {
       drag.kind = 'tune'; drag.x0 = ST.x; drag.lastX = ev.clientX; drag.lastY = ev.clientY; drag.lastT = performance.now(); drag.vel = 0; ST.mode = 'drag';
       if (k === 'knob') { const p = stage.parts.flySkirt.l; drag.c = [p.x + p.w / 2, p.y + p.h / 2]; drag.a0 = Math.atan2(localY(ev) - drag.c[1], localX(ev) - drag.c[0]); drag.fly = true; }
@@ -2282,7 +2287,9 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     if (drag.kind === 'window') WIN.dragMove(ev);
     else if (drag.kind === 'seek') seekPreview(ev);
     else if (drag.kind === 'vol') {
-      const v = clamp(ui.knob.v0 + (dx - dy) / 160, 0, 1);
+      const q = drag.turn; let v = ui.knob.v0 + (dx - dy) / 160;
+      if (q) { const a = Math.atan2(ev.clientY - q.cy, ev.clientX - q.cx); if (Math.hypot(ev.clientX - q.cx, ev.clientY - q.cy) > 5) { let d = a - q.a; d -= Math.round(d / 2 / Math.PI) * 2 * Math.PI; q.sum = clamp(q.sum + d, -ui.knob.v0 * q.sweep, (1 - ui.knob.v0) * q.sweep); q.a = a; } v = ui.knob.v0 + q.sum / q.sweep; }
+      v = clamp(v, 0, 1);
       setVolumeThrottled(v);
     } else if (drag.kind === 'tune') {
       const now = performance.now(), max = Math.max(0, (stations().length - 1) * RPE.STATION);
@@ -3064,7 +3071,7 @@ errors: ${errors.slice(-4).join(' | ') || 'none'}${frameStats()}`;
       toggle, show, hide, iconToggle() { if (performance.now() - lastToggle > 1000) iconPress(); }, link: () => ({ ok: LINK.ok, want: LINK.want, seen: LINK.seen }),
       isOpen: () => visible, isFloating: () => !!pip, pipWindow: () => pip, settings: S, errors, caps, version: VERSION,
       setLook, diag() { return { fps, caps: Object.assign({}, caps), errors: errors.slice(), form: S.form, size: scale(), floating: !!pip, rafOn, stage: stage ? { w: stage.D.w, h: stage.D.h, layers: stage.D.layers.length } : null }; },
-      _internals: { linkAllowed, viewState, sound, pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxChain: async (id, md, take = 0, pan = 0) => { const c = new OfflineAudioContext(2, 48000 * 2, 48000), s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.36; s.buffer = id === 'wind' ? windLoop(c, md) : renderSfx(c, id, take); if (id === 'wind') { s.loop = true; g.gain.value = WIND[md][5] * 1.36; } s.connect(g).connect(panner(c, pan)).connect(soundPath(c, md, c.destination)); s.start(); const b = await c.startRendering(); return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]; }, sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; }, VIS,
+      _internals: { linkAllowed, viewState, sound, pollInfo: () => ({ age: Math.round(performance.now() - lastPoll), gen: pollGen, on: pollOn, visible, pip: !!pip, playing: view('playing'), pos: Math.round(posNow()) }), soundState: () => (SFX.ctx ? SFX.ctx.state : 'none'), sfxChain: async (id, md, take = 0, pan = 0) => { const c = new OfflineAudioContext(2, 48000 * 2, 48000), s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.36; s.buffer = id === 'wind' ? windLoop(c, md) : renderSfx(c, id, take); if (id === 'wind') { s.loop = true; g.gain.value = WIND[md][5] * 1.36; } s.connect(g).connect(panner(c, pan)).connect(/^datSpin/.test(id) ? c.destination : soundPath(c, md, c.destination)); s.start(); const b = await c.startRendering(); return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))]; }, sfxList: () => Object.keys(R), sfxRender: (id) => { const c = new OfflineAudioContext(1, 4800, 48000); return Array.from(renderSfx(c, id).getChannelData(0)); }, live, ST, ui, act, keyAct, stations, refresh, view, get stage() { return stage; }, VIS,
         where(a) { if (!root) return null; const el = root.querySelector(`[data-act="${a}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; },
         turn(n) { const p = stage && stage.parts[n]; return p && (p.anim ? [p.anim.playState, +p.anim.playbackRate.toFixed(3)] : [p.el.style.transform]); },
         part(n) { if (!stage || !stage.parts[n]) return null; const r = stage.parts[n].el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; } },
