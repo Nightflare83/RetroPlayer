@@ -4,13 +4,13 @@ import asyncio,sys
 from playwright.async_api import async_playwright
 from common import *
 Q="""(()=>{const R=document.querySelector('.rp-root'),o=[];for(const e of R.querySelectorAll('[data-act]')){if(e.closest('[inert]')||e.getAttribute('aria-hidden')==='true')continue;const a=getComputedStyle(e,'::after'),q=e.getBoundingClientRect(),z=a.content!=='none'&&a.position==='absolute'?[parseFloat(a.width)||0,parseFloat(a.height)||0]:[0,0],r={width:Math.max(q.width,z[0]),height:Math.max(q.height,z[1])},c=getComputedStyle(e);if(r.width<1||c.display==='none'||c.visibility==='hidden')continue;
- o.push({a:e.dataset.act,n:e.getAttribute('aria-label')||e.title||e.textContent.trim(),role:e.getAttribute('role')||'',tab:e.tabIndex,w:Math.round(r.width),h:Math.round(r.height),state:e.getAttribute('aria-pressed')||e.getAttribute('aria-checked')||e.getAttribute('aria-selected')||''})}return o})()"""
+ o.push({a:e.dataset.act,l:e.getAttribute('aria-label')||'',n:e.getAttribute('aria-label')||e.title||e.textContent.trim(),role:e.getAttribute('role')||'',tab:e.tabIndex,w:Math.round(r.width),h:Math.round(r.height),state:e.getAttribute('aria-pressed')||e.getAttribute('aria-checked')||e.getAttribute('aria-selected')||''})}return o})()"""
 async def one(b,t,md,f):
     ctx=await b.new_context(viewport={'width':1200,'height':900}); g=await open_page(ctx,harness('',f'ac_{md}{f}'),{'form':f,'model':md,'inPos':[10,10],'size':{f:1}}); await g.wait_for_function("window.__retro&&__retro._internals.stage"); await g.evaluate("__retro._internals.act('key:play')"); await g.wait_for_timeout(1200)
     for where in ('keys','settings'):
         if where=='settings': await g.evaluate("__retro._internals.act('drawer')"); await g.wait_for_timeout(1200)
         L=await g.evaluate(Q); L=[x for x in L if x['a'] not in('showroom',)]
-        t(f'{md} {f} {where}: every one of {len(L)} has a name',all(x['n'] for x in L),[x['a'] for x in L if not x['n']])
+        t(f'{md} {f} {where}: every one of {len(L)} has a name of its own',all(x['l'] for x in L),[x['a'] for x in L if not x['l']][:9])
         t(f'{md} {f} {where}: and a role',all(x['role'] for x in L),f"{sum(not x['role'] for x in L)} without")
         sm=[(x['a'],x['w'],x['h']) for x in L if min(x['w'],x['h'])<13]; t(f'{md} {f} {where}: none smaller than 13 points at 100 %',not sm,sm[:9])
     await g.evaluate("__retro._internals.act('drawer')"); await g.wait_for_timeout(900)
