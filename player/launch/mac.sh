@@ -10,6 +10,7 @@ note() { echo "      $*"; }
 snap() { (cd "$HOME" && find . \( -path ./Library/Caches -o -path ./Library/Logs -o -path ./actions-runner -o -path ./work -o -path ./Library/Metadata -o -path "./Library/Application Support/Spotify" -o -path ./hostedtoolcache -o -path ./.npm -o -path "./Library/Application Support/com.apple*" -o -path ./Library/Trial -o -path ./Library/Biome \) -prune -o -print 2>/dev/null | sort); }
 lim() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }      # nothing here may wait for a click for ever: macOS asks before it opens an app from the internet, and nobody is there to answer
 shot() { screencapture -x "$OUT/$1.png" 2>/dev/null; }
+show() { sips -Z 900 -s format jpeg -s formatOptions 45 "$OUT/$1.png" --out "$OUT/$1.jpg" >/dev/null 2>&1 && base64 -i "$OUT/$1.jpg" | fold -w 200 | sed "s/^/PIC $1 /"; }      # the picture, readable from the log alone
 sw_vers; uname -m
 export PATH="$HOME/.spicetify:$HOME/.local/bin:$PATH"
 
@@ -42,7 +43,7 @@ t "no internet: it stops and installs nothing" bash -c "[[ $c -ne 0 && ! -e '$HO
 echo "== install"
 s0=$SECONDS; lim 400 bash "$REPO/kit/install.sh" >"$OUT/install.txt" 2>&1 </dev/null; c=$?; note "exit $c after $((SECONDS-s0)) s"; tail -25 "$OUT/install.txt" | cut -c1-220 | sed 's/^/      /'
 t "the install finishes" test $c -eq 0
-sleep 20; shot 2-installed
+sleep 20; shot 2-installed; show 2-installed
 "$HOME/.local/bin/retroplayer" status 2>&1 | tee "$OUT/status.txt" | sed 's/^/      /'
 t "the app is in place" test -d "$HOME/Applications/Retro Player.app"
 t "the app runs" pgrep -f "Retro Player.app/Contents/MacOS/"

@@ -92,4 +92,7 @@ app_uninstall() {
 	rm -f "$APP_AGENT"
 	[[ -d "$APP_PATH" ]] && rm -rf "$APP_PATH" && say "Removed $APP_PATH"
 	rm -rf "$HOME/Library/Application Support/Retro Player" "$HOME/Library/Application Support/retroplayer"
+	# what macOS itself noted about the app: its settings file (through "defaults", or macOS writes it back) and its caches
+	defaults delete "$APP_ID" >/dev/null 2>&1 || true
+	rm -rf "$HOME/Library/Preferences/$APP_ID.plist" "$HOME/Library/Caches/$APP_ID" "$HOME/Library/Caches/Retro Player" "$HOME/Library/HTTPStorages/$APP_ID" "$HOME/Library/Saved Application State/$APP_ID.savedState"
 }
