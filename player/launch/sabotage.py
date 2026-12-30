@@ -49,7 +49,7 @@ B=[# keys and what they do
  ('Feet stand under the small player',R,"&& (S.form === 'M' || S.form === 'L'));","&& S.form !== 'Z');"),
  ('Sounds cannot be switched off',R,"if (!S.sound","if (false && !S.sound"),
  # 3D
- ('The strip lamp does not reach the 3D metal',S,"strip: s.map((v) => v * st * .8)","strip: s.map((v) => 0)",'test3d.py silver:4'),
+ ('The strip lamp does not reach the 3D metal',S,"strip: s.map((v) => v * st * .8)","strip: s.map((v) => 0)",'match.py silver'),
  ('The 3D picture is a third too dark',S,"const film = (x) => FILM[","const film = (x) => FILM[(x *= .6, 0) || ",'match.py silver'),
  ('No tinted parts in 3D',S,"const Z = dk.zones.filter(([t]) => F[t])","const Z = dk.zones.filter(([t]) => false)",'match.py bauhaus'),
  # the app's link
