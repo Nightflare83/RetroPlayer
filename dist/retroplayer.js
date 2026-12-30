@@ -6335,6 +6335,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
   /* change the window's size, and run fn in the same frame the new size arrives: no strip, no flash */
   let afterResizeFn = null, afterResizeTimer = null;
   function resizeThen(w, h, fn) {
+    // whoever still waits for an earlier size comes first: forgotten, a change of player would never end, and none after it would begin
+    if (afterResizeFn) { cancel(afterResizeTimer); const f = afterResizeFn; afterResizeFn = null; safe('after resize', f); }
     if (!pip || (Math.abs(pip.innerWidth - w) <= 1 && Math.abs(pip.innerHeight - h) <= 1)) { fn(); return; }
     afterResizeFn = fn;
     cancel(afterResizeTimer);
@@ -6455,7 +6457,8 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     if (pip) pip.document.body.appendChild(root);
     else if (host) host.appendChild(root);
   }
-  let looking = false, lookQueued = null;
+  let looking = false, lookQueued = null, lookEnd = null;
+  const looked = async () => { while (looking) await new Promise((r) => { const f = lookEnd; lookEnd = () => { if (f) f(); r(); }; }); };      // when the change of player under way is done
   // a chosen colour or player takes a moment to be drawn: its swatch or key shows at once that it was understood
   function marked(ch) {
     if (!root) return false; const a = ch.model != null && ch.cw != null ? `look:${ch.model}:${ch.cw}` : ch.cw != null ? 'cw:' + ch.cw : ch.model != null ? 'model:' + ch.model : null, el = a && root.querySelector(`.rp-btn[data-act="${a}"],.rp-chip[data-act="${a}"],.rp-sw[data-act="${a}"]`); if (!el) return false;
@@ -6481,8 +6484,9 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       // a second try only if the window isn't the right size yet: each resize uses up the click that allowed it
       if (fromUser && pip) { root.style.transform = ''; const [w, h] = dims(); if (Math.abs(pip.innerWidth - w) > 1 || Math.abs(pip.innerHeight - h) > 1) tryResize(w, h); else pendingFit = false; }
     } catch (e) { errors.push('look: ' + e.message); }
-    looking = false;
+    looking = false; const end = lookEnd; lookEnd = null;
     if (lookQueued) { const q = lookQueued; lookQueued = null; setLook(q); }
+    if (end) end();
   }
   /* ------------------------------------------------------------------ the showroom: the maker's name opens the four players,
      each drawn as it is now (same song, same size form) in its own colours; one click swaps */
@@ -6518,6 +6522,7 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
     el.classList.remove('in'); later(() => el.remove(), calm() ? 0 : 180);
   }
   async function toggleDrawer() {
+    if (looking) await looked();      // the settings belong to the player that is coming, not to the one that goes
     if (!S.drawer && stage.look.d3 && D3.has(d3Id(stage.look))) { const st = stage; await trayAhead(st.look, st.D.w, () => stage === st); if (stage !== st) return; }      // (its metal is ready before it slides out)
     S.drawer = !S.drawer;
     if (!S.drawer) { if (ui.doorOpen) { doorAnim(false); sound('door', 'close'); } later(() => { if (!S.drawer) ui.library = false; }, 300); }
@@ -6539,12 +6544,12 @@ ui.cue = { dir, until: performance.now() + 700 }; sync();
       });
     } else {
       root.classList.remove('drawer-in'); sound('drawer', 'close');
-      later(() => resizeThen(w, h, () => {
+      later(async () => { if (looking) await looked(); if (S.drawer || !stage) return; const [w, h] = dims(), dr = stage.drawerBox; resizeThen(w, h, () => {
         dr.style.top = stage.D.h * stage.sc + 'px'; dr.style.boxShadow = '';
         root.style.height = h + 'px'; if (host) { host.style.height = h + 'px'; anchorHost(w, h); }
         const f = ui.drawerFrom; ui.drawerFrom = null;      // go back to where it was before the drawer opened
         if (pip && f && (pip.screenY !== f[1] || pip.screenX !== f[0])) try { pip.moveTo(f[0], f[1]); keepOnScreen(); } catch (e) {}
-      }), calm() ? 0 : 250);
+      }); }, calm() ? 0 : 250);
     }
     sync();
   }
